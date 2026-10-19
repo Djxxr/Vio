@@ -41,3 +41,6 @@ dev-app-update.yml
 !dev-app-update.yml.example
 
 graphify-out/
+
+# Local-only (nie wrzucać na wspólne repo)
+beats/
