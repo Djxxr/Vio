@@ -59,4 +59,4 @@ Helpers: `electron/lib/partition-names.cjs`, `electron/window-mode.cjs`.
 
 ## Size targets (cleanup-2)
 
-App / store index / Settings shell / main — each &lt; 600 lines. See `docs/reports/RAPORT-CLEANUP-2.md`.
+App / store index / Settings shell / main — each &lt; 600 lines.

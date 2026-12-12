@@ -66,7 +66,6 @@ Wydanie z `latest.yml` (aktualizacje):
 npm run release
 ```
 
-Szczegóły współpracy i publikacji: [docs/REPO.md](docs/REPO.md).
 
 ## Uwagi
 
