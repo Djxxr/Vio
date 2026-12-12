@@ -1,5 +1,7 @@
 export {
   CATALOGS,
+  detectSystemLocale,
+  resolveUiLocale,
   catalogFor,
   flattenKeys,
   getUiLocale,
@@ -7,5 +9,5 @@ export {
   t,
   translate,
 } from './core';
-export type { TParams, UiLocale } from './core';
+export type { TParams, UiLocale, UiLocaleSetting } from './core';
 export { useT, useUiLocale } from './useT';

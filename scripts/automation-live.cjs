@@ -3,7 +3,7 @@
 /**
  * LIVE check of the Soul automation API on real pages in a running Vio.
  * Usage: node scripts/automation-live.cjs [path/to/automation.json]
- * Needs Vio running with the Soul toggle on (click "Zezwól" when asked). Hands off mouse and keyboard while it runs:
+ * Needs Vio running with the Soul toggle on (click "Allow" when asked). Hands off mouse and keyboard while it runs:
  * it sends real OS keystrokes (focus test) and opens a console window in front of Vio (pressKey test).
  * Pages are served from 127.0.0.1 (file:// is blocked by the API): Soul's order.html + scripts/automation-test-page.html
  * + scripts/automation-test-page-v2.html (API v2: events, readable, screenshot, find, media, history…).
@@ -94,7 +94,7 @@ async function main() {
   // stay under the 20 req/s limit
   const call = async (cmd, args) => (await sleep(70), raw(cmd, args));
 
-  console.log('auth… (jeśli pojawi się okno Vio — kliknij „Zezwól”)');
+  console.log('auth… (if a Vio dialog appears, click “Allow”)');
   const auth = await raw('auth');
   if (!auth.ok) throw new Error(`auth: ${auth.error}`);
   const hello = await call('hello', { client: 'soul', version: 'live' });

@@ -50,9 +50,9 @@ export function isLightChromeTheme(theme: ThemeId): boolean {
 }
 
 /**
- * Mapuje ustawienie stron → Electron nativeTheme (prefers-color-scheme w webview).
- * `system` = dopasuj do motywu Vio (nie do OS) — Paper → light, reszta → dark.
- * `followOs` (motyw Vio „Systemowy”) → `system`, żeby prefers-color-scheme czytało prawdziwy OS.
+ * Maps the page setting → Electron nativeTheme (prefers-color-scheme in webviews).
+ * `system` = follow the Vio theme (not the OS) — Paper → light, the rest → dark.
+ * `followOs` (Vio “System” theme) → `system`, so prefers-color-scheme reads the real OS.
  */
 export function nativeThemeSource(
   scheme: PageColorScheme,

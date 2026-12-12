@@ -40,7 +40,7 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
   const [crashOffer, setCrashOffer] = useState(false);
   const navHistoryRef = useRef<Record<string, Tab['navHistory']>>({});
   const sessionBooted = useRef(false);
-  /** Snapshot z bootu — autosave nie może go nadpisać zanim user kliknie Przywróć. */
+  /** Boot snapshot — autosave must not overwrite it before the user clicks Restore. */
   const pendingCrashRef = useRef<SavedSession | null>(null);
   const crashOfferRef = useRef(false);
 
@@ -92,8 +92,8 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
           .filter(Boolean);
 
         if (status?.dirtyExit && saved?.tabs?.length && mode === 'session') {
-          // Zamroź snapshot i NIE włączaj sessionReady — inaczej debounce
-          // nadpisze session.json pustą „Nową kartą” zanim user kliknie Przywróć.
+          // Freeze the snapshot and do NOT set sessionReady — otherwise the debounce
+          // overwrites session.json with an empty “New tab” before the user clicks Restore.
           pendingCrashRef.current = saved;
           crashOfferRef.current = true;
           setCrashOffer(true);
@@ -165,8 +165,8 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
     crashOfferRef.current = false;
     setCrashOffer(false);
     void window.shell?.sessionDismissCrash?.();
-    // Nie sessionMarkClean — to jest na prawdziwy clean quit; inaczej
-    // osłabiamy wykrywanie crashy w tej sesji.
+    // Not sessionMarkClean — that is for a real clean quit; otherwise
+    // we weaken crash detection for this session.
     if (saved?.tabs?.length) {
       restoreGroups(saved);
       restoreSessionTabs(tabsFromSaved(saved), saved.activeId, saved.closedTabs || []);

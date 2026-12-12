@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { TorStatusInfo } from '../components/TorLanding';
 import { TOR_HOME_URL, useStore } from '../store';
+import { t as tr } from '../i18n/core';
 
 export type UseTorSessionResult = {
   torInfo: TorStatusInfo | null;
@@ -29,7 +30,7 @@ export function useTorSession(): UseTorSessionResult {
     async (url?: string) => {
       setTorBusy(true);
       setTorError(null);
-      setTorProgress('Uruchamianie trybu Tor…');
+      setTorProgress(tr('tor.starting'));
       try {
         // Sync bridge prefs to daemon before start (embedded only)
         void (await window.shell?.torBridges?.({
@@ -44,7 +45,7 @@ export function useTorSession(): UseTorSessionResult {
         }));
         const st = await window.shell?.torStart?.({ proxyUrl: settings.torProxyUrl });
         if (!st?.ok || !st.partition) {
-          setTorError(st?.error || 'Nie udało się uruchomić trybu Tor (fail-closed).');
+          setTorError(st?.error || tr('tor.startFailed'));
           setTorInfo(st || null);
           setTorBusy(false);
           setTorProgress(null);
@@ -68,19 +69,19 @@ export function useTorSession(): UseTorSessionResult {
     const torTabs = useStore.getState().tabs.filter((t) => t.mode === 'tor');
     if (!torTabs.length && !torInfo?.active) return;
     const ok = window.confirm(
-      'Nowa tożsamość zamknie wszystkie karty Tor, wyczyści sesję (ciasteczka, cache) i zbuduje nowy obwód.\n\nKontynuować?',
+      tr('tor.newIdentityConfirm'),
     );
     if (!ok) return;
     setTorBusy(true);
     setTorError(null);
-    setTorProgress('Nowa tożsamość…');
+    setTorProgress(tr('tor.newIdentityProgress'));
     try {
       for (const t of [...torTabs]) {
         useStore.getState().closeTab(t.id);
       }
       const st = await window.shell?.torNewIdentity?.();
       if (!st?.ok || !st.partition) {
-        setTorError((st?.error as string) || 'Nowa tożsamość nieudana');
+        setTorError((st?.error as string) || tr('tor.newIdentityFailed'));
         setTorInfo(st || null);
         setTorProgress(null);
         return;

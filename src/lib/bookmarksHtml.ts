@@ -98,7 +98,7 @@ function renderFolder(
 export function exportNetscapeBookmarksHtml(
   folders: BookmarkFolder[],
   bookmarks: Bookmark[],
-  title = 'Zakładki',
+  title = 'Bookmarks',
 ): string {
   const body = renderFolder(folders, bookmarks, undefined);
   return `<!DOCTYPE NETSCAPE-Bookmark-file-1>

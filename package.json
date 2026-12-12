@@ -2,7 +2,7 @@
   "name": "moja-przegladarka",
   "version": "0.1.5",
   "private": true,
-  "description": "Własna przeglądarka — UI, pasek, sidebar, ustawienia.",
+  "description": "Vio — a private desktop web browser.",
   "homepage": "https://github.com/Djxxr/Vio",
   "author": {
     "name": "djxxr",
@@ -84,6 +84,7 @@
       "build/vio-256.png",
       "build/vio-512.png",
       "scripts/perf-bench.cjs",
+      "src/i18n/locales/*.json",
       "package.json"
     ],
     "extraResources": [
@@ -142,9 +143,11 @@
       "installerHeader": "build/installer/header.bmp",
       "include": "build/installer/installer.nsh",
       "installerLanguages": [
+        "en_US",
         "pl_PL"
       ],
-      "language": "1045",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
       "runAfterFinish": true,

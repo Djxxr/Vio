@@ -1,4 +1,4 @@
-import { t } from '../i18n/core';
+import { t, translate } from '../i18n/core';
 
 export type DisplayUrlParts = {
   text: string;
@@ -356,21 +356,20 @@ export function splitOmniboxIdle(url: string): { host: string; rest: string } | 
   return { host: parts.host, rest: parts.text.slice(parts.host.length) };
 }
 
+/** Suggestion type labels from main (history.cjs), in both UI languages — shown as icons instead. */
+const TYPE_ONLY_SUBTITLES = new Set(
+  (['pl', 'en'] as const).flatMap((loc) =>
+    ['main.query', 'main.switchTab', 'main.shortcut', 'main.suggest.history'].map((k) => translate(loc, k)),
+  ),
+);
+
 /** Omnibox / suggest: shorten URL subtitles while keeping human labels. */
 export function formatSuggestSubtitle(
   subtitle: string | undefined,
   itemUrl?: string,
 ): string | undefined {
   if (!subtitle) return undefined;
-  const typeOnly = new Set([
-    'Zapytanie',
-    'Historia',
-    'Sugestia',
-    'Przełącz na kartę',
-    'Skrót',
-    'Dopełnienie · Tab',
-  ]);
-  if (typeOnly.has(subtitle)) {
+  if (TYPE_ONLY_SUBTITLES.has(subtitle)) {
     // Type labels are shown via icons — prefer domain when we have a URL.
     return itemUrl ? suggestDomainLabel(itemUrl) : undefined;
   }

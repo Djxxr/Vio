@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShieldAlert, RefreshCw, UserRound } from 'lucide-react';
+import { useT } from '../i18n';
 
 export type TorStatusInfo = {
   ok?: boolean;
@@ -40,6 +41,7 @@ export function TorLanding({
   onDismissDisclaimer: () => void;
   showDisclaimer: boolean;
 }) {
+  const t = useT();
   const [q, setQ] = useState('');
   const [circuits, setCircuits] = useState<Circuit[]>([]);
   const [circuitNote, setCircuitNote] = useState<string | null>(null);
@@ -68,7 +70,7 @@ export function TorLanding({
       <div className="tor-landing-inner">
         <div className="tor-badge" aria-hidden>
           <span className="tor-onion">◉</span>
-          <strong>Tryb Tor</strong>
+          <strong>{t('tor.title')}</strong>
         </div>
 
         {showDisclaimer && (
@@ -76,16 +78,13 @@ export function TorLanding({
             <ShieldAlert size={18} strokeWidth={1.75} />
             <div>
               <p>
-                Tryb Tor ukrywa Twój adres IP przed odwiedzanymi stronami i izoluje sesję (osobna
-                partycja w pamięci, bez wspólnych ciasteczek z normalnymi kartami).
+                {t('tor.disclaimer1')}
               </p>
               <p>
-                <strong>To nie jest Tor Browser.</strong> Nie chroni przed fingerprintingiem
-                (canvas, fonty, WebGL itd.) tak jak oficjalny Tor Browser. Do spraw wrażliwych
-                używaj Tor Browsera.
+                <strong>{t('tor.notTorBrowser')}</strong> {t('tor.disclaimer2')}
               </p>
               <button type="button" className="sbtn primary" onClick={onDismissDisclaimer}>
-                Rozumiem
+                {t('tor.understand')}
               </button>
             </div>
           </div>
@@ -110,11 +109,11 @@ export function TorLanding({
 
         <div className="tor-exit">
           <div>
-            <span className="muted">IP wyjściowe</span>
+            <span className="muted">{t('tor.exitIp')}</span>
             <strong>{info?.exitIp || (busy ? '…' : '—')}</strong>
           </div>
           <div>
-            <span className="muted">Kraj</span>
+            <span className="muted">{t('tor.country')}</span>
             <strong>{info?.exitCountry || '—'}</strong>
           </div>
           <button
@@ -122,7 +121,7 @@ export function TorLanding({
             className="sbtn ghost"
             onClick={onRefresh}
             disabled={busy}
-            title="Odśwież check.torproject.org"
+            title={t('tor.refresh')}
           >
             <RefreshCw size={14} strokeWidth={1.75} />
           </button>
@@ -132,7 +131,7 @@ export function TorLanding({
               className="sbtn ghost"
               onClick={onNewIdentity}
               disabled={busy || !info?.active}
-              title="Nowa tożsamość (Ctrl+Shift+U)"
+              title={t('tor.newIdentityHint')}
             >
               <UserRound size={14} strokeWidth={1.75} />
             </button>
@@ -141,13 +140,17 @@ export function TorLanding({
 
         {circuits.length > 0 && (
           <div className="tor-circuits">
-            <span className="muted">Obwód</span>
+            <span className="muted">{t('tor.circuit')}</span>
             {circuits.slice(0, 1).map((c) => (
               <ol key={c.id} className="tor-circuit-path">
                 {c.path.map((h, i) => (
                   <li key={`${c.id}-${i}`}>
                     <em>
-                      {i === 0 ? 'Strażnik' : i === c.path.length - 1 ? 'Wyjście' : 'Pośredni'}
+                      {i === 0
+                        ? t('tor.hopGuard')
+                        : i === c.path.length - 1
+                          ? t('tor.hopExit')
+                          : t('tor.hopMiddle')}
                     </em>
                     <code title={h.fingerprint}>{h.nickname || h.fingerprint.slice(0, 8)}</code>
                   </li>
@@ -178,12 +181,12 @@ export function TorLanding({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Adres lub wyszukiwanie (przez Tor)…"
+            placeholder={t('tor.searchPlaceholder')}
             spellCheck={false}
             autoFocus
           />
           <button type="submit" className="sbtn primary" disabled={busy}>
-            Idź
+            {t('tor.go')}
           </button>
         </form>
 
@@ -205,9 +208,7 @@ export function TorLanding({
         </div>
 
         <p className="tor-fineprint muted">
-          Hasła, historia i side-apps są wyłączone. Przy braku zewnętrznego Tora aplikacja pobierze
-          i uruchomi wbudowany Tor Expert Bundle (pierwszy raz ~21 MB). To nie zastępuje Tor
-          Browsera przy wrażliwych sprawach.
+          {t('tor.fineprint')}
         </p>
       </div>
     </div>

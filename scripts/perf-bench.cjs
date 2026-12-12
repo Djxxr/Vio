@@ -791,7 +791,7 @@ async function run(getMainWindow) {
     return { frames, dt, fps: frames / (dt / 1000), longTaskCount: longTasks.length };
   })()`);
 
-  // Tab strip reorder + layout motion (proxy for przeciąganie kart — no native tab DnD)
+  // Tab strip reorder + layout motion (proxy for tab dragging — no native tab DnD)
   result.ui.tabDragMotion = await evalInApp(`(async () => {
     const store = window.__DJXXR_STORE__;
     const longTasks = [];

@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('../lib/locale.cjs');
+
 const path = require('node:path');
 const { app, dialog, BrowserWindow } = require('electron');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
@@ -39,11 +41,11 @@ function register(deps) {
       let filePath = opts && typeof opts.forcePath === 'string' ? opts.forcePath : null;
       if (!filePath) {
         const dlg = await dialog.showSaveDialog(parent || undefined, {
-          title: 'Eksportuj zakładki',
+          title: tr('main.exportBookmarks'),
           defaultPath: path.join(app.getPath('downloads'), 'bookmarks.html'),
           filters: [
             { name: 'HTML', extensions: ['html', 'htm'] },
-            { name: 'Wszystkie pliki', extensions: ['*'] },
+            { name: tr('menu.filterAllFiles'), extensions: ['*'] },
           ],
         });
         if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };

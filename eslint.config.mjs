@@ -12,6 +12,7 @@ export default tseslint.config(
       'tmp-verify/**',
       'node_modules/**',
       'electron/**',
+      'build/**',
       'scripts/**',
       'test/**',
       '*.cjs',

@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Isolated Tor mode — ephemeral in-memory partition, SOCKS only on that session.
  * Normal browsing stays on persist:main with system proxy (no Tor).
@@ -117,7 +119,7 @@ function parseProxy(url) {
     }
   }
   if (!Number.isFinite(port) || port < 1 || port > 65535) {
-    throw Object.assign(new Error('Nieprawidłowy port proxy Tor'), { code: 'BAD_PROXY' });
+    throw Object.assign(new Error(tr('main.tor.badProxyPort')), { code: 'BAD_PROXY' });
   }
   // Chromium SOCKS5 → remote DNS (socks5h semantics)
   const rules = `socks5://${host}:${port}`;
@@ -153,7 +155,7 @@ function fetchWithSession(ses, url, timeoutMs = 25000) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       ctrl.abort();
-      reject(new Error('Timeout połączenia przez Tor'));
+      reject(new Error(tr('main.tor.connTimeout')));
     }, timeoutMs);
     // Prefer ses.fetch — net.fetch({ session }) may hit defaultSession (clearnet → IsTor=false).
     const req =
@@ -274,7 +276,7 @@ async function verifyCircuit(partition) {
     data = JSON.parse(text);
   } catch {
     throw new Error(
-      `Niepoprawna odpowiedź check.torproject.org (proxy=${proxyHint || '?'}): ${text.slice(0, 160)}`,
+      tr('main.tor.badCheck', { proxy: proxyHint || '?', text: text.slice(0, 160) }),
     );
   }
   return {
@@ -301,15 +303,15 @@ function status() {
     embedded: state.embedded,
     dnsMode: 'remote-via-socks5',
     dnsNote:
-      'Chromium przy SOCKS5 przekazuje hostname do proxy (zdalne DNS ≈ socks5h). Nie używamy socks4.',
+      tr('main.tor.dnsNote'),
     ua: TOR_UA,
     embeddedTor: d.embeddedAvailable,
     embeddedRunning: d.embeddedRunning,
     embeddedVersion: d.version,
     embeddedTorNote:
       process.platform === 'linux'
-        ? 'Przy braku zewnętrznego Tora używany jest systemowy tor z PATH (np. apt install tor), SocksPort 19050.'
-        : 'Przy braku zewnętrznego Tora aplikacja pobiera Tor Expert Bundle (~21 MB) i uruchamia tor.exe lokalnie (port 19050).',
+        ? tr('main.tor.embeddedNoteLinux')
+        : tr('main.tor.embeddedNoteWin'),
     daemon: d,
   };
 }
@@ -346,7 +348,7 @@ async function start(opts = {}) {
   if (!portOk && opts.useEmbedded !== false) {
     const emb = await torDaemon.ensureRunning();
     if (!emb.ok) {
-      state.error = emb.error || 'Nie udało się uruchomić wbudowanego Tora.';
+      state.error = emb.error || tr('main.tor.embeddedFailed');
       return {
         ...status(),
         ok: false,
@@ -361,7 +363,7 @@ async function start(opts = {}) {
   }
   if (!portOk) {
     state.error =
-      'Brak Tora (zewnętrznego i wbudowanego). Sprawdź sieć przy pierwszym pobieraniu paczki.';
+      tr('main.tor.noTor');
     return {
       ...status(),
       ok: false,
@@ -412,7 +414,7 @@ async function start(opts = {}) {
     try {
       check = await verifyCircuit(partition);
       if (check.IsTor) break;
-      lastErr = `IsTor=false (próba ${attempt}/4, proxy=${check.proxyHint || '?'})`;
+      lastErr = tr('main.tor.isTorFalseProxy', { n: attempt, proxy: check.proxyHint || '?' });
       await new Promise((r) => setTimeout(r, 1500 * attempt));
     } catch (err) {
       lastErr = String(err.message || err);
@@ -424,7 +426,7 @@ async function start(opts = {}) {
     await wipeSession(ses);
     state.error =
       lastErr ||
-      'Połączenie nie idzie przez sieć Tor (IsTor=false). Fail-closed — brak karty.';
+      tr('main.tor.notThroughTor');
     return {
       ...status(),
       ok: false,
@@ -487,7 +489,7 @@ async function stop() {
  */
 async function newIdentity() {
   if (!state.active) {
-    return { ...status(), ok: false, error: 'Tryb Tor nieaktywny' };
+    return { ...status(), ok: false, error: tr('main.tor.inactive') };
   }
   const proxyUrl = state.proxyUrl;
   const wasEmbedded = state.embedded;
@@ -533,7 +535,7 @@ async function newIdentity() {
     try {
       check = await verifyCircuit(partition);
       if (check.IsTor) break;
-      lastErr = `IsTor=false (próba ${attempt}/4)`;
+      lastErr = tr('main.tor.isTorFalse', { n: attempt });
       await new Promise((r) => setTimeout(r, 1200 * attempt));
     } catch (err) {
       lastErr = String(err.message || err);
@@ -543,7 +545,7 @@ async function newIdentity() {
 
   if (!check || !check.IsTor) {
     await wipeSession(ses);
-    state.error = lastErr || 'Nowa tożsamość: weryfikacja Tor nieudana';
+    state.error = lastErr || tr('main.tor.newnymVerifyFailed');
     state.active = false;
     state.partition = null;
     state.isTor = false;
@@ -561,12 +563,12 @@ async function newIdentity() {
     isTor: true,
     embedded: wasEmbedded,
   };
-  return { ...status(), ok: true, newnym, note: 'SOCKS-per-request isolation niedostępne w Electron — tylko pełna Nowa tożsamość.' };
+  return { ...status(), ok: true, newnym, note: tr('main.tor.newnymNote') };
 }
 
 async function circuitInfo() {
   if (!state.active || !state.partition) {
-    return { ok: false, error: 'Tryb Tor nieaktywny', exitIp: null, circuits: [] };
+    return { ok: false, error: tr('main.tor.inactive'), exitIp: null, circuits: [] };
   }
   let circuits = [];
   if (state.embedded) {
@@ -579,13 +581,13 @@ async function circuitInfo() {
     exitCountry: state.exitCountry,
     circuits,
     limitation:
-      'Izolacja SOCKS Auth per domena (jak Tor Browser „Nowy obwód”) nie jest wspierana przez Electron session.setProxy — dostępna jest tylko Nowa tożsamość.',
+      tr('main.tor.circuitLimitation'),
   };
 }
 
 async function refresh() {
   if (!state.active || !state.partition) {
-    return { ...status(), ok: false, error: 'Tryb Tor nieaktywny' };
+    return { ...status(), ok: false, error: tr('main.tor.inactive') };
   }
   try {
     const check = await verifyCircuit(state.partition);
@@ -644,8 +646,8 @@ async function selftest(proxyUrl) {
     rules: parsed.rules,
     dnsMode: 'remote-via-socks5',
     note: open
-      ? 'Port SOCKS otwarty. Pełny test DNS leak: Wireshark / browserleaks podczas sesji Tor.'
-      : 'Port zamknięty — uruchom Tor.',
+      ? tr('main.tor.portOpen')
+      : tr('main.tor.portClosed'),
   };
 }
 

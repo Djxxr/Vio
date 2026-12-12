@@ -97,7 +97,7 @@ const safePersistStorage = {
         /* */
       }
       console.warn(
-        '[persist] uszkodzony localStorage — przywrócono domyślne ustawienia (kopia .corrupt-*)',
+        '[persist] corrupted localStorage — restored default settings (backup .corrupt-*)',
         err,
       );
       try {
@@ -240,6 +240,7 @@ export type {
   SearchEngine,
   SearchLanguage,
   UiLocale,
+  UiLocaleSetting,
   Settings,
   SettingsTab,
   Shortcut,

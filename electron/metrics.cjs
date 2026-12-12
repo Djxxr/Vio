@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 const os = require('node:os');
 const { app, webContents } = require('electron');
 
@@ -55,7 +57,7 @@ function attachNetwork(ses) {
             if (u?.bytes) n += u.bytes.byteLength || u.bytes.length || 0;
           }
         }
-        if (!n) n = 512; // minimalna jednostka aktywności sieciowej
+        if (!n) n = 512; // minimum unit of network activity
         netBytes.set(wcId, (netBytes.get(wcId) || 0) + n);
         netDelta.set(wcId, (netDelta.get(wcId) || 0) + n);
       } catch {
@@ -268,7 +270,7 @@ function sampleSync() {
     rows.push({
       id: g.id,
       kind: g.kind,
-      title: g.title || (g.kind === 'side' ? 'Aplikacja' : 'Karta'),
+      title: g.title || (g.kind === 'side' ? tr('main.taskApp') : tr('main.taskTab')),
       url: g.url || '',
       favicon: g.favicon || '',
       pid: pid || null,
@@ -280,7 +282,7 @@ function sampleSync() {
     });
   }
 
-  // Pozostałe procesy Electron
+  // Remaining Electron processes
   for (const [pid, proc] of pidMap) {
     if (assignedPids.has(pid)) continue;
     rows.push({
@@ -298,7 +300,7 @@ function sampleSync() {
     });
   }
 
-  // reset deltas po próbce
+  // reset deltas after the sample
   netDelta.clear();
 
   const snap = {

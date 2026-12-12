@@ -1,5 +1,5 @@
 /*
- * Sidebar — "Włączony" (docked) and "Auto" share one slab under the toolbar.
+ * Sidebar — "On" (docked) and "Auto" share one slab under the toolbar.
  * Docked reserves its width on the stage; auto floats as a glass card over it.
  * Loaded last: older rail rules in styles.css / visual-refresh.css use !important.
  */

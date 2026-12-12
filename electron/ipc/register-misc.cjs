@@ -307,8 +307,7 @@ function register(deps) {
   ipcMain.handle(
     C.SET_UI_LOCALE,
     wrapApp((_e, next) => {
-      const lang = next === 'en' ? 'en' : 'pl';
-      locale.setAppLocale(lang);
+      const lang = locale.setAppLocale(next === 'pl' || next === 'en' ? next : 'auto');
       return { ok: true, locale: lang };
     }),
   );

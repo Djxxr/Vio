@@ -1,3 +1,4 @@
+import { t as tr } from '../../i18n/core';
 import {
   useCallback,
   useEffect,
@@ -23,7 +24,7 @@ function clamp01(n: number) {
 export function ColorPicker({
   value,
   onChange,
-  'aria-label': ariaLabel = 'Wybierz kolor',
+  'aria-label': ariaLabel = tr('common.chooseColor'),
   className,
 }: Props) {
   const hex = normalizeHex(value);

@@ -1,3 +1,4 @@
+const { t: tr } = require('./lib/locale.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -36,7 +37,7 @@ function isAllowedPath(requested) {
 function readProfileBookmarks(requestedPath) {
   const resolved = path.resolve(String(requestedPath || ''));
   if (!isAllowedPath(resolved)) {
-    throw new Error('Niedozwolona ścieżka profilu zakładek');
+    throw new Error(tr('main.bookmarksPathDenied'));
   }
   return fs.readFileSync(resolved, 'utf8');
 }

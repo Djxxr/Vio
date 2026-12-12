@@ -1,11 +1,10 @@
 import { useCallback, useEffect } from 'react';
 import { useStore } from '../store';
-import { setUiLocale, translate, type TParams, type UiLocale } from './core';
+import { resolveUiLocale, setUiLocale, translate, type TParams, type UiLocale } from './core';
 
 /** React hook — re-renders when uiLocale changes. */
 export function useT() {
-  const locale = useStore((s) => s.settings.uiLocale) || 'pl';
-  const resolved: UiLocale = locale === 'en' ? 'en' : 'pl';
+  const resolved: UiLocale = resolveUiLocale(useStore((s) => s.settings.uiLocale));
 
   useEffect(() => {
     setUiLocale(resolved);
@@ -18,6 +17,5 @@ export function useT() {
 }
 
 export function useUiLocale(): UiLocale {
-  const locale = useStore((s) => s.settings.uiLocale) || 'pl';
-  return locale === 'en' ? 'en' : 'pl';
+  return resolveUiLocale(useStore((s) => s.settings.uiLocale));
 }

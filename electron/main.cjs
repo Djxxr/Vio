@@ -82,7 +82,7 @@ uaChrome.applyBootFallback();
 const boot = perf.applyBootSwitches();
 const { setAppLocale, t } = require('./lib/locale.cjs');
 try {
-  setAppLocale('pl');
+  setAppLocale('auto');
 } catch {
   /* */
 }
@@ -113,7 +113,7 @@ function isAppWebContents(wc) {
 function assertFromApp(event) {
   const wc = event?.sender;
   if (!isAppWebContents(wc)) {
-    throw new Error('Odrzucono IPC spoza okna aplikacji');
+    throw new Error('IPC rejected: sender is not an app window');
   }
 }
 
@@ -129,7 +129,7 @@ function wrapAppOrGuest(fn) {
   return async (event, ...args) => {
     const wc = event?.sender;
     if (!isAppWebContents(wc) && !isGuestWebview(wc)) {
-      throw new Error('Odrzucono IPC spoza okna aplikacji');
+      throw new Error('IPC rejected: sender is not an app window');
     }
     return fn(event, ...args);
   };

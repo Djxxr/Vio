@@ -293,7 +293,12 @@ function pushChromeUpdate(win, pageWc) {
     /* */
   }
   try {
-    chromeView.webContents.send('djxxr-popup-chrome-update', payload);
+    const locale = require('./lib/locale.cjs');
+    const strings = {};
+    for (const k of ['barTitle', 'panelAria', 'connection', 'secure', 'https', 'insecure', 'issuedTo', 'issuer', 'validUntil', 'certNoDetails', 'noTls']) {
+      strings[k] = locale.t(`main.popup.${k}`);
+    }
+    chromeView.webContents.send('djxxr-popup-chrome-update', { ...payload, strings, lang: locale.getAppLocale() });
   } catch {
     /* */
   }

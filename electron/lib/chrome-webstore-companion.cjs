@@ -1,7 +1,7 @@
 /**
  * Chrome Web Store companion (preload / isolated world).
  * Native "Add to Chrome" needs chrome.webstorePrivate — never available in Electron.
- * We hide Google's "switch to Chrome" promos and offer "Dodaj do Vio" that installs via CRX.
+ * We hide Google's "switch to Chrome" promos and offer "Add to Vio" that installs via CRX.
  */
 'use strict';
 
@@ -47,7 +47,7 @@ function startChromeWebStoreCompanion(api) {
     const btn = document.createElement('button');
     btn.id = BTN_ID;
     btn.type = 'button';
-    btn.textContent = 'Dodaj do Vio';
+    btn.textContent = 'Add to Vio';
     btn.style.cssText = [
       'display:inline-flex',
       'align-items:center',
@@ -70,25 +70,25 @@ function startChromeWebStoreCompanion(api) {
       ev.stopPropagation();
       const id = extractId();
       if (!id) {
-        setState(btn, 'Brak ID rozszerzenia', 'err');
+        setState(btn, 'No extension ID', 'err');
         return;
       }
-      setState(btn, 'Instalowanie…', 'busy');
+      setState(btn, 'Installing…', 'busy');
       try {
         const res = await api.install(id);
         if (res?.canceled) {
-          setState(btn, 'Dodaj do Vio', 'idle');
+          setState(btn, 'Add to Vio', 'idle');
           return;
         }
         if (res?.ok) {
-          setState(btn, 'Dodano do Vio', 'ok');
+          setState(btn, 'Added to Vio', 'ok');
           return;
         }
-        setState(btn, res?.error ? String(res.error).slice(0, 42) : 'Instalacja nieudana', 'err');
-        setTimeout(() => setState(btn, 'Dodaj do Vio', 'idle'), 3200);
+        setState(btn, res?.error ? String(res.error).slice(0, 42) : 'Installation failed', 'err');
+        setTimeout(() => setState(btn, 'Add to Vio', 'idle'), 3200);
       } catch (err) {
         setState(btn, String(err?.message || err).slice(0, 42), 'err');
-        setTimeout(() => setState(btn, 'Dodaj do Vio', 'idle'), 3200);
+        setTimeout(() => setState(btn, 'Add to Vio', 'idle'), 3200);
       }
     });
     return btn;
@@ -137,7 +137,7 @@ function startChromeWebStoreCompanion(api) {
     if (!node || node.nodeType !== 1) return false;
     if (node.id === BTN_ID || node.querySelector?.(`#${BTN_ID}`)) return true;
     const t = (node.textContent || '').slice(0, 80);
-    if (/Dodaj do Chrome|Add to Chrome|Dodaj do Vio/i.test(t) && t.length < 40) return true;
+    if (/Dodaj do Chrome|Add to Chrome|Dodaj do Vio|Add to Vio/i.test(t) && t.length < 40) return true;
     return false;
   }
 
@@ -198,7 +198,7 @@ function startChromeWebStoreCompanion(api) {
     try {
       const installed = await api.listInstalled();
       if (Array.isArray(installed) && installed.includes(id) && btn) {
-        setState(btn, 'Dodano do Vio', 'ok');
+        setState(btn, 'Added to Vio', 'ok');
       }
     } catch {
       /* */

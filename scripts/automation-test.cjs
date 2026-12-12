@@ -3,7 +3,7 @@
 /**
  * Manual check of the Soul automation API against a running Vio.
  * Usage: node scripts/automation-test.cjs [path/to/automation.json]
- * Enable first: Settings → Zaawansowane → "Pozwól Soul sterować przeglądarką", then click "Zezwól".
+ * Enable first: Settings → Advanced → Soul automation toggle, then click "Allow".
  */
 
 const fs = require('node:fs');
@@ -23,7 +23,7 @@ function defaultInfoPath() {
 async function main() {
   const infoPath = process.argv[2] || defaultInfoPath();
   if (!fs.existsSync(infoPath)) {
-    console.error(`Brak ${infoPath} — włącz automatyzację w ustawieniach Vio.`);
+    console.error(`Missing ${infoPath} — turn on automation in Vio settings.`);
     process.exit(2);
   }
   const { port, token, pid } = JSON.parse(fs.readFileSync(infoPath, 'utf8'));
@@ -49,7 +49,7 @@ async function main() {
       ws.send(JSON.stringify({ id, cmd, args, ...(cmd === 'auth' ? { token } : {}) }));
     });
 
-  console.log('auth… (potwierdź w oknie Vio)');
+  console.log('auth… (confirm in the Vio window)');
   const auth = await call('auth');
   if (!auth.ok) throw new Error(auth.error);
 
@@ -57,7 +57,7 @@ async function main() {
   console.log('listTabs:', JSON.stringify(tabs.result, null, 2));
   const active = (tabs.result || []).find((t) => t.active);
   if (!active) {
-    console.log('Brak aktywnej zwykłej karty (otwórz stronę http/https w Vio).');
+    console.log('No active normal tab (open an http/https page in Vio).');
   } else {
     const page = await call('getPage', { tabId: active.tabId });
     if (!page.ok) console.log('getPage error:', page.error);

@@ -123,7 +123,11 @@ export function AboutPage() {
         <ul className="about-shortcuts">
           {CHROME_SHORTCUTS.map((s) => (
             <li key={s.id}>
-              <span>{s.description || s.id}</span>
+              <span>
+                {s.id.startsWith('tab-')
+                  ? t('shortcutNames.tab', { n: s.id.slice(4) })
+                  : t(`shortcutNames.${s.id}`)}
+              </span>
               <kbd>{s.accelerator}</kbd>
             </li>
           ))}

@@ -81,8 +81,11 @@ check('App no passwords on tor', app.includes("t.mode !== 'tor'") || app.include
 check('App no history push on tor', app.includes('isTorTab(active)'));
 check('App letter favicon tor', app.includes('letterFavicon'));
 
-check('Settings honest Tor copy', settings.includes('To nie jest Tor Browser') && settings.includes('Tryb Tor'));
-check('Settings mentions Expert Bundle', settings.includes('Expert Bundle') || settings.includes('tor.exe'));
+const catalogs = ['en', 'pl']
+  .map((l) => fs.readFileSync(path.join(root, 'src', 'i18n', 'locales', `${l}.json`), 'utf8'))
+  .join('\n');
+check('Tor screen honest copy (EN + PL)', catalogs.includes('This is not Tor Browser') && catalogs.includes('To nie jest Tor Browser'));
+check('UI mentions Expert Bundle', catalogs.includes('Expert Bundle'));
 check('tor-daemon embedded module', fs.existsSync(path.join(root, 'electron', 'tor-daemon.cjs')));
 const daemon = fs.readFileSync(path.join(root, 'electron', 'tor-daemon.cjs'), 'utf8');
 check('daemon downloads expert bundle', daemon.includes('tor-expert-bundle-windows') && daemon.includes('sha256'));

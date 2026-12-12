@@ -59,12 +59,13 @@ type AboutProps = {
 };
 
 export function AboutDialog({ info, onClose }: AboutProps) {
+  const t = useT();
   return (
     <div className="app-dialog-backdrop" role="presentation" onMouseDown={onClose}>
       <div
         className="app-dialog"
         role="dialog"
-        aria-label="O Vio"
+        aria-label={t('dialogs.aboutAria')}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="about-hero" style={{ marginBottom: 12 }}>
@@ -73,12 +74,12 @@ export function AboutDialog({ info, onClose }: AboutProps) {
           </div>
           <div>
             <h2>Vio</h2>
-            <p className="app-dialog-sub">Prywatna przeglądarka na Electronie</p>
+            <p className="app-dialog-sub">{t('dialogs.aboutTagline')}</p>
           </div>
         </div>
         <dl className="about-dl">
           <div>
-            <dt>Wersja aplikacji</dt>
+            <dt>{t('dialogs.aboutAppVersion')}</dt>
             <dd>{info.appVersion}</dd>
           </div>
           <div>
@@ -94,13 +95,13 @@ export function AboutDialog({ info, onClose }: AboutProps) {
             <dd>{info.node}</dd>
           </div>
           <div>
-            <dt>Platforma</dt>
+            <dt>{t('dialogs.aboutPlatform')}</dt>
             <dd>{info.platform}</dd>
           </div>
         </dl>
         <div className="app-dialog-actions">
           <button type="button" className="sbtn" onClick={onClose}>
-            Zamknij
+            {t('common.close')}
           </button>
         </div>
       </div>

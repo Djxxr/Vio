@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Bookmarks + folders — JSON in userData/djxxr-bookmarks.json (main process).
  * Renderer keeps a Zustand RAM cache; mutations flush here (like notes/history).
@@ -50,8 +52,8 @@ let flushTimer = null;
 
 function defaultFolders() {
   return [
-    { id: BAR_ID, title: 'Pasek zakładek' },
-    { id: OTHER_ID, title: 'Inne zakładki' },
+    { id: BAR_ID, title: tr('folders.bookmarksBar') },
+    { id: OTHER_ID, title: tr('folders.otherBookmarks') },
   ];
 }
 

@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n/core';
 export type NoteRecord = {
   id: string;
   title: string;
@@ -9,7 +10,7 @@ export type NoteRecord = {
 export function noteTitleFromBody(body: string): string {
   const first = body.split(/\r?\n/)[0]?.trim();
   if (first) return first.slice(0, 200);
-  return 'Nowa notatka';
+  return tr('defaults.newNote');
 }
 
 export async function notesList(q?: string): Promise<NoteRecord[]> {

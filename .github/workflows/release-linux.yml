@@ -1,7 +1,7 @@
 name: Release Linux
 
-# Dokłada AppImage / rpm / flatpak do istniejącego releasu w Djxxr/Vio
-# (np. gdy Windows już wrzucił exe, a Linux się wyłożył / został pominięty).
+# Adds AppImage / rpm / flatpak to an existing release in Djxxr/Vio
+# (e.g. when Windows already uploaded the exe but the Linux job failed / was skipped).
 permissions:
   contents: write
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag do zbudowania (np. v0.1.4)'
+        description: 'Tag to build (e.g. v0.1.4)'
         required: true
         default: 'v0.1.4'
 
@@ -22,10 +22,10 @@ jobs:
           ref: ${{ inputs.tag }}
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: Tag zgodny z package.json
+      - name: Tag matches package.json
         shell: bash
         run: test "${{ inputs.tag }}" = "v$(node -p "require('./package.json').version")"
-      - name: Narzędzia do flatpaka
+      - name: Flatpak tooling
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder rpm

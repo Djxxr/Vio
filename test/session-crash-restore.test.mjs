@@ -1,7 +1,7 @@
 /**
  * Guards the crash-restore contract: while the offer is pending we must not
- * treat the default "Nowa karta" UI as a savable session (that used to wipe
- * session.json before Przywróć).
+ * treat the default "New tab" UI as a savable session (that used to wipe
+ * session.json before Restore).
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

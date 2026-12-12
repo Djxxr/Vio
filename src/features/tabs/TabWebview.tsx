@@ -469,7 +469,7 @@ function TabWebviewInner({
       }
       onLoadFailedRef.current?.({
         errorCode: -9001,
-        description: 'Strona nie odpowiada.',
+        description: t('errors.notResponding'),
         url,
         kind: 'crash',
       });

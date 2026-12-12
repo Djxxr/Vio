@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { SaveOffer } from '../features/tabs';
-import { setUiLocale } from '../i18n/core';
+import { resolveUiLocale, setUiLocale } from '../i18n/core';
 import { applyThemeToDom, THEMES, type Settings } from '../store';
 import { t as translate } from '../i18n/core';
 import { dismissToast, toast } from '../lib/toast';
@@ -59,7 +59,7 @@ export function useShellEffects({
       settings.perfReduceMotion || !settings.uiMotion || prefersReduce ? 'on' : 'off';
   }, [themeKey]);
 
-  // Motyw „Systemowy”: nativeTheme = system, więc prefers-color-scheme to prawdziwy OS.
+  // “System” theme: nativeTheme = system, so prefers-color-scheme is the real OS.
   const followOs = settings.themeFollowSystem;
   const darkPick = settings.themeDarkPick;
   useEffect(() => {
@@ -81,7 +81,7 @@ export function useShellEffects({
   }, [followOs, darkPick, settings.theme]);
 
   useEffect(() => {
-    const locale = settings.uiLocale === 'en' ? 'en' : 'pl';
+    const locale = resolveUiLocale(settings.uiLocale);
     setUiLocale(locale);
     void window.shell?.setUiLocale?.(locale);
   }, [settings.uiLocale]);

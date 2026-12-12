@@ -543,7 +543,7 @@ html[data-theme='paper'] {
   transition: transform var(--dur-panel) var(--ease-spring);
 }
 
-/* Card styles (Personalize → Widżety → Styl kart): same shape, different surface */
+/* Card styles (Personalize → Widgets → Card style): same shape, different surface */
 .hw-card.hw-style-glass {
   --hw-card-bg: rgba(36, 36, 46, 0.42);
   --hw-card-border: rgba(255, 255, 255, 0.12);

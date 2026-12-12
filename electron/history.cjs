@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Browsing history (main process) — JSONL + in-memory index.
  * Never records Tor / onion traffic. Queried via shell:history-* IPC.
@@ -519,7 +521,7 @@ function suggest(q, opts = {}) {
       items.push({
         kind: 'query',
         title: qi.q,
-        subtitle: 'Zapytanie',
+        subtitle: tr('main.query'),
         fill: qi.q,
         score: frecencyScore(2, 0, qi.at, now) + 5,
       });
@@ -563,7 +565,7 @@ function suggest(q, opts = {}) {
         kind: 'tab',
         tabId: tab.id,
         title: tab.title || tab.url,
-        subtitle: 'Przełącz na kartę',
+        subtitle: tr('main.switchTab'),
         url: tab.url,
         score: 800,
       });
@@ -577,7 +579,7 @@ function suggest(q, opts = {}) {
       items.push({
         kind: 'shortcut',
         title: s.label || s.url,
-        subtitle: 'Skrót',
+        subtitle: tr('main.shortcut'),
         url: s.url,
         score: 700,
       });
@@ -589,11 +591,11 @@ function suggest(q, opts = {}) {
 
   const kindOrder = ['history', 'bookmark', 'query', 'tab', 'shortcut', 'bang'];
   const kindLabel = {
-    history: 'Historia',
-    bookmark: 'Zakładki',
-    query: 'Zapytania',
-    tab: 'Karty',
-    shortcut: 'Skróty',
+    history: tr('main.suggest.history'),
+    bookmark: tr('main.suggest.bookmarks'),
+    query: tr('main.suggest.queries'),
+    tab: tr('main.suggest.tabs'),
+    shortcut: tr('main.suggest.shortcuts'),
     bang: 'Bangs',
   };
 

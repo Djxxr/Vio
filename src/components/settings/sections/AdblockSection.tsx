@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
-import { useT } from '../../../i18n';
+import { getUiLocale, useT } from '../../../i18n';
 import { useStore } from '../../../store';
 import {
   CompactToggle,
@@ -65,7 +65,7 @@ const GROUP_KEYS: Record<BuiltinGroupId, string> = {
 function formatUpdated(at: number | null, noLocal: string) {
   if (!at) return noLocal;
   try {
-    return new Date(at).toLocaleString('pl-PL', {
+    return new Date(at).toLocaleString(getUiLocale() === 'pl' ? 'pl-PL' : 'en-US', {
       dateStyle: 'short',
       timeStyle: 'short',
     });

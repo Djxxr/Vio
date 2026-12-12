@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Packaged auto-update via electron-updater.
  * Feed: GitHub repo Djxxr/Vio (must be public for updates to work) — never embed GH tokens in the .exe.
@@ -79,10 +81,10 @@ async function checkForUpdates() {
     return {
       ok: false,
       error: IS_FLATPAK
-        ? 'W wersji Flatpak zainstaluj nowszy plik .flatpak z Releases.'
+        ? tr('main.upd.flatpak')
         : app.isPackaged
-        ? 'Updater niedostępny.'
-        : 'Brak dev-app-update.yml (skopiuj z .example) — updater w trybie testowym.',
+        ? tr('main.upd.unavailable')
+        : tr('main.upd.noDevConfig'),
       status: 'unavailable',
     };
   }
@@ -98,9 +100,9 @@ async function checkForUpdates() {
 
 function installDownloaded() {
   const u = getUpdater();
-  if (!u) return { ok: false, error: 'Updater niedostępny.' };
+  if (!u) return { ok: false, error: tr('main.upd.unavailable') };
   if (last.status !== 'downloaded') {
-    return { ok: false, error: 'Brak pobranej aktualizacji. Najpierw „Sprawdź aktualizacje”.' };
+    return { ok: false, error: tr('main.upd.notDownloaded') };
   }
   try {
     // The NSIS installer may kill this process before before-quit runs — persist the

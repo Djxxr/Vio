@@ -52,8 +52,8 @@ const oldPersist = {
       },
     ],
     bookmarkFolders: [
-      { id: 'folder-bar', title: 'Pasek zakładek' },
-      { id: 'folder-other', title: 'Inne zakładki' },
+      { id: 'folder-bar', title: 'Bookmarks bar' },
+      { id: 'folder-other', title: 'Other bookmarks' },
     ],
     // Must never become Zustand browsing source of truth (ban) — merge keeps ephemeral array only
     history: [{ q: 'should-not-hydrate-as-truth', at: 1 }],

@@ -1,3 +1,4 @@
+import { t as tr } from '../../i18n/core';
 import {
   useCallback,
   useEffect,
@@ -74,7 +75,7 @@ export function Select({
   onChange,
   disabled,
   className,
-  placeholder = 'Wybierz…',
+  placeholder = tr('common.choose'),
   'aria-label': ariaLabel,
   reduced: reducedProp,
   trigger,

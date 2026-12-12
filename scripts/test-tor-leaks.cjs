@@ -56,6 +56,10 @@ const settings = fs.readFileSync(
   'utf8',
 );
 const adblockPlus = fs.readFileSync(path.join(root, 'electron', 'adblock-plus.cjs'), 'utf8');
+// UI copy lives in the i18n catalogs, not in the components.
+const catalogs = ['en', 'pl']
+  .map((l) => fs.readFileSync(path.join(root, 'src', 'i18n', 'locales', `${l}.json`), 'utf8'))
+  .join('\n');
 
 console.log('\n=== 1. Favicony Tor ===');
 check('Tor tab favicon only data: or letter (no faviconCachePut)', /mode === 'tor'[\s\S]*?faviconCachePut/.test(appTsx) === false || /if \(tab\.mode === 'tor'\)[\s\S]*?return;[\s\S]*?faviconCachePut/.test(appTsx));
@@ -159,7 +163,7 @@ check('HTTPS-only download', daemon.includes("protocol !== 'https:'"));
 console.log('\n=== 5. Autostart ===');
 check('torDaemonAutostart default false in store', store.includes('torDaemonAutostart: false'));
 check('removeAutostartShortcuts on ready', main.includes('removeAutostartShortcuts'));
-check('setAutostart only via settings IPC', preload.includes('torDaemonAutostart') && settings.includes('Autostart daemona Tor'));
+check('setAutostart only via settings IPC', preload.includes('torDaemonAutostart') && settings.includes('settings.search.torDaemonAutostart'));
 check('no automatic writeShortcutLink at ensureRunning', !/ensureRunning[\s\S]{0,800}writeShortcutLink/.test(daemon));
 
 console.log('\n=== 6. WebRTC ===');
@@ -179,8 +183,8 @@ const downloadsSrc = fs.existsSync(path.join(root, 'electron', 'downloads.cjs'))
   ? fs.readFileSync(path.join(root, 'electron', 'downloads.cjs'), 'utf8')
   : '';
 check('downloads manager exists', !!downloadsSrc);
-check('will-download asks before save (Tor session)', downloadsSrc.includes('Zapisz przez Tor'));
-check('download warns about IP leak on open', downloadsSrc.includes('ujawnić') || downloadsSrc.includes('prawdziwe IP'));
+check('will-download asks before save (Tor session)', downloadsSrc.includes('main.dl.saveViaTor') && catalogs.includes('Save via Tor'));
+check('download warns about IP leak on open', downloadsSrc.includes('main.dl.torDetail') && catalogs.includes('reveal your real IP') && catalogs.includes('prawdziwe IP'));
 check('Tor entries never persisted to disk', downloadsSrc.includes('if (!tor) persistList') || downloadsSrc.includes('.filter((r) => !r.tor)'));
 check('wipeTorEntries on tor stop', tor.includes('wipeTorEntries'));
 check('Zone.Identifier MOTW', downloadsSrc.includes('Zone.Identifier'));
@@ -202,7 +206,7 @@ check('newIdentity in tor.cjs', tor.includes('newIdentity') && tor.includes('sig
 check('IPC new-identity / bridges', ipcBundle.includes('shell:tor-new-identity') && preload.includes('torNewIdentity') && preload.includes('torBridges'));
 check('no Moat (builtin + manual only)', !daemon.includes('moat/fetch') && !daemon.includes('bridges.torproject.org/moat'));
 check('torBridgeMode default none', store.includes("torBridgeMode: 'none'"));
-check('Settings mosty UI', settings.includes('Mosty') && settings.includes('obfs4'));
+check('Settings bridges UI', settings.includes('settings.search.torBridges') && catalogs.includes('Mosty') && catalogs.includes('obfs4'));
 check('Ctrl+Shift+U / new identity event', appTsx.includes('djxxr-tor-new-identity'));
 
 console.log('\n=== 10. Wipe ===');
@@ -248,7 +252,7 @@ async function openpgpCases() {
   try {
     await daemonMod.verifySha256SumsSignature(tamperedSums, detached);
   } catch (err) {
-    rejectedTampered = /TOR_SIG_FAIL|nieprawidłowy|OpenPGP/i.test(String(err.code || '') + String(err.message || err));
+    rejectedTampered = /TOR_SIG_FAIL|invalid|OpenPGP/i.test(String(err.code || '') + String(err.message || err));
   }
   check('rejects sums signed by wrong key (tampered list)', rejectedTampered);
 
@@ -256,7 +260,7 @@ async function openpgpCases() {
   try {
     await daemonMod.verifySha256SumsSignature(tamperedSums, '');
   } catch (err) {
-    rejectedMissingAsc = err.code === 'TOR_ASC_MISSING' || /Brak lub uszkodzony/.test(String(err.message || ''));
+    rejectedMissingAsc = err.code === 'TOR_ASC_MISSING' || /Missing or damaged/.test(String(err.message || ''));
   }
   check('rejects missing .asc signature', rejectedMissingAsc);
 
@@ -270,7 +274,7 @@ async function openpgpCases() {
     rejectedGarbageAsc =
       err.code === 'TOR_ASC_BAD' ||
       err.code === 'TOR_SIG_FAIL' ||
-      /Nieparsowalny|nieprawidłowy|OpenPGP/i.test(String(err.message || ''));
+      /Unparsable|invalid|OpenPGP/i.test(String(err.message || ''));
   }
   check('rejects garbage / unusable .asc', rejectedGarbageAsc);
 

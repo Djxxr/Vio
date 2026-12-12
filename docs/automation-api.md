@@ -11,9 +11,9 @@ A v1 client that never sends `hello` / `subscribe` keeps working and receives no
 
 ## Enabling
 
-Settings → **Zaawansowane** → group **Soul** → **„Pozwól Soul sterować przeglądarką”**. Off by default
+Settings → **Advanced** → group **Soul** → **“Allow Soul to control the browser”**. Off by default
 (`settings.automationEnabled`). The same group shows the **command log** (last 200 commands: time, command, tabId,
-result — never field values or URLs) and the **„Rozłącz Soul”** button (closes all clients, code `4001`).
+result — never field values or URLs) and the **“Disconnect Soul”** button (closes all clients, code `4001`).
 
 When enabled, Vio:
 
@@ -42,8 +42,8 @@ the file inherits the `%APPDATA%` ACL (your user, SYSTEM, Administrators).
   `http(s)://127.0.0.1` (stops web pages from connecting).
 - The **first message** must be `{"id": 1, "cmd": "auth", "token": "<token>"}`. Wait for its reply before sending
   anything else. A wrong token, any other first message, or no auth within 5 s → socket closed (code `4401`).
-- First successful auth for a token → native dialog in Vio: *„Soul chce sterować przeglądarką” — Zezwól / Odmów*.
-  „Odmów” closes the socket (`4403`). „Zezwól” is remembered until the token changes (restart / toggle off-on).
+- First successful auth for a token → native dialog in Vio: *“Soul wants to control the browser” — Allow / Deny*.
+  “Deny” closes the socket (`4403`). “Allow” is remembered until the token changes (restart / toggle off-on).
 - Auth reply: `{"id": 1, "ok": true, "result": {"authenticated": true}}`.
 - Then Soul sends **`hello`**:
 
@@ -166,7 +166,7 @@ Subscribe first: `{"id": 3, "cmd": "subscribe", "args": {"events": ["tabActivate
 | `tabActivated` | `{tabId, url, title}` | a listed tab becomes the active tab of its window |
 | `pageLoaded` | `{tabId, url, title}` | main-frame load finished (`did-finish-load`) |
 | `tabClosed` | `{tabId}` | a listed tab was closed |
-| `windowFocus` | `{focused}` | a normal Vio window gained / lost focus (private / Tor windows count as „not focused”). The current state is sent right after subscribing |
+| `windowFocus` | `{focused}` | a normal Vio window gained / lost focus (private / Tor windows count as “not focused”). The current state is sent right after subscribing |
 | `selectionChanged` | `{tabId, text}` | selection in the active tab changed and stayed the same for ~500 ms; `text` max 2000, `""` when cleared |
 | `focusedField` | `{tabId, ref, type, label, editable}` or `null` | focus moved to another input/textarea/select/contenteditable in the active tab; `null` when blurred. `ref` works with `fill`/`click`. Password fields: `type: "password"`, `editable: false`, never a value |
 | `mediaState` | `{tabId, playing, muted, currentTime, duration, title}` | media started playing or paused in a tab |
@@ -186,7 +186,7 @@ while at least one client is subscribed to one of them.
 
 - The Soul icon (bot) is in the toolbar of every normal window **only while a Soul client is connected**. Its badge shows
   the `setSoulState` state (dot colour, pulsing for `thinking` / `acting`); the tooltip shows the state and `text`.
-- Click → `soulIconClicked` event (it no longer disconnects; use „Rozłącz Soul” in Settings).
+- Click → `soulIconClicked` event (it no longer disconnects; use “Disconnect Soul” in Settings).
 - While `state = "acting"` a red **STOP** button is shown. Clicking it:
   1. sends `stopRequested` to every subscribed client,
   2. resets the icon to `idle`,
@@ -224,12 +224,12 @@ The Soul icon, panel and state are sent only to normal windows.
 - Unit tests: `node test/automation.test.cjs` (part of `npm test`). Covers auth, origin, consent, URL blocklist,
   Tor/private/internal filtering, rate limits, the info file, every v2 command (mocked page), events (incl. Tor /
   private / internal never emitting), debounce, STOP block and the command log.
-- Live on real pages: `node scripts/automation-live.cjs` (needs Vio with the Soul toggle on and a click on **Zezwól**;
+- Live on real pages: `node scripts/automation-live.cjs` (needs Vio with the Soul toggle on and a click on **Allow**;
   hands off mouse and keyboard, ~1.5 min). Serves Soul's `order.html`, `scripts/automation-test-page.html` and
   `scripts/automation-test-page-v2.html` on 127.0.0.1, exercises every command and event and prints a PASS/FAIL table.
   STOP, Soul icon and panel clicks need a human and are listed as MANUAL (they are covered by the unit tests).
 - Live: start Vio, enable the toggle, open any https page, then `node scripts/automation-test.cjs`
-  (optional argument: path to `automation.json`). Click **Zezwól** in Vio. The script prints `listTabs` and
+  (optional argument: path to `automation.json`). Click **Allow** in Vio. The script prints `listTabs` and
   `getPage` of the active tab.
 
 ## Example (Node)

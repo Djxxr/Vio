@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('../lib/locale.cjs');
+
 const crypto = require('node:crypto');
 const C = require('./channels.cjs');
 const { createAutomation } = require('../lib/automation.cjs');
@@ -101,14 +103,14 @@ function register(deps) {
     if (!win) return false;
     const r = await dialog.showMessageBox(win, {
       type: 'question',
-      buttons: ['Odmów', 'Zezwól'],
+      buttons: [tr('main.soul.deny'), tr('main.soul.allow')],
       defaultId: 0,
       cancelId: 0,
       noLink: true,
       title: 'Soul',
-      message: 'Soul chce sterować przeglądarką',
+      message: tr('main.soul.message'),
       detail:
-        'Soul będzie mógł czytać i klikać strony w zwykłych kartach (bez kart Tor, prywatnych i stron wewnętrznych). Zgoda obowiązuje do ponownego uruchomienia Vio.',
+        tr('main.soul.detail'),
     });
     return r.response === 1;
   }

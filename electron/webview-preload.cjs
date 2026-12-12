@@ -45,7 +45,7 @@ injectLegacyCosmeticCss();
 
 /**
  * Chrome Web Store companion — MUST stay inlined (sandboxed preload cannot require local files).
- * Native "Dodaj do Chrome" needs chrome.webstorePrivate; we offer "Dodaj do Vio" + CRX install.
+ * Native "Dodaj do Chrome" needs chrome.webstorePrivate; we offer "Add to Vio" + CRX install.
  */
 function isChromeWebStoreHost() {
   try {
@@ -68,11 +68,28 @@ function startChromeWebStoreCompanion() {
   }
 
   const BTN_ID = 'vio-add-to-vio';
+  const CWS_LABELS = {
+    en: { add: 'Add to Vio', added: 'Added to Vio', installing: 'Installing…', noId: 'No extension ID', failed: 'Installation failed' },
+    pl: { add: 'Dodaj do Vio', added: 'Dodano do Vio', installing: 'Instalowanie…', noId: 'Brak ID rozszerzenia', failed: 'Instalacja nieudana' },
+  };
+  let L = CWS_LABELS.en;
   const api = {
     install: (id) => ipcRenderer.invoke('shell:extensions-install-store', id),
     listInstalled: () =>
       ipcRenderer
         .invoke('shell:extensions-list')
+        .then((res) => {
+          if (res?.uiLocale === 'pl' || res?.uiLocale === 'en') {
+            const next = CWS_LABELS[res.uiLocale];
+            if (next !== L) {
+              const btn = document.getElementById(BTN_ID);
+              const prev = L;
+              L = next;
+              if (btn && !btn.disabled && btn.textContent === prev.add) btn.textContent = L.add;
+            }
+          }
+          return res;
+        })
         .then((res) =>
           Array.isArray(res?.extensions)
             ? res.extensions.map((x) => String(x.chromeId || x.electronId || x.id || '').toLowerCase())
@@ -105,25 +122,25 @@ function startChromeWebStoreCompanion() {
       ev.stopPropagation();
       const id = extractId();
       if (!id) {
-        setState(btn, 'Brak ID rozszerzenia', 'err');
+        setState(btn, L.noId, 'err');
         return;
       }
-      setState(btn, 'Instalowanie…', 'busy');
+      setState(btn, L.installing, 'busy');
       try {
         const res = await api.install(id);
         if (res?.canceled) {
-          setState(btn, 'Dodaj do Vio', 'idle');
+          setState(btn, L.add, 'idle');
           return;
         }
         if (res?.ok) {
-          setState(btn, 'Dodano do Vio', 'ok');
+          setState(btn, L.added, 'ok');
           return;
         }
-        setState(btn, res?.error ? String(res.error).slice(0, 42) : 'Instalacja nieudana', 'err');
-        setTimeout(() => setState(btn, 'Dodaj do Vio', 'idle'), 3200);
+        setState(btn, res?.error ? String(res.error).slice(0, 42) : L.failed, 'err');
+        setTimeout(() => setState(btn, L.add, 'idle'), 3200);
       } catch (err) {
         setState(btn, String(err?.message || err).slice(0, 42), 'err');
-        setTimeout(() => setState(btn, 'Dodaj do Vio', 'idle'), 3200);
+        setTimeout(() => setState(btn, L.add, 'idle'), 3200);
       }
     });
   }
@@ -132,7 +149,7 @@ function startChromeWebStoreCompanion() {
     const btn = document.createElement('button');
     btn.id = BTN_ID;
     btn.type = 'button';
-    btn.textContent = 'Dodaj do Vio';
+    btn.textContent = L.add;
     btn.style.cssText = floating
       ? [
           'position:fixed',
@@ -213,7 +230,7 @@ function startChromeWebStoreCompanion() {
     if (!node || node.nodeType !== 1) return false;
     if (node.id === BTN_ID || (node.querySelector && node.querySelector('#' + BTN_ID))) return true;
     const t = (node.textContent || '').slice(0, 80);
-    return /Dodaj do Chrome|Add to Chrome|Dodaj do Vio/i.test(t) && t.length < 40;
+    return /Dodaj do Chrome|Add to Chrome|Dodaj do Vio|Add to Vio/i.test(t) && t.length < 40;
   }
 
   function hideSwitchPromos() {
@@ -280,7 +297,7 @@ function startChromeWebStoreCompanion() {
     try {
       const installed = await api.listInstalled();
       if (Array.isArray(installed) && installed.includes(id) && btn) {
-        setState(btn, 'Dodano do Vio', 'ok');
+        setState(btn, L.added, 'ok');
       }
     } catch {
       /* */

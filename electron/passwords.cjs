@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -214,8 +216,8 @@ function readFileEnvelope() {
   if (!fs.existsSync(vp)) return null;
   const raw = fs.readFileSync(vp, 'utf8');
   const env = JSON.parse(raw);
-  if (env.magic !== MAGIC) throw new Error('Nieobsługiwany format sejfu');
-  if (env.version !== 1 && env.version !== 2) throw new Error('Nieobsługiwana wersja sejfu');
+  if (env.magic !== MAGIC) throw new Error(tr('main.pw.badFormat'));
+  if (env.version !== 1 && env.version !== 2) throw new Error(tr('main.pw.badVersion'));
   return env;
 }
 
@@ -227,9 +229,9 @@ function writeFileEnvelope(env) {
 }
 
 function persistUnlocked() {
-  if (!unlockedKey || !vault) throw new Error('Sejf zablokowany');
+  if (!unlockedKey || !vault) throw new Error(tr('main.pw.locked'));
   const env = readFileEnvelope();
-  if (!env) throw new Error('Brak pliku sejfu');
+  if (!env) throw new Error(tr('main.pw.noFile'));
   const blob = encryptBlob(unlockedKey, vault);
   env.iv = blob.iv;
   env.tag = blob.tag;
@@ -249,7 +251,7 @@ function clearRemember() {
 function saveRememberKey(key) {
   const { rememberPath: rp } = paths();
   if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error('safeStorage niedostępny na tym systemie');
+    throw new Error(tr('main.pw.noSafeStorage'));
   }
   const wrapped = safeStorage.encryptString(b64(key));
   fs.writeFileSync(rp, wrapped, { mode: 0o600 });
@@ -329,9 +331,9 @@ function status() {
 
 function setup(masterPassword, remember) {
   if (typeof masterPassword !== 'string' || masterPassword.length < 8) {
-    return { ok: false, error: 'Hasło główne: minimum 8 znaków' };
+    return { ok: false, error: tr('main.pw.masterMin') };
   }
-  if (readFileEnvelope()) return { ok: false, error: 'Sejf już istnieje' };
+  if (readFileEnvelope()) return { ok: false, error: tr('main.pw.exists') };
   const salt = crypto.randomBytes(16);
   const key = deriveKey(masterPassword, salt);
   vault = emptyVault();
@@ -361,7 +363,7 @@ function setup(masterPassword, remember) {
 
 function unlockWithKey(key) {
   const env = readFileEnvelope();
-  if (!env) return { ok: false, error: 'Brak sejfu' };
+  if (!env) return { ok: false, error: tr('main.pw.none') };
   try {
     vault = decryptBlob(key, env);
     if (!vault.entries) vault.entries = [];
@@ -373,7 +375,7 @@ function unlockWithKey(key) {
     writeFileEnvelope(env);
     return { ok: true, ...status() };
   } catch {
-    return { ok: false, error: 'Błędne hasło lub uszkodzony sejf' };
+    return { ok: false, error: tr('main.pw.wrongOrCorrupt') };
   }
 }
 
@@ -407,9 +409,9 @@ function migrateToV2(masterPassword) {
 
 function unlock(masterPassword, remember) {
   const env = readFileEnvelope();
-  if (!env) return { ok: false, error: 'Najpierw utwórz sejf' };
+  if (!env) return { ok: false, error: tr('main.pw.createFirst') };
   if (typeof masterPassword !== 'string' || !masterPassword) {
-    return { ok: false, error: 'Podaj hasło główne' };
+    return { ok: false, error: tr('main.pw.enterMaster') };
   }
   const params = {
     N: env.kdf.N || SCRYPT_V1.N,
@@ -456,7 +458,7 @@ function tryAutoUnlock() {
 
 function requireUnlocked() {
   if (!unlockedKey || !vault) {
-    const err = new Error('Sejf zablokowany');
+    const err = new Error(tr('main.pw.locked'));
     err.code = 'LOCKED';
     throw err;
   }
@@ -494,7 +496,7 @@ function findForOrigin(pageUrl) {
 function getEntry(id) {
   requireUnlocked();
   const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error('Nie znaleziono wpisu');
+  if (!e) throw new Error(tr('main.pw.entryNotFound'));
   return {
     ...publicEntry(e),
     password: e.password,
@@ -506,11 +508,11 @@ function getPasswordForAutofill(id, pageUrl) {
   requireUnlocked();
   const origin = normalizeOrigin(pageUrl);
   if (!origin || !isHttpsOrigin(origin)) {
-    throw new Error('Autouzupełnianie tylko na HTTPS i zgodnym origin');
+    throw new Error(tr('main.pw.autofillHttps'));
   }
   const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error('Nie znaleziono wpisu');
-  if (e.origin !== origin) throw new Error('Origin nie pasuje');
+  if (!e) throw new Error(tr('main.pw.entryNotFound'));
+  if (e.origin !== origin) throw new Error(tr('main.pw.originMismatch'));
   e.lastUsedAt = Date.now();
   persistUnlocked();
   return { username: e.username, password: e.password };
@@ -519,10 +521,10 @@ function getPasswordForAutofill(id, pageUrl) {
 function addEntry(input) {
   requireUnlocked();
   const origin = normalizeOrigin(input.origin || input.url);
-  if (!origin) throw new Error('Nieprawidłowy origin');
+  if (!origin) throw new Error(tr('main.pw.badOrigin'));
   const username = String(input.username || '').trim();
   const password = String(input.password || '');
-  if (!username && !password) throw new Error('Pusty wpis');
+  if (!username && !password) throw new Error(tr('main.pw.emptyEntry'));
   const now = Date.now();
   const entry = {
     id: crypto.randomUUID(),
@@ -546,10 +548,10 @@ function addEntry(input) {
 function updateEntry(id, patch) {
   requireUnlocked();
   const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error('Nie znaleziono wpisu');
+  if (!e) throw new Error(tr('main.pw.entryNotFound'));
   if (patch.origin != null || patch.url != null) {
     const origin = normalizeOrigin(patch.origin || patch.url);
-    if (!origin) throw new Error('Nieprawidłowy origin');
+    if (!origin) throw new Error(tr('main.pw.badOrigin'));
     e.origin = origin;
   }
   if (patch.username != null) e.username = String(patch.username);
@@ -572,7 +574,7 @@ function removeEntry(id) {
   requireUnlocked();
   const before = vault.entries.length;
   vault.entries = vault.entries.filter((x) => x.id !== id);
-  if (vault.entries.length === before) throw new Error('Nie znaleziono wpisu');
+  if (vault.entries.length === before) throw new Error(tr('main.pw.entryNotFound'));
   persistUnlocked();
   const env = readFileEnvelope();
   if (env) {
@@ -585,7 +587,7 @@ function removeEntry(id) {
 function neverSaveAdd(originInput) {
   requireUnlocked();
   const origin = normalizeOrigin(originInput);
-  if (!origin) throw new Error('Nieprawidłowy origin');
+  if (!origin) throw new Error(tr('main.pw.badOrigin'));
   if (!vault.neverSave.includes(origin)) vault.neverSave.push(origin);
   persistUnlocked();
   return { ok: true, neverSave: [...vault.neverSave] };
@@ -638,7 +640,7 @@ function confirmPendingSave() {
   requireUnlocked();
   if (!pendingSave || pendingSave.expires < Date.now()) {
     pendingSave = null;
-    throw new Error('Brak oczekującego zapisu');
+    throw new Error(tr('main.pw.noPending'));
   }
   const p = pendingSave;
   pendingSave = null;
@@ -665,7 +667,14 @@ function passwordStrength(pw) {
   if (/[a-z]/.test(s) && /[A-Z]/.test(s)) score += 1;
   if (/\d/.test(s)) score += 1;
   if (/[^A-Za-z0-9]/.test(s)) score += 1;
-  const labels = ['bardzo słabe', 'słabe', 'średnie', 'dobre', 'silne', 'bardzo silne'];
+  const labels = [
+    tr('main.pw.strength0'),
+    tr('main.pw.strength1'),
+    tr('main.pw.strength2'),
+    tr('main.pw.strength3'),
+    tr('main.pw.strength4'),
+    tr('main.pw.strength5'),
+  ];
   return { score: Math.min(score, 5), label: labels[Math.min(score, 5)], length: s.length };
 }
 
@@ -724,7 +733,7 @@ function base32Decode(secret) {
 
 function totpCode(secret, step = 30, digits = 6) {
   const key = base32Decode(secret);
-  if (!key.length) throw new Error('Nieprawidłowy sekret TOTP');
+  if (!key.length) throw new Error(tr('main.pw.badTotp'));
   const counter = Math.floor(Date.now() / 1000 / step);
   const buf = Buffer.alloc(8);
   buf.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
@@ -744,14 +753,14 @@ function totpCode(secret, step = 30, digits = 6) {
 function getTotp(id) {
   requireUnlocked();
   const e = vault.entries.find((x) => x.id === id);
-  if (!e || !e.totpSecret) throw new Error('Brak TOTP');
+  if (!e || !e.totpSecret) throw new Error(tr('main.pw.noTotp'));
   return totpCode(e.totpSecret);
 }
 
 async function copyPassword(id) {
   requireUnlocked();
   const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error('Nie znaleziono wpisu');
+  if (!e) throw new Error(tr('main.pw.entryNotFound'));
   const written = clipboard.writeText(e.password);
   if (written && typeof written.then === 'function') await written;
   e.lastUsedAt = Date.now();
@@ -814,7 +823,7 @@ function escapeCsv(v) {
 function exportCsv(masterPassword) {
   requireUnlocked();
   const env = readFileEnvelope();
-  if (!env) throw new Error('Brak sejfu');
+  if (!env) throw new Error(tr('main.pw.none'));
   const salt = fromB64(env.kdf.salt);
   const key = deriveKey(masterPassword, salt, {
     N: env.kdf.N || SCRYPT.N,
@@ -824,7 +833,7 @@ function exportCsv(masterPassword) {
   });
   const check = Buffer.compare(key, unlockedKey) === 0;
   key.fill(0);
-  if (!check) throw new Error('Błędne hasło główne');
+  if (!check) throw new Error(tr('main.pw.wrongMaster'));
 
   const lines = ['url,username,password,extra,name,grouping,fav'];
   for (const e of vault.entries) {
@@ -870,7 +879,7 @@ function importCsv(csvText, format) {
   requireUnlocked();
   const text = String(csvText || '').replace(/^\uFEFF/, '');
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return { ok: false, error: 'Pusty CSV', imported: 0 };
+  if (lines.length < 2) return { ok: false, error: tr('main.pw.emptyCsv'), imported: 0 };
 
   const header = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
   const idx = (names) => {
@@ -893,7 +902,7 @@ function importCsv(csvText, format) {
   }
 
   if (iUrl < 0 || iPass < 0) {
-    return { ok: false, error: 'Nie rozpoznano kolumn CSV', imported: 0 };
+    return { ok: false, error: tr('main.pw.csvColumns'), imported: 0 };
   }
 
   let imported = 0;
@@ -939,7 +948,7 @@ function importCsv(csvText, format) {
 function changeMaster(oldPassword, newPassword) {
   requireUnlocked();
   if (typeof newPassword !== 'string' || newPassword.length < 8) {
-    return { ok: false, error: 'Nowe hasło: minimum 8 znaków' };
+    return { ok: false, error: tr('main.pw.newMin') };
   }
   const env = readFileEnvelope();
   const salt = fromB64(env.kdf.salt);
@@ -951,7 +960,7 @@ function changeMaster(oldPassword, newPassword) {
   });
   if (Buffer.compare(oldKey, unlockedKey) !== 0) {
     oldKey.fill(0);
-    return { ok: false, error: 'Błędne obecne hasło' };
+    return { ok: false, error: tr('main.pw.wrongCurrent') };
   }
   oldKey.fill(0);
   const newSalt = crypto.randomBytes(16);
@@ -1072,7 +1081,7 @@ function getPageScript() {
       fontFamily: 'system-ui,sans-serif',
     });
     iconHost.textContent = '🔑';
-    iconHost.title = 'Vio — konta';
+    iconHost.title = ${JSON.stringify(tr('main.pw.accountsTitle'))};
     let menu = null;
     const closeMenu = () => {
       if (menu) {
@@ -1118,7 +1127,7 @@ function getPageScript() {
           cursor: 'pointer',
           fontSize: '13px',
         });
-        row.textContent = acc.username || '(bez loginu)';
+        row.textContent = acc.username || ${JSON.stringify(tr('main.pw.noLogin'))};
         row.addEventListener('mouseenter', () => {
           row.style.background = 'rgba(255,255,255,0.06)';
         });

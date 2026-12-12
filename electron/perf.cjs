@@ -55,7 +55,7 @@ function applyBootSwitches() {
     app.commandLine.appendSwitch('disable-smooth-scrolling');
   }
 
-  // Lżejszy renderer przy oszczędzaniu
+  // Lighter renderer in saver mode
   if (boot.reduceRenderers) {
     app.commandLine.appendSwitch('renderer-process-limit', '3');
     app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512 --optimize-for-size');
@@ -68,7 +68,7 @@ function applyBootSwitches() {
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
   if (boot.backgroundThrottling) {
-    // przywróć throttling tła (domyślne zachowanie Chromium) — nie dokładamy disable
+    // restore background throttling (Chromium default) — do not add the disable flag
   } else {
     app.commandLine.appendSwitch('disable-background-timer-throttling');
   }

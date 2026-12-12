@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Embedded Tor Expert Bundle (Windows x86_64) or system `tor` on Linux.
  * Downloads once into userData on Windows, spawns on SocksPort 19050.
@@ -177,7 +179,7 @@ function pickFreePort() {
       const addr = srv.address();
       const port = addr && typeof addr === 'object' ? addr.port : 0;
       srv.close((err) => {
-        if (err || !port) reject(err || new Error('Brak wolnego portu'));
+        if (err || !port) reject(err || new Error(tr('main.tord.noPort')));
         else resolve(port);
       });
     });
@@ -223,12 +225,12 @@ function saveBridgeConfig(next) {
 /** Validate a single bridge line (transport host:port fingerprint …) */
 function validateBridgeLine(line) {
   const s = String(line || '').trim();
-  if (!s || s.startsWith('#')) return { ok: false, error: 'Pusta linia' };
+  if (!s || s.startsWith('#')) return { ok: false, error: tr('main.tord.emptyLine') };
   const m = s.match(/^(obfs4|snowflake|meek_lite|webtunnel|scramblesuit|fte)\s+(\S+)\s+([A-F0-9]{40})\b/i);
   if (!m) {
     // plain Bridge IP:port fingerprint
     const plain = s.match(/^(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}\s+[A-F0-9]{40}\b/i);
-    if (!plain) return { ok: false, error: `Nieprawidłowy format mostu: ${s.slice(0, 60)}` };
+    if (!plain) return { ok: false, error: tr('main.tord.badBridge', { line: s.slice(0, 60) }) };
   }
   return { ok: true, line: s };
 }
@@ -254,15 +256,15 @@ function download(url, dest, onPct) {
     try {
       parsed = new URL(url);
     } catch {
-      reject(new Error('Nieprawidłowy URL pobierania Tor'));
+      reject(new Error(tr('main.tord.badUrl')));
       return;
     }
     if (parsed.protocol !== 'https:') {
-      reject(new Error('Paczka Tor tylko przez HTTPS'));
+      reject(new Error(tr('main.tord.httpsOnly')));
       return;
     }
     if (!ALLOWED_DOWNLOAD_HOSTS.has(parsed.hostname)) {
-      reject(new Error(`Odrzucono host pobierania Tora: ${parsed.hostname}`));
+      reject(new Error(tr('main.tord.hostRejected', { host: parsed.hostname })));
       return;
     }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -287,7 +289,7 @@ function download(url, dest, onPct) {
       }
       if (res.statusCode !== 200) {
         file.close();
-        reject(new Error(`HTTP ${res.statusCode} przy pobieraniu Tora`));
+        reject(new Error(tr('main.tord.httpError', { code: res.statusCode })));
         return;
       }
       const total = Number(res.headers['content-length']) || 0;
@@ -326,11 +328,11 @@ function downloadText(url) {
     try {
       parsed = new URL(url);
     } catch {
-      reject(new Error('Zły URL listy sum'));
+      reject(new Error(tr('main.tord.badSumsUrl')));
       return;
     }
     if (parsed.protocol !== 'https:' || !ALLOWED_DOWNLOAD_HOSTS.has(parsed.hostname)) {
-      reject(new Error(`Odrzucono host listy sum: ${parsed.hostname}`));
+      reject(new Error(tr('main.tord.sumsHostRejected', { host: parsed.hostname })));
       return;
     }
     https
@@ -346,7 +348,7 @@ function downloadText(url) {
           return;
         }
         if (res.statusCode !== 200) {
-          reject(new Error(`HTTP ${res.statusCode} lista sum Tor`));
+          reject(new Error(tr('main.tord.sumsHttp', { code: res.statusCode })));
           return;
         }
         const chunks = [];
@@ -380,19 +382,19 @@ async function loadBundledTorKey() {
   const openpgp = require('openpgp');
   const keyPath = torBrowserKeyPath();
   if (!fs.existsSync(keyPath)) {
-    throw Object.assign(new Error('Brak electron/tor-keys/torbrowser.asc w instalacji'), {
+    throw Object.assign(new Error(tr('main.tord.noKeyFile')), {
       code: 'TOR_KEY_MISSING',
     });
   }
   const armored = fs.readFileSync(keyPath, 'utf8');
   if (!/BEGIN PGP PUBLIC KEY BLOCK/.test(armored)) {
-    throw Object.assign(new Error('torbrowser.asc nie wygląda na klucz OpenPGP'), {
+    throw Object.assign(new Error(tr('main.tord.notOpenPgp')), {
       code: 'TOR_KEY_BAD',
     });
   }
   const keys = await openpgp.readKeys({ armoredKeys: armored });
   if (!keys.length) {
-    throw Object.assign(new Error('Nie odczytano klucza Tor Browser Developers'), {
+    throw Object.assign(new Error(tr('main.tord.keyRead')), {
       code: 'TOR_KEY_BAD',
     });
   }
@@ -403,7 +405,7 @@ async function loadBundledTorKey() {
   const want = BUNDLE.signingFingerprint.replace(/\s+/g, '').toUpperCase();
   if (fp !== want) {
     throw Object.assign(
-      new Error(`Fingerprint klucza Tor (${fp}) ≠ oczekiwany ${want}`),
+      new Error(tr('main.tord.fingerprint', { fp, want })),
       { code: 'TOR_KEY_FP', fingerprint: fp, expected: want },
     );
   }
@@ -420,10 +422,10 @@ async function loadBundledTorKey() {
 async function verifySha256SumsSignature(sumsText, ascArmored, publicKey) {
   const openpgp = require('openpgp');
   if (!sumsText || !String(sumsText).trim()) {
-    throw Object.assign(new Error('Pusta lista sha256sums-signed-build.txt'), { code: 'TOR_SUMS_EMPTY' });
+    throw Object.assign(new Error(tr('main.tord.sumsEmpty')), { code: 'TOR_SUMS_EMPTY' });
   }
   if (!ascArmored || !/BEGIN PGP SIGNATURE/.test(ascArmored)) {
-    throw Object.assign(new Error('Brak lub uszkodzony plik .asc podpisu listy sum'), {
+    throw Object.assign(new Error(tr('main.tord.ascMissing')), {
       code: 'TOR_ASC_MISSING',
     });
   }
@@ -432,7 +434,7 @@ async function verifySha256SumsSignature(sumsText, ascArmored, publicKey) {
   try {
     signature = await openpgp.readSignature({ armoredSignature: ascArmored });
   } catch (err) {
-    throw Object.assign(new Error(`Nieparsowalny podpis .asc: ${err.message || err}`), {
+    throw Object.assign(new Error(tr('main.tord.ascUnparsable', { err: String(err.message || err) })), {
       code: 'TOR_ASC_BAD',
     });
   }
@@ -445,18 +447,18 @@ async function verifySha256SumsSignature(sumsText, ascArmored, publicKey) {
       verificationKeys: key,
     });
   } catch (err) {
-    throw Object.assign(new Error(`Weryfikacja OpenPGP nieudana: ${err.message || err}`), {
+    throw Object.assign(new Error(tr('main.tord.pgpFailed', { err: String(err.message || err) })), {
       code: 'TOR_SIG_FAIL',
     });
   }
   if (!result.signatures || !result.signatures.length) {
-    throw Object.assign(new Error('Brak wyników podpisu OpenPGP'), { code: 'TOR_SIG_FAIL' });
+    throw Object.assign(new Error(tr('main.tord.pgpNoResult')), { code: 'TOR_SIG_FAIL' });
   }
   try {
     await result.signatures[0].verified;
   } catch (err) {
     throw Object.assign(
-      new Error(`Podpis listy sum Tor jest nieprawidłowy: ${err.message || err}`),
+      new Error(tr('main.tord.sigInvalid', { err: String(err.message || err) })),
       { code: 'TOR_SIG_FAIL' },
     );
   }
@@ -476,7 +478,7 @@ async function verifyBundleIntegrity(archive) {
   const sumsPath = path.join(rootDir(), 'sha256sums-signed-build.txt');
   const ascPath = `${sumsPath}.asc`;
 
-  emit('verify', 'Pobieranie podpisanej listy SHA-256…', 0);
+  emit('verify', tr('main.tord.fetchingSums'), 0);
   let sums;
   let asc;
   try {
@@ -484,7 +486,7 @@ async function verifyBundleIntegrity(archive) {
     asc = await downloadText(`${BUNDLE.sumsUrl}.asc`);
   } catch (err) {
     throw Object.assign(
-      new Error(`Nie pobrano listy sum / podpisu Tor: ${err.message || err}`),
+      new Error(tr('main.tord.sumsFetchFailed', { err: String(err.message || err) })),
       { code: 'TOR_SUMS_FETCH' },
     );
   }
@@ -492,17 +494,17 @@ async function verifyBundleIntegrity(archive) {
   fs.writeFileSync(sumsPath, sums, 'utf8');
   fs.writeFileSync(ascPath, asc, 'utf8');
 
-  emit('verify', 'Weryfikacja podpisu OpenPGP listy sum…', 0);
+  emit('verify', tr('main.tord.verifyingSig'), 0);
   const sig = await verifySha256SumsSignature(sums, asc, key);
 
   const expected = hashFromSignedSums(sums, BUNDLE.filename);
   if (!expected) {
-    throw Object.assign(new Error(`Brak ${BUNDLE.filename} na podpisanej liście sum`), {
+    throw Object.assign(new Error(tr('main.tord.notInSums', { file: BUNDLE.filename })), {
       code: 'TOR_SUMS_MISSING',
     });
   }
 
-  emit('verify', 'Porównanie SHA-256 paczki…', 0);
+  emit('verify', tr('main.tord.comparing'), 0);
   const hash = await sha256File(archive);
   if (hash !== expected) {
     try {
@@ -510,7 +512,7 @@ async function verifyBundleIntegrity(archive) {
     } catch {
       /* */
     }
-    throw Object.assign(new Error('Suma SHA-256 paczki Tor się nie zgadza — instalacja przerwana.'), {
+    throw Object.assign(new Error(tr('main.tord.shaMismatch')), {
       code: 'TOR_HASH',
       got: hash,
       expected,
@@ -549,7 +551,7 @@ function extractArchive(archive, dest) {
       ['-xzf', archive, '-C', dest],
       { windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
       (err, _stdout, stderr) => {
-        if (err) reject(new Error(`Rozpakowanie Tora nieudane: ${stderr || err.message}`));
+        if (err) reject(new Error(tr('main.tord.extractFailed', { err: String(stderr || err.message) })));
         else resolve();
       },
     );
@@ -562,7 +564,7 @@ async function ensureBundle() {
     if (!exe) {
       throw Object.assign(
         new Error(
-          'Brak systemowego tor w PATH. Zainstaluj pakiet tor (np. apt install tor) albo użyj zewnętrznego Tora — Tryb Tor jest wyłączony.',
+          tr('main.tord.noSystemTor'),
         ),
         { code: 'TOR_SYSTEM_MISSING' },
       );
@@ -572,7 +574,7 @@ async function ensureBundle() {
 
   if (process.platform !== 'win32') {
     throw Object.assign(
-      new Error('Wbudowany Tor jest dostępny na Windows; na tej platformie zainstaluj systemowy tor lub użyj zewnętrznego proxy.'),
+      new Error(tr('main.tord.platform')),
       { code: 'TOR_PLATFORM' },
     );
   }
@@ -586,13 +588,13 @@ async function ensureBundle() {
   const archive = archivePath();
 
   if (!fs.existsSync(archive)) {
-    emit('download', 'Pobieranie Tor Expert Bundle (~21 MB)…', 0);
+    emit('download', tr('main.tord.downloading'), 0);
     await download(BUNDLE.url, archive, (pct) => {
-      emit('download', `Pobieranie Tora… ${pct}%`, pct);
+      emit('download', tr('main.tord.downloadPct', { pct }), pct);
     });
   }
 
-  emit('verify', 'Weryfikacja SHA-256 / listy sum…', 0);
+  emit('verify', tr('main.tord.verifying'), 0);
   await verifyBundleIntegrity(archive);
 
   const dest = extractDir();
@@ -601,12 +603,12 @@ async function ensureBundle() {
   } catch {
     /* */
   }
-  emit('extract', 'Rozpakowywanie Tora…', 0);
+  emit('extract', tr('main.tord.extracting'), 0);
   await extractArchive(archive, dest);
 
   const found = findTorExe();
   if (!found) {
-    throw Object.assign(new Error('Nie znaleziono tor.exe w paczce Expert Bundle.'), {
+    throw Object.assign(new Error(tr('main.tord.noTorExe')), {
       code: 'TOR_MISSING_EXE',
     });
   }
@@ -650,7 +652,7 @@ async function writeTorrc(exePath) {
     const needSnow = bridgeLines.some((l) => /^snowflake\b/i.test(l));
     if (needObfs) {
       if (!lyrebird) {
-        throw Object.assign(new Error('Brak lyrebird.exe w paczce Tor (obfs4/meek).'), {
+        throw Object.assign(new Error(tr('main.tord.noLyrebird')), {
           code: 'TOR_PT_MISSING',
         });
       }
@@ -660,7 +662,7 @@ async function writeTorrc(exePath) {
     }
     if (needSnow) {
       if (!snowflake) {
-        throw Object.assign(new Error('Brak snowflake-client.exe w paczce Tor.'), {
+        throw Object.assign(new Error(tr('main.tord.noSnowflake')), {
           code: 'TOR_PT_MISSING',
         });
       }
@@ -716,7 +718,7 @@ function disconnectControl() {
 
 async function signalNewnym() {
   if (!control) await connectControl();
-  if (!control) return { ok: false, error: 'Brak ControlPort' };
+  if (!control) return { ok: false, error: tr('main.tord.noControl') };
   try {
     await control.newnym();
     return { ok: true };
@@ -727,7 +729,7 @@ async function signalNewnym() {
 
 async function getCircuitStatus() {
   if (!control) await connectControl();
-  if (!control) return { ok: false, circuits: [], error: 'Brak ControlPort' };
+  if (!control) return { ok: false, circuits: [], error: tr('main.tord.noControl') };
   try {
     const lines = await control.circuitStatus();
     const circuits = parseCircuitStatus(lines);
@@ -786,7 +788,7 @@ function waitForSocks(timeoutMs = 180000) {
         return;
       }
       if (Date.now() - started > timeoutMs) {
-        reject(new Error('Timeout: Tor nie otworzył portu SOCKS (bootstrap).'));
+        reject(new Error(tr('main.tord.socksTimeout')));
         return;
       }
       setTimeout(() => void tick(), 500);
@@ -813,7 +815,7 @@ function waitForBootstrap(timeoutMs = 180000) {
           resolve(true);
           return;
         }
-        reject(new Error(`Timeout bootstrap Tor (ostatnio ${bootProgress}%).`));
+        reject(new Error(tr('main.tord.bootTimeout', { pct: bootProgress })));
         return;
       }
       setTimeout(tick, 400);
@@ -853,7 +855,7 @@ async function ensureRunning(opts = {}) {
 
     const { torrc } = await writeTorrc(exe);
 
-    emit('bootstrap', 'Uruchamianie Tora i łączenie z siecią…', 0);
+    emit('bootstrap', tr('main.tord.starting'), 0);
     bootProgress = 0;
 
     child = spawn(exe, ['-f', torrc], {
@@ -871,7 +873,7 @@ async function ensureRunning(opts = {}) {
         const stage = text.match(/Bootstrapped \d+%[^:]*:\s*(.+)/)?.[1] || '';
         emit(
           'bootstrap',
-          stage ? `Tor ${bootProgress}% — ${stage.trim()}` : `Łączenie z siecią Tor… ${bootProgress}%`,
+          stage ? `Tor ${bootProgress}% — ${stage.trim()}` : tr('main.tord.connectingPct', { pct: bootProgress }),
           bootProgress,
         );
       }
@@ -889,7 +891,7 @@ async function ensureRunning(opts = {}) {
     await waitForSocks(180000);
     await connectControl();
     await waitForBootstrap(180000);
-    emit('bootstrap', 'Tor gotowy', 100);
+    emit('bootstrap', tr('main.tord.ready'), 100);
     return {
       ok: true,
       proxyUrl: socksUrl(),
@@ -921,7 +923,7 @@ async function applyBridges(next) {
       if (!v.ok) return { ok: false, error: v.error };
       validated.push(v.line);
     }
-    if (!validated.length) return { ok: false, error: 'Wklej przynajmniej jeden most' };
+    if (!validated.length) return { ok: false, error: tr('main.tord.pasteBridge') };
   }
   const mode = next?.mode || 'none';
   saveBridgeConfig({
@@ -988,7 +990,7 @@ function removeAutostartShortcuts() {
   const names = [
     'djxxr Tor Daemon.lnk',
     'djxxr Tor.lnk',
-    'Moja Przeglądarka Tor.lnk',
+    'Moja Przeglądarka Tor.lnk', // file name used by old builds (kept so it gets removed)
     'djxxr Tor Expert.lnk',
   ];
   const dir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
@@ -1012,23 +1014,23 @@ function removeAutostartShortcuts() {
  * @param {boolean} enabled
  */
 function setAutostart(enabled) {
-  if (process.platform !== 'win32') return { ok: false, error: 'Tylko Windows' };
+  if (process.platform !== 'win32') return { ok: false, error: tr('main.tord.windowsOnly') };
   const { shell } = require('electron');
   removeAutostartShortcuts();
   if (!enabled) return { ok: true, enabled: false };
   const exe = findTorExe();
   if (!exe) {
-    return { ok: false, error: 'Brak tor.exe — najpierw uruchom Tryb Tor (pobranie paczki).' };
+    return { ok: false, error: tr('main.tord.noExeYet') };
   }
   const shortcut = startupShortcutPath();
   const ok = shell.writeShortcutLink(shortcut, 'create', {
     target: exe,
     args: `-f "${torrcPath()}"`,
     cwd: path.dirname(exe),
-    description: 'djxxr Tor Daemon (opcjonalny autostart)',
+    description: tr('main.tord.autostartDesc'),
     appUserModelId: 'local.djxxr.przegladarka.tor',
   });
-  if (!ok) return { ok: false, error: 'Nie udało się utworzyć skrótu Autostart' };
+  if (!ok) return { ok: false, error: tr('main.tord.autostartFailed') };
   return { ok: true, enabled: true, path: shortcut };
 }
 

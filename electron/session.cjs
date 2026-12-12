@@ -145,7 +145,7 @@ function sanitizeTab(tab) {
   const out = {
     id: String(tab.id || Math.random().toString(36).slice(2, 10)),
     url,
-    title: String(tab.title || 'Karta').slice(0, 500),
+    title: String(tab.title || 'Tab').slice(0, 500),
     pinned: Boolean(tab.pinned),
   };
   if (safeFav) out.favicon = safeFav;

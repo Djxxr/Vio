@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n/core';
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { WebviewEl } from '../features/tabs';
@@ -223,7 +224,7 @@ export function useShortcuts({
             const st = useStore.getState();
             const tab = st.tabs.find((t) => t.id === st.activeId);
             if (isTorTab(tab)) return true;
-            st.updateTab(st.activeId, { url: BOOKMARKS_URL, title: 'Zakładki' });
+            st.updateTab(st.activeId, { url: BOOKMARKS_URL, title: tr('pages.bookmarks') });
             st.setView('browser');
             return true;
           }
@@ -241,7 +242,7 @@ export function useShortcuts({
             const st = useStore.getState();
             const tab = st.tabs.find((t) => t.id === st.activeId);
             if (isTorTab(tab)) return true;
-            st.updateTab(st.activeId, { url: HISTORY_URL, title: 'Historia' });
+            st.updateTab(st.activeId, { url: HISTORY_URL, title: tr('pages.history') });
             st.setView('browser');
             return true;
           }
@@ -249,7 +250,7 @@ export function useShortcuts({
             const st = useStore.getState();
             const tab = st.tabs.find((t) => t.id === st.activeId);
             if (isTorTab(tab)) return true;
-            st.updateTab(st.activeId, { url: DOWNLOADS_URL, title: 'Pobrania' });
+            st.updateTab(st.activeId, { url: DOWNLOADS_URL, title: tr('pages.downloads') });
             st.setView('browser');
             return true;
           }

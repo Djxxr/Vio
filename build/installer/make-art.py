@@ -48,9 +48,6 @@ def sidebar(scale):
     d = ImageDraw.Draw(img)
     title = font('seguisb.ttf', 30 * scale)
     d.text((w // 2, int(h * 0.62)), 'Vio', font=title, fill=FG, anchor='mm')
-    sub = font('segoeui.ttf', 11 * scale)
-    d.text((w // 2, int(h * 0.62) + 26 * scale), 'przeglądarka, która', font=sub, fill=FG2, anchor='mm')
-    d.text((w // 2, int(h * 0.62) + 41 * scale), 'nie zagląda Ci w okno', font=sub, fill=FG2, anchor='mm')
     return img.convert('RGB')
 
 

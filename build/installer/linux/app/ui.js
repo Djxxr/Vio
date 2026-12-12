@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let lang = 'pl';
+let lang = 'en';
 function L(key, ...args) {
   const pair = window.VIO_STRINGS[key];
   const s = pair ? pair[lang === 'pl' ? 0 : 1] : key;

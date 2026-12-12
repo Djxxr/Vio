@@ -102,9 +102,12 @@ check('App save bar', app.includes('pw-save-bar') && app.includes('passwordsConf
 check('App KeyRound omnibox', app.includes('KeyRound'));
 check('App rejects http autofill path', app.includes("protocol !== 'https:'"));
 
-check('PasswordsPanel unlock UI', panel.includes('Odblokuj'));
+const catalogs = ['en', 'pl']
+  .map((l) => fs.readFileSync(path.join(root, 'src', 'i18n', 'locales', `${l}.json`), 'utf8'))
+  .join('\n');
+check('PasswordsPanel unlock UI', catalogs.includes('Odblokuj') && catalogs.includes('Unlock'));
 check('PasswordsPanel generator', panel.includes('Generator'));
-check('PasswordsPanel audit', panel.includes('Audyt'));
+check('PasswordsPanel audit', catalogs.includes('Audyt') && /\baudit\b/i.test(catalogs));
 check('PasswordsPanel import', panel.includes('Import'));
 
 check('store passwords settings', store.includes('passwordsEnabled') && store.includes('passwordsIdleMinutes'));

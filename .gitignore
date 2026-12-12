@@ -42,7 +42,7 @@ dev-app-update.yml
 
 graphify-out/
 
-# Local-only (nie wrzucać na wspólne repo)
+# Local-only (never pushed to the shared repo)
 beats/
 
 # Local notes, AI briefs/reports and one-off dev scripts: kept on disk, never pushed

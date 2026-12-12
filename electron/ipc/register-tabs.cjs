@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('../lib/locale.cjs');
+
 const C = require('./channels.cjs');
 
 /**
@@ -320,11 +322,11 @@ function register(deps) {
       let filePath = opts && typeof opts.forcePath === 'string' ? opts.forcePath : null;
       if (!filePath) {
         const dlg = await dialog.showSaveDialog(parent || undefined, {
-          title: 'Zapisz stronę',
+          title: tr('main.savePage'),
           defaultPath: suggested,
           filters: [
-            { name: 'Strona WWW', extensions: ['html', 'htm'] },
-            { name: 'Wszystkie pliki', extensions: ['*'] },
+            { name: tr('menu.filterWebPage'), extensions: ['html', 'htm'] },
+            { name: tr('menu.filterAllFiles'), extensions: ['*'] },
           ],
         });
         if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
@@ -349,7 +351,7 @@ function register(deps) {
       let filePath = opts && typeof opts.forcePath === 'string' ? opts.forcePath : null;
       if (!filePath) {
         const dlg = await dialog.showSaveDialog(parent || undefined, {
-          title: 'Zapisz jako PDF',
+          title: tr('main.savePdf'),
           defaultPath: suggested,
           filters: [{ name: 'PDF', extensions: ['pdf'] }],
         });

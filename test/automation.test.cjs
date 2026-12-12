@@ -470,7 +470,7 @@ async function v2() {
       if (cmd === 'tabs') return { tabs };
       if (cmd === 'reopen') return { tabId: 'r1' };
       if (cmd === 'bookmarks')
-        return { items: [{ url: 'https://bm.com/', title: 'BM', folder: 'Pasek' }, { url: 'javascript:alert(1)', title: 'x' }] };
+        return { items: [{ url: 'https://bm.com/', title: 'BM', folder: 'Bar' }, { url: 'javascript:alert(1)', title: 'x' }] };
       return {};
     },
   });
@@ -548,11 +548,11 @@ async function v2() {
 
   // selectionChanged / focusedField: poller on the active tab, debounced, password field has no value
   assert.equal((await call('subscribe', { events: ['selectionChanged', 'focusedField'] })).ok, true);
-  let snap = { sel: 'hello', field: { ref: 'x-100001', type: 'text', label: 'Imię', editable: true } };
+  let snap = { sel: 'hello', field: { ref: 'x-100001', type: 'text', label: 'Name', editable: true } };
   g1.reply = (code) => (code.includes('__vioSeq') ? snap : null);
   await sleep(1300);
   assert.deepEqual(events.find((e) => e.event === 'selectionChanged').data, { tabId: 'a', text: 'hello' });
-  assert.deepEqual(events.find((e) => e.event === 'focusedField').data, { tabId: 'a', ref: 'x-100001', type: 'text', label: 'Imię', editable: true });
+  assert.deepEqual(events.find((e) => e.event === 'focusedField').data, { tabId: 'a', ref: 'x-100001', type: 'text', label: 'Name', editable: true });
   assert.equal(events.filter((e) => e.event === 'selectionChanged').length, 1);
   assert.match(g1.code, /type === 'password'/);
   snap = { sel: '', field: null };
@@ -583,8 +583,8 @@ async function v2() {
   assert.equal((await call('findInPage', { tabId: 'a', text: '' })).error, 'text required');
   assert.equal((await call('stopFind', { tabId: 'a' })).ok, true);
   g1.reply = { ok: true };
-  assert.equal((await call('scrollTo', { tabId: 'a', text: 'Rozdział 2' })).ok, true);
-  assert.match(g1.code, /Rozdział 2/);
+  assert.equal((await call('scrollTo', { tabId: 'a', text: 'Chapter 2' })).ok, true);
+  assert.match(g1.code, /Chapter 2/);
   assert.equal((await call('scrollTo', { tabId: 'a', ref: 'zz-1' })).error, 'stale ref');
   assert.equal((await call('scrollTo', { tabId: 'a' })).error, 'ref or text required');
   g1.reply = { playing: false, muted: false, currentTime: 5, duration: 10, title: 'Song' };
@@ -602,7 +602,7 @@ async function v2() {
   assert.equal((await call('goBack', { tabId: 'a' })).ok, true);
   assert.equal((await call('goForward', { tabId: 'a' })).error, 'cannot go forward');
   assert.deepEqual((await call('searchHistory', { query: 'x', since: 1000 })).result, [{ url: 'https://new.com/', title: 'New', lastVisit: 2000 }]);
-  assert.deepEqual((await call('searchBookmarks', { query: 'b' })).result, [{ url: 'https://bm.com/', title: 'BM', folder: 'Pasek' }]);
+  assert.deepEqual((await call('searchBookmarks', { query: 'b' })).result, [{ url: 'https://bm.com/', title: 'BM', folder: 'Bar' }]);
   // highlight needs a fresh ref from getElements
   g1.reply = [];
   await call('getElements', { tabId: 'a' });

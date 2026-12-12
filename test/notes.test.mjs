@@ -13,15 +13,15 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-test-'));
 notes._setRootForTests(tmp);
 notes.init();
 
-const created = notes.create({ body: 'Tytuł\nDruga linia' });
+const created = notes.create({ body: 'Title\nSecond line' });
 assert.equal(created.ok, true);
-assert.equal(created.note.title, 'Tytuł');
+assert.equal(created.note.title, 'Title');
 
 const listed = notes.list();
 assert.equal(listed.notes.length, 1);
 
-const updated = notes.update(created.note.id, { body: 'Nowy tytuł\n- item' });
-assert.equal(updated.note.title, 'Nowy tytuł');
+const updated = notes.update(created.note.id, { body: 'New title\n- item' });
+assert.equal(updated.note.title, 'New title');
 
 const found = notes.list({ q: 'item' });
 assert.equal(found.notes.length, 1);

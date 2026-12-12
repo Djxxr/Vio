@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n/core';
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { setWindowBoot } from '../lib/windowBoot';
@@ -322,7 +323,7 @@ export function useIpcEvents({
         (t) => t && typeof t.url === 'string' && t.url,
       );
       if (m === 'private') {
-        document.title = 'Prywatne — Vio';
+        document.title = tr('windows.privateTitle');
         if (handed.length) {
           // Back/forward history is restored by main when the webview attaches.
           const list = handed.map((t) => tabFromDetached({ url: t.url, title: t.title, favicon: t.favicon }));

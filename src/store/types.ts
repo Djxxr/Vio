@@ -97,6 +97,7 @@ export type SearchLanguage = 'auto' | 'en' | 'pl';
 
 /** UI chrome language (menus, settings, dialogs). */
 export type UiLocale = 'pl' | 'en';
+export type UiLocaleSetting = 'auto' | UiLocale;
 
 export type HomeLayout = 'dashboard' | 'split' | 'stack' | 'minimal';
 export type HomeAlign = 'left' | 'center';
@@ -114,7 +115,7 @@ export type ThemeId =
   | 'slate'
   | 'paper';
 export type UiDensity = 'comfortable' | 'compact';
-/** Wygląd stron WWW (prefers-color-scheme) — osobno od motywu chrome UI */
+/** Web page appearance (prefers-color-scheme) — separate from the chrome UI theme */
 export type PageColorScheme = 'system' | 'light' | 'dark';
 export type SoundProfile = 'ios' | 'tactile' | 'minimal';
 export type HomeAppsStyle = 'icons' | 'list';
@@ -169,8 +170,8 @@ export type Settings = {
   searchEngine: SearchEngine;
   /** Preferred language of search results (engines that support URL lang params). */
   searchLanguage: SearchLanguage;
-  /** Interface language (PL / EN). */
-  uiLocale: UiLocale;
+  /** Interface language: 'auto' follows the system (Polish → PL, otherwise EN). */
+  uiLocale: UiLocaleSetting;
   searxUrl: string;
   customSearchUrl: string;
   /** SOCKS address for Tryb Tor (9050 daemon / 9150 Tor Browser) */
@@ -269,7 +270,7 @@ export type Settings = {
   homeAppsStyle: HomeAppsStyle;
   homeLayout: HomeLayout;
   homeAlign: HomeAlign;
-  /** Active layout preset card in Personalize → Układ (`custom` after manual drag) */
+  /** Active layout preset card in Personalize → Layout (`custom` after manual drag) */
   homeLayoutPreset: HomeLayoutPreset;
   homeDensity: HomeDensity;
   /** Draggable home widgets; empty = migrate from layout flags */
@@ -287,7 +288,7 @@ export type Settings = {
   homeClockStyle: HomeClockStyle;
   homeShowSeconds: boolean;
   clock24h: boolean;
-  /** Wydajność */
+  /** Performance */
   perfMode: PerfMode;
   perfHardwareAcceleration: boolean;
   perfBackgroundThrottling: boolean;
@@ -308,7 +309,7 @@ export type Settings = {
   perfBlockHeavyMedia: boolean;
   perfCacheMb: number;
   perfLowPowerClock: boolean;
-  /** Menedżer haseł (preferencje UI — sejf tylko w main) */
+  /** Password manager (UI preferences — the vault lives in main only) */
   passwordsEnabled: boolean;
   passwordsIdleMinutes: number;
   passwordsAutofill: boolean;
@@ -321,16 +322,16 @@ export type Settings = {
   zoomFactors: Record<string, number>;
   /** @deprecated Prefer bookmarksBarMode — kept for migrate */
   showBookmarksBar: boolean;
-  /** Pasek zakładek pod omniboxem (Ctrl+Shift+B cykuje) */
+  /** Bookmarks bar under the omnibox (Ctrl+Shift+B cycles) */
   bookmarksBarMode: BookmarksBarMode;
-  /** Ciemne paski przewijania w treści stron (webview) */
+  /** Dark scrollbars in page content (webview) */
   darkPageScrollbars: boolean;
   /**
-   * Kolorystyka stron (prefers-color-scheme w webview).
-   * `system` = jak motyw Vio (Paper → light); `light`/`dark` = wymuszenie.
+   * Page color scheme (prefers-color-scheme in webviews).
+   * `system` = like the Vio theme (Paper → light); `light`/`dark` = forced.
    */
   pageColorScheme: PageColorScheme;
-  /** Dźwięki interfejsu (Web Audio) */
+  /** Interface sounds (Web Audio) */
   uiSoundsEnabled: boolean;
   soundProfile: SoundProfile;
   /** 0–100 */
@@ -360,7 +361,8 @@ export type SettingsTab =
   | 'adblock'
   | 'passwords'
   | 'performance'
-  | 'resources'
+  | 'resources'
+
   | 'advanced'
   | 'tabs'
   | 'downloads'

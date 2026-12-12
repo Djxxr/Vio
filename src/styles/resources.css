@@ -358,7 +358,7 @@
 }
 .mx-table th:nth-child(4),
 .mx-table td:nth-child(4) {
-  /* Sieć — keep visible, never collapse to empty */
+  /* Network — keep visible, never collapse to empty */
   min-width: 72px;
 }
 

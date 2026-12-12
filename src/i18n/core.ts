@@ -1,38 +1,57 @@
 import { interpolate } from './interpolate';
 import { lookup } from './lookup';
-import type { Dict, TParams, UiLocale } from './types';
+import type { Dict, TParams, UiLocale, UiLocaleSetting } from './types';
 import en from './locales/en.json';
 import pl from './locales/pl.json';
 
-export type { UiLocale, TParams } from './types';
+export type { UiLocale, UiLocaleSetting, TParams } from './types';
 
 const CATALOGS: Record<UiLocale, Dict> = {
   pl: pl as Dict,
   en: en as Dict,
 };
 
-let runtimeLocale: UiLocale = 'pl';
+/** Polish system language → Polish UI; anything else → English. */
+export function detectSystemLocale(): UiLocale {
+  try {
+    const langs =
+      typeof navigator !== 'undefined'
+        ? [...(navigator.languages || []), navigator.language].filter(Boolean)
+        : [];
+    return langs.length && /^pl(?:[-_]|$)/i.test(String(langs[0])) ? 'pl' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+/** Setting value ('auto' | 'pl' | 'en') → concrete UI locale. */
+export function resolveUiLocale(setting: UiLocaleSetting | string | null | undefined): UiLocale {
+  if (setting === 'pl' || setting === 'en') return setting;
+  return detectSystemLocale();
+}
+
+let runtimeLocale: UiLocale = detectSystemLocale();
 
 export function getUiLocale(): UiLocale {
   return runtimeLocale;
 }
 
 export function setUiLocale(locale: UiLocale): void {
-  runtimeLocale = locale === 'en' ? 'en' : 'pl';
+  runtimeLocale = locale === 'pl' ? 'pl' : 'en';
   if (typeof document !== 'undefined') {
     document.documentElement.lang = runtimeLocale;
   }
 }
 
 export function catalogFor(locale: UiLocale): Dict {
-  return CATALOGS[locale] || CATALOGS.pl;
+  return CATALOGS[locale] || CATALOGS.en;
 }
 
 export function translate(locale: UiLocale, key: string, params?: TParams): string {
   const primary = lookup(catalogFor(locale), key);
   if (primary != null) return interpolate(primary, params);
-  if (locale !== 'pl') {
-    const fallback = lookup(catalogFor('pl'), key);
+  if (locale !== 'en') {
+    const fallback = lookup(catalogFor('en'), key);
     if (fallback != null) {
       if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production') {
         console.warn(`[i18n] missing ${locale}: ${key}`);

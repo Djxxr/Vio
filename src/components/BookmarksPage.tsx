@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n/core';
 import { MENU_MOTION } from '../lib/motionPresets';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -167,7 +168,7 @@ function SortableRow({
       {...attributes}
       {...listeners}
     >
-      <label className="bm-check" title="Zaznacz" onPointerDown={(e) => e.stopPropagation()}>
+      <label className="bm-check" title={tr('common.select')} onPointerDown={(e) => e.stopPropagation()}>
         <input
           type="checkbox"
           checked={selected}

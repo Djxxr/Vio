@@ -14,6 +14,7 @@
  * - chrome.permissions.request auto-granted after install (Chrome-like for installed add-ons)
  */
 'use strict';
+const { t: tr, getAppLocale } = require('./lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -392,7 +393,7 @@ function pinChromeIdentity(destDir, opts = {}) {
   if (!keyDer) {
     if (preferred) {
       throw new Error(
-        `Nie udało się odczytać klucza CRX dla ${preferred}. Usuń rozszerzenie i zainstaluj ponownie ze sklepu.`,
+        `Could not read the CRX key for ${preferred}. Remove the extension and install it again from the store.`,
       );
     }
     const gen = generateDevPublicKey();
@@ -401,7 +402,7 @@ function pinChromeIdentity(destDir, opts = {}) {
 
   const { id } = ensureManifestKey(destDir, keyDer);
   if (preferred && id !== preferred) {
-    throw new Error(`ID rozszerzenia ${id} ≠ oczekiwane ${preferred}`);
+    throw new Error(`Extension ID ${id} ≠ expected ${preferred}`);
   }
   return { id, keyDer };
 }
@@ -677,7 +678,7 @@ function crxToZip(crxPath, zipOut, preferredId) {
     const headerLen = buf.readUInt32LE(8);
     zipStart = 12 + headerLen;
   } else {
-    throw new Error(`Nieobsługiwana wersja CRX: ${version}`);
+    throw new Error(`Unsupported CRX version: ${version}`);
   }
   fs.writeFileSync(zipOut, buf.subarray(zipStart));
   return extractPublicKeyFromCrx(buf, preferredId);
@@ -691,7 +692,7 @@ function crxToZip(crxPath, zipOut, preferredId) {
 async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
   const manifestDir = findManifestDir(srcDir);
   if (!manifestDir) {
-    return { ok: false, error: 'Brak manifest.json w katalogu / archiwum' };
+    return { ok: false, error: 'No manifest.json in the folder / archive' };
   }
   const meta = readManifest(manifestDir);
   const stagePin = path.join(stagingRoot(), `pin-${Date.now()}`);
@@ -744,14 +745,14 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
 async function installFromFolder(sourcePath) {
   const src = String(sourcePath || '');
   if (!src || !fs.existsSync(src)) {
-    return { ok: false, error: 'Ścieżka nie istnieje' };
+    return { ok: false, error: tr('main.ext.pathMissing') };
   }
   return installFromUnpacked(src, 'folder');
 }
 
 async function installFromArchive(filePath, identity = {}) {
   const src = String(filePath || '');
-  if (!src || !fs.existsSync(src)) return { ok: false, error: 'Plik nie istnieje' };
+  if (!src || !fs.existsSync(src)) return { ok: false, error: tr('main.ext.fileMissing') };
   const lower = src.toLowerCase();
   const stage = path.join(stagingRoot(), `pack-${Date.now()}`);
   fs.mkdirSync(stage, { recursive: true });
@@ -763,7 +764,7 @@ async function installFromArchive(filePath, identity = {}) {
       zipPath = path.join(stage, 'ext.zip');
       publicKeyDer = crxToZip(src, zipPath, preferredId) || publicKeyDer;
     } else if (!lower.endsWith('.zip')) {
-      return { ok: false, error: 'Obsługiwane: folder, .zip, .crx' };
+      return { ok: false, error: tr('main.ext.supportedTypes') };
     }
     const extractTo = path.join(stage, 'out');
     expandArchive(zipPath, extractTo);
@@ -825,7 +826,7 @@ function chromeDownloadUa(prod) {
  */
 async function downloadCrx(extensionId) {
   const id = String(extensionId || '').toLowerCase();
-  if (!isChromeExtensionId(id)) throw new Error('Nieprawidłowe ID rozszerzenia');
+  if (!isChromeExtensionId(id)) throw new Error('Invalid extension ID');
   const prod = chromeProdVersion();
   const ua = chromeDownloadUa(prod);
   const urls = [
@@ -845,7 +846,7 @@ async function downloadCrx(extensionId) {
       if (!res.ok) {
         lastErr = new Error(
           res.status === 404
-            ? `Rozszerzenie niedostępne w sklepie (HTTP 404) — sprawdź ID`
+            ? `Extension not in the store (HTTP 404) — check the ID`
             : `Pobieranie CRX: HTTP ${res.status}`,
         );
         continue;
@@ -853,12 +854,12 @@ async function downloadCrx(extensionId) {
       const ab = await res.arrayBuffer();
       const buf = Buffer.from(ab);
       if (buf.length < 16) {
-        lastErr = new Error('Pusty CRX');
+        lastErr = new Error('Empty CRX');
         continue;
       }
       const magic = buf.toString('utf8', 0, 4);
       if (magic !== 'Cr24') {
-        lastErr = new Error(`Odpowiedź nie jest plikiem CRX (magic=${JSON.stringify(magic)})`);
+        lastErr = new Error(`Response is not a CRX file (magic=${JSON.stringify(magic)})`);
         continue;
       }
       const out = path.join(stagingRoot(), `${id}.crx`);
@@ -869,12 +870,12 @@ async function downloadCrx(extensionId) {
       lastErr = err;
     }
   }
-  throw lastErr || new Error('Pobieranie CRX nieudane');
+  throw lastErr || new Error('CRX download failed');
 }
 
 async function installFromStore(input) {
   const id = parseChromeStoreId(input);
-  if (!id) return { ok: false, error: 'Podaj ID lub link Chrome Web Store' };
+  if (!id) return { ok: false, error: tr('main.ext.enterId') };
   try {
     const crx = await downloadCrx(id);
     const result = await installFromArchive(crx, { preferredId: id });
@@ -960,7 +961,7 @@ async function updateFromStore(id) {
   if (!rec) return { ok: false, error: 'not_found' };
   const storeId = storeIdOf(rec);
   if (!storeId) {
-    return { ok: false, error: 'Brak ID Chrome Web Store — zaktualizuj ręcznie (folder / CRX)' };
+    return { ok: false, error: tr('main.ext.noStoreId') };
   }
   const wasPinned = rec.pinned;
   const wasEnabled = rec.enabled;
@@ -997,11 +998,11 @@ async function updateFromStore(id) {
 
 async function pickAndInstall(parent) {
   const { canceled, filePaths } = await dialog.showOpenDialog(parent || undefined, {
-    title: 'Zainstaluj rozszerzenie',
+    title: tr('main.ext.installTitle'),
     properties: ['openDirectory', 'openFile'],
     filters: [
-      { name: 'Rozszerzenia Chrome', extensions: ['crx', 'zip'] },
-      { name: 'Wszystkie', extensions: ['*'] },
+      { name: tr('main.ext.filterChrome'), extensions: ['crx', 'zip'] },
+      { name: tr('menu.filterAllFiles'), extensions: ['*'] },
     ],
   });
   if (canceled || !filePaths?.[0]) return { ok: false, canceled: true };
@@ -1110,7 +1111,7 @@ const optionsWindows = new Map();
 async function openOptions(id) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
-  if (!rec) return { ok: false, error: 'Nie znaleziono rozszerzenia' };
+  if (!rec) return { ok: false, error: tr('main.ext.notFound') };
   let page = '';
   try {
     const raw = readManifest(rec.path).raw || {};
@@ -1118,10 +1119,10 @@ async function openOptions(id) {
   } catch {
     page = '';
   }
-  if (!page) return { ok: false, error: 'To rozszerzenie nie ma ustawień.' };
+  if (!page) return { ok: false, error: tr('main.ext.noOptions') };
   if (!rec.enabled) {
     const en = await setEnabled(rec.id, true);
-    if (!en?.ok) return { ok: false, error: 'Nie udało się włączyć rozszerzenia.' };
+    if (!en?.ok) return { ok: false, error: tr('main.ext.enableFailed') };
   } else if (!loadedMain.has(rec.id)) {
     await loadOneMain(rec);
   }
@@ -1156,7 +1157,7 @@ async function openOptions(id) {
   } catch (err) {
     console.warn('[ext] options page', rec.name, err && err.message);
     if (!win.isDestroyed()) win.close();
-    return { ok: false, error: 'Nie udało się otworzyć ustawień rozszerzenia.' };
+    return { ok: false, error: tr('main.ext.optionsFailed') };
   }
 }
 /** Guests that arrived before electron-chrome-extensions was ready. */
@@ -1379,11 +1380,11 @@ function rescanGuestTabs() {
 async function openAction(id, opts = {}) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
-  if (!rec) return { ok: false, error: 'Nie znaleziono rozszerzenia' };
+  if (!rec) return { ok: false, error: tr('main.ext.notFound') };
 
   if (!rec.enabled) {
     const en = await setEnabled(rec.id, true);
-    if (!en?.ok) return { ok: false, error: en?.error || 'Nie udało się włączyć' };
+    if (!en?.ok) return { ok: false, error: en?.error || tr('main.ext.enableFailed') };
   } else if (!loadedMain.has(rec.id)) {
     await loadOneMain(rec);
   }
@@ -1400,12 +1401,12 @@ async function openAction(id, opts = {}) {
       popupRel = action.default_popup.replace(/^\//, '');
     }
   } catch (err) {
-    return { ok: false, error: err?.message || 'Błąd odczytu manifestu' };
+    return { ok: false, error: err?.message || tr('main.ext.manifestError') };
   }
   if (!popupRel) {
     return {
       ok: false,
-      error: 'To rozszerzenie nie ma okna popup — działa w tle albo dopiero na stronie',
+      error: tr('main.ext.noPopup'),
     };
   }
 
@@ -1417,7 +1418,7 @@ async function openAction(id, opts = {}) {
   const { BrowserWindow, screen } = require('electron');
   const parent = getMainWindow?.() || BrowserWindow.getFocusedWindow();
   if (!parent || parent.isDestroyed()) {
-    return { ok: false, error: 'Brak okna przeglądarki' };
+    return { ok: false, error: tr('main.ext.noWindow') };
   }
 
   // Prefer the active *guest* webview as chrome.tabs target (never the host chrome —
@@ -1546,7 +1547,7 @@ async function openAction(id, opts = {}) {
     }
     return {
       ok: false,
-      error: `Nie udało się otworzyć popupu: ${err?.message || err}`,
+      error: tr('main.ext.popupFailed', { err: String(err?.message || err) }),
     };
   }
 }
@@ -1558,14 +1559,14 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     wrapAnyGuest((e, ...args) => {
       const wc = e?.sender;
       if (wc?.getType?.() === 'webview' && !isChromeWebStoreUrl(wc.getURL())) {
-        throw new Error('Odrzucono IPC spoza Chrome Web Store');
+        throw new Error('IPC rejected: sender is not the Chrome Web Store');
       }
       return fn(e, ...args);
     });
 
   ipcMain.handle(
     'shell:extensions-list',
-    wrapGuestOk(() => ({ ok: true, extensions: list() })),
+    wrapGuestOk(() => ({ ok: true, extensions: list(), uiLocale: getAppLocale() })),
   );
   ipcMain.handle('shell:extensions-install-folder', wrapApp(async (e) => {
     const { BrowserWindow } = require('electron');
@@ -1576,7 +1577,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     'shell:extensions-install-store',
     wrapGuestOk(async (e, input) => {
       const id = parseChromeStoreId(input);
-      if (!id) return { ok: false, error: 'Podaj ID lub link Chrome Web Store' };
+      if (!id) return { ok: false, error: tr('main.ext.enterId') };
       // Guest (Chrome Web Store): in-chrome bar confirm — not an OS dialog
       try {
         const wc = e?.sender;
@@ -1599,7 +1600,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
         }
       } catch (err) {
         console.warn('[ext] install confirm', err && err.message);
-        return { ok: false, error: 'Nie udało się potwierdzić instalacji' };
+        return { ok: false, error: tr('main.ext.confirmFailed') };
       }
       return friendlyResult(await installFromStore(id));
     }),

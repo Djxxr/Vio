@@ -4,7 +4,7 @@
  * HTTP layer (chromeless UA + strip Sec-CH-UA) lives in privacy.cjs via
  * electron/lib/google-auth.cjs. This module must NOT call webContents.setUserAgent
  * or unregister session preloads — both hard-crashed Electron on Windows when
- * the user clicked “Zaloguj się” (exit 0xFFFF7003).
+ * the user clicked “Sign in” (exit 0xFFFF7003).
  *
  * WebAuthn allow + select-webauthn-account: security.cjs.
  */

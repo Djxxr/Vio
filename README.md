@@ -1,73 +1,78 @@
 # Vio
 
-Własna przeglądarka desktop na Electron + Vite + React (Windows).
+A private desktop web browser built with Electron + Vite + React (Windows first, Linux builds too).
 
-## Wymagania
+The interface follows the system language: Polish on a Polish system, English everywhere else. It can be changed in Settings → General → Interface language.
+
+## Requirements
 
 - **Windows** 10/11 (x64)
-- **Node.js** 20 LTS lub nowszy (npm dołączony)
-- Git (do współpracy / „Pobierz zmiany” w trybie dev)
+- **Node.js** 20 LTS or newer (npm included)
+- Git (for collaboration and the "Pull changes" button in dev mode)
 
-## Dev
+## Development
 
 ```bash
 npm ci
 npm run electron:dev
 ```
 
-Otwiera Vite na `127.0.0.1:5173` i Electron z `VITE_DEV_SERVER`.
+Starts Vite on `127.0.0.1:5173` and Electron with `VITE_DEV_SERVER`.
 
-Same testy / typecheck:
+Tests and type checks only:
 
 ```bash
 npm run typecheck
 npm test
 ```
 
-## Build .exe (NSIS)
+## Build the .exe (NSIS)
 
 ```bash
 npm run electron:build
 ```
 
-Installer trafia do `release/`.
+The installer goes to `release/`.
 
-### Własne instalatory (Windows)
+### Custom installers (Windows)
 
-Oba mają ten sam wygląd i ekrany (kod w `build/installer/app/`). Kompiluje je `csc.exe` z .NET Framework, który jest w Windows, więc nie trzeba instalować żadnego SDK.
+Both share the same look and screens (code in `build/installer/app/`). They are compiled with `csc.exe` from the .NET Framework that ships with Windows, so no SDK is needed. They follow the system language too (Polish or English).
 
 ```bash
-# Pełny instalator, wszystko w środku (~120 MB) → release/Vio-Installer-<wersja>.exe
+# Full installer with everything inside (~120 MB) → release/Vio-Installer-<version>.exe
 npm run electron:build:custom
 
-# Instalator internetowy (kilka MB) → release/Vio-Setup-Web.exe
+# Web installer (a few MB) → release/Vio-Setup-Web.exe
 npm run electron:build:web
 ```
 
-Instalator internetowy pobiera najnowsze wydanie z GitHub Releases (repo ustawione w `WEB_REPO` w `scripts/build-custom-installer.cjs`). Instaluje dopiero wtedy, gdy plik zgadza się z sumą z wydania: `latest.yml` (SHA-512) albo pliku z `sha256` w nazwie. Wydanie musi zawierać `Vio-Setup-<wersja>.exe` i jeden z tych plików. Tryb cichy: `/S`, opcjonalnie `/D=ścieżka` na końcu.
+The web installer downloads the newest release from GitHub Releases (the repo is set in `WEB_REPO` in `scripts/build-custom-installer.cjs`). It only installs when the file matches the checksum from the release: `latest.yml` (SHA-512) or a file with `sha256` in its name. The release must contain `Vio-Setup-<version>.exe` and one of those files. Silent mode: `/S`, optionally `/D=path` at the end.
 
-### Własne instalatory (Linux)
+### Custom installers (Linux)
 
-Ten sam wygląd i te same ekrany, zbudowane w Electronie (`build/installer/linux/app/`). Instalują AppImage Vio dla bieżącego użytkownika, bez roota: plik do `~/.local/share/vio`, ikonę i wpis w menu aplikacji (z akcją „Odinstaluj Vio”) oraz opcjonalny skrót na pulpicie. Budowanie działa tylko na Linuksie albo w WSL.
+Same look and screens, built with Electron (`build/installer/linux/app/`). They install the Vio AppImage for the current user, without root: the file goes to `~/.local/share/vio`, plus an icon, an app menu entry (with an "Uninstall Vio" action) and an optional desktop shortcut. Building works only on Linux or in WSL.
 
 ```bash
-# Pełny instalator z AppImage Vio w środku → release-linux/Vio-Setup-Linux-<wersja>.AppImage
+# Full installer with the Vio AppImage inside → release-linux/Vio-Setup-Linux-<version>.AppImage
 npm run electron:build:linux:installer
 
-# Instalator internetowy → release-linux/Vio-Setup-Web-Linux.AppImage
+# Web installer → release-linux/Vio-Setup-Web-Linux.AppImage
 npm run electron:build:linux:web
 ```
 
-Wersja internetowa sprawdza plik według `latest-linux.yml` (SHA-512) albo pliku z `sha256` w nazwie. Wydanie musi zawierać `Vio-<wersja>.AppImage`. Linia poleceń: `--silent` (nigdy nie uruchamia Vio), `--dir=ścieżka`, `--uninstall`.
+The web version checks the file against `latest-linux.yml` (SHA-512) or a file with `sha256` in its name. The release must contain `Vio-<version>.AppImage`. Command line: `--silent` (never starts Vio), `--dir=path`, `--uninstall`.
 
-Wydanie z `latest.yml` (aktualizacje):
+Release with `latest.yml` (auto-updates):
 
 ```bash
 npm run release
 ```
 
+## Translations
 
-## Uwagi
+UI strings live in `src/i18n/locales/en.json` and `pl.json` (the main process reads the same files through `electron/lib/locale.cjs`). Every key must exist in both files.
 
-- Sesja normalna: `persist:main`. Okna prywatne / Tor — osobne partycje (bez `persist:private`).
-- Historia przeglądania nie jest w Zustand (tylko na dysku przez main).
+## Notes
+
+- Normal session: `persist:main`. Private and Tor windows use separate in-memory partitions (never `persist:private`).
+- Browsing history is not kept in Zustand (only on disk, through the main process).

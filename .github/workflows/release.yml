@@ -1,9 +1,9 @@
 name: Release
 
-# Tag vX.Y.Z (musi zgadzać się z version w package.json) → build exe + rpm + AppImage + flatpak
-# → opublikowany release w tym samym repo (Djxxr/Vio): exe do pobrania + electron-updater.
+# Tag vX.Y.Z (must match the version in package.json) → build exe + rpm + AppImage + flatpak
+# → published release in this same repo (Djxxr/Vio): downloadable exe + electron-updater feed.
 permissions:
-  contents: write # GITHUB_TOKEN tworzy release, osobny sekret niepotrzebny
+  contents: write # GITHUB_TOKEN creates the release, no separate secret needed
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Tag zgodny z package.json
+      - name: Tag matches package.json
         if: github.ref_type == 'tag'
         shell: bash
         run: test "${GITHUB_REF_NAME}" = "v$(node -p "require('./package.json').version")"
@@ -47,15 +47,15 @@ jobs:
           retention-days: 14
 
   linux:
-    needs: windows # Windows zwykle tworzy release; Linux dokłada assety
-    # Nie pomijaj Linuxa, gdy Windows padł po wrzuceniu exe (race przy create release)
+    needs: windows # Windows usually creates the release; Linux adds its assets
+    # Don't skip Linux when Windows failed after uploading the exe (create-release race)
     if: always() && needs.windows.result != 'cancelled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: Narzędzia do flatpaka
+      - name: Flatpak tooling
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder rpm

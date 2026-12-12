@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
-import { DEFAULT_BANGS, type Bang } from '../lib/bangs';
+import { type Bang } from '../lib/bangs';
+import { localizedDefaultBangs } from '../lib/bangsLocalized';
 import { getDefaultBookmarkFolders } from '../lib/getDefaultBookmarkFolders';
 import { isLightChromeTheme } from '../lib/page-scrollbars';
 import {
@@ -55,7 +56,7 @@ export type SettingsSlice = {
 
 export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice> = (set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
-  bangs: [...DEFAULT_BANGS],
+  bangs: localizedDefaultBangs(),
   shortcuts: [...DEFAULT_SHORTCUTS],
   history: [],
   bookmarks: [],
@@ -103,11 +104,11 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
       if (touchesPrivacy && !('privacyPreset' in p) && next.privacyPreset !== 'custom') {
         next.privacyPreset = 'custom';
       }
-      // Jasny chrome Vio nie może zostawić wymuszonego ciemnego motywu stron
+      // A light Vio chrome must not leave a forced dark page theme behind
       if ('theme' in p && p.theme && isLightChromeTheme(p.theme) && next.pageColorScheme === 'dark') {
         next.pageColorScheme = 'light';
       }
-      // Ręczny wybór motywu wyłącza „Systemowy”; ciemny wybór zapamiętujemy dla Ciemny/Systemowy
+      // Picking a theme by hand turns “System” off; a dark pick is remembered for Dark/System
       if ('theme' in p && p.theme) {
         if (!('themeFollowSystem' in p)) next.themeFollowSystem = false;
         if (!isLightChromeTheme(p.theme)) next.themeDarkPick = p.theme;
@@ -268,7 +269,7 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
   resetSettings: () =>
     set({
       settings: { ...DEFAULT_SETTINGS },
-      bangs: [...DEFAULT_BANGS],
+      bangs: localizedDefaultBangs(),
       shortcuts: [...DEFAULT_SHORTCUTS],
       sideApps: [...DEFAULT_SIDE_APPS],
     }),

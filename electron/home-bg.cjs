@@ -1,3 +1,4 @@
+const { t: tr } = require('./lib/locale.cjs');
 /**
  * Home wallpaper — pick image, copy into userData/home-bg.
  * Served via vio-bg: so Vite (http) and packaged (file) can both paint it.
@@ -84,9 +85,9 @@ function registerProtocol() {
 async function pickAndCopy() {
   const win = BrowserWindow.getFocusedWindow();
   const result = await dialog.showOpenDialog(win || undefined, {
-    title: 'Wybierz tło strony startowej',
+    title: tr('main.pickHomeBg'),
     properties: ['openFile'],
-    filters: [{ name: 'Obrazy', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
+    filters: [{ name: tr('main.filterImages'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
   });
   if (result.canceled || !result.filePaths?.length) {
     return { ok: false, canceled: true };

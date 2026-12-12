@@ -27,10 +27,10 @@ assert.equal(newerVersionFromUpdateXml(xml('4.9.135'), '4.9.135'), null);
 assert.equal(newerVersionFromUpdateXml('<updatecheck status="noupdate"/>', '1.0'), null);
 assert.equal(newerVersionFromUpdateXml('garbage', '1.0'), null);
 
-assert.match(friendlyInstallError(new Error('net::ERR_INTERNET_DISCONNECTED')), /połączenia/);
-assert.match(friendlyInstallError(new Error('Rozszerzenie niedostępne w sklepie (HTTP 404) — sprawdź ID')), /Nie znaleziono/);
-assert.match(friendlyInstallError(new Error('Brak manifest.json w katalogu / archiwum')), /poprawna paczka/);
-assert.match(friendlyInstallError(new Error('Odpowiedź nie jest plikiem CRX (magic="<htm")')), /poprawna paczka/);
-assert.match(friendlyInstallError(new Error('???')), /Nie udało się/);
+assert.match(friendlyInstallError(new Error('net::ERR_INTERNET_DISCONNECTED')), /reach the Chrome Web Store/);
+assert.match(friendlyInstallError(new Error('Extension not in the store (HTTP 404) — check the ID')), /not found/);
+assert.match(friendlyInstallError(new Error('No manifest.json in the folder / archive')), /valid Chrome extension package/);
+assert.match(friendlyInstallError(new Error('Response is not a CRX file (magic="<htm")')), /valid Chrome extension package/);
+assert.match(friendlyInstallError(new Error('???')), /Couldn't install/);
 
 console.log('extension-store.test.cjs OK');

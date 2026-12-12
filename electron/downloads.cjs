@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Download manager — persist:main + Tor sessions.
  * Tor entries stay in-memory only (never written to downloads.json).
@@ -241,16 +243,13 @@ function attachToSession(ses, opts = {}) {
       if (tor) {
         const ask = await dialog.showMessageBox(win || undefined, {
           type: 'warning',
-          buttons: ['Anuluj', 'Zapisz przez Tor'],
+          buttons: [tr('common.cancel'), tr('main.dl.saveViaTor')],
           defaultId: 0,
           cancelId: 0,
-          title: 'Pobieranie (Tor)',
-          message: 'Zapisać plik przez Tor?',
+          title: tr('main.dl.torTitle'),
+          message: tr('main.dl.torQuestion'),
           detail:
-            'Plik zostanie pobrany przez sieć Tor.\n\n' +
-            'Uwaga: otwarcie pobranego pliku (PDF, DOCX, media) poza Tor może ujawnić Twoje prawdziwe IP ' +
-            'przez aplikacje systemowe / podgląd Windows.\n\n' +
-            `Plik: ${filename}`,
+            tr('main.dl.torDetail', { name: filename }),
         });
         if (ask.response !== 1) {
           item.cancel();
@@ -261,12 +260,12 @@ function attachToSession(ses, opts = {}) {
       if (isRiskyName(filename)) {
         const risk = await dialog.showMessageBox(win || undefined, {
           type: 'warning',
-          buttons: ['Anuluj', 'Pobierz mimo to'],
+          buttons: [tr('common.cancel'), tr('main.dl.downloadAnyway')],
           defaultId: 0,
           cancelId: 0,
-          title: 'Ryzykowny typ pliku',
-          message: `Plik „${filename}” może być niebezpieczny.`,
-          detail: 'Typ wykonywalny / skrypt. Pobieraj tylko ze źródeł, którym ufasz.',
+          title: tr('main.dl.riskyTitle'),
+          message: tr('main.dl.riskyMessage', { name: filename }),
+          detail: tr('main.dl.riskyDetail'),
         });
         if (risk.response !== 1) {
           item.cancel();
@@ -279,7 +278,7 @@ function attachToSession(ses, opts = {}) {
       if (askWhere) {
         const save = await dialog.showSaveDialog(win || undefined, {
           defaultPath: path.join(config.folder || app.getPath('downloads'), filename),
-          title: tor ? 'Zapisz pobranie (Tor)' : 'Zapisz plik',
+          title: tor ? tr('main.dl.saveTorTitle') : tr('main.dl.saveTitle'),
         });
         if (save.canceled || !save.filePath) {
           item.cancel();
@@ -415,7 +414,7 @@ function resume(id) {
       return { ok: false, error: String(err.message || err) };
     }
   }
-  return { ok: false, error: 'Brak aktywnego pobierania do wznowienia' };
+  return { ok: false, error: tr('main.dl.noResume') };
 }
 
 function cancel(id) {
@@ -469,22 +468,22 @@ function assertManagedPath(filePath) {
 
 async function openFile(id) {
   const rec = records.get(String(id));
-  if (!rec || rec.tor) return { ok: false, error: 'Niedostępne' };
-  if (rec.state !== 'completed') return { ok: false, error: 'Plik nieukończony' };
-  if (!assertManagedPath(rec.savePath)) return { ok: false, error: 'Ścieżka spoza listy' };
+  if (!rec || rec.tor) return { ok: false, error: tr('main.dl.unavailable') };
+  if (rec.state !== 'completed') return { ok: false, error: tr('main.dl.incomplete') };
+  if (!assertManagedPath(rec.savePath)) return { ok: false, error: tr('main.dl.pathOutside') };
   const err = await shell.openPath(rec.savePath);
   return err ? { ok: false, error: err } : { ok: true };
 }
 
 function showInFolder(id) {
   const rec = records.get(String(id));
-  if (!rec || rec.tor) return { ok: false, error: 'Niedostępne' };
+  if (!rec || rec.tor) return { ok: false, error: tr('main.dl.unavailable') };
   if (!assertManagedPath(rec.savePath) && rec.state === 'completed') {
-    return { ok: false, error: 'Ścieżka spoza listy' };
+    return { ok: false, error: tr('main.dl.pathOutside') };
   }
   const target = rec.state === 'completed' ? rec.savePath : `${rec.savePath}.part`;
   if (!fs.existsSync(target) && !fs.existsSync(rec.savePath)) {
-    return { ok: false, error: 'Brak pliku' };
+    return { ok: false, error: tr('main.dl.fileMissing') };
   }
   shell.showItemInFolder(fs.existsSync(rec.savePath) ? rec.savePath : target);
   return { ok: true };

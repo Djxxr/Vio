@@ -306,7 +306,7 @@ export function applyThemeToDom(settings: Settings) {
       symbolColor: t.fg2,
       height: 32,
     });
-    // nativeTheme = prefers-color-scheme w webview; `system` → motyw Vio (Paper=light)
+    // nativeTheme = prefers-color-scheme in webviews; `system` → Vio theme (Paper=light)
     void window.shell?.setNativeTheme?.(
       nativeThemeSource(
         settings.pageColorScheme || 'system',

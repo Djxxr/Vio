@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, RotateCcw, Trash2, X } from 'lucide-react';
-import { useT } from '../i18n';
+import { useT, useUiLocale } from '../i18n';
 import { isMotionOff, popupTransition } from '../lib/motionPresets';
 import {
   clearTabArchive,
@@ -24,6 +24,7 @@ function formatWhen(ts: number, locale: string): string {
 
 export function TabArchiveOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
+  const uiLocale = useUiLocale();
   const settings = useStore((s) => s.settings);
   const motionOff = isMotionOff(settings);
   const popMotion = popupTransition(motionOff);
@@ -129,7 +130,7 @@ export function TabArchiveOverlay({ open, onClose }: { open: boolean; onClose: (
                           <span className="ta-title">{e.title || e.url}</span>
                           <span className="ta-url">{e.url}</span>
                           <span className="ta-when">
-                            {formatWhen(e.archivedAt, settings.uiLocale || 'pl')}
+                            {formatWhen(e.archivedAt, uiLocale)}
                           </span>
                         </span>
                       </button>

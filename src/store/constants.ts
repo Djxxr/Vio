@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n/core';
 import type {
   BookmarkFolder,
   SearchEngine,
@@ -30,13 +31,13 @@ export const EXTENSIONS_URL = 'about:extensions';
 export const ABOUT_URL = 'djxxr://about';
 export const ABOUT_URL_ALT = 'about:about';
 
-/** Domyślny folder na pasek zakładek */
+/** Default folder for the bookmarks bar */
 export const BOOKMARKS_BAR_FOLDER_ID = 'folder-bar';
 export const BOOKMARKS_OTHER_FOLDER_ID = 'folder-other';
 
 export const DEFAULT_BOOKMARK_FOLDERS: BookmarkFolder[] = [
-  { id: BOOKMARKS_BAR_FOLDER_ID, title: 'Pasek zakładek' },
-  { id: BOOKMARKS_OTHER_FOLDER_ID, title: 'Inne zakładki' },
+  { id: BOOKMARKS_BAR_FOLDER_ID, title: tr('folders.bookmarksBar') },
+  { id: BOOKMARKS_OTHER_FOLDER_ID, title: tr('folders.otherBookmarks') },
 ];
 
 export const SEARCH_ENGINES: {
@@ -58,16 +59,32 @@ export const SEARCH_ENGINES: {
     id: 'ahmia',
     label: 'Ahmia (onion index)',
     group: 'onion',
-    hint: 'Indeks .onion przez clearnet — same .onion wymagają Tor',
+    get hint() {
+      return tr('search.ahmiaHint');
+    },
   },
   {
     id: 'onionland',
     label: 'OnionLand Search',
     group: 'onion',
-    hint: 'Wyszukiwarka darknetu (clearnet gateway)',
+    get hint() {
+      return tr('search.onionlandHint');
+    },
   },
-  { id: 'searx', label: 'SearXNG (własny)', group: 'local' },
-  { id: 'custom', label: 'Własny URL (%s)', group: 'custom' },
+  {
+    id: 'searx',
+    get label() {
+      return tr('search.searx');
+    },
+    group: 'local',
+  },
+  {
+    id: 'custom',
+    get label() {
+      return tr('search.custom');
+    },
+    group: 'custom',
+  },
 ];
 
 export const THEMES: Record<
@@ -179,7 +196,7 @@ export const DEFAULT_SHORTCUTS: Shortcut[] = [
   { id: 'gmail', label: 'Gmail', url: 'https://mail.google.com/' },
   { id: 'drive', label: 'Drive', url: 'https://drive.google.com/' },
   { id: 'yt', label: 'YouTube', url: 'https://www.youtube.com/' },
-  { id: 'calendar', label: 'Kalendarz', url: 'https://calendar.google.com/' },
+  { id: 'calendar', label: tr('defaults.calendar'), url: 'https://calendar.google.com/' },
 ];
 
 export const DEFAULT_SIDE_APPS: SideApp[] = [
@@ -192,7 +209,7 @@ export const DEFAULT_SIDE_APPS: SideApp[] = [
 export const DEFAULT_SETTINGS: Settings = {
   searchEngine: 'brave',
   searchLanguage: 'en',
-  uiLocale: 'pl',
+  uiLocale: 'auto',
   searxUrl: 'http://127.0.0.1:8080',
   customSearchUrl: 'https://duckduckgo.com/?q=%s',
   torProxyUrl: 'socks5://127.0.0.1:9050',

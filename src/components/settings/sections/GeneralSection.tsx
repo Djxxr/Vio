@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
-import { useStore, type UiLocale } from '../../../store';
+import { useStore, type UiLocaleSetting } from '../../../store';
 import { HOME_URL } from '../../../store/constants';
 import { FieldRow, SettingsGroup, Toggle } from '../SettingsControls';
 
@@ -89,9 +89,10 @@ export function GeneralSection({
         <FieldRow label={t('settings.general.uiLocale')}>
           <Select
             aria-label={t('settings.general.uiLocale')}
-            value={settings.uiLocale || 'pl'}
-            onChange={(v) => patchSettings({ uiLocale: v as UiLocale })}
+            value={settings.uiLocale || 'auto'}
+            onChange={(v) => patchSettings({ uiLocale: v as UiLocaleSetting })}
             options={[
+              { value: 'auto', label: t('settings.general.localeAuto') },
               { value: 'pl', label: t('settings.general.localePl') },
               { value: 'en', label: t('settings.general.localeEn') },
             ]}

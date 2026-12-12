@@ -3,7 +3,7 @@ title Vio
 cd /d "%~dp0.."
 where npm >nul 2>&1
 if errorlevel 1 (
-  echo Brak npm w PATH.
+  echo npm not found in PATH.
   pause
   exit /b 1
 )

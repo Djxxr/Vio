@@ -78,6 +78,15 @@ export function applyOneShotLocalFlags(
   } catch {
     /* */
   }
+  // Older builds stored 'pl' as the default; switch everyone to system detection once.
+  try {
+    if (!storage.getItem('djxxr-ui-locale-auto-v1')) {
+      out.uiLocale = 'auto';
+      storage.setItem('djxxr-ui-locale-auto-v1', '1');
+    }
+  } catch {
+    /* */
+  }
   // Previous ship defaulted bookmarks bar to "never" — enable once so it appears under omnibox.
   try {
     if (!storage.getItem('djxxr-bookmarks-bar-always-v1')) {
@@ -186,8 +195,8 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   if (s.searchLanguage !== 'auto' && s.searchLanguage !== 'en' && s.searchLanguage !== 'pl') {
     s.searchLanguage = 'en';
   }
-  if (s.uiLocale !== 'pl' && s.uiLocale !== 'en') {
-    s.uiLocale = 'pl';
+  if (s.uiLocale !== 'auto' && s.uiLocale !== 'pl' && s.uiLocale !== 'en') {
+    s.uiLocale = 'auto';
   }
   if (typeof s.perfSpellcheck !== 'boolean') s.perfSpellcheck = true;
   if (typeof s.perfDiscardTabs !== 'boolean') s.perfDiscardTabs = true;
@@ -223,7 +232,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     // `system` = match Vio chrome theme (Paper → light pages)
     s.pageColorScheme = 'system';
   }
-  // Jasny chrome + wymuszony dark na stronach = niespójność (YouTube na czarno przy Paper)
+  // Light chrome + forced dark pages = inconsistent (YouTube goes black with Paper)
   if (s.theme === 'paper' && s.pageColorScheme === 'dark') {
     s.pageColorScheme = 'light';
   }

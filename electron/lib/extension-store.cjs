@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./locale.cjs');
+
 /**
  * Pure helpers for Chrome Web Store installs / updates (no Electron; see
  * test/extension-store.test.cjs).
@@ -48,21 +50,21 @@ function friendlyInstallError(err) {
   const raw = String((err && err.message) || err || '');
   const s = raw.toLowerCase();
   if (/enotfound|econnrefused|econnreset|etimedout|err_internet_disconnected|err_name_not_resolved|err_network|err_connection|fetch failed|network/i.test(s)) {
-    return 'Brak połączenia z Chrome Web Store. Sprawdź internet i spróbuj ponownie.';
+    return tr('main.ext.errNetwork');
   }
-  if (/404|unknownapplication|niedostępne w sklepie|nieprawidłowe id|podaj id/i.test(s)) {
-    return 'Nie znaleziono tego rozszerzenia w Chrome Web Store.';
+  if (/404|unknownapplication|not in the store|invalid extension id|enter an id/i.test(s)) {
+    return tr('main.ext.errNotFound');
   }
-  if (/manifest|cr24|crx|zip|archive|expand-archive|magic|nie jest plikiem|pusty|json|unexpected token/i.test(s)) {
-    return 'To nie jest poprawna paczka rozszerzenia Chrome.';
+  if (/manifest|cr24|crx|zip|archive|expand-archive|magic|not a crx|empty|json|unexpected token/i.test(s)) {
+    return tr('main.ext.errBadPackage');
   }
-  if (/manifest_version|not supported|unsupported|nieobsługiwan/i.test(s)) {
-    return 'Ta wersja rozszerzenia nie jest obsługiwana w Vio.';
+  if (/manifest_version|not supported|unsupported/i.test(s)) {
+    return tr('main.ext.errUnsupported');
   }
-  if (/klucza crx|id rozszerzenia .* ≠/i.test(s)) {
-    return 'Paczka nie pasuje do rozszerzenia ze sklepu. Usuń je i zainstaluj ponownie.';
+  if (/crx key|extension id .* ≠/i.test(s)) {
+    return tr('main.ext.errMismatch');
   }
-  return 'Nie udało się zainstalować rozszerzenia. Spróbuj ponownie.';
+  return tr('main.ext.errGeneric');
 }
 
 module.exports = {

@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Home notes — JSON store in userData/notes.json (main process).
  * Queried via shell:notes-* IPC.
@@ -67,7 +69,7 @@ function deriveTitle(body) {
     .split(/\r?\n/)[0]
     ?.trim();
   if (first) return first.slice(0, 200);
-  return 'Nowa notatka';
+  return tr('main.newNote');
 }
 
 function ensureLoaded() {

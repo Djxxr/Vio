@@ -1,5 +1,7 @@
 'use strict';
 
+const { t: tr } = require('./lib/locale.cjs');
+
 /**
  * Dev-only git sync helpers (unpackaged Electron).
  * Never used in NSIS builds.
@@ -56,14 +58,14 @@ function runNpm(args) {
 
 function assertDev() {
   if (app.isPackaged) {
-    return { ok: false, error: 'Niedostępne w zbudowanej aplikacji (.exe).' };
+    return { ok: false, error: tr('main.dev.packaged') };
   }
   return null;
 }
 
 async function dirtyFiles() {
   const st = await runGit(['status', '--porcelain']);
-  if (!st.ok) return { ok: false, error: st.stderr || 'git status nieudany' };
+  if (!st.ok) return { ok: false, error: st.stderr || tr('main.dev.statusFailed') };
   const lines = st.stdout ? st.stdout.split(/\r?\n/).filter(Boolean) : [];
   return { ok: true, dirty: lines.length > 0, files: lines.slice(0, 20) };
 }
@@ -82,7 +84,7 @@ async function checkUpdates() {
   if (!fetch.ok) {
     return {
       ok: false,
-      error: fetch.stderr || 'git fetch nieudany (sprawdź remote / sieć).',
+      error: fetch.stderr || tr('main.dev.fetchFailed'),
       dirty: dirty.dirty,
     };
   }
@@ -91,14 +93,14 @@ async function checkUpdates() {
   if (!upstream.ok || !upstream.stdout) {
     return {
       ok: false,
-      error: 'Brak upstream branch (ustaw: git push -u origin master).',
+      error: tr('main.dev.noUpstream'),
       dirty: dirty.dirty,
     };
   }
 
   const counts = await runGit(['rev-list', '--left-right', '--count', 'HEAD...@{u}']);
   if (!counts.ok) {
-    return { ok: false, error: counts.stderr || 'Nie można policzyć commitów.', dirty: dirty.dirty };
+    return { ok: false, error: counts.stderr || tr('main.dev.countFailed'), dirty: dirty.dirty };
   }
   const parts = counts.stdout.split(/\s+/);
   const behind = Number(parts[1]) || 0;
@@ -132,14 +134,14 @@ async function checkUpdates() {
     canFastForward: behind > 0 && ahead === 0 && !dirty.dirty,
     message:
       dirty.dirty
-        ? 'Masz lokalne niezacommitowane zmiany — najpierw commit lub stash.'
+        ? tr('main.dev.dirty')
         : ahead > 0 && behind > 0
-          ? 'Historia się rozjechała (nie fast-forward). Zrób merge/rebase ręcznie.'
+          ? tr('main.dev.diverged')
           : ahead > 0 && behind === 0
-            ? 'Lokalnie jesteś do przodu — nie ma czego pobierać.'
+            ? tr('main.dev.ahead')
             : behind === 0
-              ? 'Jesteś na bieżąco.'
-              : `Dostępne ${behind} nowych commit(ów).`,
+              ? tr('main.dev.upToDate')
+              : tr('main.dev.behind', { n: behind }),
   };
 }
 
@@ -155,17 +157,17 @@ async function applyUpdates() {
   if (preview.dirty) {
     return {
       ok: false,
-      error: 'Lokalne zmiany — anulowano. Commit lub stash, potem spróbuj ponownie.',
+      error: tr('main.dev.dirtyCancelled'),
       ...preview,
     };
   }
   if (preview.behind === 0) {
-    return { ok: true, pulled: false, message: 'Brak nowych commitów.', ...preview };
+    return { ok: true, pulled: false, message: tr('main.dev.noNew'), ...preview };
   }
   if (preview.ahead > 0) {
     return {
       ok: false,
-      error: 'Pull nie jest fast-forward (masz lokalne commity). Anulowano.',
+      error: tr('main.dev.pullNotFf'),
       ...preview,
     };
   }
@@ -182,7 +184,7 @@ async function applyUpdates() {
   if (!pull.ok) {
     return {
       ok: false,
-      error: pull.stderr || pull.stdout || 'git pull --ff-only nieudany.',
+      error: pull.stderr || pull.stdout || tr('main.dev.pullFailed'),
       ...preview,
     };
   }
@@ -197,7 +199,7 @@ async function applyUpdates() {
       if (!npmCi.ok) {
         return {
           ok: false,
-          error: `npm ci nieudane: ${npmCi.stderr || npmCi.stdout || 'błąd'}`,
+          error: tr('main.dev.npmCiFailed', { err: npmCi.stderr || npmCi.stdout || 'error' }),
           pulled: true,
         };
       }
@@ -219,7 +221,7 @@ async function applyUpdates() {
     ok: true,
     pulled: true,
     npmCi: Boolean(npmCi?.ok),
-    message: 'Pobrano zmiany. Restart aplikacji…',
+    message: tr('main.dev.pulled'),
     commits: preview.commits,
   };
 }

@@ -1,7 +1,7 @@
-# Zmiany w Vio
+# Vio changelog
 
-Instalator pokazuje przy aktualizacji pierwsze 4 punkty wersji, którą instaluje.
-Każda wersja ma nagłówek `## X.Y.Z` oraz listy `### PL` i `### EN`.
+On update, the installer shows the first 4 points of the version it installs.
+Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
 ## 0.1.5
 
