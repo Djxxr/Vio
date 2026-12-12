@@ -2,7 +2,7 @@
 
 /**
  * Packaged auto-update via electron-updater.
- * Feed: public GitHub repo (OsPross/Vio) — never embed GH tokens in the .exe.
+ * Feed: GitHub repo Djxxr/Vio (must be public for updates to work) — never embed GH tokens in the .exe.
  */
 
 const path = require('node:path');

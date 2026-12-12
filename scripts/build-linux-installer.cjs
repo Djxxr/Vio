@@ -15,7 +15,7 @@ const root = path.join(__dirname, '..');
 const pkg = require(path.join(root, 'package.json'));
 const version = pkg.version;
 // Keep in step with WEB_REPO in scripts/build-custom-installer.cjs.
-const WEB_REPO = 'OsPross/vio-releases';
+const WEB_REPO = 'Djxxr/Vio';
 const web = process.argv.includes('--web');
 const out = path.join(root, 'release-linux');
 const src = path.join(root, 'build', 'installer', 'linux', 'app');

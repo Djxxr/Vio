@@ -3,7 +3,7 @@
   "version": "0.1.5",
   "private": true,
   "description": "Własna przeglądarka — UI, pasek, sidebar, ustawienia.",
-  "homepage": "https://github.com/OsPross/Vio",
+  "homepage": "https://github.com/Djxxr/Vio",
   "author": {
     "name": "djxxr",
     "email": "djxxr@users.noreply.github.com"
@@ -99,7 +99,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "OsPross",
+        "owner": "Djxxr",
         "repo": "Vio",
         "releaseType": "release"
       }

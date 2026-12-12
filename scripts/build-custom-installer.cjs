@@ -19,7 +19,7 @@ const pkg = require(path.join(root, 'package.json'));
 const version = pkg.version;
 const appDir = path.join(root, 'build', 'installer', 'app');
 // Public GitHub repo the web installer downloads from (Releases with latest.yml or a *sha256* file).
-const WEB_REPO = 'OsPross/vio-releases';
+const WEB_REPO = 'Djxxr/Vio';
 
 function dirSize(dir) {
   let sum = 0;

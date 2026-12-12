@@ -1,7 +1,7 @@
 name: Release
 
 # Tag vX.Y.Z (musi zgadzać się z version w package.json) → build exe + rpm + AppImage + flatpak
-# → opublikowany release w tym samym repo (OsPross/Vio): exe do pobrania + electron-updater.
+# → opublikowany release w tym samym repo (Djxxr/Vio): exe do pobrania + electron-updater.
 permissions:
   contents: write # GITHUB_TOKEN tworzy release, osobny sekret niepotrzebny
 
