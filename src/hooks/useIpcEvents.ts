@@ -205,7 +205,7 @@ export function useIpcEvents({
       });
     void window.shell
       ?.privacyConfig?.({
-        enabled: shellSettings.adblockEnabled,
+        enabled: true,
         stripTracking: shellSettings.privacyStripTracking,
         secGpc: shellSettings.privacySecGpc,
         dnt: shellSettings.privacyDnt,

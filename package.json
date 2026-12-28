@@ -1,6 +1,6 @@
 {
   "name": "moja-przegladarka",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "Vio — a private desktop web browser.",
   "homepage": "https://github.com/Djxxr/Vio",
@@ -122,6 +122,11 @@
       "executableName": "vio",
       "syncDesktopName": true,
       "synopsis": "Vio web browser",
+      "mimeTypes": [
+        "text/html",
+        "x-scheme-handler/http",
+        "x-scheme-handler/https"
+      ],
       "maintainer": "djxxr <djxxr@users.noreply.github.com>",
       "target": [
         "rpm",

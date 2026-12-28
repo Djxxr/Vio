@@ -451,6 +451,14 @@ function urlFromArgv(argv) {
   return '';
 }
 
+// The link that started Vio, for example clicked in a mail program. Taken once, by the first window.
+let launchUrl = urlFromArgv(process.argv);
+function takeLaunchUrl() {
+  const url = launchUrl;
+  launchUrl = null;
+  return url || null;
+}
+
 app.on('second-instance', (_e, argv) => {
   const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
   if (!win) {
@@ -606,6 +614,7 @@ const ipcDeps = {
   privacy,
   faviconCache,
   homeBg,
+  takeLaunchUrl,
   perf,
   spellcheck,
 };

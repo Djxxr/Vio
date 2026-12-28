@@ -4,6 +4,7 @@ import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
 import { useStore, type UiLocaleSetting } from '../../../store';
 import { HOME_URL } from '../../../store/constants';
+import { useDefaultBrowser } from '../../../features/default-browser';
 import { FieldRow, SettingsGroup, Toggle } from '../SettingsControls';
 
 export function GeneralSection({
@@ -14,6 +15,7 @@ export function GeneralSection({
   const settings = useStore((s) => s.settings);
   const patchSettings = useStore((s) => s.patchSettings);
   const t = useT();
+  const { isDefault, makeDefault } = useDefaultBrowser();
   const isVioHome = !settings.homepage || settings.homepage === HOME_URL;
   const [homeMode, setHomeMode] = useState<'vio' | 'custom'>(isVioHome ? 'vio' : 'custom');
 
@@ -91,6 +93,17 @@ export function GeneralSection({
             ]}
           />
         </FieldRow>
+        {isDefault !== null ? (
+          <FieldRow label={t('defaultBrowser.title')}>
+            {isDefault ? (
+              <span className="muted">{t('defaultBrowser.isVio')}</span>
+            ) : (
+              <button type="button" className="sbtn" onClick={() => void makeDefault()}>
+                {t('defaultBrowser.set')}
+              </button>
+            )}
+          </FieldRow>
+        ) : null}
         <FieldRow label={t('settings.general.appName')}>
           <Input
             value={settings.appName}

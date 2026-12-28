@@ -1,5 +1,5 @@
 ﻿; Vio: own texts for the welcome and finish pages, English (1033) and Polish (1045).
-; NSIS picks the language from the system; anything other than Polish gets English.
+; English is the main language. The first window lets the user pick Polish.
 ; Saved as UTF-8 with BOM for the Polish letters.
 LangString vioWelcomeTitle 1033 "Welcome to Vio"
 LangString vioWelcomeTitle 1045 "Witaj w Vio"
@@ -15,6 +15,8 @@ LangString vioUnWelcomeTitle 1033 "Uninstall Vio"
 LangString vioUnWelcomeTitle 1045 "Odinstalowanie Vio"
 LangString vioUnWelcomeText 1033 "Vio will be removed from this computer.$\r$\n$\r$\nYour bookmarks, passwords and settings stay on disk, so everything comes back if you reinstall."
 LangString vioUnWelcomeText 1045 "Vio zostanie usunięte z tego komputera.$\r$\n$\r$\nTwoje zakładki, hasła i ustawienia zostają na dysku, więc po ponownej instalacji wszystko wróci."
+LangString vioFinishDefault 1033 "Make Vio my default browser (opens Windows Settings)"
+LangString vioFinishDefault 1045 "Ustaw Vio jako domyślną przeglądarkę (otworzy ustawienia Windows)"
 !define MUI_WELCOMEPAGE_TITLE "$(vioWelcomeTitle)"
 !define MUI_WELCOMEPAGE_TEXT "$(vioWelcomeText)"
 !define MUI_FINISHPAGE_TITLE "$(vioFinishTitle)"
@@ -22,6 +24,44 @@ LangString vioUnWelcomeText 1045 "Vio zostanie usunięte z tego komputera.$\r$\n
 !define MUI_FINISHPAGE_RUN_TEXT "$(vioFinishRun)"
 !define MUI_UNWELCOMEPAGE_TITLE "$(vioUnWelcomeTitle)"
 !define MUI_UNWELCOMEPAGE_TEXT "$(vioUnWelcomeText)"
+
+
+!ifndef BUILD_UNINSTALLER
+  !define MUI_FINISHPAGE_SHOWREADME ""
+  !define MUI_FINISHPAGE_SHOWREADME_TEXT "$(vioFinishDefault)"
+  !define MUI_FINISHPAGE_SHOWREADME_FUNCTION vioDefaultBrowser
+  !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+  ; Windows lets only the user choose the default browser, so this opens Vio's page there.
+  Function vioDefaultBrowser
+    ExecShell "open" "ms-settings:defaultapps?registeredAppUser=Vio"
+  FunctionEnd
+
+  ; Asked once, with English selected. Updates and the elevated copy keep the answer.
+  !macro preInit
+    StrCpy $LANGUAGE 1033
+    ReadRegStr $0 HKCU "Software\Vio" "InstallerLanguage"
+    ${If} $0 == 1045
+      StrCpy $LANGUAGE 1045
+    ${EndIf}
+    ${IfNot} ${Silent}
+    ${AndIfNot} ${isUpdated}
+    ${AndIfNot} ${UAC_IsInnerInstance}
+      Push ""
+      Push 1033
+      Push "English"
+      Push 1045
+      Push "Polski"
+      Push A
+      LangDLL::LangDialog "Vio" "Choose the installer language."
+      Pop $0
+      ${If} $0 == "cancel"
+        Abort
+      ${EndIf}
+      StrCpy $LANGUAGE $0
+      WriteRegStr HKCU "Software\Vio" "InstallerLanguage" "$0"
+    ${EndIf}
+  !macroend
+!endif
 
 ; Settings → Apps and the Start menu run the uninstaller without /S: show Vio's own window.
 ; It runs from %TEMP% and then calls this uninstaller again with /S. If anything fails,
@@ -64,6 +104,7 @@ LangString vioUnWelcomeText 1045 "Vio zostanie usunięte z tego komputera.$\r$\n
     DeleteRegValue HKCU "Software\RegisteredApplications" "Vio"
     DeleteRegKey HKCU "Software\Clients\StartMenuInternet\Vio"
     DeleteRegKey HKCU "Software\Classes\VioHTML"
+    DeleteRegKey HKCU "Software\Vio"
   ${EndIf}
 !macroend
 

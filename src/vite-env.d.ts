@@ -700,6 +700,9 @@ declare global {
       downloadsShow: (id: string) => Promise<{ ok: boolean; error?: string }>;
       downloadsDrag: (id: string) => Promise<{ ok: boolean; error?: string }>;
       onDownloadsChanged: (cb: (list: unknown[]) => void) => () => void;
+      defaultBrowserStatus?: () => Promise<{ supported: boolean; isDefault: boolean }>;
+      defaultBrowserSet?: () => Promise<{ ok: boolean; opened?: boolean }>;
+      launchUrl?: () => Promise<string | null>;
       browserImportList?: () => Promise<import('./lib/browserImport').BrowserProfile[]>;
       browserImportRun?: (
         id: string,

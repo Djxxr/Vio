@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { folderTitleById, suggestFolderByDomain } from '../lib/bookmarkFolderSuggest';
 import { BOOKMARKS_BAR_FOLDER_ID, useStore } from '../store';
+import { suggestDomainLabel } from '../lib/url-display';
 import { Select } from './ui/Select';
 import { addBookmarkWithToast } from '../lib/bookmarkToast';
 
@@ -45,7 +46,7 @@ export function BookmarkPopover({
 
   useEffect(() => {
     if (!open) return;
-    setDraftTitle(existing?.title || title);
+    setDraftTitle(existing ? (existing.iconOnly ? '' : existing.title) : title);
     setFolderId(existing?.folderId ?? suggested ?? BOOKMARKS_BAR_FOLDER_ID);
   }, [open, existing, title, suggested]);
 
@@ -80,11 +81,14 @@ export function BookmarkPopover({
       const ok = window.confirm(t('bookmarks.sensitiveConfirm'));
       if (!ok) return;
     }
-    const nextTitle = draftTitle.trim() || url;
+    // Without a name the bar shows the icon alone. The lists still need some text.
+    const name = draftTitle.trim();
+    const nextTitle = name || existing?.title || suggestDomainLabel(url) || url;
+    const iconOnly = !name;
     if (existing) {
-      updateBookmark(existing.id, { title: nextTitle, folderId });
+      updateBookmark(existing.id, { title: nextTitle, folderId, iconOnly });
     } else {
-      addBookmarkWithToast({ title: nextTitle, url, folderId });
+      addBookmarkWithToast({ title: nextTitle, url, folderId, iconOnly });
     }
     onClose();
   };
@@ -101,6 +105,7 @@ export function BookmarkPopover({
         <span>{t('bookmarks.popTitle')}</span>
         <input
           value={draftTitle}
+          placeholder={t('bookmarks.noName')}
           onChange={(e) => setDraftTitle(e.target.value)}
           autoFocus
           onKeyDown={(e) => {

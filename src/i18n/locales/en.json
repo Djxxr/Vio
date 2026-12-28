@@ -1454,6 +1454,7 @@
     "ctxDelete": "Delete",
     "ctxIconOnly": "Icon only",
     "ctxShowTitle": "Show title",
+    "noName": "No name: icon only",
     "folderEmpty": "Empty folder",
     "folderName": "Folder name",
     "popAdd": "Add bookmark",
@@ -1715,6 +1716,16 @@
     "updateFor": "Update the password for",
     "unlockAndSave": "Unlock and save",
     "saved": "Password saved in the vault"
+  },
+  "defaultBrowser": {
+    "title": "Default browser",
+    "ask": "Vio is not your default browser.",
+    "set": "Set as default",
+    "never": "Don't ask again",
+    "isVio": "Vio is the default",
+    "done": "Vio is now your default browser",
+    "failed": "That didn't work. Choose Vio in the system settings.",
+    "windowsHint": "Click “Set default” next to Vio in Windows Settings"
   },
   "update": {
     "title": "Vio update",

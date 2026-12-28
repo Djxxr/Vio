@@ -3,6 +3,24 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.4
+
+### PL
+
+- Vio można ustawić jako domyślną przeglądarkę: z pytania w Vio, w ustawieniach i w instalatorze
+- Wyłączenie adblocka nie wyłącza już ochrony prywatności
+- Zakładka bez nazwy pokazuje na pasku samą ikonę
+- Link kliknięty w innym programie otwiera się także wtedy, gdy Vio było zamknięte
+- Instalator jest po angielsku, a polski można wybrać na początku
+
+### EN
+
+- Vio can be your default browser: asked in Vio, in Settings and in the installer
+- Turning the ad blocker off no longer turns off privacy protection
+- A bookmark without a name shows only its icon on the bar
+- A link clicked in another program opens even when Vio was closed
+- The installer is in English, with Polish to choose at the start
+
 ## 0.2.3
 
 ### PL

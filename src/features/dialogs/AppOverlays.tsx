@@ -8,6 +8,7 @@ import { AnimatePresence } from 'motion/react';
 import { PermissionPrompt } from './PermissionPrompt';
 import type { SaveOffer } from '../tabs';
 import { SaveOfferBar } from '../passwords';
+import { DefaultBrowserBar } from '../default-browser';
 import { UpdateBar } from '../update';
 import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
 
@@ -289,7 +290,10 @@ export function StageOverlays({
       {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />
       ) : (
-        <UpdateBar />
+        <>
+          <UpdateBar />
+          <DefaultBrowserBar />
+        </>
       )}
     </>
   );

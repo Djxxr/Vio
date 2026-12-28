@@ -554,8 +554,13 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
                       x,
                       y,
                       label: t('internal.bookmarksName'),
-                      initial: bookmark.title,
-                      onSave: (title) => updateBookmark(bookmark.id, { title, iconOnly: false }),
+                      initial: bookmark.iconOnly ? '' : bookmark.title,
+                      emptyHint: t('bookmarks.noName'),
+                      onSave: (title) =>
+                        updateBookmark(
+                          bookmark.id,
+                          title ? { title, iconOnly: false } : { iconOnly: true },
+                        ),
                     });
                     setCtx(null);
                   }}

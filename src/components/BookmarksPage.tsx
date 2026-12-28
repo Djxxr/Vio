@@ -99,10 +99,13 @@ function folderViews(
 function NameField({
   initial,
   label,
+  emptyHint,
   onDone,
 }: {
   initial: string;
   label: string;
+  /** Set where an empty name can be saved: `onDone` then gets ''. */
+  emptyHint?: string;
   onDone: (value: string | null) => void;
 }) {
   const [value, setValue] = useState(initial);
@@ -111,7 +114,7 @@ function NameField({
   const finish = (v: string | null) => {
     if (done.current) return;
     done.current = true;
-    onDone(v?.trim() || null);
+    onDone(v === null ? null : v.trim() || (emptyHint ? '' : null));
   };
   useEffect(() => ref.current?.select(), []);
   return (
@@ -120,7 +123,7 @@ function NameField({
       className="pg-field bmk-name"
       value={value}
       aria-label={label}
-      placeholder={label}
+      placeholder={emptyHint ?? label}
       autoFocus
       spellCheck={false}
       onPointerDown={(e) => e.stopPropagation()}
@@ -165,6 +168,7 @@ function BookmarkRow({
         <NameField
           initial={bookmark.title}
           label={t('internal.bookmarksName')}
+          emptyHint={t('bookmarks.noName')}
           onDone={onRenamed}
         />
       </div>
@@ -466,7 +470,8 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
                     onRename={() => setRenaming(b.id)}
                     onRenamed={(title) => {
                       setRenaming(null);
-                      if (title) updateBookmark(b.id, { title });
+                      if (title === null) return;
+                      updateBookmark(b.id, title ? { title, iconOnly: false } : { iconOnly: true });
                     }}
                   />
                 )}

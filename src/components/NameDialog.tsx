@@ -6,6 +6,8 @@ export type NameAsk = {
   y: number;
   label: string;
   initial?: string;
+  /** What an empty name means. Without it an empty name cannot be saved. */
+  emptyHint?: string;
   onSave: (name: string) => void;
 };
 
@@ -29,7 +31,7 @@ export function NameDialog({ ask, onClose }: { ask: NameAsk; onClose: () => void
       style={{ left: Math.max(8, Math.min(ask.x, window.innerWidth - 300)), top: ask.y }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (value.trim()) ask.onSave(value.trim());
+        if (value.trim() || ask.emptyHint) ask.onSave(value.trim());
         onClose();
       }}
       onKeyDown={(e) => {
@@ -40,6 +42,7 @@ export function NameDialog({ ask, onClose }: { ask: NameAsk; onClose: () => void
         <span>{ask.label}</span>
         <input
           value={value}
+          placeholder={ask.emptyHint}
           autoFocus
           spellCheck={false}
           onChange={(e) => setValue(e.target.value)}
@@ -49,7 +52,7 @@ export function NameDialog({ ask, onClose }: { ask: NameAsk; onClose: () => void
         <button type="button" className="sbtn ghost" onClick={onClose}>
           {t('common.cancel')}
         </button>
-        <button type="submit" className="sbtn primary" disabled={!value.trim()}>
+        <button type="submit" className="sbtn primary" disabled={!value.trim() && !ask.emptyHint}>
           {t('common.save')}
         </button>
       </div>

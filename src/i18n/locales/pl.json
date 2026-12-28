@@ -1454,6 +1454,7 @@
     "ctxDelete": "Usuń",
     "ctxIconOnly": "Tylko ikona",
     "ctxShowTitle": "Pokaż nazwę",
+    "noName": "Bez nazwy: sama ikona",
     "folderEmpty": "Pusty folder",
     "folderName": "Nazwa folderu",
     "popAdd": "Dodaj zakładkę",
@@ -1715,6 +1716,16 @@
     "updateFor": "Zaktualizować hasło dla",
     "unlockAndSave": "Odblokuj i zapisz",
     "saved": "Hasło zapisane w sejfie"
+  },
+  "defaultBrowser": {
+    "title": "Domyślna przeglądarka",
+    "ask": "Vio nie jest Twoją domyślną przeglądarką.",
+    "set": "Ustaw jako domyślną",
+    "never": "Nie pytaj więcej",
+    "isVio": "Vio jest domyślna",
+    "done": "Vio jest teraz domyślną przeglądarką",
+    "failed": "Nie udało się. Ustaw Vio w ustawieniach systemu.",
+    "windowsHint": "Kliknij „Ustaw domyślne” przy Vio w ustawieniach Windows"
   },
   "update": {
     "title": "Aktualizacja Vio",

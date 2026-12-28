@@ -25,8 +25,14 @@ function register(deps) {
     spellcheck,
     windowMode,
     BrowserWindow,
+    takeLaunchUrl,
   } = deps;
   const locale = require('../lib/locale.cjs');
+  const defaultBrowser = require('../default-browser.cjs');
+
+  ipcMain.handle(C.DEFAULT_BROWSER_STATUS, wrapApp(() => defaultBrowser.status()));
+  ipcMain.handle(C.DEFAULT_BROWSER_SET, wrapApp(() => defaultBrowser.makeDefault()));
+  ipcMain.handle(C.LAUNCH_URL, wrapApp(() => takeLaunchUrl()));
 
   ipcMain.handle(
     C.OPEN_EXTERNAL,
