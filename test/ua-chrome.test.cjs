@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const {
+  acceptLanguages,
   brandList,
   buildChromeUa,
   fullVersionList,
@@ -29,7 +30,13 @@ assert.match(ua, /Chrome\/152\.0\.0\.0/);
 assert.equal(/Electron/i.test(ua), false);
 assert.equal(/Vio|moja.?przegladarka/i.test(ua), false);
 
-const meta = userAgentMetadataFromFull(full);
+assert.match(buildChromeUa(full, 'linux'), /\(X11; Linux x86_64\)/);
+assert.match(buildChromeUa(full, 'win32'), /\(Windows NT 10\.0; Win64; x64\)/);
+assert.equal(userAgentMetadataFromFull(full, 'linux').platform, 'Linux');
+assert.equal(acceptLanguages(['pl-PL', 'en-US']), 'pl-PL,pl,en-US,en');
+assert.equal(acceptLanguages(['de_DE.UTF-8', 'C']), 'de-DE,de,en-US,en');
+
+const meta = userAgentMetadataFromFull(full, 'win32');
 assert.equal(meta.mobile, false);
 assert.equal(meta.platform, 'Windows');
 assert.equal(meta.fullVersion, full);

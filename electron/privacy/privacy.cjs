@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
 const uaChrome = require('./ua-chrome.cjs');
+const uaBrands = require('./ua-brands.cjs');
 const googleAuth = require('./google-auth.cjs');
 const site = require('../lib/site.cjs');
 const { reachesLocal } = require('./local-network.cjs');
@@ -20,9 +21,6 @@ function buildChromeUa() {
 
 let CHROME_UA = buildChromeUa();
 
-function clientHintHeaders() {
-  return uaChrome.clientHintHeaders();
-}
 const TRACKING_PARAMS = new Set([
   'utm_source','utm_medium','utm_campaign','utm_term','utm_content','utm_id','utm_name',
   'fbclid','gclid','gclsrc','dclid','gbraid','wbraid','mc_eid','mc_cid','igshid','igsh',
@@ -132,17 +130,24 @@ function applyChromeClientHints(headers) {
   const full = uaChrome.chromeFull();
   const chromiumBrands = getRequestHeader(headers, 'sec-ch-ua');
   const chromiumFullList = getRequestHeader(headers, 'sec-ch-ua-full-version-list');
+  const system = uaBrands.system(process.platform);
+  const details = [
+    ['sec-ch-ua-platform-version', `"${system.version}"`],
+    ['sec-ch-ua-arch', '"x86"'],
+    ['sec-ch-ua-bitness', '"64"'],
+  ].filter(([name]) => getRequestHeader(headers, name));
   stripSecChUaHeaders(headers);
   headers['sec-ch-ua'] = googleAuth.withGoogleChromeBrand(chromiumBrands, major);
   headers['sec-ch-ua-mobile'] = '?0';
-  headers['sec-ch-ua-platform'] = '"Windows"';
-  headers['sec-ch-ua-platform-version'] = '"15.0.0"';
-  headers['sec-ch-ua-arch'] = '"x86"';
-  headers['sec-ch-ua-bitness'] = '"64"';
-  headers['sec-ch-ua-full-version-list'] = googleAuth.withGoogleChromeBrand(
-    chromiumFullList || `"Not?A_Brand";v="24.0.0.0", "Chromium";v="${full}"`,
-    full,
-  );
+  headers['sec-ch-ua-platform'] = `"${system.name}"`;
+  // The rest only where the site asked for it: Chrome does not send it to everyone either.
+  for (const [name, value] of details) headers[name] = value;
+  if (chromiumFullList) {
+    headers['sec-ch-ua-full-version-list'] = googleAuth.withGoogleChromeBrand(
+      chromiumFullList,
+      full,
+    );
+  }
 }
 
 function setTrackerHosts(hosts) {
@@ -374,7 +379,7 @@ function attachToSession(ses, opts) {
   try {
     if (cfg.chromeUa) {
       CHROME_UA = buildChromeUa();
-      ses.setUserAgent(CHROME_UA);
+      ses.setUserAgent(CHROME_UA, uaChrome.languages());
     }
   } catch {}
   // Spellcheck is NOT disabled here — owned by electron/spellcheck.cjs + perfSpellcheck.

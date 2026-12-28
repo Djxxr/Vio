@@ -9,7 +9,7 @@ let originalElectronUa = '';
 function buildStockElectronUa() {
   const chrome = String(process.versions.chrome || '134.0.0.0');
   const electron = String(process.versions.electron || '0.0.0');
-  return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Electron/${electron} Safari/537.36`;
+  return `Mozilla/5.0 (${brands.system(process.platform).ua}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Electron/${electron} Safari/537.36`;
 }
 
 function captureOriginalElectronUa(candidate) {
@@ -49,20 +49,13 @@ function userAgentMetadata() {
   return brands.userAgentMetadataFromFull(chromeFull());
 }
 
-function clientHintHeaders() {
-  const full = chromeFull();
-  const major = chromeMajor();
-  const list = `"Not?A_Brand";v="24", "Chromium";v="${major}", "Google Chrome";v="${major}"`;
-  const fullList = `"Not?A_Brand";v="24.0.0.0", "Chromium";v="${full}", "Google Chrome";v="${full}"`;
-  return {
-    'sec-ch-ua': list,
-    'sec-ch-ua-mobile': '?0',
-    'sec-ch-ua-platform': '"Windows"',
-    'sec-ch-ua-platform-version': '"15.0.0"',
-    'sec-ch-ua-arch': '"x86"',
-    'sec-ch-ua-bitness': '"64"',
-    'sec-ch-ua-full-version-list': fullList,
-  };
+/** Languages of the system, for the header of requests and for navigator.languages alike. */
+function languages() {
+  try {
+    return brands.acceptLanguages(app.getPreferredSystemLanguages());
+  } catch {
+    return brands.acceptLanguages([]);
+  }
 }
 
 function applyBootFallback() {
@@ -91,7 +84,7 @@ function applyToSession(ses) {
   } catch {}
   const ua = buildChromeUa();
   try {
-    if (typeof ses.setUserAgent === 'function') ses.setUserAgent(ua);
+    if (typeof ses.setUserAgent === 'function') ses.setUserAgent(ua, languages());
   } catch (err) {
     console.warn('[ua-chrome] session.setUserAgent', err);
   }
@@ -108,7 +101,7 @@ async function applyToWebContents(wc, opts = {}) {
   } catch {}
   try {
     const ses = wc.session;
-    if (ses && typeof ses.setUserAgent === 'function') ses.setUserAgent(ua);
+    if (ses && typeof ses.setUserAgent === 'function') ses.setUserAgent(ua, languages());
   } catch {}
 
   if (wired.has(wc)) return;
@@ -136,8 +129,7 @@ async function applyToWebContents(wc, opts = {}) {
       }
       await wc.debugger.sendCommand('Emulation.setUserAgentOverride', {
         userAgent: ua,
-        acceptLanguage: 'pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7',
-        platform: 'Win32',
+        platform: brands.system(process.platform).js,
         userAgentMetadata: userAgentMetadata(),
       });
     } catch {} finally {
@@ -158,7 +150,7 @@ module.exports = {
   buildMobileChromeUa,
   chromeFull,
   chromeMajor,
-  clientHintHeaders,
+  languages,
   userAgentMetadata,
   brandList: brands.brandList,
   fullVersionList: brands.fullVersionList,
