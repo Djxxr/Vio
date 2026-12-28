@@ -200,5 +200,11 @@
     "appImage": {
       "executableArgs": []
     }
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    },
+    "tar": "^8.2.3"
   }
 }
