@@ -299,6 +299,16 @@ async function test(name, id, lines) {
       await cdp.sleep(3500);
       const fresh = (await count()).filter((x) => !before.includes(x));
       say('button without a popup:', JSON.stringify(opened), 'opened:', fresh.join(' | ') || '-');
+      for (const t of (await targets()).filter((x) => x.type !== 'service_worker')) {
+        const p = await watch(t, errors, 'page');
+        await cdp.sleep(1500);
+        const text =
+          "location.pathname+location.search+' '+document.body.innerText.trim().replace(/\\s+/g,' ').slice(0,300)";
+        say('page:', await p.ev(text).catch(String));
+      }
+      const shot = await app.send('Page.captureScreenshot', { format: 'png' });
+      if (shot.result?.data)
+        fs.writeFileSync(path.join(out, `${id}.png`), Buffer.from(shot.result.data, 'base64'));
     } else say('no button');
     if (/monkey/.test(name)) say('user script:', await runUserScript(name, port, app, targets));
     for (const e of [...errors].slice(0, 8)) say('  !', e);
