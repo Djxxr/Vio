@@ -1433,7 +1433,8 @@
       "validUntil": "Valid until:",
       "certNoDetails": "TLS certificate active (details unavailable).",
       "noTls": "No TLS encryption, or a local page."
-    }
+    },
+    "appComment": "Private web browser"
   },
   "bookmarks": {
     "barAria": "Bookmarks bar",

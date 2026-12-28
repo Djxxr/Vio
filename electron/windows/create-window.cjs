@@ -74,7 +74,7 @@ function createCreateWindow(deps) {
       show: false,
       backgroundColor: bootMode === 'private' ? '#0e1016' : '#12151c',
       title: bootMode === 'private' ? tr('windows.privateTitle') : bootMode === 'tor' ? 'Tor — Vio' : 'Vio',
-      icon: path.join(electronDir, '..', 'build', 'icon.ico'),
+      icon: path.join(electronDir, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'vio-512.png'),
       titleBarStyle: 'hidden',
       titleBarOverlay: {
         color: bootMode === 'private' ? '#0e1016' : '#12151c',

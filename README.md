@@ -70,7 +70,7 @@ Also inside:
 ## Getting started
 
 - **Windows 10 and 11:** Download `Vio-Setup` from [Releases](https://github.com/Djxxr/Vio/releases/latest) and open it.
-- **Linux:** Download the AppImage, then `chmod +x Vio-*.AppImage && ./Vio-*.AppImage`. There is also an rpm and a flatpak.
+- **Linux:** Download the AppImage, then `chmod +x Vio-*.AppImage && ./Vio-*.AppImage`. On the first start Vio adds itself to the app menu. There is also an rpm and a flatpak.
 
 Windows may warn about an unknown publisher, because the file isn't signed with a paid certificate.
 

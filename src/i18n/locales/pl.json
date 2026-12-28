@@ -1433,7 +1433,8 @@
       "validUntil": "Ważny do:",
       "certNoDetails": "Certyfikat TLS aktywny (szczegóły niedostępne).",
       "noTls": "Brak szyfrowania TLS albo strona lokalna."
-    }
+    },
+    "appComment": "Prywatna przeglądarka"
   },
   "bookmarks": {
     "barAria": "Pasek zakładek",

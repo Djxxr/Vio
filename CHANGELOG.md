@@ -3,6 +3,16 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.1
+
+### PL
+
+- Linux: ikona Vio w oknie, na pasku zadań i w menu programów także przy AppImage
+
+### EN
+
+- Linux: the Vio icon now shows in the window, taskbar and app menu with the AppImage too
+
 ## 0.2.0
 
 ### PL

@@ -308,6 +308,19 @@ app.whenReady().then(async () => {
     console.warn('[updater] schedule', err && err.message);
   }
 
+  if (process.platform === 'linux' && process.env.APPIMAGE && app.isPackaged) {
+    try {
+      const { t: tr } = require('./lib/locale.cjs');
+      require('./lib/appimage-menu.cjs').addToMenu({
+        appImage: process.env.APPIMAGE,
+        icon: path.join(__dirname, '..', 'build', 'vio-512.png'),
+        comment: tr('main.appComment'),
+      });
+    } catch (err) {
+      console.warn('[menu]', err && err.message);
+    }
+  }
+
   setImmediate(() => {
     const cacheLoad = adblock.loadCachedEngineSync();
     console.log('[adblock+] cache load', cacheLoad);
