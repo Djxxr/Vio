@@ -121,6 +121,11 @@ function isSilentPermission(perm) {
   return /^(picture-in-picture|screen-wake-lock)$/i.test(String(perm || ''));
 }
 
+/** Things a page does only after a click, and Escape ends: Chrome does not ask about them either. */
+function isScreenPermission(perm) {
+  return /^(fullscreen|pointerLock)$/i.test(String(perm || ''));
+}
+
 function isWebAuthnPermission(perm) {
   return /^publickey-credentials-(get|create)$/i.test(String(perm || ''));
 }
@@ -291,6 +296,10 @@ function attachPermissionHandlers(ses) {
         callback(true);
         return;
       }
+      if (isScreenPermission(permission) && /^https?:/i.test(origin)) {
+        callback(true);
+        return;
+      }
       if (!extension && !/^https:/i.test(origin)) {
         callback(false);
         return;
@@ -341,6 +350,7 @@ function attachPermissionHandlers(ses) {
       const extension = /^chrome-extension:/i.test(requestingOrigin || '');
       if (extension && !asksForDevices(permission)) return true;
       const origin = extension ? siteOrigin(requestingOrigin) : new URL(requestingOrigin).origin;
+      if (isScreenPermission(permission) && /^https?:/i.test(origin)) return true;
       if (!extension && !/^https:/i.test(origin)) return false;
       // Must allow check, Chromium denies WebAuthn before Request if check is false
       if (isWebAuthnPermission(permission)) return true;

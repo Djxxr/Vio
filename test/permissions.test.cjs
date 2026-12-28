@@ -35,6 +35,13 @@ const normal = fakeSession(true);
 const temporary = fakeSession(false);
 const see = (ses, permission, origin) => ses.check(null, permission, origin, {});
 
+for (const permission of ['fullscreen', 'pointerLock']) {
+  let answer = null;
+  const page = { getURL: () => 'https://video.pl/watch' };
+  void normal.request(page, permission, (v) => (answer = v), {});
+  assert.equal(answer, true, `${permission} works on pages without a question`);
+}
+
 security.setSitePermission(normal, 'https://chat.pl', 'notifications', true);
 security.setSitePermission(normal, 'https://chat.pl', 'geolocation', false);
 assert.equal(see(normal, 'notifications', 'https://chat.pl/'), true, 'Electron adds a slash');
