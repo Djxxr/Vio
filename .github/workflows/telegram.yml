@@ -1,0 +1,32 @@
+name: telegram
+
+# Tells the group what is new: runs after every release, or by hand for a chosen version.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ''
+    secrets:
+      TELEGRAM_BOT_TOKEN:
+        required: false
+      TELEGRAM_TOPIC_LINK:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to announce (empty = the one in package.json)
+        default: ''
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: node scripts/telegram-release.mjs ${VERSION:+"$VERSION"}
+        env:
+          VERSION: ${{ inputs.version }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TOPIC_LINK: ${{ secrets.TELEGRAM_TOPIC_LINK }}
