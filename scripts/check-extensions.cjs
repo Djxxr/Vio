@@ -30,6 +30,7 @@ const POPULAR = {
   'Volume Master': 'jghecgabfgfdldnmbfkhmffcabddioke',
   BetterTTV: 'ajopnjidmegmdimjlfnijceegpefgped',
   Sider: 'difoiogjjojoaoomphldepapgpbgkhkb',
+  Claude: 'fcoeoabgfenejglbffodgkkbkcdhcgfn',
 };
 
 const [bin, out, ...ids] = process.argv.slice(2);
