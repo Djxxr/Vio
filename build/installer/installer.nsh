@@ -63,6 +63,15 @@ LangString vioFinishDefault 1045 "Ustaw Vio jako domyślną przeglądarkę (otwo
   !macroend
 !endif
 
+; Vio starts this installer with --updated after "Restart". Nothing to choose then, so no windows:
+; it replaces the files and opens Vio again. An installation for all users still needs its UAC prompt.
+!macro customInit
+  ${If} ${isUpdated}
+  ${AndIf} $installMode == "CurrentUser"
+    SetSilent silent
+  ${EndIf}
+!macroend
+
 ; Settings → Apps and the Start menu run the uninstaller without /S: show Vio's own window.
 ; It runs from %TEMP% and then calls this uninstaller again with /S. If anything fails,
 ; the standard uninstaller pages below still work.

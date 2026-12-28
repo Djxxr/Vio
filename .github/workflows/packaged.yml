@@ -32,9 +32,19 @@ jobs:
           node scripts/check-packaged.cjs fill "$VIO" state.json
         env:
           FROM: ${{ inputs.from }}
-      - name: Upgrade and check
+      - name: Update the way Vio does it, without a single installer window, and check
+        timeout-minutes: 10
         run: |
-          MSYS_NO_PATHCONV=1 ./release/Vio-Setup-*.exe /S
+          ./release/Vio-Setup-*.exe --updated --force-run
+          WANT=$(node -p "require('./package.json').version")
+          GOT=$(powershell -NoProfile -Command "(Get-Item '$VIO').VersionInfo.ProductVersion")
+          echo "installed $GOT, expected $WANT"
+          [[ "$GOT" == "$WANT"* ]]
+          for i in $(seq 1 30); do tasklist | grep -qi '^vio.exe' && break; sleep 1; done
+          tasklist | grep -qi '^vio.exe' && echo "Vio opened again by itself"
+          sleep 8
+          MSYS_NO_PATHCONV=1 taskkill /IM Vio.exe || true
+          sleep 6
           node scripts/check-packaged.cjs verify "$VIO" state.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

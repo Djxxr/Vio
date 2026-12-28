@@ -41,7 +41,14 @@ export function UpdateBar() {
   return (
     <div className="pw-save-bar update-bar" role="region" aria-label={t('update.title')}>
       <ArrowDownToLine size={15} strokeWidth={1.75} aria-hidden />
-      <span className="pw-save-text">{text}</span>
+      <span className="pw-save-text">
+        {text}
+        {status === 'downloading' && (
+          <span className="update-bar-progress" aria-hidden>
+            <i style={{ transform: `scaleX(${(percent ?? 0) / 100})` }} />
+          </span>
+        )}
+      </span>
       <div className="pw-save-actions">
         {asking && (
           <button type="button" className="sbtn primary" onClick={() => void download()}>

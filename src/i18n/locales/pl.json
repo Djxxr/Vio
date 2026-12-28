@@ -1793,7 +1793,7 @@
     "skip": "Pomiń tę wersję",
     "hide": "Ukryj",
     "downloading": "Pobieranie aktualizacji: {{n}}%",
-    "ready": "Aktualizacja pobrana. Uruchom Vio ponownie, żeby ją zainstalować.",
+    "ready": "Aktualizacja pobrana. Vio zamknie się i za chwilę samo otworzy.",
     "restart": "Uruchom ponownie",
     "readyFlatpak": "Aktualizacja pobrana. Otwórz ją, kliknij Zainstaluj, a potem włącz Vio od nowa.",
     "open": "Otwórz",

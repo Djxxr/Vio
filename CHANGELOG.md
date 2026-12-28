@@ -3,6 +3,18 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.3
+
+### PL
+
+- Aktualizacja na Windowsie bez okien instalatora: „Uruchom ponownie” i Vio samo otwiera się w nowej wersji
+- Pasek postępu przy pobieraniu aktualizacji
+
+### EN
+
+- Updates on Windows without installer windows: press Restart and Vio opens in the new version by itself
+- A progress bar while the update downloads
+
 ## 0.3.2
 
 ### PL

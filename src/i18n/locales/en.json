@@ -1793,7 +1793,7 @@
     "skip": "Skip this version",
     "hide": "Hide",
     "downloading": "Downloading the update: {{n}}%",
-    "ready": "The update is downloaded. Restart Vio to install it.",
+    "ready": "The update is downloaded. Vio will close and open again by itself in a moment.",
     "restart": "Restart",
     "readyFlatpak": "The update is downloaded. Open it, click Install, then start Vio again.",
     "open": "Open",
