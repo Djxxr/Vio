@@ -16,7 +16,6 @@ const netDelta = new Map();
 let guests = [];
 let timer = null;
 let intervalMs = DEFAULT_INTERVAL_MS;
-let subscribers = 0;
 // Live UI watchers (task mgr / widgets) vs discard-only sampling
 let liveWatchers = 0;
 let discardWatchers = 0;
@@ -27,7 +26,6 @@ let lastPushKey = '';
 const history = [];
 
 let prevCpu = null;
-const prevProcCpu = new Map();
 
 const startedAt = Date.now();
 

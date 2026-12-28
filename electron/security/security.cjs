@@ -2,15 +2,16 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { session, app } = require('electron');
+const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:side']);
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
 // Ephemeral private windows: private-<uuid>, never persist:private
 const PRIVATE_PARTITION_RE = /^private-[0-9a-f-]{8,}$/i;
-const NAV_OK = /^(https?:|about:home$)/i;
-const NAV_EXTERNAL_PROMPT = /^(mailto:|tel:|sms:|zoommtg:|slack:|spotify:|discord:|steam:|ms-)/i;
+// Not every "ms-" one: these run troubleshooters and installers with an address from the page.
+const NAV_EXTERNAL_PROMPT =
+  /^(mailto:|tel:|sms:|zoommtg:|slack:|spotify:|discord:|steam:|ms-(?!msdt|officecmd|cxh|appinstaller|search)[a-z-]+:)/i;
 
 function isAllowedPartition(partition) {
   if (!partition) return true;

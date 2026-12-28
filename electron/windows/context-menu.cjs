@@ -1,6 +1,4 @@
-const { Menu, clipboard, nativeImage, dialog, BrowserWindow } = require('electron');
-const path = require('path');
-const fs = require('fs');
+const { Menu, clipboard, dialog, BrowserWindow } = require('electron');
 const { t } = require('../lib/locale.cjs');
 
 const CTX_LOG = process.env.DJXXR_CTX_LOG !== '0';

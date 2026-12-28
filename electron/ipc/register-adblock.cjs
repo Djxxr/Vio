@@ -30,7 +30,10 @@ function register(deps) {
   );
   ipcMain.handle(
     C.ADBLOCK_CLEAR_STATS,
-    wrapApp(() => adblock.clearStats()),
+    wrapApp(() => {
+      adblock.clearStats();
+      return adblock.getStatus();
+    }),
   );
   ipcMain.handle(
     C.ADBLOCK_UPDATE_LISTS,

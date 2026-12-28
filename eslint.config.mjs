@@ -11,7 +11,6 @@ export default tseslint.config(
       'release/**',
       'tmp-verify/**',
       'node_modules/**',
-      'electron/**',
       'build/**',
       'scripts/**',
       'test/**',
@@ -44,6 +43,38 @@ export default tseslint.config(
       'no-case-declarations': 'warn',
       '@typescript-eslint/no-require-imports': 'warn',
     },
+  },
+  {
+    // The main process has no types, so names that do not exist are caught here.
+    files: ['electron/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: Object.fromEntries(
+        (
+          'process Buffer console setTimeout clearTimeout setInterval clearInterval setImmediate queueMicrotask ' +
+          'URL URLSearchParams AbortController AbortSignal Response Request Headers TextDecoder TextEncoder ' +
+          'fetch performance Blob Element ShadowRoot InputEvent HTMLFormElement HTMLVideoElement structuredClone __dirname __filename window document location navigator ' +
+          'MutationObserver Event KeyboardEvent HTMLInputElement getComputedStyle requestAnimationFrame'
+        )
+          .split(' ')
+          .map((name) => [name, 'readonly']),
+      ),
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' },
+      ],
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-useless-assignment': 'off',
+      'no-control-regex': 'off',
+    },
+  },
+  {
+    // Touched only to fix something, never to tidy up.
+    files: ['electron/{tor,passwords,privacy}/**/*.cjs'],
+    rules: { '@typescript-eslint/no-unused-vars': 'off', 'no-empty': 'off' },
   },
   prettier,
 );

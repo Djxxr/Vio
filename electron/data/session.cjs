@@ -35,11 +35,9 @@ function _setRootForTests(dir) {
   crashOffer = false;
   crashOfferReady = false;
   cleanExitMarked = false;
-  dirty = false;
 }
 
 let cached = null;
-let dirty = false;
 let flushTimer = null;
 let cleanExitMarked = false;
 let crashOffer = false;
@@ -231,13 +229,12 @@ function writeAtomic(data) {
 }
 
 function flushSync() {
-  if (!dirty && cached) {
-  }
-  const data = cached || defaultSession();
+  // Never read in this run: the file on the disk is newer than an empty session from here.
+  if (!cached) return;
+  const data = cached;
   data.savedAt = Date.now();
   data.version = VERSION;
   writeAtomic(data);
-  dirty = false;
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
@@ -245,7 +242,6 @@ function flushSync() {
 }
 
 function scheduleFlush(ms = 1000) {
-  dirty = true;
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = setTimeout(() => {
     flushTimer = null;
@@ -316,7 +312,6 @@ function markCleanExit() {
   cur.dirtyExit = false;
   cur.savedAt = Date.now();
   cached = cur;
-  dirty = true;
   flushSync();
   return { ok: true };
 }
@@ -347,14 +342,12 @@ function dismissCrashOffer() {
   const cur = load();
   cur.dirtyExit = false;
   cached = cur;
-  dirty = true;
   flushSync();
   return { ok: true };
 }
 
 function clearSession() {
   cached = defaultSession();
-  dirty = true;
   flushSync();
   return { ok: true };
 }

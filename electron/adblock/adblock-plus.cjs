@@ -2,92 +2,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { FILTER_LISTS, LIST_URLS, BUILTIN_EXCEPTIONS } = require('./lists.cjs');
+const { COSMETIC_CSS, YOUTUBE_PAGE_SCRIPT } = require('./fallback.cjs');
+const stats = require('./stats.cjs');
 const { app, net } = require('electron');
 const { siteOf, pageUrlOf, isPublicSuffix } = require('../lib/site.cjs');
 const { applyConditions } = require('./filter-conditions.cjs');
-const { writeAtomicSync } = require('../lib/atomic-write.cjs');
-
-const FILTER_LISTS = [
-  {
-    id: 'easylist',
-    name: 'EasyList',
-    url: 'https://easylist.to/easylist/easylist.txt',
-  },
-  {
-    id: 'easyprivacy',
-    trackers: true,
-    name: 'EasyPrivacy',
-    url: 'https://easylist.to/easylist/easyprivacy.txt',
-  },
-  {
-    id: 'ublock',
-    name: 'uBlock filters',
-    url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt',
-  },
-  {
-    id: 'ublock-quick',
-    ttl: 8 * 60 * 60 * 1000,
-    name: 'uBlock filters – Quick fixes',
-    url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt',
-  },
-  {
-    // Exceptions that keep sites working; part of uBO's own default set.
-    id: 'ublock-unbreak',
-    name: 'uBlock filters – Unbreak',
-    url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt',
-  },
-  {
-    // annoyances.txt is only !#include lines (not followed by the engine), use the parts.
-    id: 'ublock-annoyances-cookies',
-    name: 'uBlock Annoyances – cookies',
-    url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt',
-  },
-  {
-    id: 'ublock-annoyances',
-    name: 'uBlock Annoyances',
-    url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-others.txt',
-  },
-  {
-    id: 'polish',
-    name: 'Polskie Filtry',
-    url: 'https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock.txt',
-  },
-  {
-    id: 'polish-ublock',
-    name: 'Polskie Filtry – uBlock',
-    url: 'https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock_ublock.txt',
-  },
-  {
-    id: 'peterlowe',
-    name: "Peter Lowe's list",
-    url: 'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext',
-  },
-];
-
-const LIST_URLS = FILTER_LISTS.map((l) => l.url);
-
-const BUILTIN_EXCEPTIONS = [
-  { id: 'consent.google.com', pattern: 'consent.google.com' },
-  { id: 'consent.youtube.com', pattern: 'consent.youtube.com' },
-  { id: 'accounts.google.com', pattern: 'accounts.google.com' },
-  { id: 'accounts.youtube.com', pattern: 'accounts.youtube.com' },
-  { id: 'myaccount.google.com', pattern: 'myaccount.google.com' },
-  { id: '*.gstatic.com', pattern: '*.gstatic.com' },
-  { id: '*.googleapis.com', pattern: '*.googleapis.com' },
-  { id: 'login.microsoftonline.com', pattern: 'login.microsoftonline.com' },
-  { id: 'login.live.com', pattern: 'login.live.com' },
-  { id: 'appleid.apple.com', pattern: 'appleid.apple.com' },
-  { id: 'github.com/login', pattern: 'github.com', pathPrefix: '/login' },
-  { id: 'challenges.cloudflare.com', pattern: 'challenges.cloudflare.com' },
-  { id: 'hcaptcha.com', pattern: '*.hcaptcha.com' },
-  { id: '*.recaptcha.net', pattern: '*.recaptcha.net' },
-  { id: 'google.com/recaptcha', pattern: '*.google.com', pathPrefix: '/recaptcha' },
-  { id: '*.paypal.com', pattern: '*.paypal.com' },
-  { id: '*.stripe.com', pattern: '*.stripe.com' },
-  { id: '*.przelewy24.pl', pattern: '*.przelewy24.pl' },
-  { id: '*.payu.com', pattern: '*.payu.com' },
-  { id: '*.blik.com', pattern: '*.blik.com' },
-];
 
 let config = {
   enabled: true,
@@ -101,19 +21,9 @@ let config = {
   listsEnabled: Object.fromEntries(FILTER_LISTS.map((l) => [l.id, true])),
 };
 
-let blockedCount = 0;
-let blockedToday = 0;
-let dayKey = today();
-let statsLoaded = false;
-let statsTimer = null;
-let onBlocked = null;
-
 let blocker = null;
 const attached = new Set();
 const ghosteryOn = new WeakSet();
-const recentBlocked = new Map();
-// Blocked requests since the tab's last navigation (the list above is capped).
-const tabBlockedCount = new Map();
 let updateLists = true;
 let initRun = 0;
 const LIST_TTL_MS = 24 * 60 * 60 * 1000;
@@ -326,13 +236,13 @@ function installRequestGate(b) {
       const cached = cachedMatchDecision(cacheKey);
       if (cached) {
         if (cached.redirect) {
-          pushBlocked(String(details.webContentsId ?? 'global'), url);
+          stats.pushBlocked(String(details.webContentsId ?? 'global'), url);
           callback({ redirectURL: cached.redirect });
           return;
         }
         if (cached.cancel) {
           noteFirstGuestRequest();
-          pushBlocked(String(details.webContentsId ?? 'global'), url);
+          stats.pushBlocked(String(details.webContentsId ?? 'global'), url);
           callback({ cancel: true });
           return;
         }
@@ -364,14 +274,14 @@ function installRequestGate(b) {
       if (result.redirect) {
         const redirect = result.redirect.dataUrl;
         rememberMatchDecision(cacheKey, { cancel: false, redirect });
-        pushBlocked(String(details.webContentsId ?? 'global'), url);
+        stats.pushBlocked(String(details.webContentsId ?? 'global'), url);
         callback({ redirectURL: redirect });
         return;
       }
       if (shouldCancelMatch(request, result)) {
         rememberMatchDecision(cacheKey, { cancel: true });
         noteFirstGuestRequest();
-        pushBlocked(String(details.webContentsId ?? 'global'), url);
+        stats.pushBlocked(String(details.webContentsId ?? 'global'), url);
         callback({ cancel: true });
         return;
       }
@@ -385,129 +295,6 @@ function installRequestGate(b) {
     }
   };
 }
-
-const COSMETIC_CSS = `
-/* Blokada — warstwa kosmetyczna */
-iframe[id*="google_ads" i],
-iframe[id*="ad_" i],
-iframe[src*="doubleclick" i],
-iframe[src*="googlesyndication" i],
-iframe[src*="adnxs" i],
-iframe[src*="taboola" i],
-iframe[src*="outbrain" i],
-ins.adsbygoogle,
-div[id^="div-gpt-ad"],
-div[id*="google_ads" i],
-div[class*="ad-container" i],
-div[class*="ad-wrapper" i],
-div[class*="ad-slot" i],
-div[class*="adsbox" i],
-div[data-ad],
-div[data-ad-slot],
-div[data-google-query-id],
-aside[class*="advert" i],
-section[class*="advert" i],
-[aria-label="Ads" i],
-[aria-label="Advertisement" i],
-[id*="taboola" i],
-[class*="taboola" i],
-[id*="outbrain" i],
-[class*="outbrain" i],
-[class*="sponsored-content" i],
-[class*="rc-cta" i],
-.adsbygoogle,
-#ad,
-#ads,
-.ad-banner,
-.ad-unit,
-.advertisement,
-.sponsored,
-[data-testid="ad"],
-/* YouTube */
-ytd-ad-slot-renderer,
-ytd-promoted-sparkles-web-renderer,
-ytd-promoted-sparkles-text-search-renderer,
-ytd-in-feed-ad-layout-renderer,
-ytd-banner-promo-renderer,
-ytd-statement-banner-renderer,
-ytd-player-legacy-desktop-watch-ads-renderer,
-ytd-action-companion-ad-renderer,
-ytd-display-ad-renderer,
-ytd-promoted-video-renderer,
-ytd-ad-slot-renderer,
-#masthead-ad,
-#player-ads,
-#offer-module,
-.ytp-ad-module,
-.ytp-ad-overlay-container,
-.ytp-ad-progress-list,
-.ytp-ad-message-container,
-.video-ads,
-.ytp-ad-player-overlay,
-.ytp-ad-player-overlay-layout,
-tp-yt-paper-dialog.ytd-popup-container,
-ytd-mealbar-promo-renderer,
-ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
-ytm-promoted-sparkles-text-search-renderer,
-ytm-companion-ad-renderer {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  max-height: 0 !important;
-  overflow: hidden !important;
-  opacity: 0 !important;
-}
-`.trim();
-
-// Fallback YouTube helper, only when Ghostery engine is unavailable.
-const YOUTUBE_PAGE_SCRIPT = `
-(function () {
-  if (window.__mojaYtBlock) return;
-  window.__mojaYtBlock = true;
-  var wasAd = false;
-  var SEL = [
-    'ytd-ad-slot-renderer',
-    'ytd-promoted-sparkles-web-renderer',
-    'ytd-in-feed-ad-layout-renderer',
-    'ytd-banner-promo-renderer',
-    'ytd-action-companion-ad-renderer',
-    'ytd-display-ad-renderer',
-    'ytd-promoted-video-renderer',
-    '#masthead-ad',
-    '#player-ads'
-  ].join(',');
-
-  function tick() {
-    try {
-      document.querySelectorAll(SEL).forEach(function (el) {
-        try { el.remove(); } catch (e) {}
-      });
-    } catch (e) {}
-    var skip = document.querySelector(
-      '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, .ytp-ad-skip-button-container button'
-    );
-    if (skip) { try { skip.click(); } catch (e) {} }
-    var player = document.querySelector('.html5-video-player');
-    var video = document.querySelector('video.html5-main-video, video');
-    var showing = player && player.classList.contains('ad-showing');
-    if (showing && video) {
-      wasAd = true;
-      try {
-        video.muted = true;
-        video.playbackRate = 16;
-        if (video.duration && isFinite(video.duration) && video.duration > 0) {
-          video.currentTime = Math.max(0, video.duration - 0.15);
-        }
-      } catch (e) {}
-    } else if (wasAd && video) {
-      wasAd = false;
-      try { video.playbackRate = 1; } catch (e) {}
-    }
-  }
-  setInterval(tick, 900);
-  tick();
-})();
-`.trim();
 
 const matchDecisionCache = new Map();
 const MATCH_CACHE_TTL_MS = 45_000;
@@ -580,62 +367,6 @@ function refreshCustom() {
     }
     customHosts.add(line.replace(/^\*\./, ''));
   }
-}
-
-// Local calendar day (UTC would start a new day at 1 or 2 a.m. in Poland).
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-// Counters only (numbers, no addresses), so they survive a restart.
-function statsPath() {
-  return path.join(cacheDir(), 'stats.json');
-}
-
-function loadStats() {
-  if (statsLoaded) return;
-  statsLoaded = true;
-  try {
-    const raw = JSON.parse(fs.readFileSync(statsPath(), 'utf8'));
-    blockedCount += Number(raw.total) || 0;
-    if (raw.day === dayKey) blockedToday += Number(raw.today) || 0;
-  } catch {}
-}
-
-function flushStats() {
-  if (!statsTimer) return;
-  clearTimeout(statsTimer);
-  statsTimer = null;
-  try {
-    writeAtomicSync(
-      statsPath(),
-      JSON.stringify({ day: dayKey, today: blockedToday, total: blockedCount }),
-    );
-  } catch (err) {
-    console.warn('[adblock+] save counters', err && err.message);
-  }
-}
-
-function scheduleStatsSave() {
-  if (!statsTimer) statsTimer = setTimeout(flushStats, 10_000);
-}
-
-function rollDay() {
-  loadStats();
-  const k = today();
-  if (k !== dayKey) {
-    dayKey = k;
-    blockedToday = 0;
-  }
-}
-
-function bump() {
-  rollDay();
-  blockedCount += 1;
-  blockedToday += 1;
-  scheduleStatsSave();
-  if (onBlocked) onBlocked(blockedToday);
 }
 
 function cacheDir() {
@@ -1121,38 +852,6 @@ function fetchText(url) {
   });
 }
 
-function pushBlocked(tabKey, url) {
-  let host = '';
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    host = url;
-  }
-  const list = recentBlocked.get(tabKey) || [];
-  list.unshift({ url, host, at: Date.now() });
-  recentBlocked.set(tabKey, list.slice(0, 80));
-  tabBlockedCount.set(tabKey, (tabBlockedCount.get(tabKey) || 0) + 1);
-  bump();
-}
-
-function getRecentBlocked(tabKey) {
-  return recentBlocked.get(tabKey) || [];
-}
-
-function getTabBlockedCount(tabKey) {
-  return tabBlockedCount.get(tabKey) || 0;
-}
-
-function resetTabBlockedCount(tabKey) {
-  tabBlockedCount.delete(tabKey);
-  recentBlocked.delete(tabKey);
-}
-
-function clearRecentBlocked(tabKey) {
-  if (tabKey) recentBlocked.delete(tabKey);
-  else recentBlocked.clear();
-}
-
 function cryptoHash(s) {
   return require('node:crypto').createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
 }
@@ -1431,8 +1130,6 @@ function setConfig(next) {
     }
     config = { ...config, ...rest };
     if (Array.isArray(next.customRules)) refreshCustom();
-    if (Array.isArray(next.exceptions) || Array.isArray(next.builtinDisabled) || next.level) {
-    }
   }
   if (blocker) {
     if (
@@ -1559,17 +1256,6 @@ function isTracker(url, pageUrl, type) {
   }
 }
 
-function clearStats() {
-  blockedCount = 0;
-  blockedToday = 0;
-  dayKey = today();
-  recentBlocked.clear();
-  tabBlockedCount.clear();
-  scheduleStatsSave();
-  if (onBlocked) onBlocked(0);
-  return getStatus();
-}
-
 function activeListUrls() {
   const enabledMap = config.listsEnabled || {};
   return FILTER_LISTS.filter(
@@ -1578,11 +1264,9 @@ function activeListUrls() {
 }
 
 function getStatus() {
-  rollDay();
   return {
     ...config,
-    blockedCount,
-    blockedToday,
+    ...stats.counts(),
     ruleHosts: customHosts.size + (blocker ? activeListUrls().length : 0),
     engine: blocker ? 'ghostery' : 'fallback-cosmetic',
     updateLists,
@@ -1595,13 +1279,10 @@ function getStatus() {
   };
 }
 
-function setBlockedListener(fn) {
-  onBlocked = typeof fn === 'function' ? fn : null;
-}
-
 refreshCustom();
 
 module.exports = {
+  ...stats,
   protectEmbeds,
   getDocumentStartCosmetics,
   init,
@@ -1618,15 +1299,6 @@ module.exports = {
   getPageScript,
   shouldBlock,
   isTracker,
-  flushStats,
-  setBlockedListener,
-  bump,
-  pushBlocked,
-  getRecentBlocked,
-  getTabBlockedCount,
-  resetTabBlockedCount,
-  clearRecentBlocked,
-  clearStats,
   getListsStatus,
   getBuiltinExceptions,
   getBootTiming,

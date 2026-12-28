@@ -3,12 +3,11 @@ const { t: tr, getAppLocale } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, session, dialog, net } = require('electron');
+const { app, session, dialog } = require('electron');
 const {
   publicKeyDerToExtensionId,
   decodeManifestKey,
   extractPublicKeyFromCrx,
-  isCrxSignedFor,
   ensureManifestKey,
   generateDevPublicKey,
   isChromeExtensionId,
@@ -18,10 +17,12 @@ const { extraPermissions } = require('./extension-permissions.cjs');
 const {
   storeIdOf,
   compareVersions,
-  newerVersionFromUpdateXml,
   friendlyInstallError,
 } = require('./extension-store.cjs');
 const { unzip } = require('./unzip.cjs');
+const { readManifest, assessCompatibility, iconDataUrl } = require('./manifest.cjs');
+const { parseChromeStoreId, downloadCrx, latestStoreVersion } = require('./store-client.cjs');
+const { wireTabCaptureVolumeBridge, resolveGuestForVolume } = require('./volume-bridge.cjs');
 
 const storeFile = () => path.join(app.getPath('userData'), 'djxxr-extensions.json');
 const unpackedRoot = () => path.join(app.getPath('userData'), 'extensions');
@@ -128,124 +129,6 @@ function saveStore() {
     fs.writeFileSync(storeFile(), JSON.stringify({ extensions: records }, null, 2), { mode: 0o600 });
   } catch (err) {
     console.warn('[ext] save', err);
-  }
-}
-
-function resolveManifestString(dir, value) {
-  const s = String(value || '');
-  const m = /^__MSG_([A-Za-z0-9_]+)__$/.exec(s);
-  if (!m) return s;
-  const key = m[1];
-  let locale = 'en';
-  try {
-    const mf = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-    if (typeof mf.default_locale === 'string' && mf.default_locale) locale = mf.default_locale;
-  } catch {}
-  for (const loc of [locale, 'en', 'en_US', 'pl']) {
-    try {
-      const messages = JSON.parse(
-        fs.readFileSync(path.join(dir, '_locales', loc, 'messages.json'), 'utf8'),
-      );
-      const entry = messages[key] || messages[key.toLowerCase()];
-      if (entry && typeof entry.message === 'string' && entry.message) return entry.message;
-    } catch {}
-  }
-  return s;
-}
-
-function pickIconRel(dir, raw) {
-  const candidates = [];
-  const collect = (icons) => {
-    if (!icons || typeof icons !== 'object') return;
-    for (const [size, p] of Object.entries(icons)) {
-      const n = Number(size) || 0;
-      if (typeof p === 'string' && p) candidates.push({ n, p: p.replace(/^\//, '') });
-    }
-  };
-  collect(raw.icons);
-  const action = raw.action || raw.browser_action;
-  if (action && typeof action === 'object') collect(action.default_icon);
-  candidates.sort((a, b) => b.n - a.n);
-  for (const c of candidates) {
-    if (fs.existsSync(path.join(dir, c.p))) return c.p;
-  }
-  for (const p of ['icon.png', 'icons/icon128.png', 'icons/icon48.png', 'img/icon128.png']) {
-    if (fs.existsSync(path.join(dir, p))) return p;
-  }
-  return null;
-}
-
-// Chrome APIs Electron does not provide (or only partly), mapped to what the user loses. list() returns
-// these as note codes; the UI shows one plain sentence per code (i18n: internal.extNote.*). Not a hard
-// block, the rest of the extension keeps working.
-const UNSUPPORTED_NOTES = [
-  // declarativeNetRequest is not implemented; webRequest is only given to extensions in sessions
-  // without listeners of the browser itself, and Vio always has some.
-  {
-    code: 'blocking',
-    perms: ['declarativenetrequest', 'declarativenetrequestwithhostaccess', 'webrequestblocking'],
-  },
-  { code: 'offscreen', perms: ['offscreen'] },
-  { code: 'nativeApp', perms: ['nativemessaging'] },
-  { code: 'signIn', perms: ['identity', 'enterprise.deviceattributes'] },
-  { code: 'sidePanel', perms: ['sidepanel'] },
-  { code: 'tabAudio', perms: ['tabcapture', 'desktopcapture'] },
-  { code: 'other', perms: ['debugger', 'proxy', 'userscripts', 'tabgroups', 'devtools'] },
-];
-
-function assessCompatibility(rec, _raw) {
-  const perms = new Set(
-    (rec.permissions || []).map((p) => String(p).toLowerCase().split('.')[0]),
-  );
-  const codes = [];
-  for (const note of UNSUPPORTED_NOTES) {
-    if (note.perms.some((p) => perms.has(p.split('.')[0]))) codes.push(note.code);
-  }
-  const uniq = [...new Set(codes)];
-  return { limitedSupport: uniq.length > 0, warnings: uniq.slice(0, 3) };
-}
-
-function readManifest(dir) {
-  const mf = path.join(dir, 'manifest.json');
-  const raw = JSON.parse(fs.readFileSync(mf, 'utf8'));
-  const perms = [
-    ...(Array.isArray(raw.permissions) ? raw.permissions : []),
-    ...(Array.isArray(raw.host_permissions) ? raw.host_permissions : []),
-    ...(Array.isArray(raw.optional_permissions) ? raw.optional_permissions : []),
-    ...(Array.isArray(raw.optional_host_permissions) ? raw.optional_host_permissions : []),
-  ].map(String);
-  const nameRaw = String(raw.name || path.basename(dir));
-  const iconRel = pickIconRel(dir, raw);
-  return {
-    name: resolveManifestString(dir, nameRaw),
-    version: String(raw.version || '0'),
-    manifestVersion: Number(raw.manifest_version) || 2,
-    permissions: [...new Set(perms)],
-    key: typeof raw.key === 'string' ? raw.key : null,
-    iconRel,
-    raw,
-  };
-}
-
-function iconDataUrl(dir, iconRel) {
-  if (!dir || !iconRel) return null;
-  try {
-    const abs = path.join(dir, iconRel);
-    if (!fs.existsSync(abs)) return null;
-    const buf = fs.readFileSync(abs);
-    if (buf.length > 512 * 1024) return null;
-    const ext = path.extname(abs).toLowerCase();
-    const mime =
-      ext === '.svg'
-        ? 'image/svg+xml'
-        : ext === '.jpg' || ext === '.jpeg'
-          ? 'image/jpeg'
-          : ext === '.webp'
-            ? 'image/webp'
-            : 'image/png';
-    return `data:${mime};base64,${buf.toString('base64')}`;
-  } catch {
-    return null;
   }
 }
 
@@ -596,95 +479,11 @@ async function installFromArchive(filePath, identity = {}) {
   }
 }
 
-function parseChromeStoreId(input) {
-  const s = String(input || '').trim();
-  const m =
-    s.match(/chrome\.google\.com\/webstore\/detail\/[^/]+\/([a-p]{32})/i) ||
-    s.match(/chromewebstore\.google\.com\/detail\/[^/]+\/([a-p]{32})/i) ||
-    s.match(/\b([a-p]{32})\b/i);
-  return m ? m[1].toLowerCase() : null;
-}
-
-function chromeProdVersion() {
-  try {
-    const { chromeFull } = require('../privacy/ua-chrome.cjs');
-    if (typeof chromeFull === 'function') {
-      const v = String(chromeFull() || '');
-      if (/^\d+\.\d+\.\d+\.\d+/.test(v)) return v.split(' ')[0];
-    }
-  } catch {}
-  const v = String(process.versions.chrome || process.versions.electron || '134.0.0.0');
-  if (/^\d+\.\d+\.\d+\.\d+/.test(v)) return v.split(' ')[0];
-  if (/^\d+\.\d+\.\d+/.test(v)) return `${v}.0`;
-  return '134.0.0.0';
-}
-
-function chromeDownloadUa(prod) {
-  try {
-    const { buildChromeUa } = require('../privacy/ua-chrome.cjs');
-    if (typeof buildChromeUa === 'function') return buildChromeUa();
-  } catch {}
-  return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${prod} Safari/537.36`;
-}
-
-async function downloadCrx(extensionId) {
-  const id = String(extensionId || '').toLowerCase();
-  if (!isChromeExtensionId(id)) throw new Error('Invalid extension ID');
-  const prod = chromeProdVersion();
-  const ua = chromeDownloadUa(prod);
-  const urls = [
-    `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx2,crx3&prodversion=${encodeURIComponent(prod)}&x=id%3D${id}%26installsource%3Dondemand%26uc`,
-    `https://clients2.google.com/service/update2/crx?response=redirect&os=win&arch=x64&os_arch=x86_64&nacl_arch=x86-64&prod=chromiumcrx&prodchannel=&prodversion=${encodeURIComponent(prod)}&lang=en-US&acceptformat=crx2,crx3&x=id%3D${id}%26installsource%3Dondemand%26uc`,
-  ];
-  let lastErr = null;
-  for (const url of urls) {
-    try {
-      const res = await net.fetch(url, {
-        redirect: 'follow',
-        headers: {
-          'User-Agent': ua,
-          Accept: 'application/x-chrome-extension,*/*',
-        },
-      });
-      if (!res.ok) {
-        lastErr = new Error(
-          res.status === 404
-            ? `Extension not in the store (HTTP 404) — check the ID`
-            : `Pobieranie CRX: HTTP ${res.status}`,
-        );
-        continue;
-      }
-      const ab = await res.arrayBuffer();
-      const buf = Buffer.from(ab);
-      if (buf.length < 16) {
-        lastErr = new Error('Empty CRX');
-        continue;
-      }
-      const magic = buf.toString('utf8', 0, 4);
-      if (magic !== 'Cr24') {
-        lastErr = new Error(`Response is not a CRX file (magic=${JSON.stringify(magic)})`);
-        continue;
-      }
-      if (!isCrxSignedFor(buf, id)) {
-        lastErr = new Error('CRX signature does not match the extension id');
-        continue;
-      }
-      const out = path.join(stagingRoot(), `${id}.crx`);
-      fs.mkdirSync(stagingRoot(), { recursive: true });
-      fs.writeFileSync(out, buf);
-      return out;
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-  throw lastErr || new Error('CRX download failed');
-}
-
 async function installFromStore(input) {
   const id = parseChromeStoreId(input);
   if (!id) return { ok: false, error: tr('main.ext.enterId') };
   try {
-    const crx = await downloadCrx(id);
+    const crx = await downloadCrx(id, stagingRoot());
     const result = await installFromArchive(crx, { preferredId: id });
     try {
       fs.unlinkSync(crx);
@@ -701,16 +500,6 @@ async function installFromStore(input) {
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }
-}
-
-async function latestStoreVersion(storeId, current) {
-  const prod = chromeProdVersion();
-  const url =
-    'https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx2,crx3' +
-    `&prodversion=${encodeURIComponent(prod)}&x=${encodeURIComponent(`id=${storeId}&v=${current || '0'}&uc`)}`;
-  const res = await net.fetch(url, { headers: { 'User-Agent': chromeDownloadUa(prod) } });
-  if (!res.ok) return null;
-  return newerVersionFromUpdateXml(await res.text(), current);
 }
 
 let updateTimer = null;
@@ -989,161 +778,7 @@ async function openOptions(id, fromWin = null) {
 
 // Guests that arrived before electron-chrome-extensions was ready.
 const pendingGuestTabs = [];
-let audiblePollTimer = null;
-const lastAudible = new WeakMap();
-
-async function applyGuestVolumeGain(guestWc, percent) {
-  if (!guestWc || guestWc.isDestroyed()) return { ok: false };
-  const gain = Math.max(0, Math.min(8, Number(percent) / 100));
-  const js = `(() => {
-    const g = ${JSON.stringify(gain)};
-    try {
-      if (!window.__vioAudioBoost) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return { ok: false, error: 'no-audio-context' };
-        const ctx = new AC();
-        const gainNode = ctx.createGain();
-        gainNode.connect(ctx.destination);
-        gainNode.gain.value = 1;
-        const wrap = (el) => {
-          if (!el || el.__vioVolWrapped) return;
-          try {
-            const src = ctx.createMediaElementSource(el);
-            src.connect(gainNode);
-            el.__vioVolWrapped = true;
-          } catch (_) { /* already connected / CORS */ }
-        };
-        document.querySelectorAll('audio,video').forEach(wrap);
-        new MutationObserver(() => {
-          document.querySelectorAll('audio,video').forEach(wrap);
-        }).observe(document.documentElement, { childList: true, subtree: true });
-        window.__vioAudioBoost = { ctx, gainNode };
-        try { ctx.resume(); } catch (_) {}
-      }
-      window.__vioAudioBoost.gainNode.gain.setTargetAtTime(g, window.__vioAudioBoost.ctx.currentTime, 0.02);
-      return { ok: true, gain: g };
-    } catch (e) {
-      return { ok: false, error: String(e && e.message || e) };
-    }
-  })()`;
-  try {
-    const res = await guestWc.executeJavaScript(js, true);
-    return res && typeof res === 'object' ? res : { ok: true };
-  } catch (err) {
-    return { ok: false, error: err?.message || String(err) };
-  }
-}
-
-function resolveGuestForVolume(preferredId) {
-  const { webContents } = require('electron');
-  if (preferredId != null) {
-    const wc = webContents.fromId(Number(preferredId));
-    if (wc && !wc.isDestroyed() && wc.getType?.() === 'webview' && wc.session === mainSession()) {
-      return wc;
-    }
-  }
-  if (chromeExtApi) {
-    try {
-      const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
-      if (active && !active.isDestroyed() && active.getType?.() === 'webview') return active;
-    } catch {}
-  }
-  try {
-    for (const wc of webContents.getAllWebContents()) {
-      if (wc.isDestroyed()) continue;
-      if (wc.getType?.() !== 'webview') continue;
-      if (wc.session !== mainSession()) continue;
-      if (typeof wc.isCurrentlyAudible === 'function' && wc.isCurrentlyAudible()) return wc;
-    }
-  } catch {}
-  return null;
-}
-
-function wireTabCaptureVolumeBridge(popupWc, guestHintId) {
-  if (!popupWc || popupWc.isDestroyed()) return;
-  if (popupWc.__vioVolBridge) return;
-  popupWc.__vioVolBridge = true;
-
-  const onConsole = (_e, _level, message) => {
-    const m = /^__VIO_VOL__=(-?[\d.]+)$/.exec(String(message || ''));
-    if (!m) return;
-    const percent = Number(m[1]);
-    if (!Number.isFinite(percent)) return;
-    const guest = resolveGuestForVolume(guestHintId);
-    if (!guest) return;
-    void applyGuestVolumeGain(guest, percent);
-  };
-  popupWc.on('console-message', onConsole);
-  popupWc.once('destroyed', () => {
-    try {
-      popupWc.removeListener('console-message', onConsole);
-    } catch {}
-  });
-
-  const inject = async () => {
-    try {
-      await popupWc.executeJavaScript(
-        `(() => {
-          if (window.__vioVolHook) return true;
-          window.__vioVolHook = true;
-          const send = (v) => { try { console.log('__VIO_VOL__=' + v); } catch (_) {} };
-          const bind = () => {
-            const nodes = document.querySelectorAll(
-              '.js-volume-slider__slider, input[type=range], [class*="volume"] input[type=range]'
-            );
-            nodes.forEach((s) => {
-              if (s.__vioVolBound) return;
-              s.__vioVolBound = true;
-              const fire = () => send(s.value);
-              s.addEventListener('input', fire);
-              s.addEventListener('change', fire);
-              fire();
-            });
-          };
-          bind();
-          new MutationObserver(bind).observe(document.documentElement, { childList: true, subtree: true });
-          return true;
-        })()`,
-        true,
-      );
-    } catch (err) {
-      console.warn('[ext] volume bridge inject', err && err.message);
-    }
-  };
-  popupWc.on('dom-ready', () => {
-    void inject();
-  });
-  popupWc.on('did-finish-load', () => {
-    void inject();
-  });
-  void inject();
-}
-
-function startAudiblePolling() {
-  if (audiblePollTimer) return;
-  audiblePollTimer = setInterval(() => {
-    if (!chromeExtApi) return;
-    try {
-      const tabs = chromeExtApi.ctx?.store?.tabs;
-      if (!tabs) return;
-      for (const tab of tabs) {
-        if (!tab || tab.isDestroyed?.()) continue;
-        let now = false;
-        try {
-          now = Boolean(tab.isCurrentlyAudible?.());
-        } catch {
-          continue;
-        }
-        const prev = lastAudible.get(tab);
-        if (prev === now) continue;
-        lastAudible.set(tab, now);
-        try {
-          tab.emit('tab-updated');
-        } catch {}
-      }
-    } catch {}
-  }, 750);
-}
+const activeGuestTab = () => chromeExtApi?.ctx?.store?.getActiveTabOfCurrentWindow?.();
 
 function flushPendingGuestTabs() {
   const { BrowserWindow } = require('electron');
@@ -1224,7 +859,8 @@ async function openAction(id, opts = {}, fromWin = null) {
   try {
     flushPendingGuestTabs();
     rescanGuestTabs();
-    const guest = resolveGuestForVolume(Number.isFinite(guestHint) ? guestHint : null);
+    const hinted = Number.isFinite(guestHint) ? guestHint : null;
+    const guest = resolveGuestForVolume(hinted, mainSession(), activeGuestTab);
     if (guest && !guest.isDestroyed()) {
       try {
         chromeExtApi?.addTab?.(guest, parent);
@@ -1308,7 +944,7 @@ async function openAction(id, opts = {}, fromWin = null) {
   });
 
   wireExtensionWindow(win);
-  wireTabCaptureVolumeBridge(win.webContents, Number.isFinite(guestHint) ? guestHint : actionTabId);
+  wireTabCaptureVolumeBridge(win.webContents, Number.isFinite(guestHint) ? guestHint : actionTabId, mainSession(), activeGuestTab);
   try {
     try {
       await win.loadURL(url);
@@ -1531,14 +1167,13 @@ function initChromeApi(opts = {}) {
               const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
               if (active && !active.isDestroyed()) guestId = active.id;
             } catch {}
-            wireTabCaptureVolumeBridge(popup.browserWindow.webContents, guestId);
+            wireTabCaptureVolumeBridge(popup.browserWindow.webContents, guestId, mainSession(), activeGuestTab);
           }
         } catch {}
       });
     } catch {}
     flushPendingGuestTabs();
     rescanGuestTabs();
-    startAudiblePolling();
     console.log('[ext] electron-chrome-extensions ready');
   } catch (err) {
     console.warn('[ext] electron-chrome-extensions unavailable', err && err.message);
@@ -1621,9 +1256,8 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
     guestWc.__djxxrExtTab = true;
     const waiting = waitingForGuest.findIndex((w) => w.win === hostWin);
     if (waiting >= 0) waitingForGuest.splice(waiting, 1)[0].resolve(guestWc);
-    try {
-      lastAudible.set(guestWc, Boolean(guestWc.isCurrentlyAudible?.()));
-    } catch {}
+    // Extensions see a tab start or stop playing sound.
+    guestWc.on('audio-state-changed', () => guestWc.emit('tab-updated'));
   } catch (err) {
     console.warn('[ext] addTab', err && err.message);
   }

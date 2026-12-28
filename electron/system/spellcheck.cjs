@@ -33,13 +33,7 @@ function applyToSession(ses, opts = {}) {
 function applyToWebContents(wc, opts = {}) {
   if (!wc || wc.isDestroyed()) return { ok: false };
   const tor = Boolean(opts.tor);
-  const res = applyToSession(wc.session, { tor });
-  try {
-    // Electron WebContents may expose session-level only; keep guest preference aligned
-    if (typeof wc.session?.setSpellCheckerEnabled === 'function') {
-    }
-  } catch {}
-  return res;
+  return applyToSession(wc.session, { tor });
 }
 
 module.exports = {

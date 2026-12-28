@@ -56,6 +56,18 @@ const request = (permission, details, url = 'https://film.pl/') =>
     normal.request(page, permission, resolve, details);
     setTimeout(() => resolve('asked'), 50);
   });
+// A page may ask to open a mail program, never a troubleshooter or a file on this computer.
+const { isAllowedNavigation, isAllowedFrom } = security;
+assert.equal(isAllowedNavigation('mailto:a@b.pl').ok, 'prompt');
+assert.equal(isAllowedNavigation('ms-settings:display').ok, 'prompt');
+for (const url of ['ms-msdt:/id PCWDiagnostic', 'ms-officecmd:x', 'search-ms:query=x', 'javascript:1']) {
+  assert.equal(isAllowedNavigation(url).ok, false, url);
+}
+assert.equal(isAllowedFrom('https://film.pl/', 'file:///C:/x.html').ok, false);
+assert.equal(isAllowedFrom('https://film.pl/', 'view-source:file:///C:/x.html').ok, false);
+assert.equal(isAllowedFrom('file:///C:/a.html', 'file:///C:/x.html').ok, true);
+assert.equal(isAllowedFrom('https://film.pl/', 'https://b.pl/').ok, true);
+
 (async () => {
   assert.equal(see(normal, 'screen-wake-lock', 'https://film.pl/'), true);
   assert.equal(await request('screen-wake-lock', {}), true);
