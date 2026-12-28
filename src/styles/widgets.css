@@ -338,7 +338,6 @@
 .hw-card {
   box-sizing: border-box;
   flex: 0 0 auto;
-  border-radius: var(--hw-radius);
   touch-action: none;
 }
 
@@ -1401,18 +1400,9 @@ html[data-theme='paper'] .hw-notes-ctx {
 .hw-res-stat {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   min-width: 0;
 }
-.hw-res-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--fg-3);
-}
 .hw-res-value {
-  font-size: 24px;
-  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--fg);
@@ -1427,18 +1417,14 @@ html[data-theme='paper'] .hw-notes-ctx {
 .hw-res-bar {
   position: relative;
   display: block;
-  height: 6px;
   border-radius: 999px;
   overflow: hidden;
   background: color-mix(in srgb, var(--fg) 9%, transparent);
 }
 .hw-res-bar i {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--pct, 0%);
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hw-clock {
@@ -1774,7 +1760,6 @@ html[data-theme='paper'] .hw-notes-ctx {
 .hw-weather-bottom {
   margin-top: auto;
   display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
@@ -1783,18 +1768,14 @@ html[data-theme='paper'] .hw-notes-ctx {
 }
 .hw-weather-cond {
   display: flex;
-  align-items: center;
   gap: 6px;
-  flex: 1 1 auto;
   min-width: 0;
   color: var(--fg-2);
   line-height: 1.25;
 }
 .hw-weather-cond > span:last-child {
   min-width: 0;
-  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .hw-weather-cond .hw-weather-ico {
   flex-shrink: 0;
@@ -2051,7 +2032,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  overflow-wrap: anywhere;
 }
 .hw-weather-bottom {
   flex-wrap: wrap;

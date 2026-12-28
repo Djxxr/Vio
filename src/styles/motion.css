@@ -9,7 +9,6 @@
   --dur-slow: 320ms;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --popup-scale-from: 0.96;
@@ -96,7 +95,6 @@
 }
 
 .motion-on .home-dock-item:hover {
-  transform: translateY(-2px);
   color: var(--fg);
 }
 
@@ -121,8 +119,7 @@ a:focus,
 .home-dock-add:focus,
 .btn:focus,
 .ui-seg button:focus,
-.ui-switch:focus,
-.ui-option-card:focus {
+.ui-switch:focus {
   outline: none;
 }
 
@@ -144,7 +141,6 @@ a:focus-visible,
 .field select:focus-visible,
 .ui-seg button:focus-visible,
 .ui-switch:focus-visible,
-.ui-option-card:focus-visible,
 .session-crash-actions .sbtn:focus-visible {
   outline: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
   outline-offset: 1px;
@@ -198,7 +194,6 @@ a:focus-visible,
 .tab-indicator {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   background: color-mix(in srgb, var(--fg) 8%, transparent);
   z-index: -1;
   pointer-events: none;

@@ -268,14 +268,10 @@ body:has(.pz-studio) .home .home-fab.home-fab {
 
 .pz-bgs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px 10px;
 }
 .pz-bg-tile {
   display: grid;
   place-items: center;
-  aspect-ratio: 1 / 0.7;
-  border-radius: 14px;
   box-shadow: inset 0 0 0 1px var(--pz-sep);
   color: var(--fg-3);
   transition:
@@ -379,13 +375,9 @@ html[data-theme='paper'] .pz-bg-tile-vignette {
 
 .pz-accents {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
 }
 .pz-accent-theme {
-  height: 28px;
-  padding: 0 12px;
   border: 0;
   border-radius: 999px;
   background: var(--pz-seg);
@@ -415,11 +407,6 @@ html[data-theme='paper'] .pz-bg-tile-vignette {
 }
 .pz-accent:hover {
   transform: scale(1.06);
-}
-.pz-accent.on {
-  box-shadow:
-    0 0 0 3px var(--bg),
-    0 0 0 5px color-mix(in srgb, var(--sw) 55%, transparent);
 }
 .pz-accents .ui-color-trigger {
   width: 28px;

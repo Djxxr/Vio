@@ -79,7 +79,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-xs);
-  color: var(--fg-3);
 }
 
 .vsuggest-x {

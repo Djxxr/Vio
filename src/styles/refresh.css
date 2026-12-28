@@ -318,7 +318,6 @@
   flex-shrink: 0;
 }
 #root .app-menu-sidebar .app-menu-seg {
-  flex: 0 1 auto;
   min-width: 0;
 }
 #root .app-menu-sidebar .app-menu-seg button {

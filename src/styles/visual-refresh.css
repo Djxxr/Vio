@@ -199,7 +199,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .ui-switch {
   width: 42px;
   height: 26px;
-  background: color-mix(in srgb, var(--fg) 14%, transparent);
   transition:
     background 220ms var(--ease-ios),
     box-shadow 220ms ease;
@@ -414,8 +413,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 }
 .chrome-flyout-head-clean strong {
   font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
   text-transform: none;
   color: var(--fg);
 }
@@ -502,29 +499,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .ui-switch.on::after {
   transform: translateX(16px) !important;
   background: #fff !important;
-}
-
-.bookmarks-bar-empty-add {
-  opacity: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg-3);
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition:
-    opacity 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease;
-}
-.bookmarks-bar-wrap:hover .bookmarks-bar-empty-add,
-.bookmarks-bar-empty-add:focus-visible {
-  opacity: 1;
-}
-.bookmarks-bar-empty-add:hover {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
 .chrome-flyout-head-clean strong {
