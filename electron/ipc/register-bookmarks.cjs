@@ -11,7 +11,7 @@ const C = require('./channels.cjs');
  * Bookmarks: disk store (djxxr-bookmarks.json) + profile import + HTML export.
  */
 function register(deps) {
-  const { ipcMain, wrapApp, bookmarksImport, bookmarks } = deps;
+  const { ipcMain, wrapApp, bookmarksImport, bookmarks, appWindows } = deps;
 
   ipcMain.handle(C.BOOKMARKS_DISCOVER_PROFILES, wrapApp(() => bookmarksImport.discoverProfiles()));
   ipcMain.handle(
@@ -22,7 +22,15 @@ function register(deps) {
   ipcMain.handle(C.BOOKMARKS_GET, wrapApp(() => bookmarks.getAll()));
   ipcMain.handle(
     C.BOOKMARKS_REPLACE,
-    wrapApp((_e, payload) => bookmarks.replaceAll(payload && typeof payload === 'object' ? payload : {})),
+    wrapApp((e, payload) => {
+      const res = bookmarks.replaceAll(payload && typeof payload === 'object' ? payload : {});
+      // Each window sends its whole list, so the others must have the current one.
+      for (const win of appWindows) {
+        if (win.isDestroyed() || win.webContents === e.sender) continue;
+        win.webContents.send(C.BOOKMARKS_CHANGED, { bookmarks: res.bookmarks, folders: res.folders });
+      }
+      return res;
+    }),
   );
   ipcMain.handle(
     C.BOOKMARKS_MIGRATE,

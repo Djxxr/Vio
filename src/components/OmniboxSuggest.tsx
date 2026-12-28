@@ -13,11 +13,7 @@ import {
 } from '../lib/omniboxGhost';
 import { type Bang, type Shortcut, type Tab } from '../store';
 import { SuggestList } from '../features/suggest/SuggestList';
-import {
-  buildSuggestRows,
-  itemDisplay,
-  type SuggestItem,
-} from '../features/suggest/suggestModel';
+import { buildSuggestRows, itemDisplay, type SuggestItem } from '../features/suggest/suggestModel';
 import { useSuggestions } from '../features/suggest/useSuggestions';
 
 const MAX_SUGGEST = 8;
@@ -142,7 +138,12 @@ export function OmniboxSuggest({
   void bangs;
   void shortcuts;
   void tabs;
-  const { completion, items, remote, remove: removeItem } = useSuggestions(value, {
+  const {
+    completion,
+    items,
+    remote,
+    remove: removeItem,
+  } = useSuggestions(value, {
     enabled: !tor,
   });
 
@@ -534,11 +535,7 @@ export function OmniboxSuggest({
           className="omnibox-suggest"
           rows={listRows}
           active={
-            active >= 0
-              ? active
-              : listRows[0]?.item.kind === 'completion' && ghostVisible
-                ? 0
-                : -1
+            active >= 0 ? active : listRows[0]?.item.kind === 'completion' && ghostVisible ? 0 : -1
           }
           query={userTypedRef.current || value}
           completionSuffix={ghostSuffix}

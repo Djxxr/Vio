@@ -3,7 +3,7 @@
 const C = require('./channels.cjs');
 
 function register(deps) {
-  const { ipcMain, wrapApp, electronWebContents, BrowserWindow } = deps;
+  const { ipcMain, wrapApp, electronWebContents, BrowserWindow, tor, wireGuestNavigation } = deps;
 
   ipcMain.handle(
     C.POPUP_ALLOW,
@@ -26,6 +26,14 @@ function register(deps) {
         opener = electronWebContents.fromId(Number(webContentsId));
       } catch {
         opener = null;
+      }
+      // An empty window is useless without the script that wanted it: the site is allowed now,
+      // so the next click opens it.
+      if (u === 'about:blank') return { ok: true, via: 'allowed' };
+      // Tor pages never get a separate popup window.
+      if (opener && !opener.isDestroyed() && tor.isTorWebContents(opener)) {
+        event.sender.send(C.OPEN_URL, { url: u, tor: true });
+        return { ok: true, via: 'tab' };
       }
       if (!opener || opener.isDestroyed()) {
         event.sender.send(C.OPEN_URL, { url: u });
@@ -66,7 +74,11 @@ function register(deps) {
         } catch (e) {
           console.warn('[popup] ua/google harden', e);
         }
-        void child.loadURL(u);
+        // Same rules as a popup the page opened itself: address bar, guards, certificates.
+        popups.trackPopupChild(opener, child);
+        popups.attachPopupUrlChrome(child);
+        wireGuestNavigation(child.webContents);
+        child.loadURL(u).catch((e) => console.warn('[popup] load', e && e.message));
         console.log('[popup] manual allow open', u.slice(0, 120));
         return { ok: true, via: 'window' };
       } catch (err) {

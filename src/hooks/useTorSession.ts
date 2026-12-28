@@ -68,9 +68,7 @@ export function useTorSession(): UseTorSessionResult {
   const requestNewIdentity = useCallback(async () => {
     const torTabs = useStore.getState().tabs.filter((t) => t.mode === 'tor');
     if (!torTabs.length && !torInfo?.active) return;
-    const ok = window.confirm(
-      tr('tor.newIdentityConfirm'),
-    );
+    const ok = window.confirm(tr('tor.newIdentityConfirm'));
     if (!ok) return;
     setTorBusy(true);
     setTorError(null);

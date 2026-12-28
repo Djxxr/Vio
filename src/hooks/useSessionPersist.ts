@@ -10,7 +10,8 @@ export type UseSessionPersistArgs = {
 };
 
 function tabsFromSaved(saved: SavedSession, opts?: { discardInactive?: boolean }) {
-  const lazy = opts?.discardInactive !== false && useStore.getState().settings.perfLazyTabs !== false;
+  const lazy =
+    opts?.discardInactive !== false && useStore.getState().settings.perfLazyTabs !== false;
   return saved.tabs.map((t) => ({
     id: t.id,
     url: t.url,
@@ -30,7 +31,9 @@ function restoreGroups(saved: SavedSession) {
     .map((g) => ({
       id: g.id,
       name: String(g.name || ''),
-      color: (TAB_GROUP_COLORS as readonly string[]).includes(g.color) ? (g.color as TabGroup['color']) : 'grey',
+      color: (TAB_GROUP_COLORS as readonly string[]).includes(g.color)
+        ? (g.color as TabGroup['color'])
+        : 'grey',
       collapsed: Boolean(g.collapsed),
     }));
   useStore.getState().setTabGroups(groups);

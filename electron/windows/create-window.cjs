@@ -1,5 +1,6 @@
 'use strict';
 
+const { pathToFileURL } = require('node:url');
 const { t: tr } = require('../lib/locale.cjs');
 
 /**
@@ -33,6 +34,18 @@ function createCreateWindow(deps) {
 
   /** Pending tab restore for a newly created secondary window */
   let pendingRestoreTabs = null;
+
+  function isAppPage(url) {
+    if (isDev) {
+      try {
+        return new URL(url).origin === new URL(process.env.VITE_DEV_SERVER).origin;
+      } catch {
+        return false;
+      }
+    }
+    const index = pathToFileURL(path.join(electronDir, '..', 'dist', 'index.html')).href;
+    return String(url).split(/[?#]/)[0].toLowerCase() === index.toLowerCase();
+  }
 
   function createWindow(optsExtra = {}) {
     const saved = appSession.load();
@@ -81,7 +94,6 @@ function createCreateWindow(deps) {
         additionalArguments: [
           `--djxxr-boot=${bootMode}`,
           privatePartition ? `--djxxr-partition=${privatePartition}` : '',
-          process.env.PERF_BENCH === '1' ? '--djxxr-perf-bench=1' : '',
         ].filter(Boolean),
       },
     };
@@ -97,6 +109,7 @@ function createCreateWindow(deps) {
       opts.height = Math.max(480, Math.round(at.height));
     }
     const bw = new BrowserWindow(opts);
+    const windowId = bw.id;
     try {
       require('../window-events.cjs').patchWindow(bw);
       require('../webcontents-events.cjs').patchWebContents(bw.webContents);
@@ -105,7 +118,6 @@ function createCreateWindow(deps) {
     }
     bw.once('ready-to-show', () => {
       if (bw.isDestroyed()) return;
-      global.__DJXXR_PERF_WINDOW_VISIBLE_AT = Date.now();
       try {
         bw.show();
       } catch {
@@ -122,8 +134,6 @@ function createCreateWindow(deps) {
       try {
         const privSes = session.fromPartition(privatePartition);
         windowMode.ensurePrivateSession(privSes);
-        // Session already wired when the partition comes from a torn-off tab.
-        if (privatePartition !== optsExtra.partition) void extensions.attachToPrivateSession(privSes);
       } catch (err) {
         console.warn('[window] private session', err);
       }
@@ -146,7 +156,13 @@ function createCreateWindow(deps) {
         void windowMode.wipePrivatePartition(privatePartition);
       }
       if (getMainWindow() === bw) {
-        setMainWindow([...appWindows].find((w) => !w.isDestroyed()) || null);
+        const rest = [...appWindows].filter((w) => !w.isDestroyed());
+        const next = rest.find((w) => windowMode.getWindowMeta(w).mode === 'normal') || rest[0];
+        setMainWindow(next || null);
+        // The window that takes over also takes over the saved session.
+        if (next) appSession.promoteSecondary(next.id);
+      } else {
+        appSession.dropSecondary(windowId);
       }
     });
 
@@ -273,6 +289,16 @@ function createCreateWindow(deps) {
     });
 
     contextMenu.attachChromeEditMenu(bw.webContents);
+
+    // The app window carries window.shell (passwords, history, settings): it may only ever
+    // show Vio itself. Anything else opens as a tab.
+    bw.webContents.on('will-navigate', (event, url) => {
+      if (isAppPage(url)) return;
+      event.preventDefault();
+      if (/^https?:/i.test(url)) {
+        bw.webContents.send('shell:open-url', { url, private: bootMode === 'private', tor: bootMode === 'tor' });
+      }
+    });
 
     security.attachNavigationGuards(bw.webContents, {
       askExternal: askExternalProtocol,

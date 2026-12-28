@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store';
 import { useT } from '../i18n';
-import { tileAccent } from '../lib/tileAccent';
+import { SiteGlyph } from '../components/SiteGlyph';
 
 const MAX_DOCK = 12;
 const POP_W = 280;
@@ -11,7 +11,6 @@ const POP_GAP = 8;
 
 function ShortcutIcon({ url, label }: { url: string; label: string }) {
   const [src, setSrc] = useState<string | null>(null);
-  const accent = tileAccent(label || url);
 
   useEffect(() => {
     let cancelled = false;
@@ -24,8 +23,7 @@ function ShortcutIcon({ url, label }: { url: string; label: string }) {
         return;
       }
       try {
-        const origin = new URL(url).origin;
-        const put = await window.shell?.faviconCachePut?.(url, `${origin}/favicon.ico`);
+        const put = await window.shell?.faviconCachePut?.(url, '');
         if (!cancelled && typeof put === 'string' && put.startsWith('data:')) setSrc(put);
       } catch {
         /* letter tile */
@@ -38,22 +36,12 @@ function ShortcutIcon({ url, label }: { url: string; label: string }) {
 
   if (src) {
     return (
-      <img
-        className="home-dock-fav"
-        src={src}
-        alt=""
-        title={label}
-        onError={() => setSrc(null)}
-      />
+      <img className="home-dock-fav" src={src} alt="" title={label} onError={() => setSrc(null)} />
     );
   }
   return (
-    <span
-      className="home-dock-letter"
-      style={{ background: `linear-gradient(145deg, ${accent.bg}, color-mix(in srgb, ${accent.fg} 18%, ${accent.bg}))`, color: accent.fg }}
-      aria-hidden
-    >
-      {accent.letter}
+    <span className="home-dock-letter" aria-hidden>
+      <SiteGlyph url={url} label={label} size={24} />
     </span>
   );
 }
@@ -266,7 +254,10 @@ export function ShortcutsWidget({
 
   return (
     <>
-      <nav className={`home-dock hw-shortcuts hw-size-${size}`} aria-label={t('widgets.ui.shortcuts.appsAria')}>
+      <nav
+        className={`home-dock hw-shortcuts hw-size-${size}`}
+        aria-label={t('widgets.ui.shortcuts.appsAria')}
+      >
         {dockShortcuts.map((s) => (
           <button
             key={s.id}

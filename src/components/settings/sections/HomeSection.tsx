@@ -39,7 +39,7 @@ export function HomeSection() {
       </SettingsGroup>
 
       <SettingsGroup title={t('settings.home.layoutGroup')}>
-        <Row label={t('settings.home.layout')}>
+        <Row of={['homeLayout']} label={t('settings.home.layout')}>
           <Select
             aria-label={t('settings.home.layout')}
             value={settings.homeLayout}
@@ -52,7 +52,7 @@ export function HomeSection() {
             ]}
           />
         </Row>
-        <Row label={t('settings.home.align')}>
+        <Row of={['homeAlign']} label={t('settings.home.align')}>
           <Segmented
             value={settings.homeAlign}
             options={[
@@ -62,7 +62,7 @@ export function HomeSection() {
             onChange={(v) => patchSettings({ homeAlign: v as HomeAlign })}
           />
         </Row>
-        <Row label={t('settings.home.density')}>
+        <Row of={['homeDensity']} label={t('settings.home.density')}>
           <Segmented
             value={settings.homeDensity}
             options={[
@@ -73,7 +73,7 @@ export function HomeSection() {
             onChange={(v) => patchSettings({ homeDensity: v as HomeDensity })}
           />
         </Row>
-        <Row label={t('settings.home.appsStyle')}>
+        <Row of={['homeAppsStyle']} label={t('settings.home.appsStyle')}>
           <Segmented
             value={settings.homeAppsStyle}
             options={[
@@ -83,7 +83,7 @@ export function HomeSection() {
             onChange={(v) => patchSettings({ homeAppsStyle: v as HomeAppsStyle })}
           />
         </Row>
-        <Row label={t('settings.home.bgHome')}>
+        <Row of={['bgStyle']} label={t('settings.home.bgHome')}>
           <Select
             aria-label={t('settings.home.bgHome')}
             value={settings.bgStyle}
@@ -135,9 +135,7 @@ export function HomeSection() {
           on={settings.homeShowApps}
           onChange={(v) => patchSettings({ homeShowApps: v })}
         />
-        <p className="muted" style={{ fontSize: 12, margin: '4px 0 8px' }}>
-          {t('settings.home.widgetsHint')}
-        </p>
+        <p className="snote">{t('settings.home.widgetsHint')}</p>
         <Toggle
           label={t('settings.home.widgetRecent')}
           on={settings.homeWidgets.some((w) => w.type === 'recent')}

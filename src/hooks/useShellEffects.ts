@@ -4,30 +4,27 @@ import { resolveUiLocale, setUiLocale } from '../i18n/core';
 import { applyThemeToDom, THEMES, type Settings } from '../store';
 import { t as translate } from '../i18n/core';
 import { dismissToast, toast } from '../lib/toast';
+import { offerAfterNavigation } from '../lib/saveOffer';
 
 export type UseShellEffectsArgs = {
   settings: Settings;
   activeId: string;
   activeUrl: string | undefined;
   activeTabId: string | undefined;
-  isHome: boolean;
   activeIsTor: boolean;
   htmlFullscreen: boolean;
-  setPwForPage: Dispatch<SetStateAction<number>>;
   setSaveOffer: Dispatch<SetStateAction<SaveOffer | null>>;
   patchSettings: (patch: Partial<Settings>) => void;
 };
 
-/** Theme, perf IPC, passwords badge, Tor side-panel close, allowInspect, FS toast. */
+/** Theme, perf IPC, save-password bar, Tor side-panel close, allowInspect, FS toast. */
 export function useShellEffects({
   settings,
   activeId,
   activeUrl,
   activeTabId,
-  isHome,
   activeIsTor,
   htmlFullscreen,
-  setPwForPage,
   setSaveOffer,
   patchSettings,
 }: UseShellEffectsArgs): void {
@@ -111,26 +108,13 @@ export function useShellEffects({
     settings.perfSpellcheck,
   ]);
 
+  // The question belongs to its tab: it waits there while the user looks up a code in another one.
+  const offerTabRef = useRef(activeId);
   useEffect(() => {
-    setSaveOffer(null);
-    if (!settings.passwordsEnabled || isHome || !activeUrl) {
-      setPwForPage(0);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      const st = await window.shell?.passwordsStatus?.();
-      if (!st?.unlocked || cancelled) {
-        if (!cancelled) setPwForPage(0);
-        return;
-      }
-      const list = await window.shell?.passwordsFind?.(activeUrl);
-      if (!cancelled) setPwForPage(Array.isArray(list) ? list.length : 0);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeUrl, activeId, isHome, settings.passwordsEnabled, setPwForPage, setSaveOffer]);
+    const switched = offerTabRef.current !== activeId;
+    offerTabRef.current = activeId;
+    if (!switched) setSaveOffer((o) => (o?.tabId === activeId ? offerAfterNavigation(o) : o));
+  }, [activeUrl, activeId, setSaveOffer]);
 
   useEffect(() => {
     if (activeIsTor && settings.sidePanelOpen) {

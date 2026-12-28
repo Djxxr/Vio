@@ -1,0 +1,80 @@
+'use strict';
+
+/** Site exceptions (Public Suffix List) and third-party cookies, against a fake session. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const Module = require('node:module');
+const os = require('node:os');
+const path = require('node:path');
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-privacy-'));
+const store = path.join(userData, 'djxxr-privacy.json');
+fs.writeFileSync(store, JSON.stringify({ siteExceptions: ['com.pl', 'bank.pl'] }));
+const load = Module._load;
+Module._load = function patched(id, ...rest) {
+  return id === 'electron'
+    ? { app: { getPath: () => userData, commandLine: { appendSwitch() {} } } }
+    : load.call(this, id, ...rest);
+};
+const privacy = require('../electron/privacy.cjs');
+const { siteOf, isPublicSuffix } = require('../electron/lib/site.cjs');
+
+assert.equal(siteOf('https://www.sklep.com.pl/x'), 'sklep.com.pl');
+assert.equal(siteOf('a.b.onet.pl'), 'onet.pl');
+assert.equal(siteOf('localhost'), 'localhost');
+assert.equal(siteOf('192.168.0.1'), '192.168.0.1');
+assert.equal(isPublicSuffix('com.pl'), true);
+assert.equal(isPublicSuffix('localhost'), false);
+assert.equal(isPublicSuffix('onet.pl'), false);
+
+const hooks = {};
+privacy.attachToSession(
+  {
+    webRequest: {
+      onBeforeSendHeaders: (_f, fn) => (hooks.send = fn),
+      onHeadersReceived: (_f, fn) => (hooks.receive = fn),
+    },
+    setUserAgent() {},
+  },
+  { isTracker: (url, page) => url.includes('tracker') && page.startsWith('http') },
+);
+assert.deepEqual(privacy.getConfig().siteExceptions, ['bank.pl'], 'the old com.pl entry is dropped');
+
+privacy.addException('https://www.sklep.com.pl/koszyk');
+assert.equal(privacy.isException('https://m.sklep.com.pl/'), true);
+assert.equal(privacy.isException('https://inny.com.pl/'), false);
+privacy.addException('com.pl');
+assert.equal(privacy.isException('https://inny.com.pl/'), false);
+privacy.removeException('m.sklep.com.pl');
+assert.equal(privacy.isException('https://sklep.com.pl/'), false);
+
+/** Does a request keep its cookies, both ways? */
+function cookies(url, page, extra = {}) {
+  const base = { url, resourceType: 'image', frame: { top: { url: page } }, ...extra };
+  let sent;
+  let stored;
+  hooks.send({ ...base, requestHeaders: { Cookie: 'a=1' } }, (r) => (sent = 'Cookie' in r.requestHeaders));
+  hooks.receive({ ...base, responseHeaders: { 'Set-Cookie': ['a=1'] } }, (r) => {
+    stored = 'Set-Cookie' in r.responseHeaders;
+  });
+  assert.equal(sent, stored, 'the same rule both ways');
+  return sent;
+}
+const PAGE = 'https://news.com.pl/';
+privacy.setConfig({ thirdPartyCookies: 'trackers' });
+assert.equal(cookies('https://tracker.example/p', PAGE), false, 'no referrer is no way around');
+assert.equal(cookies('https://cdn.example/p', PAGE), true);
+assert.equal(cookies('https://img.news.com.pl/p', PAGE), true, 'same site');
+assert.equal(cookies('https://tracker.com.pl/p', PAGE), false, 'other .com.pl site is a third party');
+assert.equal(cookies('https://tracker.example/', PAGE, { resourceType: 'mainFrame' }), true);
+privacy.setConfig({ thirdPartyCookies: 'all' });
+assert.equal(cookies('https://cdn.example/p', PAGE), false);
+assert.equal(cookies('https://accounts.google.com/x', PAGE), true, 'sign-in keeps working');
+privacy.addException(PAGE);
+assert.equal(cookies('https://cdn.example/p', PAGE), true, 'protection off for the page');
+privacy.removeException(PAGE);
+privacy.setConfig({ thirdPartyCookies: 'allow' });
+assert.equal(cookies('https://tracker.example/p', PAGE), true);
+
+fs.rmSync(userData, { recursive: true, force: true });
+console.log('privacy.test.cjs OK');

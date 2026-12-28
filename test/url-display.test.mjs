@@ -9,6 +9,10 @@ import {
   middleEllipsis,
   shouldShowPunycode,
 } from '../src/lib/url-display.ts';
+import { setUiLocale } from '../src/i18n/core.ts';
+
+// The expected names are Polish, whatever the system language is.
+setUiLocale('pl');
 
 {
   const p = formatUrlForDisplay('https://www.google.com/search?q=siema&hl=pl');

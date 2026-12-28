@@ -52,10 +52,6 @@ export function qrScale(moduleCount: number): number {
   return Math.max(2, Math.ceil(QR_MIN_PX / total));
 }
 
-export function canEncodeQr(text: string): boolean {
-  return qrMatrix(text) !== null;
-}
-
 /**
  * SVG with a white background (quiet zone included) and one path of square black
  * modules. Size = integer px per module × (modules + 8).

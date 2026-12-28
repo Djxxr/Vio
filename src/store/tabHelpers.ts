@@ -7,6 +7,7 @@ import {
   EXTENSIONS_URL,
   HISTORY_URL,
   HOME_URL,
+  SETTINGS_URL,
   TOR_HOME_URL,
 } from './constants';
 
@@ -18,6 +19,7 @@ export function isBookmarkableUrl(url: string | undefined | null): boolean {
     url === DOWNLOADS_URL ||
     url === BOOKMARKS_URL ||
     url === EXTENSIONS_URL ||
+    url === SETTINGS_URL ||
     url === ABOUT_URL ||
     url === ABOUT_URL_ALT
   )

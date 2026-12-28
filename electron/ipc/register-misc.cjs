@@ -26,6 +26,8 @@ function register(deps) {
     homeBg,
     perf,
     spellcheck,
+    windowMode,
+    BrowserWindow,
   } = deps;
   const locale = require('../lib/locale.cjs');
 
@@ -83,10 +85,10 @@ function register(deps) {
   );
   ipcMain.handle(
     C.SET_SHORTCUT_TRAP,
-    wrapApp((_e, enabled) => {
-      const mainWindow = getMainWindow();
-      if (mainWindow) mainWindow.__djxxrShortcutTrap = Boolean(enabled);
-      return { ok: true, enabled: Boolean(mainWindow?.__djxxrShortcutTrap) };
+    wrapApp((e, enabled) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (win) win.__djxxrShortcutTrap = Boolean(enabled);
+      return { ok: true, enabled: Boolean(win?.__djxxrShortcutTrap) };
     }),
   );
 
@@ -184,11 +186,21 @@ function register(deps) {
   );
   ipcMain.handle(
     C.FAVICON_CACHE_PUT,
-    wrapApp(async (_e, pageUrl, faviconUrl, opts) => {
+    wrapApp(async (e, pageUrl, faviconUrl, opts) => {
       if (opts && opts.tor) return null;
       if (/\.onion\b/i.test(String(pageUrl || '')) || /\.onion\b/i.test(String(faviconUrl || ''))) {
         return null;
       }
+      // Private / Tor windows never write the favicon cache (its files name the visited site).
+      const meta = windowMode.getMetaForWebContents(e.sender);
+      if (meta.mode === 'private' && windowMode.isPrivatePartition(meta.partition)) {
+        return faviconCache.fetchWithoutStoring(
+          session.fromPartition(meta.partition),
+          String(pageUrl || ''),
+          String(faviconUrl || ''),
+        );
+      }
+      if (meta.mode !== 'normal') return null;
       return faviconCache.storeFromUrl(String(pageUrl || ''), String(faviconUrl || ''));
     }),
   );

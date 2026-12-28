@@ -235,11 +235,6 @@ export function nextFlexFallback(prev: boolean, canvasWidth: number): boolean {
   return prev;
 }
 
-/** @deprecated prefer nextFlexFallback with hysteresis; kept for narrow smoke checks */
-export function shouldUseFlexFallback(canvasWidth: number) {
-  return canvasWidth < 880;
-}
-
 /** CSS custom properties for resting placement (paint without JS metrics). */
 export function placeCssVars(
   anchor: HomeWidgetAnchor,
@@ -369,8 +364,14 @@ function placeWidgets(
     if (!spot) {
       fits = false;
       spot = findFreeSpot(want, wall, metrics) ?? {
-        left: Math.min(Math.max(EDGE_PAD, want.left), Math.max(EDGE_PAD, metrics.width - width - EDGE_PAD)),
-        top: Math.min(Math.max(EDGE_PAD, want.top), Math.max(EDGE_PAD, metrics.height - height - EDGE_PAD)),
+        left: Math.min(
+          Math.max(EDGE_PAD, want.left),
+          Math.max(EDGE_PAD, metrics.width - width - EDGE_PAD),
+        ),
+        top: Math.min(
+          Math.max(EDGE_PAD, want.top),
+          Math.max(EDGE_PAD, metrics.height - height - EDGE_PAD),
+        ),
       };
     }
     placed.push({ box: { ...spot, width, height }, gap: WIDGET_GAP });
@@ -378,24 +379,4 @@ function placeWidgets(
     return { ...w, ...pxToWidgetPos(spot.left, spot.top, width, height, metrics, w.anchor) };
   });
   return { widgets: out, fits };
-}
-
-export function clampWidgetsToCanvas(
-  widgets: HomeWidget[],
-  metrics: CanvasMetrics,
-): HomeWidget[] {
-  let changed = false;
-  const next = widgets.map((w) => {
-    const c = clampWidgetPos(w, metrics);
-    if (c !== w) changed = true;
-    return c;
-  });
-  return changed ? next : widgets;
-}
-
-/** Conservative max Y (cells) when canvas metrics are unknown (new widget). */
-export function assumedMaxYCells(widgetHeightCells: number): number {
-  // ~640px visible band under chrome → keep card on screen
-  const viewCells = 72;
-  return Math.max(3, viewCells - widgetHeightCells - 1);
 }

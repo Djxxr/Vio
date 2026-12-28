@@ -449,13 +449,6 @@ export function matchChromeShortcut(input: ShortcutInput): ShortcutHandlerKey | 
   return null;
 }
 
-export function isGuestChromeShortcut(input: ShortcutInput): boolean {
-  for (const def of CHROME_SHORTCUTS) {
-    if (def.guest && def.match(input)) return true;
-  }
-  return false;
-}
-
 /**
  * Chrome chrome shortcuts that MUST fire even when focus is in an input /
  * textarea / contenteditable (omnibox, YouTube search, Google Docs, Discord…).

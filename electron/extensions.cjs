@@ -4,13 +4,14 @@
  *
  * Scope:
  * - persist:main always (when enabled)
- * - private ephemeral partitions: only if allowPrivate
+ * - private windows: never (Electron refuses extensions in a session that is not on disk)
  * - Tor: NEVER (no loadExtension, no chrome API tracking)
  *
  * Legitimate-browser behavior:
  * - Stable Chrome IDs (a–p×32) from CRX public key / manifest.key
  * - webview sandbox (host will-attach + attribute)
- * - Ghostery network suspended when an enabled extension uses chrome.webRequest
+ * - The built-in adblock stays on beside adblocker extensions: Electron gives extensions no
+ *   chrome.webRequest as long as the session has webRequest listeners of its own (it has)
  * - chrome.permissions.request auto-granted after install (Chrome-like for installed add-ons)
  */
 'use strict';
@@ -18,7 +19,6 @@ const { t: tr, getAppLocale } = require('./lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 const { app, session, dialog, net } = require('electron');
 const {
   publicKeyDerToExtensionId,
@@ -35,22 +35,18 @@ const {
   newerVersionFromUpdateXml,
   friendlyInstallError,
 } = require('./lib/extension-store.cjs');
+const { unzip } = require('./lib/unzip.cjs');
 
 const storeFile = () => path.join(app.getPath('userData'), 'djxxr-extensions.json');
 const unpackedRoot = () => path.join(app.getPath('userData'), 'extensions');
 const stagingRoot = () => path.join(app.getPath('userData'), 'extensions-staging');
 
-/** @typedef {{ id: string, name: string, version: string, path: string, enabled: boolean, allowPrivate: boolean, pinned: boolean, permissions: string[], manifestVersion?: number, source?: string, chromeId?: string }} ExtRecord */
+/** @typedef {{ id: string, name: string, version: string, path: string, enabled: boolean, pinned: boolean, permissions: string[], manifestVersion?: number, source?: string, chromeId?: string }} ExtRecord */
 
 /** @type {ExtRecord[]} */
 let records = [];
 /** @type {Map<string, import('electron').Extension>} */
 const loadedMain = new Map();
-/** @type {WeakMap<object, Map<string, import('electron').Extension>>} */
-const loadedPrivate = new WeakMap();
-/** @type {Set<import('electron').Session>} */
-const privateSessions = new Set();
-
 let initPromise = null;
 
 /** @type {Map<string, { resolve: (v: boolean) => void, timer: ReturnType<typeof setTimeout> }>} */
@@ -124,7 +120,6 @@ function loadStore() {
           ...r,
           pinned: Boolean(r.pinned),
           permissions: Array.isArray(r.permissions) ? r.permissions : [],
-          allowPrivate: Boolean(r.allowPrivate),
           enabled: r.enabled !== false,
           chromeId: typeof r.chromeId === 'string' ? r.chromeId : undefined,
         }))
@@ -229,7 +224,12 @@ function pickIconRel(dir, raw) {
  * internal.extNote.*). Not a hard block — the rest of the extension keeps working.
  */
 const UNSUPPORTED_NOTES = [
-  { code: 'blocking', perms: ['declarativenetrequest', 'declarativenetrequestwithhostaccess'] },
+  // declarativeNetRequest is not implemented; webRequest is only given to extensions in
+  // sessions without listeners of the browser itself, and Vio always has some.
+  {
+    code: 'blocking',
+    perms: ['declarativenetrequest', 'declarativenetrequestwithhostaccess', 'webrequestblocking'],
+  },
   { code: 'offscreen', perms: ['offscreen'] },
   { code: 'nativeApp', perms: ['nativemessaging'] },
   { code: 'signIn', perms: ['identity', 'enterprise.deviceattributes'] },
@@ -249,7 +249,6 @@ function assessCompatibility(rec, _raw) {
   for (const note of UNSUPPORTED_NOTES) {
     if (note.perms.some((p) => perms.has(p.split('.')[0]))) codes.push(note.code);
   }
-  if (takesOverAdblock(rec)) codes.unshift('takesOverAdblock');
   const uniq = [...new Set(codes)];
   return { limitedSupport: uniq.length > 0, warnings: uniq.slice(0, 3) };
 }
@@ -302,67 +301,6 @@ function mainSession() {
   return session.fromPartition('persist:main');
 }
 
-function isTorSession(ses) {
-  try {
-    const name = String(ses?.partitionName || '');
-    if (/^tor-/i.test(name) || /tor/i.test(name)) return true;
-  } catch {
-    /* */
-  }
-  return false;
-}
-
-/**
- * Blocks requests through chrome.webRequest (MV2 uBlock Origin, AdGuard MV2…), which
- * Electron does run for extensions — such an adblocker really takes over from Ghostery.
- * declarativeNetRequest is NOT implemented in Electron: uBlock Origin Lite and other
- * DNR-only blockers load but block nothing, so they must not switch Ghostery off.
- */
-function blocksViaWebRequest(rec) {
-  return (rec.permissions || []).some((p) => String(p).toLowerCase() === 'webrequestblocking');
-}
-
-/** An enabled adblocker extension that actually filters the network in Electron. */
-function takesOverAdblock(rec) {
-  return Boolean(rec) && looksLikeAdblocker(rec) && blocksViaWebRequest(rec);
-}
-
-/** Permissions that touch session network filtering (informational; see takesOverAdblock). */
-function wantsChromeWebRequest(rec) {
-  return (rec.permissions || []).some((p) => {
-    const s = String(p).toLowerCase();
-    return (
-      s === 'webrequest' ||
-      s === 'webrequestblocking' ||
-      s.startsWith('webrequest.') ||
-      s === 'declarativenetrequest' ||
-      s === 'declarativenetrequestwithhostaccess' ||
-      s === 'declarativenetrequestfeedback'
-    );
-  });
-}
-
-/**
- * Only real adblockers should displace Ghostery. Helpers that merely declare
- * webRequest (e.g. Steam Inventory Helper) used to force networkActive=false → 0 blocks.
- */
-function looksLikeAdblocker(rec) {
-  const blob = `${rec.name || ''} ${rec.id || ''} ${rec.description || ''}`.toLowerCase();
-  return /ublock|adguard|adblock|ghostery|privacy.?badger|noscript|adlocker|adblocker/.test(blob);
-}
-
-function syncAdblockForExtensions() {
-  try {
-    const adblock = require('./adblock-plus.cjs');
-    const owner = records.find((r) => r.enabled && takesOverAdblock(r));
-    if (typeof adblock.setExtensionWebRequestPriority === 'function') {
-      adblock.setExtensionWebRequestPriority(Boolean(owner), owner ? owner.name || owner.id : '');
-    }
-  } catch (err) {
-    console.warn('[ext] adblock sync', err && err.message);
-  }
-}
-
 /**
  * Resolve Chrome ID + ensure manifest.key in dest directory.
  * @param {string} destDir
@@ -412,14 +350,10 @@ function extensionsApi(ses) {
   return ses && ses.extensions && typeof ses.extensions.loadExtension === 'function' ? ses.extensions : ses;
 }
 
-async function loadIntoSession(ses, rec, map) {
-  if (!rec.enabled || map.has(rec.id)) return;
+async function loadOneMain(rec) {
+  if (!rec.enabled || loadedMain.has(rec.id)) return;
   if (!fs.existsSync(rec.path)) {
     console.warn('[ext] missing path', rec.path);
-    return;
-  }
-  if (isTorSession(ses)) {
-    console.warn('[ext] refused Tor session');
     return;
   }
   try {
@@ -433,8 +367,8 @@ async function loadIntoSession(ses, rec, map) {
     } catch {
       /* */
     }
-    const ext = await extensionsApi(ses).loadExtension(rec.path, { allowFileAccess: true });
-    map.set(rec.id, ext);
+    const ext = await extensionsApi(mainSession()).loadExtension(rec.path, { allowFileAccess: true });
+    loadedMain.set(rec.id, ext);
     if (ext?.id && isChromeExtensionId(ext.id)) {
       rec.chromeId = ext.id;
       if (rec.id !== ext.id && !isChromeExtensionId(rec.id)) {
@@ -449,59 +383,21 @@ async function loadIntoSession(ses, rec, map) {
   }
 }
 
-async function unloadFromSession(ses, rec, map) {
-  const ext = map.get(rec.id);
+async function unloadOneMain(rec) {
+  const ext = loadedMain.get(rec.id);
   if (!ext) return;
   try {
-    extensionsApi(ses).removeExtension(ext.id);
+    extensionsApi(mainSession()).removeExtension(ext.id);
   } catch (err) {
     console.warn('[ext] unload', err);
   }
-  map.delete(rec.id);
-}
-
-async function loadOneMain(rec) {
-  await loadIntoSession(mainSession(), rec, loadedMain);
-}
-
-async function unloadOneMain(rec) {
-  await unloadFromSession(mainSession(), rec, loadedMain);
-}
-
-async function unloadFromAllPrivate(rec) {
-  for (const ses of [...privateSessions]) {
-    const map = loadedPrivate.get(ses);
-    if (!map) continue;
-    await unloadFromSession(ses, rec, map);
-  }
-}
-
-async function unloadEverywhere(rec) {
-  await unloadOneMain(rec);
-  await unloadFromAllPrivate(rec);
-}
-
-/** Call when a private ephemeral session is created — only allowPrivate extensions. */
-async function attachToPrivateSession(ses) {
-  if (!ses || isTorSession(ses)) return;
-  privateSessions.add(ses);
-  let map = loadedPrivate.get(ses);
-  if (!map) {
-    map = new Map();
-    loadedPrivate.set(ses, map);
-  }
-  for (const rec of records) {
-    if (rec.enabled && rec.allowPrivate) {
-      await loadIntoSession(ses, rec, map);
-    }
-  }
+  loadedMain.delete(rec.id);
 }
 
 async function loadAllEnabled() {
   for (const rec of records) {
     if (rec.enabled) await loadOneMain(rec);
   }
-  syncAdblockForExtensions();
 }
 
 /**
@@ -615,7 +511,6 @@ function list() {
       name: displayName,
       loaded: loadedMain.has(r.id),
       electronId: loadedMain.get(r.id)?.id || r.chromeId || null,
-      usesWebRequest: wantsChromeWebRequest(r),
       icon,
       limitedSupport,
       warnings,
@@ -643,24 +538,6 @@ function findManifestDir(root) {
   return null;
 }
 
-function expandArchive(archivePath, destDir) {
-  fs.mkdirSync(destDir, { recursive: true });
-  if (process.platform === 'win32') {
-    execFileSync(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Expand-Archive -LiteralPath '${String(archivePath).replace(/'/g, "''")}' -DestinationPath '${String(destDir).replace(/'/g, "''")}' -Force`,
-      ],
-      { stdio: 'pipe', windowsHide: true },
-    );
-    return;
-  }
-  execFileSync('unzip', ['-o', archivePath, '-d', destDir], { stdio: 'pipe' });
-}
-
 /** CRX2/CRX3 → zip bytes on disk; returns public key DER when present */
 function crxToZip(crxPath, zipOut, preferredId) {
   const buf = fs.readFileSync(crxPath);
@@ -685,6 +562,22 @@ function crxToZip(crxPath, zipOut, preferredId) {
 }
 
 /**
+ * A package without a key (GitHub zips) gets a random id. Installing a newer zip of the same
+ * extension must reuse the id of the installed copy: otherwise both ran side by side and the
+ * new one started without the user's settings.
+ */
+function keyOfInstalled(meta, identity) {
+  if (meta.key || identity.preferredId || identity.publicKeyDer) return null;
+  const same = records.find((r) => r.name === meta.name && !String(r.source || '').startsWith('cws:'));
+  try {
+    const key = same && readManifest(same.path).key;
+    return key ? decodeManifestKey(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {string} srcDir
  * @param {string} [sourceLabel]
  * @param {{ preferredId?: string|null, publicKeyDer?: Buffer|null }} [identity]
@@ -699,15 +592,22 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
   fs.mkdirSync(stagePin, { recursive: true });
   try {
     fs.cpSync(manifestDir, stagePin, { recursive: true });
-    const { id } = pinChromeIdentity(stagePin, identity);
+    const { id } = pinChromeIdentity(stagePin, {
+      ...identity,
+      publicKeyDer: identity.publicKeyDer || keyOfInstalled(meta, identity),
+    });
     const dest = path.join(unpackedRoot(), id);
     // Update / reinstall: unload the running copy first. Otherwise loadIntoSession saw
     // the id already loaded and kept the old version until restart (and Windows could
     // keep its files locked).
     const previous = records.find((r) => r.id === id);
-    if (previous) await unloadEverywhere(previous);
-    if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
-    fs.cpSync(stagePin, dest, { recursive: true });
+    if (previous) await unloadOneMain(previous);
+    // Copy first, swap after: a full disk must not leave the user without the old version.
+    const fresh = `${dest}.new`;
+    fs.rmSync(fresh, { recursive: true, force: true });
+    fs.cpSync(stagePin, fresh, { recursive: true });
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.renameSync(fresh, dest);
     const pinnedMeta = readManifest(dest);
     const rec = {
       id,
@@ -716,21 +616,20 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       version: pinnedMeta.version || meta.version,
       path: dest,
       enabled: true,
-      allowPrivate: previous ? Boolean(previous.allowPrivate) : false,
       pinned: previous ? Boolean(previous.pinned) : true,
       permissions: pinnedMeta.permissions,
       manifestVersion: pinnedMeta.manifestVersion,
       source: sourceLabel || 'folder',
       iconRel: pinnedMeta.iconRel || null,
+      // Delivered by extension-preload.cjs as chrome.runtime.onInstalled.
+      installEvent: previous
+        ? { reason: 'update', previousVersion: previous.version }
+        : { reason: 'install' },
     };
-    // Replace same Chrome id or same name+version
-    records = records.filter(
-      (r) => r.id !== id && !(r.name === rec.name && r.version === rec.version && r.source === rec.source),
-    );
+    records = records.filter((r) => r.id !== id);
     records.push(rec);
     saveStore();
     await loadOneMain(rec);
-    syncAdblockForExtensions();
     notifyChanged();
     return { ok: true, extension: list().find((x) => x.id === id) };
   } finally {
@@ -767,8 +666,8 @@ async function installFromArchive(filePath, identity = {}) {
       return { ok: false, error: tr('main.ext.supportedTypes') };
     }
     const extractTo = path.join(stage, 'out');
-    expandArchive(zipPath, extractTo);
-    return installFromUnpacked(extractTo, lower.endsWith('.crx') ? 'crx' : 'zip', {
+    await unzip(zipPath, extractTo);
+    return await installFromUnpacked(extractTo, lower.endsWith('.crx') ? 'crx' : 'zip', {
       preferredId,
       publicKeyDer,
     });
@@ -965,13 +864,12 @@ async function updateFromStore(id) {
   }
   const wasPinned = rec.pinned;
   const wasEnabled = rec.enabled;
-  const allowPrivate = rec.allowPrivate;
   const result = await installFromStore(storeId);
   if (result.ok) {
     const next = records.find((r) => r.id === storeId || r.chromeId === storeId || r.id === result.extension?.id);
     // Old record under a different id (developer key) → drop it, no duplicate left behind.
     if (next && next !== rec && records.includes(rec)) {
-      await unloadEverywhere(rec);
+      await unloadOneMain(rec);
       records = records.filter((r) => r !== rec);
       try {
         if (rec.path.startsWith(unpackedRoot()) && rec.path !== next.path) {
@@ -983,7 +881,6 @@ async function updateFromStore(id) {
     }
     if (next) {
       next.pinned = wasPinned;
-      next.allowPrivate = allowPrivate;
       if (!wasEnabled) {
         next.enabled = true;
         saveStore();
@@ -1021,35 +918,10 @@ async function setEnabled(id, enabled) {
   saveStore();
   if (rec.enabled) {
     await loadOneMain(rec);
-    if (rec.allowPrivate) {
-      for (const ses of [...privateSessions]) {
-        const map = loadedPrivate.get(ses) || new Map();
-        loadedPrivate.set(ses, map);
-        await loadIntoSession(ses, rec, map);
-      }
-    }
   } else {
-    await unloadEverywhere(rec);
+    await unloadOneMain(rec);
   }
-  syncAdblockForExtensions();
   notifyChanged();
-  return { ok: true, extension: list().find((x) => x.id === id) };
-}
-
-async function setAllowPrivate(id, allow) {
-  const rec = records.find((r) => r.id === id);
-  if (!rec) return { ok: false, error: 'not_found' };
-  rec.allowPrivate = Boolean(allow);
-  saveStore();
-  if (!rec.allowPrivate) {
-    await unloadFromAllPrivate(rec);
-  } else if (rec.enabled) {
-    for (const ses of [...privateSessions]) {
-      const map = loadedPrivate.get(ses) || new Map();
-      loadedPrivate.set(ses, map);
-      await loadIntoSession(ses, rec, map);
-    }
-  }
   return { ok: true, extension: list().find((x) => x.id === id) };
 }
 
@@ -1065,7 +937,7 @@ async function setPinned(id, pinned) {
 async function remove(id) {
   const rec = records.find((r) => r.id === id);
   if (!rec) return { ok: false, error: 'not_found' };
-  await unloadEverywhere(rec);
+  await unloadOneMain(rec);
   records = records.filter((r) => r.id !== id);
   saveStore();
   try {
@@ -1073,7 +945,6 @@ async function remove(id) {
   } catch {
     /* */
   }
-  syncAdblockForExtensions();
   notifyChanged();
   return { ok: true };
 }
@@ -1102,13 +973,105 @@ function extensionWindowBackground() {
   }
 }
 
+/**
+ * chrome.runtime.onInstalled does not fire in Electron, and many extensions create their
+ * defaults and menus there. The background page / service worker asks once after loading.
+ * @returns {{ reason: string, previousVersion?: string } | null}
+ */
+function takeInstallEvent(url) {
+  const id = /^chrome-extension:\/\/([a-p]{32})\//.exec(String(url || ''))?.[1];
+  const rec = id && records.find((r) => r.id === id || r.chromeId === id);
+  if (!rec?.installEvent) return null;
+  const event = rec.installEvent;
+  delete rec.installEvent;
+  saveStore();
+  return event;
+}
+
+function serveInstallEvents(ses) {
+  const channel = 'vio:extension-install-event';
+  ses.serviceWorkers.on('running-status-changed', ({ runningStatus, versionId }) => {
+    if (runningStatus !== 'starting') return;
+    const worker = ses.serviceWorkers.getWorkerFromVersionID(versionId);
+    if (!worker?.scope?.startsWith('chrome-extension://')) return;
+    worker.ipc.removeHandler(channel);
+    worker.ipc.handle(channel, () => takeInstallEvent(worker.scope));
+  });
+  require('electron').ipcMain.handle(channel, (event) =>
+    event.sender.getType() === 'backgroundPage' ? takeInstallEvent(event.sender.getURL()) : null,
+  );
+}
+
 /** @type {import('electron').BrowserWindow | null} */
 let actionPopupWin = null;
+const EXTENSION_PAGE_PREFS = {
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  // Still sandboxed: only makes the session preloads (chrome.* APIs) run in frames as well.
+  // Settings embedded in a welcome page (SponsorBlock) had no storage without them.
+  nodeIntegrationInSubFrames: true,
+  webviewTag: false,
+};
+
+/** Open extension pages (settings, dashboards), by address. */
 /** @type {Map<string, import('electron').BrowserWindow>} */
-const optionsWindows = new Map();
+const pageWindows = new Map();
+
+/** Links from extension pages open as normal tabs, not as bare Electron windows. */
+function wireExtensionWindow(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) openUrlHandler?.(url, { window: win.getParentWindow() });
+    else if (isExtensionPage(url)) void openPageWindow(url, win.getParentWindow());
+    return { action: 'deny' };
+  });
+}
+
+function isExtensionPage(url) {
+  const id = /^chrome-extension:\/\/([a-p]{32})\//.exec(String(url || ''))?.[1];
+  return Boolean(id && [...loadedMain.values()].some((ext) => ext.id === id));
+}
+
+/**
+ * Extension page in a window of its own: tabs are for web pages only, their guard refuses
+ * chrome-extension://.
+ */
+async function openPageWindow(url, parent, size = {}) {
+  const key = url.split('#')[0];
+  const existing = pageWindows.get(key);
+  if (existing && !existing.isDestroyed()) {
+    if (existing.webContents.getURL() !== url) await existing.loadURL(url).catch(() => {});
+    existing.focus();
+    return existing;
+  }
+  const { BrowserWindow } = require('electron');
+  const win = new BrowserWindow({
+    width: Number(size.width) || 960,
+    height: Number(size.height) || 720,
+    autoHideMenuBar: true,
+    backgroundColor: extensionWindowBackground(),
+    parent: parent && !parent.isDestroyed() ? parent : undefined,
+    webPreferences: {
+      ...EXTENSION_PAGE_PREFS,
+      session: mainSession(),
+    },
+  });
+  pageWindows.set(key, win);
+  win.on('closed', () => pageWindows.delete(key));
+  wireExtensionWindow(win);
+  try {
+    await win.loadURL(url);
+    return win;
+  } catch (err) {
+    // A page that changes its own address while loading aborts the first load: not a failure.
+    if (err?.code === 'ERR_ABORTED' && !win.isDestroyed()) return win;
+    if (!win.isDestroyed()) win.close();
+    throw err;
+  }
+}
 
 /** Open the extension's options page (options_ui / options_page) in its own window. */
-async function openOptions(id) {
+async function openOptions(id, fromWin = null) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
   if (!rec) return { ok: false, error: tr('main.ext.notFound') };
@@ -1126,40 +1089,16 @@ async function openOptions(id) {
   } else if (!loadedMain.has(rec.id)) {
     await loadOneMain(rec);
   }
-  const existing = optionsWindows.get(rec.id);
-  if (existing && !existing.isDestroyed()) {
-    existing.focus();
-    return { ok: true };
-  }
   const extId = loadedMain.get(rec.id)?.id || rec.chromeId || rec.id;
-  const { BrowserWindow } = require('electron');
-  const parent = getMainWindow?.() || null;
-  const win = new BrowserWindow({
-    width: 960,
-    height: 720,
-    title: rec.name,
-    autoHideMenuBar: true,
-    backgroundColor: extensionWindowBackground(),
-    parent: parent && !parent.isDestroyed() ? parent : undefined,
-    webPreferences: {
-      session: mainSession(),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      webviewTag: false,
-    },
-  });
-  optionsWindows.set(rec.id, win);
-  win.on('closed', () => optionsWindows.delete(rec.id));
   try {
-    await win.loadURL(`chrome-extension://${extId}/${page}`);
+    await openPageWindow(`chrome-extension://${extId}/${page}`, fromWin || getMainWindow?.() || null);
     return { ok: true };
   } catch (err) {
     console.warn('[ext] options page', rec.name, err && err.message);
-    if (!win.isDestroyed()) win.close();
     return { ok: false, error: tr('main.ext.optionsFailed') };
   }
 }
+
 /** Guests that arrived before electron-chrome-extensions was ready. */
 const pendingGuestTabs = [];
 /** @type {ReturnType<typeof setInterval> | null} */
@@ -1219,7 +1158,9 @@ function resolveGuestForVolume(preferredId) {
   const { webContents } = require('electron');
   if (preferredId != null) {
     const wc = webContents.fromId(Number(preferredId));
-    if (wc && !wc.isDestroyed() && wc.getType?.() === 'webview') return wc;
+    if (wc && !wc.isDestroyed() && wc.getType?.() === 'webview' && wc.session === mainSession()) {
+      return wc;
+    }
   }
   if (chromeExtApi) {
     try {
@@ -1233,7 +1174,7 @@ function resolveGuestForVolume(preferredId) {
     for (const wc of webContents.getAllWebContents()) {
       if (wc.isDestroyed()) continue;
       if (wc.getType?.() !== 'webview') continue;
-      if (isTorSession(wc.session)) continue;
+      if (wc.session !== mainSession()) continue;
       if (typeof wc.isCurrentlyAudible === 'function' && wc.isCurrentlyAudible()) return wc;
     }
   } catch {
@@ -1357,7 +1298,6 @@ function rescanGuestTabs() {
     for (const wc of webContents.getAllWebContents()) {
       if (wc.isDestroyed()) continue;
       if (wc.getType?.() !== 'webview') continue;
-      if (isTorSession(wc.session)) continue;
       let host = null;
       try {
         host = BrowserWindow.fromWebContents(wc);
@@ -1377,7 +1317,7 @@ function rescanGuestTabs() {
  * Does not depend on electron-chrome-extensions tab tracking (which often fails
  * for webview guests) — loads chrome-extension:// via persist:main session.
  */
-async function openAction(id, opts = {}) {
+async function openAction(id, opts = {}, fromWin = null) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
   if (!rec) return { ok: false, error: tr('main.ext.notFound') };
@@ -1416,7 +1356,7 @@ async function openAction(id, opts = {}) {
   const filePopup = path.join(rec.path, popupRel);
 
   const { BrowserWindow, screen } = require('electron');
-  const parent = getMainWindow?.() || BrowserWindow.getFocusedWindow();
+  const parent = fromWin || getMainWindow?.() || BrowserWindow.getFocusedWindow();
   if (!parent || parent.isDestroyed()) {
     return { ok: false, error: tr('main.ext.noWindow') };
   }
@@ -1510,11 +1450,8 @@ async function openAction(id, opts = {}) {
     skipTaskbar: true,
     backgroundColor: extensionWindowBackground(),
     webPreferences: {
+      ...EXTENSION_PAGE_PREFS,
       session: mainSession(),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      webviewTag: false,
     },
   });
   actionPopupWin = win;
@@ -1522,6 +1459,7 @@ async function openAction(id, opts = {}) {
     if (actionPopupWin === win) actionPopupWin = null;
   });
 
+  wireExtensionWindow(win);
   wireTabCaptureVolumeBridge(win.webContents, Number.isFinite(guestHint) ? guestHint : actionTabId);
   try {
     try {
@@ -1551,6 +1489,9 @@ async function openAction(id, opts = {}) {
     };
   }
 }
+
+/** Window whose toolbar / page sent the message (there can be several). */
+const windowOf = (event) => require('electron').BrowserWindow.fromWebContents(event.sender);
 
 function register(ipcMain, wrapApp, wrapAppOrGuest) {
   const wrapAnyGuest = typeof wrapAppOrGuest === 'function' ? wrapAppOrGuest : wrapApp;
@@ -1610,10 +1551,6 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     wrapApp((_e, askId, allow) => respondInstallAsk(String(askId || ''), Boolean(allow))),
   );
   ipcMain.handle('shell:extensions-set-enabled', wrapApp((_e, id, enabled) => setEnabled(String(id || ''), enabled)));
-  ipcMain.handle(
-    'shell:extensions-set-private',
-    wrapApp((_e, id, allow) => setAllowPrivate(String(id || ''), allow)),
-  );
   ipcMain.handle('shell:extensions-set-pinned', wrapApp((_e, id, pinned) => setPinned(String(id || ''), pinned)));
   ipcMain.handle('shell:extensions-remove', wrapApp((_e, id) => remove(String(id || ''))));
   ipcMain.handle(
@@ -1622,11 +1559,13 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
   );
   ipcMain.handle(
     'shell:extensions-open-action',
-    wrapApp((_e, id, opts) => openAction(String(id || ''), opts && typeof opts === 'object' ? opts : {})),
+    wrapApp((e, id, opts) =>
+      openAction(String(id || ''), opts && typeof opts === 'object' ? opts : {}, windowOf(e)),
+    ),
   );
   ipcMain.handle(
     'shell:extensions-open-options',
-    wrapApp((_e, id) => openOptions(String(id || ''))),
+    wrapApp((e, id) => openOptions(String(id || ''), windowOf(e))),
   );
   ipcMain.handle(
     'shell:extensions-select-tab',
@@ -1634,7 +1573,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
       try {
         const { webContents } = require('electron');
         const wc = webContents.fromId(Number(webContentsId));
-        if (wc && !wc.isDestroyed() && chromeExtApi) {
+        if (wc && !wc.isDestroyed() && chromeExtApi && wc.session === mainSession()) {
           chromeExtApi.selectTab(wc);
           return { ok: true };
         }
@@ -1652,6 +1591,32 @@ let chromeExtApi = null;
 let openUrlHandler = null;
 /** @type {(() => import('electron').BrowserWindow | null) | null} */
 let getMainWindow = null;
+/** @type {((win: import('electron').BrowserWindow) => boolean) | null} */
+let isNormalWindow = null;
+
+/** Window for a new tab of an extension: the one it asked for, if that shows normal tabs. */
+function tabWindow(windowId) {
+  const { BrowserWindow } = require('electron');
+  const asked = windowId > 0 ? BrowserWindow.fromId(windowId) : null;
+  const own = [...pageWindows.values()].includes(asked) ? asked.getParentWindow() : asked;
+  const win = own && isNormalWindow?.(own) ? own : getMainWindow?.();
+  return win && !win.isDestroyed() ? win : null;
+}
+
+/** @type {{ win: object, resolve: (wc: object) => void }[]} */
+const waitingForGuest = [];
+/** Page of the next tab opened in `win`. */
+function nextGuest(win) {
+  return new Promise((resolve, reject) => {
+    const entry = { win, resolve };
+    waitingForGuest.push(entry);
+    setTimeout(() => {
+      const i = waitingForGuest.indexOf(entry);
+      if (i >= 0) waitingForGuest.splice(i, 1);
+      reject(new Error('The tab did not open'));
+    }, 10_000).unref?.();
+  });
+}
 
 /**
  * Wire electron-chrome-extensions (chrome.tabs / action popups / contextMenus).
@@ -1660,6 +1625,7 @@ let getMainWindow = null;
 function initChromeApi(opts = {}) {
   openUrlHandler = typeof opts.onOpenUrl === 'function' ? opts.onOpenUrl : null;
   getMainWindow = typeof opts.getMainWindow === 'function' ? opts.getMainWindow : null;
+  isNormalWindow = typeof opts.isNormalWindow === 'function' ? opts.isNormalWindow : null;
   if (chromeExtApi) return chromeExtApi;
   try {
     const { ElectronChromeExtensions } = require('electron-chrome-extensions');
@@ -1674,55 +1640,48 @@ function initChromeApi(opts = {}) {
     } catch (err) {
       console.warn('[ext] handleCRXProtocol default', err && err.message);
     }
+    serveInstallEvents(ses);
+    // Before the library registers its own preload: they run in this order.
+    for (const type of ['frame', 'service-worker']) {
+      ses.registerPreloadScript({
+        type,
+        id: `vio-extension-${type}`,
+        filePath: path.join(__dirname, 'extension-preload.cjs'),
+      });
+    }
     chromeExtApi = new ElectronChromeExtensions({
       license: 'GPL-3.0',
       session: ses,
       createTab: async (details) => {
-        const win = getMainWindow?.() || null;
+        const win = tabWindow(details?.windowId);
+        if (!win) throw new Error('no window');
         const url = details?.url || 'about:blank';
-        if (openUrlHandler) openUrlHandler(url, { background: !details?.active });
-        // Library expects [webContents, BrowserWindow] — return host chrome WC as placeholder;
-        // real guest arrives via addTab when the renderer opens the tab.
-        if (win && !win.isDestroyed()) return [win.webContents, win];
-        throw new Error('no window');
-      },
-      selectTab: (tab /*, browserWindow */) => {
-        try {
-          const win = getMainWindow?.() || null;
-          if (win && !win.isDestroyed() && tab && !tab.isDestroyed()) {
-            win.webContents.send('shell:extensions-activate-tab', { webContentsId: tab.id });
-          }
-        } catch {
-          /* */
+        if (isExtensionPage(url)) {
+          const page = await openPageWindow(url, win);
+          return [page.webContents, page];
         }
+        // The page's own webContents, not the browser UI: as a "tab" of the extension the UI
+        // could be reloaded or sent to another address by chrome.tabs.
+        const guest = nextGuest(win);
+        openUrlHandler?.(url, { background: details?.active === false, window: win });
+        return [await guest, win];
       },
-      removeTab: (tab /*, browserWindow */) => {
-        try {
-          const win = getMainWindow?.() || null;
-          if (win && !win.isDestroyed() && tab && !tab.isDestroyed()) {
+      selectTab: (tab, win) => {
+        if (!win || win.isDestroyed() || !tab || tab.isDestroyed() || tab.getType() !== 'webview') return;
+        win.webContents.send('shell:extensions-activate-tab', { webContentsId: tab.id });
+      },
+      removeTab: (tab, win) => {
+        if (!tab || tab.isDestroyed()) return;
+        if (tab.getType() === 'webview') {
+          if (win && !win.isDestroyed()) {
             win.webContents.send('shell:extensions-close-tab', { webContentsId: tab.id });
           }
-        } catch {
-          /* */
-        }
+        } else if (win && !win.isDestroyed() && [...pageWindows.values()].includes(win)) win.close();
       },
       createWindow: async (details) => {
-        const { BrowserWindow } = require('electron');
-        if (typeof opts.createWindow === 'function') {
-          const w = await opts.createWindow(details);
-          if (w) return w;
-        }
-        return new BrowserWindow({
-          width: details?.width || 1200,
-          height: details?.height || 800,
-          webPreferences: {
-            sandbox: true,
-            contextIsolation: true,
-            nodeIntegration: false,
-            webviewTag: true,
-            session: ses,
-          },
-        });
+        const url = [details?.url].flat().find((u) => typeof u === 'string');
+        if (isExtensionPage(url)) return openPageWindow(url, getMainWindow?.() || null, details);
+        return opts.createWindow(url);
       },
       removeWindow: (bw) => {
         try {
@@ -1739,6 +1698,7 @@ function initChromeApi(opts = {}) {
         try {
           if (popup?.browserWindow && !popup.browserWindow.isDestroyed()) {
             popup.browserWindow.setBackgroundColor(extensionWindowBackground());
+            wireExtensionWindow(popup.browserWindow);
             let guestId = null;
             try {
               const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
@@ -1775,6 +1735,8 @@ function initChromeApi(opts = {}) {
 function trackGuestTab(guestWc, hostWin, opts = {}) {
   if (!guestWc || guestWc.isDestroyed()) return;
   if (opts.tor) return;
+  // Extensions run in persist:main. Private and Tor pages are never shown to them as tabs.
+  if (guestWc.session !== mainSession()) return;
   if (!chromeExtApi) {
     pendingGuestTabs.push({ guest: guestWc, host: hostWin || null, tor: Boolean(opts.tor) });
     return;
@@ -1789,21 +1751,6 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
     return;
   }
   try {
-    // Guests must share the extensions session (persist:main). Skip private/tor.
-    try {
-      const gp = String(guestWc.session?.partitionName || '');
-      if (gp && !/^persist:main$/i.test(gp) && !/^persist:main\b/i.test(gp)) {
-        // Ephemeral private partitions — only when allowPrivate loadIntoSession ran
-        if (/^private-/i.test(gp) || /^tor-/i.test(gp)) {
-          /* still allow addTab if extension was loaded into that session */
-        } else if (gp.startsWith('persist:') && gp !== 'persist:main') {
-          console.warn('[ext] skip addTab (partition)', gp);
-          return;
-        }
-      }
-    } catch {
-      /* */
-    }
     if (hostWin && !hostWin.isDestroyed()) {
       require('./window-events.cjs').patchWindow(hostWin);
       try {
@@ -1815,6 +1762,8 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
     require('./webcontents-events.cjs').patchWebContents(guestWc);
     chromeExtApi.addTab(guestWc, hostWin);
     guestWc.__djxxrExtTab = true;
+    const waiting = waitingForGuest.findIndex((w) => w.win === hostWin);
+    if (waiting >= 0) waitingForGuest.splice(waiting, 1)[0].resolve(guestWc);
     try {
       lastAudible.set(guestWc, Boolean(guestWc.isCurrentlyAudible?.()));
     } catch {
@@ -1843,18 +1792,15 @@ module.exports = {
   updateFromStore,
   pickAndInstall,
   setEnabled,
-  setAllowPrivate,
   setPinned,
   remove,
   openAction,
   register,
-  attachToPrivateSession,
   unpackedRoot,
   initChromeApi,
   trackGuestTab,
   getContextMenuItems,
   getChromeApi: () => chromeExtApi,
-  syncAdblockForExtensions,
   setInstallAskHandler,
   respondInstallAsk,
   setChangedListener,

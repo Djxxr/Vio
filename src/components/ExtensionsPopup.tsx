@@ -112,7 +112,6 @@ export function ExtensionsPopup({ open, onClose, onManage, tabId }: Props) {
             <strong>{t('chrome.extensions')}</strong>
           </header>
 
-
           {rows.length === 0 ? (
             <div className="chrome-flyout-empty">
               <p>{t('chrome.extensionsEmpty')}</p>

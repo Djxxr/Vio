@@ -1,0 +1,33 @@
+/* —— Tab strip —— */
+.tabs .tab {
+  gap: 6px;
+  padding: 0 6px 0 10px;
+  color: var(--fg-2);
+  opacity: 1;
+  font-size: var(--text-sm);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.tabs .tab:hover:not(.active) {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.tabs .tab.active,
+[data-theme='paper'] .tabs .tab.active,
+.glass-on .tabs .tab.active {
+  color: var(--fg);
+  box-shadow: none;
+}
+[data-theme='paper'] .tabs .tab.active {
+  background: color-mix(in srgb, var(--bg-elev) 85%, #fff 15%);
+}
+/* × only on hover / keyboard focus — including the active tab. */
+.tabs .tab .tab-x,
+.tabs .tab.active .tab-x {
+  opacity: 0;
+}
+.tabs .tab:hover .tab-x,
+.tabs .tab:focus-within .tab-x {
+  opacity: 1;
+}

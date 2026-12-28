@@ -213,6 +213,9 @@ export function LookTab() {
           })}
           <ColorPicker
             value={settings.accent}
+            empty={
+              settings.useThemeAccent || ACCENT_SWATCHES.some((s) => s.value === settings.accent)
+            }
             onChange={(accent) => patchSettings({ useThemeAccent: false, accent })}
             aria-label={t('home.personalize.customAccentAria')}
           />

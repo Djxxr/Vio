@@ -1,12 +1,5 @@
 import { t as tr } from '../i18n/core';
-import type {
-  BookmarkFolder,
-  SearchEngine,
-  Settings,
-  Shortcut,
-  SideApp,
-  ThemeId,
-} from './types';
+import type { BookmarkFolder, SearchEngine, Settings, Shortcut, SideApp, ThemeId } from './types';
 
 /** Accent presets — values applied to settings.accent; classes for UI swatches */
 export const ACCENT_SWATCHES: { id: string; className: string; value: string }[] = [
@@ -28,6 +21,7 @@ export const HISTORY_URL = 'about:history';
 export const DOWNLOADS_URL = 'about:downloads';
 export const BOOKMARKS_URL = 'about:bookmarks';
 export const EXTENSIONS_URL = 'about:extensions';
+export const SETTINGS_URL = 'about:settings';
 export const ABOUT_URL = 'djxxr://about';
 export const ABOUT_URL_ALT = 'about:about';
 
@@ -107,8 +101,8 @@ export const THEMES: Record<
     elev: '#12151c',
     side: '#12151c',
     fg: '#f2f3f5',
-    fg2: '#9aa1ad',
-    fg3: '#5c6573',
+    fg2: '#9da4af',
+    fg3: '#768191',
     line: 'rgba(255,255,255,0.08)',
     accent: '#6b9eff',
   },
@@ -118,8 +112,8 @@ export const THEMES: Record<
     elev: '#1a1c1f',
     side: '#1a1c1f',
     fg: '#eceef0',
-    fg2: '#a0a4ab',
-    fg3: '#6a6f78',
+    fg2: '#a5a9af',
+    fg3: '#80858f',
     line: 'rgba(255,255,255,0.09)',
     accent: '#c5c9d0',
   },
@@ -130,7 +124,7 @@ export const THEMES: Record<
     side: '#0e1a24',
     fg: '#e8f1f7',
     fg2: '#8eabb8',
-    fg3: '#55707e',
+    fg3: '#668798',
     line: 'rgba(120,180,210,0.12)',
     accent: '#4db6e2',
   },
@@ -140,8 +134,8 @@ export const THEMES: Record<
     elev: '#121a15',
     side: '#121a15',
     fg: '#eaf2ec',
-    fg2: '#93a899',
-    fg3: '#5d6e62',
+    fg2: '#96ab9c',
+    fg3: '#728778',
     line: 'rgba(140,190,150,0.12)',
     accent: '#6fbf8a',
   },
@@ -152,7 +146,7 @@ export const THEMES: Record<
     side: '#1c1410',
     fg: '#f5eee8',
     fg2: '#b5a196',
-    fg3: '#74655b',
+    fg3: '#8f7d71',
     line: 'rgba(220,150,100,0.12)',
     accent: '#e7a067',
   },
@@ -162,8 +156,8 @@ export const THEMES: Record<
     elev: '#171320',
     side: '#171320',
     fg: '#f0ecf7',
-    fg2: '#a89bb8',
-    fg3: '#6b6178',
+    fg2: '#ab9eba',
+    fg3: '#877c95',
     line: 'rgba(180,140,220,0.12)',
     accent: '#b388ff',
   },
@@ -173,8 +167,8 @@ export const THEMES: Record<
     elev: '#171e26',
     side: '#171e26',
     fg: '#e9eef3',
-    fg2: '#93a0ad',
-    fg3: '#5c6a78',
+    fg2: '#a0abb7',
+    fg3: '#788897',
     line: 'rgba(160,180,200,0.1)',
     accent: '#7ec8e3',
   },
@@ -185,8 +179,8 @@ export const THEMES: Record<
     elev: '#FBFBFD',
     side: '#F6F6FA',
     fg: '#1C1C1E',
-    fg2: '#6C6C74',
-    fg3: '#8E8E96',
+    fg2: '#57575E',
+    fg3: '#6D6D76',
     line: 'rgba(15, 15, 25, 0.05)',
     accent: '#7B6CF0',
   },
@@ -330,8 +324,20 @@ export const DEFAULT_SETTINGS: Settings = {
   passwordsIdleMinutes: 15,
   passwordsAutofill: true,
   passwordsOfferSave: true,
+  passwordsGenerator: {
+    passphrase: false,
+    length: 20,
+    lower: true,
+    upper: true,
+    digits: true,
+    symbols: true,
+    ambiguous: false,
+    words: 6,
+    separator: '-',
+    capitalize: true,
+    number: true,
+  },
   allowInspect: true,
-  automationEnabled: false,
   zoomFactors: {},
   showBookmarksBar: true,
   // New profiles: only on the new-tab page. Stored user choices are never rewritten.

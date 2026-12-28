@@ -77,9 +77,7 @@ export function TorLanding({
           <div className="tor-disclaimer" role="note">
             <ShieldAlert size={18} strokeWidth={1.75} />
             <div>
-              <p>
-                {t('tor.disclaimer1')}
-              </p>
+              <p>{t('tor.disclaimer1')}</p>
               <p>
                 <strong>{t('tor.notTorBrowser')}</strong> {t('tor.disclaimer2')}
               </p>
@@ -207,9 +205,7 @@ export function TorLanding({
           </button>
         </div>
 
-        <p className="tor-fineprint muted">
-          {t('tor.fineprint')}
-        </p>
+        <p className="tor-fineprint muted">{t('tor.fineprint')}</p>
       </div>
     </div>
   );

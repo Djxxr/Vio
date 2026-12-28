@@ -139,10 +139,7 @@ export function WeatherWidget({
           <MapPin size={22} strokeWidth={1.5} className="hw-weather-pin" />
           <p className="hw-weather-setup-title">{t('widgets.ui.weather.setCity')}</p>
           {!preview && onPatchSettings ? (
-            <div
-              className="hw-weather-setup-field"
-              onPointerDown={(e) => e.stopPropagation()}
-            >
+            <div className="hw-weather-setup-field" onPointerDown={(e) => e.stopPropagation()}>
               <WeatherCityField
                 location=""
                 autoFocus
@@ -186,11 +183,8 @@ export function WeatherWidget({
   const temp = data?.current?.temperature_2m;
   const code = data?.current?.weather_code ?? 0;
   const wmoKey = WMO_KEYS[code] || WMO_KEYS[Math.floor(code / 10) * 10];
-  const label = !data && loading
-    ? t('common.loading')
-    : wmoKey
-      ? t(wmoKey)
-      : t('widgets.ui.weather.fallback');
+  const label =
+    !data && loading ? t('common.loading') : wmoKey ? t(wmoKey) : t('widgets.ui.weather.fallback');
   const Icon = weatherIcon(code);
   const tmax = data?.daily?.temperature_2m_max?.[0];
   const tmin = data?.daily?.temperature_2m_min?.[0];
@@ -199,10 +193,7 @@ export function WeatherWidget({
   if (editingCity && !preview && onPatchSettings) {
     return (
       <div className={`hw-weather hw-weather-setup hw-size-${size}`}>
-        <div
-          className="hw-weather-setup-inner"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
+        <div className="hw-weather-setup-inner" onPointerDown={(e) => e.stopPropagation()}>
           <WeatherCityField
             location={location}
             autoFocus
@@ -218,11 +209,7 @@ export function WeatherWidget({
               }
             }}
           />
-          <button
-            type="button"
-            className="hw-btn"
-            onClick={() => setEditingCity(false)}
-          >
+          <button type="button" className="hw-btn" onClick={() => setEditingCity(false)}>
             {t('common.cancel')}
           </button>
         </div>

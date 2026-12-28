@@ -32,183 +32,184 @@ export function PerformanceSection({ part = 'advanced' }: { part?: 'tabs' | 'adv
   return (
     <div className="settings-stack">
       {part === 'advanced' && (
-      <SettingsGroup title={t('settings.perf.profileStatus')}>
-        {devBuild && mem && (
-          <Row label={t('settings.perf.workingSet')}>
-            <span className="sr-value">
-              {t('settings.perf.workingSetValue', {
-                mb: mem.workingSetMb,
-                processes: mem.processes,
-              })}
-            </span>
+        <SettingsGroup title={t('settings.perf.profileStatus')}>
+          {devBuild && mem && (
+            <Row label={t('settings.perf.workingSet')}>
+              <span className="sr-value">
+                {t('settings.perf.workingSetValue', {
+                  mb: mem.workingSetMb,
+                  processes: mem.processes,
+                })}
+              </span>
+            </Row>
+          )}
+          <Row label={t('settings.perf.profile')}>
+            <Select
+              aria-label={t('settings.perf.profileAria')}
+              value={settings.perfMode}
+              onChange={(v) => {
+                const mode = v as PerfMode;
+                patchSettings(applyPerfPreset(mode));
+                setRestartHint(true);
+              }}
+              options={[
+                { value: 'saver', label: t('settings.perf.modeSaver') },
+                { value: 'balanced', label: t('settings.perf.modeBalanced') },
+                { value: 'performance', label: t('settings.perf.modePerformance') },
+              ]}
+            />
           </Row>
-        )}
-        <Row label={t('settings.perf.profile')}>
-          <Select
-            aria-label={t('settings.perf.profileAria')}
-            value={settings.perfMode}
-            onChange={(v) => {
-              const mode = v as PerfMode;
-              patchSettings(applyPerfPreset(mode));
-              setRestartHint(true);
-            }}
-            options={[
-              { value: 'saver', label: t('settings.perf.modeSaver') },
-              { value: 'balanced', label: t('settings.perf.modeBalanced') },
-              { value: 'performance', label: t('settings.perf.modePerformance') },
-            ]}
-          />
-        </Row>
-      </SettingsGroup>
+        </SettingsGroup>
       )}
 
       {part === 'tabs' && (
-      <SettingsGroup title={t('settings.perf.memoryTabs')}>
-        <Toggle
-          label={t('settings.perf.lazyTabs')}
-          on={settings.perfLazyTabs}
-          onChange={(v) => patchSettings({ perfLazyTabs: v })}
-        />
-        <Row label={t('settings.perf.discardAfter')}>
-          <Select
-            aria-label={t('settings.perf.discardAfterAria')}
-            value={
-              settings.perfDiscardTabs ? String(settings.perfDiscardMinutes || 30) : 'off'
-            }
-            onChange={(v) => {
-              if (v === 'off') {
-                patchSettings({ perfDiscardTabs: false });
-                return;
-              }
-              const n = Number(v);
-              patchSettings({
-                perfDiscardTabs: true,
-                perfDiscardMinutes: n === 15 || n === 60 ? n : 30,
-              });
-            }}
-            options={[
-              { value: 'off', label: t('settings.perf.discardOff') },
-              { value: '15', label: t('settings.perf.discardMin', { n: 15 }) },
-              { value: '30', label: t('settings.perf.discardMin', { n: 30 }) },
-              { value: '60', label: t('settings.perf.discardMin', { n: 60 }) },
-            ]}
-          />
-        </Row>
-        {settings.perfDiscardTabs && (
+        <SettingsGroup title={t('settings.perf.memoryTabs')}>
           <Toggle
-            label={t('settings.perf.discardKeepPinned')}
-            on={settings.perfDiscardKeepPinned !== false}
-            onChange={(v) => patchSettings({ perfDiscardKeepPinned: v })}
+            label={t('settings.perf.lazyTabs')}
+            on={settings.perfLazyTabs}
+            onChange={(v) => patchSettings({ perfLazyTabs: v })}
           />
-        )}
-        <Row label={t('settings.perf.archiveAfter')}>
-          <Select
-            aria-label={t('settings.perf.archiveAfterAria')}
-            value={String(settings.tabArchiveHours ?? 12)}
+          <Row
+            of={['perfDiscardTabs', 'perfDiscardMinutes']}
+            label={t('settings.perf.discardAfter')}
+          >
+            <Select
+              aria-label={t('settings.perf.discardAfterAria')}
+              value={settings.perfDiscardTabs ? String(settings.perfDiscardMinutes || 30) : 'off'}
+              onChange={(v) => {
+                if (v === 'off') {
+                  patchSettings({ perfDiscardTabs: false });
+                  return;
+                }
+                const n = Number(v);
+                patchSettings({
+                  perfDiscardTabs: true,
+                  perfDiscardMinutes: n === 15 || n === 60 ? n : 30,
+                });
+              }}
+              options={[
+                { value: 'off', label: t('settings.perf.discardOff') },
+                { value: '15', label: t('settings.perf.discardMin', { n: 15 }) },
+                { value: '30', label: t('settings.perf.discardMin', { n: 30 }) },
+                { value: '60', label: t('settings.perf.discardMin', { n: 60 }) },
+              ]}
+            />
+          </Row>
+          {settings.perfDiscardTabs && (
+            <Toggle
+              label={t('settings.perf.discardKeepPinned')}
+              on={settings.perfDiscardKeepPinned !== false}
+              onChange={(v) => patchSettings({ perfDiscardKeepPinned: v })}
+            />
+          )}
+          <Row of={['tabArchiveHours']} label={t('settings.perf.archiveAfter')}>
+            <Select
+              aria-label={t('settings.perf.archiveAfterAria')}
+              value={String(settings.tabArchiveHours ?? 12)}
+              onChange={(v) => {
+                const n = Number(v);
+                patchSettings({
+                  tabArchiveHours: n === 0 || n === 6 || n === 24 ? n : 12,
+                });
+              }}
+              options={[
+                { value: '0', label: t('settings.perf.archiveOff') },
+                { value: '6', label: t('settings.perf.archiveHours', { n: 6 }) },
+                { value: '12', label: t('settings.perf.archiveHours', { n: 12 }) },
+                { value: '24', label: t('settings.perf.archiveHours', { n: 24 }) },
+              ]}
+            />
+          </Row>
+        </SettingsGroup>
+      )}
+
+      {part === 'advanced' && (
+        <SettingsGroup title={t('settings.perf.cpuRender')}>
+          <Toggle
+            label={t('settings.perf.hwAccel')}
+            hint={t('settings.perf.hwAccelHint')}
+            on={settings.perfHardwareAcceleration}
             onChange={(v) => {
-              const n = Number(v);
-              patchSettings({
-                tabArchiveHours: n === 0 || n === 6 || n === 24 ? n : 12,
-              });
+              patchSettings({ perfHardwareAcceleration: v });
+              void window.shell?.perfBoot?.({ hardwareAcceleration: v });
+              setRestartHint(true);
             }}
-            options={[
-              { value: '0', label: t('settings.perf.archiveOff') },
-              { value: '6', label: t('settings.perf.archiveHours', { n: 6 }) },
-              { value: '12', label: t('settings.perf.archiveHours', { n: 12 }) },
-              { value: '24', label: t('settings.perf.archiveHours', { n: 24 }) },
-            ]}
           />
-        </Row>
-      </SettingsGroup>
+          <Toggle
+            label={t('settings.perf.bgThrottle')}
+            on={settings.perfBackgroundThrottling}
+            onChange={(v) => {
+              patchSettings({ perfBackgroundThrottling: v });
+              void window.shell?.perfBoot?.({ backgroundThrottling: v });
+              void window.shell?.perfApplySession?.({ backgroundThrottling: v });
+            }}
+          />
+          <Toggle
+            label={t('settings.perf.smoothScroll')}
+            on={settings.perfSmoothScrolling}
+            onChange={(v) => {
+              patchSettings({ perfSmoothScrolling: v });
+              void window.shell?.perfBoot?.({ smoothScrolling: v });
+              setRestartHint(true);
+            }}
+          />
+          <Toggle
+            label={t('settings.perf.lowPowerClock')}
+            on={settings.perfLowPowerClock}
+            onChange={(v) => patchSettings({ perfLowPowerClock: v })}
+          />
+          <Toggle
+            label={t('settings.perf.blockHeavyMedia')}
+            on={settings.perfBlockHeavyMedia}
+            onChange={(v) => patchSettings({ perfBlockHeavyMedia: v })}
+          />
+        </SettingsGroup>
       )}
 
       {part === 'advanced' && (
-      <SettingsGroup title={t('settings.perf.cpuRender')}>
-        <Toggle
-          label={t('settings.perf.hwAccel')}
-          hint={t('settings.perf.hwAccelHint')}
-          on={settings.perfHardwareAcceleration}
-          onChange={(v) => {
-            patchSettings({ perfHardwareAcceleration: v });
-            void window.shell?.perfBoot?.({ hardwareAcceleration: v });
-            setRestartHint(true);
-          }}
-        />
-        <Toggle
-          label={t('settings.perf.bgThrottle')}
-          on={settings.perfBackgroundThrottling}
-          onChange={(v) => {
-            patchSettings({ perfBackgroundThrottling: v });
-            void window.shell?.perfBoot?.({ backgroundThrottling: v });
-            void window.shell?.perfApplySession?.({ backgroundThrottling: v });
-          }}
-        />
-        <Toggle
-          label={t('settings.perf.smoothScroll')}
-          on={settings.perfSmoothScrolling}
-          onChange={(v) => {
-            patchSettings({ perfSmoothScrolling: v });
-            void window.shell?.perfBoot?.({ smoothScrolling: v });
-            setRestartHint(true);
-          }}
-        />
-        <Toggle
-          label={t('settings.perf.lowPowerClock')}
-          on={settings.perfLowPowerClock}
-          onChange={(v) => patchSettings({ perfLowPowerClock: v })}
-        />
-        <Toggle
-          label={t('settings.perf.blockHeavyMedia')}
-          on={settings.perfBlockHeavyMedia}
-          onChange={(v) => patchSettings({ perfBlockHeavyMedia: v })}
-        />
-      </SettingsGroup>
-      )}
-
-      {part === 'advanced' && (
-      <SettingsGroup title={t('settings.perf.tools')}>
-        <SliderRow
-          label={t('settings.perf.cacheLimit')}
-          value={`${settings.perfCacheMb} MB`}
-          min={64}
-          max={1024}
-          step={32}
-          valueNum={settings.perfCacheMb}
-          onChange={(n) => {
-            patchSettings({ perfCacheMb: n });
-            void window.shell?.perfApplySession?.({ cacheMb: n });
-          }}
-        />
-        <Row label={t('settings.perf.sessionCache')}>
-          <button
-            type="button"
-            className="sbtn"
-            onClick={() => {
-              void window.shell?.perfClearCache?.().then(() => {
-                toast(t('settings.perf.cacheCleared'));
-              });
+        <SettingsGroup title={t('settings.perf.tools')}>
+          <SliderRow
+            label={t('settings.perf.cacheLimit')}
+            value={`${settings.perfCacheMb} MB`}
+            min={64}
+            max={1024}
+            step={32}
+            valueNum={settings.perfCacheMb}
+            onChange={(n) => {
+              patchSettings({ perfCacheMb: n });
+              void window.shell?.perfApplySession?.({ cacheMb: n });
             }}
-          >
-            {t('settings.perf.clearCache')}
-          </button>
-        </Row>
-        {devBuild && (
-        <Row label={t('settings.perf.memory')}>
-          <button
-            type="button"
-            className="sbtn text"
-            onClick={() => {
-              void window.shell?.perfMemory?.().then((m) => {
-                if (m) setMem({ workingSetMb: m.workingSetMb, processes: m.processes });
-              });
-            }}
-          >
-            {t('settings.perf.refreshRam')}
-          </button>
-        </Row>
-        )}
-        {restartHint && <p className="snote warn">{t('settings.perf.restartHint')}</p>}
-      </SettingsGroup>
+          />
+          <Row label={t('settings.perf.sessionCache')}>
+            <button
+              type="button"
+              className="sbtn"
+              onClick={() => {
+                void window.shell?.perfClearCache?.().then(() => {
+                  toast(t('settings.perf.cacheCleared'));
+                });
+              }}
+            >
+              {t('settings.perf.clearCache')}
+            </button>
+          </Row>
+          {devBuild && (
+            <Row label={t('settings.perf.memory')}>
+              <button
+                type="button"
+                className="sbtn text"
+                onClick={() => {
+                  void window.shell?.perfMemory?.().then((m) => {
+                    if (m) setMem({ workingSetMb: m.workingSetMb, processes: m.processes });
+                  });
+                }}
+              >
+                {t('settings.perf.refreshRam')}
+              </button>
+            </Row>
+          )}
+          {restartHint && <p className="snote warn">{t('settings.perf.restartHint')}</p>}
+        </SettingsGroup>
       )}
     </div>
   );

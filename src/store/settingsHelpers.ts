@@ -1,3 +1,4 @@
+import { textOn } from '../lib/color';
 import { DEFAULT_BANGS, resolveBang, type Bang } from '../lib/bangs';
 import { nativeThemeSource } from '../lib/page-scrollbars';
 import type { PerfMode, SearchEngine, SearchLanguage, Settings } from './types';
@@ -262,6 +263,7 @@ export function applyThemeToDom(settings: Settings) {
     root.style.setProperty('--line', t.line);
     const accent = settings.useThemeAccent ? t.accent : settings.accent;
     root.style.setProperty('--accent', accent);
+    root.style.setProperty('--on-accent', textOn(accent));
     root.style.setProperty('--accent-dim', `${accent}24`);
     if (settings.theme === 'paper') {
       root.style.setProperty('--notes-surface', 'color-mix(in srgb, var(--bg-elev) 96%, #fff 4%)');

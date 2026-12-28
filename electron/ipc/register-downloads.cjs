@@ -3,9 +3,17 @@
 const C = require('./channels.cjs');
 
 function register(deps) {
-  const { ipcMain, wrapApp, downloads } = deps;
+  const { ipcMain, wrapApp, downloads, windowMode, appWindows } = deps;
 
-  ipcMain.handle(C.DOWNLOADS_LIST, wrapApp(() => downloads.list()));
+  const viewFor = (wc) => windowMode.privateSessionOf(windowMode.getMetaForWebContents(wc));
+  downloads.setPushHandler(() => {
+    for (const win of appWindows) {
+      if (win.isDestroyed()) continue;
+      win.webContents.send(C.DOWNLOADS_CHANGED, downloads.list(viewFor(win.webContents)));
+    }
+  });
+
+  ipcMain.handle(C.DOWNLOADS_LIST, wrapApp((e) => downloads.list(viewFor(e.sender))));
   ipcMain.handle(
     C.DOWNLOADS_CONFIG,
     wrapApp((_e, next) => {
@@ -17,7 +25,7 @@ function register(deps) {
   ipcMain.handle(C.DOWNLOADS_RESUME, wrapApp((_e, id) => downloads.resume(String(id || ''))));
   ipcMain.handle(C.DOWNLOADS_CANCEL, wrapApp((_e, id) => downloads.cancel(String(id || ''))));
   ipcMain.handle(C.DOWNLOADS_REMOVE, wrapApp((_e, id) => downloads.remove(String(id || ''))));
-  ipcMain.handle(C.DOWNLOADS_CLEAR, wrapApp(() => downloads.clearCompleted()));
+  ipcMain.handle(C.DOWNLOADS_CLEAR, wrapApp((e) => downloads.clearCompleted(viewFor(e.sender))));
   ipcMain.handle(C.DOWNLOADS_OPEN, wrapApp((_e, id) => downloads.openFile(String(id || ''))));
   ipcMain.handle(C.DOWNLOADS_SHOW, wrapApp((_e, id) => downloads.showInFolder(String(id || ''))));
   ipcMain.handle(C.DOWNLOADS_DRAG, wrapApp((_e, id) => downloads.startDrag(String(id || ''))));

@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const {
   decideWindowOpen,
+  isOauthProvider,
   looksLikeOauthUrl,
   looksLikePopupFeatures,
   parseFeatureSize,
@@ -57,17 +58,44 @@ assert.equal(
   'block',
 );
 
-// OAuth about:blank / oauth URL may allow without gesture
-assert.equal(
-  decideWindowOpen({
-    url: 'about:blank',
-    disposition: 'new-window',
-    features: 'width=520,height=680',
-    navOk: true,
-    hasGesture: false,
-  }),
-  'allow-popup',
-);
+// Empty window: like any other popup, only after a click or key press
+for (const [hasGesture, expected] of [
+  [false, 'block'],
+  [true, 'allow-popup'],
+]) {
+  assert.equal(
+    decideWindowOpen({
+      url: 'about:blank',
+      disposition: 'new-window',
+      features: 'width=520,height=680',
+      navOk: true,
+      hasGesture,
+    }),
+    expected,
+  );
+}
+
+// Known sign-in providers may open late; lookalike addresses may not
+for (const url of [
+  'https://ads-x.com/pop',
+  'https://www.netflix.com/',
+  'https://google.com.evil.net/',
+  'https://login.ads.net/',
+  'https://ads.net/login',
+]) {
+  assert.equal(isOauthProvider(url), false, url);
+  assert.equal(
+    decideWindowOpen({
+      url,
+      disposition: 'new-window',
+      features: 'width=300',
+      navOk: true,
+      hasGesture: false,
+    }),
+    'block',
+    url,
+  );
+}
 
 assert.equal(
   decideWindowOpen({

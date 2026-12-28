@@ -9,12 +9,7 @@ import {
 } from 'react';
 import { useMetrics, useMetricsGuests } from '../lib/useMetrics';
 import type { MetricsGuest } from '../lib/metricsTypes';
-import {
-  archiveIdleMs,
-  archivePollMs,
-  archiveSkipReason,
-  archiveTabNow,
-} from '../lib/tabArchive';
+import { archiveIdleMs, archivePollMs, archiveSkipReason, archiveTabNow } from '../lib/tabArchive';
 import {
   captureTabScrollY,
   discardIdleMs,
@@ -23,7 +18,7 @@ import {
   tabIsAudible,
   tabHasDirtyForm,
 } from '../lib/tabDiscard';
-import { HOME_URL, useStore } from '../store';
+import { HOME_URL, SETTINGS_URL, useStore } from '../store';
 
 export type UseTabLifecycleArgs = {
   taskMgrOpen: boolean;
@@ -49,6 +44,7 @@ export function useTabLifecycle({
   const settings = useStore((s) => s.settings);
   const view = useStore((s) => s.view);
   const settingsTab = useStore((s) => s.settingsTab);
+  const isSettings = useStore((s) => s.tabs.find((x) => x.id === s.activeId)?.url === SETTINGS_URL);
 
   const [guestWc, setGuestWc] = useState<Record<string, number>>({});
   const tabMediaRef = useRef<Record<string, { hasVideo: boolean; playing: boolean }>>({});
@@ -61,7 +57,7 @@ export function useTabLifecycle({
 
   const metricsActive =
     taskMgrOpen ||
-    (view === 'settings' && settingsTab === 'resources') ||
+    ((view === 'settings' || isSettings) && settingsTab === 'resources') ||
     (isHome && settings.homeShowStats);
   // CPU hot-tab hints: sample slowly when discard is on and nobody watches the UI
   const metricsDiscardActive = Boolean(settings.perfDiscardTabs) && !metricsActive;
@@ -237,8 +233,7 @@ export function useTabMediaFlags(
           return;
         }
         const list = (await window.shell?.permissionsList?.()) as
-          | Record<string, Record<string, string>>
-          | undefined;
+          Record<string, Record<string, string>> | undefined;
         const entry = list?.[origin] || {};
         if (!cancelled) {
           setMediaFlags({

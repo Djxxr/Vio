@@ -200,7 +200,12 @@ export function ResourcesPanel({ active }: { active: boolean }) {
           {loadError && !data ? (
             <div className="snote" style={{ display: 'grid', gap: 10 }}>
               <span>{loadError}</span>
-              <button type="button" className="sbtn" disabled={retrying} onClick={() => void onRetry()}>
+              <button
+                type="button"
+                className="sbtn"
+                disabled={retrying}
+                onClick={() => void onRetry()}
+              >
                 {t('errors.tryAgain')}
               </button>
             </div>
@@ -334,7 +339,12 @@ export function TaskManagerOverlay({ open, onClose }: { open: boolean; onClose: 
                 <strong>{t('settings.resources.overlayTitle')}</strong>
                 <span>{t('settings.resources.overlayHint')}</span>
               </div>
-              <button type="button" className="icon-btn" onClick={onClose} title={t('common.close')}>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onClose}
+                title={t('common.close')}
+              >
                 <X size={16} strokeWidth={1.75} />
               </button>
             </header>
@@ -345,48 +355,5 @@ export function TaskManagerOverlay({ open, onClose }: { open: boolean; onClose: 
         </motion.div>
       )}
     </AnimatePresence>
-  );
-}
-
-export function HomeResourcesWidget({ active }: { active: boolean }) {
-  const t = useT();
-  const lowPower = useStore((s) => s.settings.perfLowPowerClock);
-  const data = useMetrics(active, lowPower);
-  if (!active) return null;
-  return (
-    <div className="mx-home-widget">
-      <div className="mx-home-row">
-        <span>{t('settings.resources.widgetCpu')}</span>
-        <strong>
-          <AnimatedNumber value={data?.system.cpu ?? 0} digits={0} suffix="%" />
-        </strong>
-        <Sparkline
-          points={data?.history ?? []}
-          field="sysCpu"
-          width={72}
-          height={22}
-          maxHint={100}
-        />
-      </div>
-      <div className="mx-home-row">
-        <span>{t('settings.resources.widgetRam')}</span>
-        <strong>
-          <AnimatedNumber value={data?.system.memPercent ?? 0} digits={0} suffix="%" />
-        </strong>
-        <Sparkline
-          points={data?.history ?? []}
-          field="sysMem"
-          width={72}
-          height={22}
-          maxHint={100}
-        />
-      </div>
-      <div className="mx-home-row">
-        <span>{t('settings.resources.widgetVio')}</span>
-        <strong>
-          <AnimatedNumber value={data?.browser.memMb ?? 0} digits={0} suffix=" MB" />
-        </strong>
-      </div>
-    </div>
   );
 }

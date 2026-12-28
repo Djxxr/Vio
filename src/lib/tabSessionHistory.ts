@@ -119,9 +119,7 @@ export function pruneTabSessionHistory(liveIds: Iterable<string>): void {
 }
 
 /** Snapshot for archive persistence (clone; empty → null). */
-export function exportTabSessionHistory(
-  tabId: string,
-): { stack: string[]; index: number } | null {
+export function exportTabSessionHistory(tabId: string): { stack: string[]; index: number } | null {
   const e = byTab.get(tabId);
   if (!e || e.stack.length === 0 || e.index < 0) return null;
   return { stack: e.stack.slice(), index: e.index };

@@ -12,7 +12,7 @@
   position: fixed;
   top: var(--pz-top, 56px);
   right: 20px;
-  bottom: 20px;
+  max-height: calc(100vh - var(--pz-top, 56px) - 20px);
   width: min(400px, calc(100vw - 40px));
   z-index: 210;
   display: flex;
@@ -62,7 +62,7 @@ body:has(.pz-studio) .home .home-fab.home-fab {
   border: 0;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -124,7 +124,7 @@ body:has(.pz-studio) .home .home-fab.home-fab {
 }
 
 .pz-studio-scroll {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -290,7 +290,11 @@ body:has(.pz-studio) .home .home-fab.home-fab {
 }
 .pz-bg-tile-soft {
   background:
-    radial-gradient(90% 80% at 25% 15%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 65%),
+    radial-gradient(
+      90% 80% at 25% 15%,
+      color-mix(in srgb, var(--accent) 30%, transparent),
+      transparent 65%
+    ),
     var(--bg);
 }
 .pz-bg-tile-vignette {
@@ -301,7 +305,11 @@ body:has(.pz-studio) .home .home-fab.home-fab {
   );
 }
 html[data-theme='paper'] .pz-bg-tile-vignette {
-  background: radial-gradient(ellipse at center, #fff 30%, color-mix(in srgb, #000 12%, var(--bg)) 100%);
+  background: radial-gradient(
+    ellipse at center,
+    #fff 30%,
+    color-mix(in srgb, #000 12%, var(--bg)) 100%
+  );
 }
 .pz-bg-tile-mesh {
   background:
@@ -451,8 +459,16 @@ html[data-theme='paper'] .pz-bg-tile-vignette {
   border-radius: 14px;
   overflow: hidden;
   background:
-    radial-gradient(70% 90% at 20% 20%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 70%),
-    radial-gradient(60% 80% at 85% 90%, color-mix(in srgb, #ff7a59 40%, transparent), transparent 70%),
+    radial-gradient(
+      70% 90% at 20% 20%,
+      color-mix(in srgb, var(--accent) 55%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 80% at 85% 90%,
+      color-mix(in srgb, #ff7a59 40%, transparent),
+      transparent 70%
+    ),
     var(--bg);
   box-shadow: inset 0 0 0 1px var(--pz-sep);
   transition: box-shadow 180ms ease;
@@ -509,7 +525,7 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   border: 0;
   border-radius: 14px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -593,12 +609,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
 }
 
 /* Layout */
-.pz-studio .ui-dd-trigger {
-  border: 0;
-  border-radius: 12px;
-  height: 40px;
-  background: var(--pz-group);
-}
 .pz-wide-btn {
   display: flex;
   align-items: center;
@@ -692,18 +702,9 @@ html[data-theme='paper'] .pz-wstyle-solid i {
 }
 
 /* Density */
-.home-density-compact .home-header-stack {
-  gap: 8px;
-}
 .home-density-compact .hw-strip {
   gap: 10px;
   margin-top: 8px;
-}
-.home-density-comfortable .home-header-stack {
-  gap: 14px;
-}
-.home-density-spacious .home-header-stack {
-  gap: 22px;
 }
 .home-density-spacious .hw-strip {
   gap: 20px;
@@ -724,13 +725,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   font-weight: 500;
   letter-spacing: -0.02em;
   font-size: 0.85em;
-}
-
-.home-layout-minimal .home-shell-ios,
-.home-layout-minimal .home-shell {
-  transform: none;
-  justify-content: flex-start;
-  padding-top: clamp(48px, 12vh, 140px);
 }
 
 /* Backgrounds: all five tiles in one even row. */

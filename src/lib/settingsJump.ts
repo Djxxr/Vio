@@ -4,10 +4,22 @@
  */
 import { catalogFor, getUiLocale } from '../i18n/core';
 
-export type SettingsEntry = { label: string; section: string };
+/** `passwords` = the option lives on the Passwords page, which the settings search leaves out. */
+export type SettingsEntry = { label: string; section: string; passwords: boolean };
 
-const SKIP_SECTIONS = new Set(['nav', 'titles', 'brand', 'backToBrowser', 'searchPlaceholder', 'searchEmpty']);
-const SKIP_KEY = /(Desc|Hint|Aria|Status|Placeholder|Value|Error|Toast|Confirm|Note|Tip|Help|Empty|Saved|Failed|Ok)$/i;
+const SKIP_SECTIONS = new Set([
+  'nav',
+  'titles',
+  'brand',
+  'backToBrowser',
+  'searchPlaceholder',
+  'searchEmpty',
+  'searchTitle',
+  'restore',
+  'restoreAria',
+]);
+const SKIP_KEY =
+  /(Desc|Hint|Aria|Status|Placeholder|Value|Error|Toast|Confirm|Note|Tip|Help|Empty|Saved|Failed|Ok)$/i;
 
 let cache: { locale: string; list: SettingsEntry[] } | null = null;
 
@@ -19,24 +31,35 @@ export function settingsIndex(): SettingsEntry[] {
   const nav = (settings.nav ?? {}) as Record<string, unknown>;
   const seen = new Set<string>();
   const list: SettingsEntry[] = [];
-  const walk = (node: unknown, key: string, section: string) => {
+  const walk = (node: unknown, key: string, section: string, passwords: boolean) => {
     if (typeof node === 'string') {
       const v = node.trim();
-      if (SKIP_KEY.test(key) || v.includes('{{') || v.length < 4 || v.length > 64 || /[.!?…:]$/.test(v)) return;
+      if (
+        SKIP_KEY.test(key) ||
+        v.includes('{{') ||
+        v.length < 4 ||
+        v.length > 64 ||
+        /[.!?…:]$/.test(v)
+      )
+        return;
       const id = v.toLowerCase();
       if (seen.has(id)) return;
       seen.add(id);
-      list.push({ label: v, section });
+      list.push({ label: v, section, passwords });
       return;
     }
+    // Values of the protection table: searchable options are its row names (`levels`).
+    if (key === 'levelText') return;
     if (node && typeof node === 'object') {
-      for (const [k, child] of Object.entries(node as Record<string, unknown>)) walk(child, k, section);
+      for (const [k, child] of Object.entries(node as Record<string, unknown>))
+        walk(child, k, section, passwords);
     }
   };
   for (const [sec, node] of Object.entries(settings)) {
     if (SKIP_SECTIONS.has(sec)) continue;
-    const sectionLabel = typeof nav[sec] === 'string' ? (nav[sec] as string) : String(settings.brand ?? '');
-    walk(node, sec, sectionLabel);
+    const sectionLabel =
+      typeof nav[sec] === 'string' ? (nav[sec] as string) : String(settings.brand ?? '');
+    walk(node, sec, sectionLabel, sec === 'passwords');
   }
   cache = { locale, list };
   return list;

@@ -349,6 +349,40 @@ function saveSnapshot(patch) {
   return { ok: true, count: next.tabs.length, closed: next.closedTabs.length };
 }
 
+/**
+ * session.json holds one window's tabs. Every normal window used to write it, so opening a
+ * second window replaced the first one's saved tabs. Now only the main window writes; the
+ * others wait here and become "recently closed windows" when Vio quits (Ctrl+Shift+T).
+ * @type {Map<number, Partial<SessionData>>}
+ */
+const secondary = new Map();
+
+function saveSecondary(windowId, patch) {
+  secondary.set(windowId, patch);
+  return { ok: true, count: Array.isArray(patch?.tabs) ? patch.tabs.length : 0, secondary: true };
+}
+
+function dropSecondary(windowId) {
+  secondary.delete(windowId);
+}
+
+/** The main window closed and this one takes over. */
+function promoteSecondary(windowId) {
+  const patch = secondary.get(windowId);
+  secondary.delete(windowId);
+  if (patch) saveSnapshot(patch);
+}
+
+function keepSecondaryWindows() {
+  for (const patch of secondary.values()) {
+    const tabs = (Array.isArray(patch?.tabs) ? patch.tabs : []).filter(
+      (t) => t && !String(t.url || '').startsWith('about:'),
+    );
+    if (tabs.length) pushClosedWindow(tabs);
+  }
+  secondary.clear();
+}
+
 function markCleanExit() {
   if (cleanExitMarked && cached && cached.dirtyExit === false) {
     return { ok: true, already: true };
@@ -456,6 +490,10 @@ module.exports = {
   MAX_CLOSED_WINDOWS,
   load,
   saveSnapshot,
+  saveSecondary,
+  dropSecondary,
+  promoteSecondary,
+  keepSecondaryWindows,
   markCleanExit,
   markDirtyOnBoot,
   getStatus,

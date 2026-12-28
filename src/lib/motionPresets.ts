@@ -3,7 +3,6 @@
 
 /** --ease-out: cubic-bezier(0.22, 1, 0.36, 1) — hovers, fades, exits */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-export const EASE_IOS = EASE_OUT;
 /** --ease-spring: cubic-bezier(0.32, 0.72, 0, 1) — panels, popovers, views */
 export const EASE_SPRING = [0.32, 0.72, 0, 1] as const;
 
@@ -27,9 +26,9 @@ export type MotionFlags = {
 export function isMotionOff(settings: MotionFlags): boolean {
   return Boolean(
     settings.perfReduceMotion ||
-      !settings.uiMotion ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    !settings.uiMotion ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches),
   );
 }
 

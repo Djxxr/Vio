@@ -1,6 +1,7 @@
 import { t as tr } from '../i18n/core';
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { adblockPageExceptions } from '../lib/adblockExceptions';
 import { setWindowBoot } from '../lib/windowBoot';
 import { tabFromDetached } from '../lib/tabTearOff';
 import { HOME_URL, searchUrl, useStore } from '../store';
@@ -176,6 +177,7 @@ export function useIpcEvents({
         askId: String(req?.askId || ''),
         extensionId: String(req?.extensionId || ''),
         sourceUrl: typeof req?.sourceUrl === 'string' ? req.sourceUrl : '',
+        name: typeof req?.name === 'string' ? req.name : '',
       });
     });
     return () => unsub?.();
@@ -184,16 +186,6 @@ export function useIpcEvents({
   useEffect(() => {
     void window.shell?.passwordsIdle?.(shellSettings.passwordsIdleMinutes);
   }, [shellSettings.passwordsIdleMinutes]);
-
-  useEffect(() => {
-    const ping = () => void window.shell?.passwordsActivity?.();
-    window.addEventListener('pointerdown', ping);
-    window.addEventListener('keydown', ping);
-    return () => {
-      window.removeEventListener('pointerdown', ping);
-      window.removeEventListener('keydown', ping);
-    };
-  }, []);
 
   useEffect(() => {
     const rules = shellSettings.adblockCustomRules
@@ -207,7 +199,7 @@ export function useIpcEvents({
         cosmetic: shellSettings.adblockCosmetic,
         trackers: shellSettings.adblockTrackers,
         level: shellSettings.adblockLevel || 'standard',
-        exceptions: shellSettings.adblockExceptions || [],
+        exceptions: adblockPageExceptions(shellSettings),
         builtinDisabled: shellSettings.adblockBuiltinDisabled || [],
         listsEnabled: shellSettings.adblockListsEnabled,
         customRules: rules,
@@ -216,24 +208,34 @@ export function useIpcEvents({
       .then((st) => {
         if (st?.blockedToday != null) setBlockedToday(st.blockedToday);
       });
-    void window.shell?.privacyConfig?.({
-      enabled: shellSettings.adblockEnabled,
-      stripTracking: shellSettings.privacyStripTracking,
-      secGpc: shellSettings.privacySecGpc,
-      dnt: shellSettings.privacyDnt,
-      referrerPolicy: shellSettings.privacyReferrerPolicy,
-      thirdPartyCookies: shellSettings.privacyThirdPartyCookies,
-      httpsOnly: shellSettings.privacyHttpsOnly,
-      chromeUa: shellSettings.privacyChromeUa,
-      webRtc: shellSettings.privacyWebRtc,
-      fingerprint: shellSettings.privacyFingerprint,
-      siteExceptions: shellSettings.privacySiteExceptions,
-      doh: shellSettings.privacyAllowAppNetwork ? shellSettings.privacyDoh : 'off',
-      dohCustom: shellSettings.privacyDohCustom,
-      adblockUpdateLists: shellSettings.privacyAllowAppNetwork && shellSettings.adblockUpdateLists,
-      clearOnQuit: shellSettings.privacyClearOnQuit,
-      clearOnQuitKeep: shellSettings.privacyClearOnQuitKeep,
-    });
+    void window.shell
+      ?.privacyConfig?.({
+        enabled: shellSettings.adblockEnabled,
+        stripTracking: shellSettings.privacyStripTracking,
+        secGpc: shellSettings.privacySecGpc,
+        dnt: shellSettings.privacyDnt,
+        referrerPolicy: shellSettings.privacyReferrerPolicy,
+        thirdPartyCookies: shellSettings.privacyThirdPartyCookies,
+        httpsOnly: shellSettings.privacyHttpsOnly,
+        chromeUa: shellSettings.privacyChromeUa,
+        webRtc: shellSettings.privacyWebRtc,
+        fingerprint: shellSettings.privacyFingerprint,
+        siteExceptions: shellSettings.privacySiteExceptions,
+        doh: shellSettings.privacyAllowAppNetwork ? shellSettings.privacyDoh : 'off',
+        dohCustom: shellSettings.privacyDohCustom,
+        adblockUpdateLists:
+          shellSettings.privacyAllowAppNetwork && shellSettings.adblockUpdateLists,
+        clearOnQuit: shellSettings.privacyClearOnQuit,
+        clearOnQuitKeep: shellSettings.privacyClearOnQuitKeep,
+      })
+      .then((cfg) => {
+        // Main drops invalid entries (older versions saved `com.pl`); show the list it uses.
+        const used = cfg?.siteExceptions as string[] | undefined;
+        const st = useStore.getState();
+        if (Array.isArray(used) && used.length < st.settings.privacySiteExceptions.length) {
+          st.patchSettings({ privacySiteExceptions: used });
+        }
+      });
     void window.shell?.historyConfig?.({ retention: shellSettings.historyRetention || '90' });
     void window.shell?.downloadsConfig?.({
       folder: shellSettings.downloadsFolder || undefined,
@@ -307,7 +309,8 @@ export function useIpcEvents({
     const apply = (payload: {
       mode?: string;
       partition?: string | null;
-      restoreTabs?: { url: string; title?: string; favicon?: string; navHistory?: unknown }[] | null;
+      restoreTabs?:
+        { url: string; title?: string; favicon?: string; navHistory?: unknown }[] | null;
     }) => {
       const m = payload.mode === 'private' || payload.mode === 'tor' ? payload.mode : 'normal';
       setWindowMode(m);
@@ -326,7 +329,9 @@ export function useIpcEvents({
         document.title = tr('windows.privateTitle');
         if (handed.length) {
           // Back/forward history is restored by main when the webview attaches.
-          const list = handed.map((t) => tabFromDetached({ url: t.url, title: t.title, favicon: t.favicon }));
+          const list = handed.map((t) =>
+            tabFromDetached({ url: t.url, title: t.title, favicon: t.favicon }),
+          );
           useStore.setState({ tabs: list, activeId: list[0].id });
           useStore.getState().setActive(list[0].id);
         } else {

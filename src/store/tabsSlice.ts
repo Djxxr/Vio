@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { t } from '../i18n/core';
+import { newTabMode } from '../lib/tabPartition';
 import { getWindowPartition } from '../lib/windowBoot';
 import { HOME_URL, MAX_CLOSED_TABS, TOR_HOME_URL } from './constants';
 import { isTorTab, sortTabsPinnedFirst } from './tabHelpers';
@@ -41,9 +42,13 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
     newTab: (url, opts) => {
       const id = uid();
       const s = get().settings;
-      const u = url ?? (s.newTabIsSearch ? HOME_URL : s.homepage);
+      const fields = newTabMode(get().tabs);
+      if (opts?.private && fields.mode === 'normal') fields.mode = 'private';
+      const asPrivate = fields.mode === 'private';
+      const asTor = fields.mode === 'tor';
+      const wanted = url ?? (s.newTabIsSearch ? HOME_URL : s.homepage);
+      const u = asTor && (!url || url === HOME_URL) ? TOR_HOME_URL : wanted;
       const background = Boolean(opts?.background);
-      const asPrivate = Boolean(opts?.private);
       const besideId = opts?.besideId;
       set((st) => {
         const tab: Tab = {
@@ -53,11 +58,13 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
               ? asPrivate
                 ? t('pages.newPrivateTab')
                 : t('pages.newTab')
-              : '…',
+              : u === TOR_HOME_URL
+                ? t('pages.tor')
+                : '…',
           url: u,
           lastActiveAt: Date.now(),
           discarded: false,
-          mode: asPrivate ? 'private' : 'normal',
+          ...fields,
           pinned: false,
           muted: false,
         };
@@ -119,7 +126,11 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
       const u = url ?? TOR_HOME_URL;
       set((st) => ({
         tabs: [
-          ...st.tabs,
+          // Tor start pages opened before this session existed (or left over from the previous
+          // identity) join the current one.
+          ...st.tabs.map((x) =>
+            x.mode === 'tor' && (!x.partition || x.url === TOR_HOME_URL) ? { ...x, partition } : x,
+          ),
           {
             id,
             title: t('pages.tor'),
@@ -156,9 +167,19 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
           // allow closing last pinned → new home
         }
         const nid = uid();
+        const fields = newTabMode(tabs);
+        const tor = fields.mode === 'tor';
+        const title =
+          fields.mode === 'private' ? 'pages.newPrivateTab' : tor ? 'pages.tor' : 'pages.newTab';
         set({
           tabs: [
-            { id: nid, title: t('pages.newTab'), url: HOME_URL, mode: 'normal', pinned: false },
+            {
+              id: nid,
+              title: t(title),
+              url: tor ? TOR_HOME_URL : HOME_URL,
+              pinned: false,
+              ...fields,
+            },
           ],
           activeId: nid,
           closedTabs: nextClosed,
@@ -206,7 +227,11 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
       set((s) => {
         const nextPinned = pinned ?? !s.tabs.find((t) => t.id === id)?.pinned;
         const tabs = sortTabsPinnedFirst(
-          s.tabs.map((t) => (t.id === id && t.mode !== 'tor' ? { ...t, pinned: nextPinned, groupId: nextPinned ? undefined : t.groupId } : t)),
+          s.tabs.map((t) =>
+            t.id === id && t.mode !== 'tor'
+              ? { ...t, pinned: nextPinned, groupId: nextPinned ? undefined : t.groupId }
+              : t,
+          ),
         );
         return { tabs };
       }),
@@ -259,8 +284,7 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
         muted: false,
         lastActiveAt: Date.now(),
         discarded: true,
-        mode: src.mode === 'private' ? 'private' : 'normal',
-        partition: undefined,
+        ...newTabMode(tabs),
       };
       const next = [...tabs];
       next.splice(idx + 1, 0, copy);

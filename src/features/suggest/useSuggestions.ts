@@ -22,8 +22,8 @@ export function useSuggestions(query: string, opts: { enabled: boolean }) {
   const bangs = useStore((s) => s.bangs);
   const suggestHistory = useStore((s) => s.settings.suggestHistory);
   const suggestBangs = useStore((s) => s.settings.suggestBangs);
-  const remoteAllowed = useStore(
-    (s) => Boolean(s.settings.privacySearchSuggest && s.settings.privacyAllowAppNetwork),
+  const remoteAllowed = useStore((s) =>
+    Boolean(s.settings.privacySearchSuggest && s.settings.privacyAllowAppNetwork),
   );
 
   const [completion, setCompletion] = useState<{ host: string; fill: string } | null>(null);
@@ -135,7 +135,9 @@ export function useSuggestions(query: string, opts: { enabled: boolean }) {
     const out: SuggestItem[] = [];
     for (const g of groups) {
       for (const it of g.items || []) {
-        out.push(it.kind === 'tab' && it.tabId ? { ...it, favicon: tabFavicons.get(it.tabId) } : it);
+        out.push(
+          it.kind === 'tab' && it.tabId ? { ...it, favicon: tabFavicons.get(it.tabId) } : it,
+        );
       }
     }
     return out;
@@ -144,9 +146,7 @@ export function useSuggestions(query: string, opts: { enabled: boolean }) {
   const remove = useCallback(async (item: SuggestItem) => {
     if (item.kind === 'history' && item.id) {
       await window.shell?.historyDelete?.(item.id);
-      setGroups((gs) =>
-        gs.map((g) => ({ ...g, items: g.items.filter((x) => x.id !== item.id) })),
-      );
+      setGroups((gs) => gs.map((g) => ({ ...g, items: g.items.filter((x) => x.id !== item.id) })));
     } else if (item.kind === 'query' && item.title) {
       await window.shell?.historyRemoveQuery?.(item.title);
       setGroups((gs) =>

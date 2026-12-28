@@ -21,7 +21,12 @@ export function TabDragGhost({
   if (!tabId || !tab) return null;
   const thumb = tab.discarded ? null : getTabThumb(tab.id, tab.url);
   return createPortal(
-    <div ref={ghostRef} className="tab-drag-ghost" style={{ transform: 'translate(-9999px, -9999px)' }} aria-hidden>
+    <div
+      ref={ghostRef}
+      className="tab-drag-ghost"
+      style={{ transform: 'translate(-9999px, -9999px)' }}
+      aria-hidden
+    >
       {thumb ? <img className="tab-drag-ghost-thumb" src={thumb} alt="" draggable={false} /> : null}
       <div className="tab-drag-ghost-meta">
         {tab.favicon ? (

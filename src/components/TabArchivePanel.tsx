@@ -103,7 +103,12 @@ export function TabArchiveOverlay({ open, onClose }: { open: boolean; onClose: (
                 <strong>{t('archive.title')}</strong>
                 <span>{t('archive.hint')}</span>
               </div>
-              <button type="button" className="icon-btn" onClick={onClose} title={t('common.close')}>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onClose}
+                title={t('common.close')}
+              >
                 <X size={16} strokeWidth={1.75} />
               </button>
             </header>
@@ -129,9 +134,7 @@ export function TabArchiveOverlay({ open, onClose }: { open: boolean; onClose: (
                         <span className="ta-text">
                           <span className="ta-title">{e.title || e.url}</span>
                           <span className="ta-url">{e.url}</span>
-                          <span className="ta-when">
-                            {formatWhen(e.archivedAt, uiLocale)}
-                          </span>
+                          <span className="ta-when">{formatWhen(e.archivedAt, uiLocale)}</span>
                         </span>
                       </button>
                       <button

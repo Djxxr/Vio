@@ -99,7 +99,9 @@ export function TabStrip({
   const [dragPhase, setDragPhase] = useState<DragPhase>('idle');
   const [groupEditor, setGroupEditor] = useState<GroupEditorState>(null);
   const [menuView, setMenuView] = useState<'main' | 'groups'>('main');
-  const hoverCard = useTabHoverCard(Boolean(tabMenu || newTabMenu || groupEditor || dragPhase !== 'idle'));
+  const hoverCard = useTabHoverCard(
+    Boolean(tabMenu || newTabMenu || groupEditor || dragPhase !== 'idle'),
+  );
   const pointerStart = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -112,7 +114,9 @@ export function TabStrip({
 
   const pointerAt = (delta: { x: number; y: number }) => {
     const s = pointerStart.current;
-    return s ? { x: s.x + delta.x, y: s.y + delta.y, sx: s.sx + delta.x, sy: s.sy + delta.y } : null;
+    return s
+      ? { x: s.x + delta.x, y: s.y + delta.y, sx: s.sx + delta.x, sy: s.sy + delta.y }
+      : null;
   };
   const overBookmarksBar = (x: number, y: number) =>
     Boolean(document.elementFromPoint(x, y)?.closest('.bookmarks-bar'));
@@ -129,7 +133,8 @@ export function TabStrip({
       detachRef.current = next;
       setDetachId(next ? String(ev.active.id) : null);
     }
-    if (ghostRef.current) ghostRef.current.style.transform = `translate(${p.x + 12}px, ${p.y + 12}px)`;
+    if (ghostRef.current)
+      ghostRef.current.style.transform = `translate(${p.x + 12}px, ${p.y + 12}px)`;
   };
 
   const endDetach = () => {
@@ -180,7 +185,12 @@ export function TabStrip({
       if (tearing && tab && !hit?.closest('.bookmarks-bar')) {
         // Leaves this window (and its group); main picks the target window.
         void tearOffTab(tab.id, p.sx, p.sy);
-      } else if (hit?.closest('.bookmarks-bar') && tab && /^https?:\/\//i.test(tab.url) && !isTorTab(tab)) {
+      } else if (
+        hit?.closest('.bookmarks-bar') &&
+        tab &&
+        /^https?:\/\//i.test(tab.url) &&
+        !isTorTab(tab)
+      ) {
         addBookmarkWithToast({
           title: tab.title || tab.url,
           url: tab.url,
@@ -294,7 +304,10 @@ export function TabStrip({
             requestAnimationFrame(() => setDragPhase('idle'));
           }}
         >
-          <SortableContext items={visibleTabs.map((t) => t.id)} strategy={horizontalListSortingStrategy}>
+          <SortableContext
+            items={visibleTabs.map((t) => t.id)}
+            strategy={horizontalListSortingStrategy}
+          >
             <LayoutGroup id="chrome-tabs">
               <AnimatePresence initial={false} mode="popLayout">
                 {renderStrip()}
@@ -335,262 +348,272 @@ export function TabStrip({
 
       <TabGroupEditor state={groupEditor} onClose={() => setGroupEditor(null)} />
       <TabSwitcher motionOff={Boolean(motionOff)} />
-      <AnimatePresence>{newTabMenu && (
-        <div
-          className="tab-ctx-backdrop"
-          onMouseDown={() => setNewTabMenu(null)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setNewTabMenu(null);
-          }}
-        >
-          <motion.div {...MENU_MOTION}
-            className="tab-ctx-menu"
-            ref={fitMenu}
-            style={{ left: newTabMenu.x, top: newTabMenu.y }}
-            onMouseDown={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {newTabMenu && (
+          <div
+            className="tab-ctx-backdrop"
+            onMouseDown={() => setNewTabMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setNewTabMenu(null);
+            }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                newTab();
-                setNewTabMenu(null);
-              }}
+            <motion.div
+              {...MENU_MOTION}
+              className="tab-ctx-menu"
+              ref={fitMenu}
+              style={{ left: newTabMenu.x, top: newTabMenu.y }}
+              onMouseDown={(e) => e.stopPropagation()}
             >
-              {tr('tabs.newTab')}
-              <kbd>Ctrl+T</kbd>
-            </button>
-            <button
-              type="button"
-              disabled={torBusy}
-              onClick={() => {
-                setNewTabMenu(null);
-                void openTorTab();
-              }}
-            >
-              {tr('tabs.newTorTab')}
-              <kbd>Shift+Alt+N</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setNewTabMenu(null);
-                void window.shell?.newWindow?.({ boot: 'tor' });
-              }}
-            >
-              {tr('tabs.newTorWindow')}
-            </button>
-          </motion.div>
-        </div>
-      )}</AnimatePresence>
-      <AnimatePresence>{tabMenu && (
-        <div
-          className="tab-ctx-backdrop"
-          onMouseDown={() => setTabMenu(null)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setTabMenu(null);
-          }}
-        >
-          <motion.div {...MENU_MOTION}
-            className="tab-ctx-menu"
-            ref={fitMenu}
-            style={{ left: tabMenu.x, top: tabMenu.y }}
-            onMouseDown={(e) => e.stopPropagation()}
+              <button
+                type="button"
+                onClick={() => {
+                  newTab();
+                  setNewTabMenu(null);
+                }}
+              >
+                {tr('tabs.newTab')}
+                <kbd>Ctrl+T</kbd>
+              </button>
+              <button
+                type="button"
+                disabled={torBusy}
+                onClick={() => {
+                  setNewTabMenu(null);
+                  void openTorTab();
+                }}
+              >
+                {tr('tabs.newTorTab')}
+                <kbd>Shift+Alt+N</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewTabMenu(null);
+                  void window.shell?.newWindow?.({ boot: 'tor' });
+                }}
+              >
+                {tr('tabs.newTorWindow')}
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {tabMenu && (
+          <div
+            className="tab-ctx-backdrop"
+            onMouseDown={() => setTabMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setTabMenu(null);
+            }}
           >
-            {(() => {
-              const tab = tabs.find((x) => x.id === tabMenu.tabId);
-              const tor = isTorTab(tab);
-              const priv = isPrivateTab(tab);
-              const st = useStore.getState();
-              if (menuView === 'groups' && tab) {
+            <motion.div
+              {...MENU_MOTION}
+              className="tab-ctx-menu"
+              ref={fitMenu}
+              style={{ left: tabMenu.x, top: tabMenu.y }}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              {(() => {
+                const tab = tabs.find((x) => x.id === tabMenu.tabId);
+                const tor = isTorTab(tab);
+                const priv = isPrivateTab(tab);
+                const st = useStore.getState();
+                if (menuView === 'groups' && tab) {
+                  return (
+                    <>
+                      <button type="button" onClick={() => setMenuView('main')}>
+                        {tr('tabs.groupBack')}
+                      </button>
+                      <hr />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const r = { x: tabMenu.x, y: tabMenu.y };
+                          const gid = st.createTabGroup(tab.id);
+                          setTabMenu(null);
+                          if (gid) setGroupEditor({ groupId: gid, ...r });
+                        }}
+                      >
+                        {tr('tabs.groupNew')}
+                      </button>
+                      {tabGroups
+                        .filter((g) => g.id !== tab.groupId)
+                        .map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            className="tab-ctx-group-row"
+                            onClick={() => {
+                              st.addTabToGroup(tab.id, g.id);
+                              setTabMenu(null);
+                            }}
+                          >
+                            <span
+                              className="tab-group-dot"
+                              style={
+                                {
+                                  '--tab-group-color': `var(--group-${g.color})`,
+                                } as React.CSSProperties
+                              }
+                            />
+                            {g.name.trim() || tr('tabs.groupUnnamed')}
+                          </button>
+                        ))}
+                    </>
+                  );
+                }
                 return (
                   <>
-                    <button type="button" onClick={() => setMenuView('main')}>
-                      {tr('tabs.groupBack')}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        newTabBeside(tabMenu.tabId);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tr('tabs.newTabBeside')}
+                      <kbd>Ctrl+T</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tor}
+                      onClick={() => {
+                        duplicateTab(tabMenu.tabId);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tr('tabs.duplicate')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tor}
+                      onClick={() => {
+                        if (tab) pinTab(tab.id);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tab?.pinned ? tr('tabs.unpin') : tr('tabs.pin')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tor || !tab || tab.url.startsWith('about:')}
+                      onClick={() => {
+                        if (tab) muteTab(tab.id);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tab?.muted ? tr('tabs.unmute') : tr('tabs.mute')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tor || !tab?.url || tab.url.startsWith('about:')}
+                      onClick={() => {
+                        const u = tab?.url;
+                        setTabMenu(null);
+                        if (u) void openTorTab(u);
+                      }}
+                    >
+                      {tr('tabs.openInTor')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        !tab ||
+                        tab.id === activeId ||
+                        Boolean(tab.discarded) ||
+                        tor ||
+                        priv ||
+                        !tab.url ||
+                        tab.url.startsWith('about:') ||
+                        tab.url.startsWith('djxxr://')
+                      }
+                      onClick={() => {
+                        const id = tabMenu.tabId;
+                        setTabMenu(null);
+                        void sleepTabNow(id);
+                      }}
+                    >
+                      {tr('tabs.sleepNow')}
                     </button>
                     <hr />
                     <button
                       type="button"
+                      disabled={!tab || Boolean(tab.pinned)}
                       onClick={() => {
-                        const r = { x: tabMenu.x, y: tabMenu.y };
-                        const gid = st.createTabGroup(tab.id);
-                        setTabMenu(null);
-                        if (gid) setGroupEditor({ groupId: gid, ...r });
+                        if (!tab) return;
+                        if (!tabGroups.length) {
+                          const r = { x: tabMenu.x, y: tabMenu.y };
+                          const gid = st.createTabGroup(tab.id);
+                          setTabMenu(null);
+                          if (gid) setGroupEditor({ groupId: gid, ...r });
+                        } else setMenuView('groups');
                       }}
                     >
-                      {tr('tabs.groupNew')}
+                      {tabGroups.length ? tr('tabs.groupAddTo') : tr('tabs.groupNewWithTab')}
                     </button>
-                    {tabGroups
-                      .filter((g) => g.id !== tab.groupId)
-                      .map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          className="tab-ctx-group-row"
-                          onClick={() => {
-                            st.addTabToGroup(tab.id, g.id);
-                            setTabMenu(null);
-                          }}
-                        >
-                          <span
-                            className="tab-group-dot"
-                            style={{ '--tab-group-color': `var(--group-${g.color})` } as React.CSSProperties}
-                          />
-                          {g.name.trim() || tr('tabs.groupUnnamed')}
-                        </button>
-                      ))}
-                  </>
-                );
-              }
-              return (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      newTabBeside(tabMenu.tabId);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tr('tabs.newTabBeside')}
-                    <kbd>Ctrl+T</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={tor}
-                    onClick={() => {
-                      duplicateTab(tabMenu.tabId);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tr('tabs.duplicate')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={tor}
-                    onClick={() => {
-                      if (tab) pinTab(tab.id);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tab?.pinned ? tr('tabs.unpin') : tr('tabs.pin')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={tor || !tab || tab.url.startsWith('about:')}
-                    onClick={() => {
-                      if (tab) muteTab(tab.id);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tab?.muted ? tr('tabs.unmute') : tr('tabs.mute')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={tor || !tab?.url || tab.url.startsWith('about:')}
-                    onClick={() => {
-                      const u = tab?.url;
-                      setTabMenu(null);
-                      if (u) void openTorTab(u);
-                    }}
-                  >
-                    {tr('tabs.openInTor')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      !tab ||
-                      tab.id === activeId ||
-                      Boolean(tab.discarded) ||
-                      tor ||
-                      priv ||
-                      !tab.url ||
-                      tab.url.startsWith('about:') ||
-                      tab.url.startsWith('djxxr://')
-                    }
-                    onClick={() => {
-                      const id = tabMenu.tabId;
-                      setTabMenu(null);
-                      void sleepTabNow(id);
-                    }}
-                  >
-                    {tr('tabs.sleepNow')}
-                  </button>
-                  <hr />
-                  <button
-                    type="button"
-                    disabled={!tab || Boolean(tab.pinned)}
-                    onClick={() => {
-                      if (!tab) return;
-                      if (!tabGroups.length) {
-                        const r = { x: tabMenu.x, y: tabMenu.y };
-                        const gid = st.createTabGroup(tab.id);
-                        setTabMenu(null);
-                        if (gid) setGroupEditor({ groupId: gid, ...r });
-                      } else setMenuView('groups');
-                    }}
-                  >
-                    {tabGroups.length ? tr('tabs.groupAddTo') : tr('tabs.groupNewWithTab')}
-                  </button>
-                  {tab?.groupId && (
+                    {tab?.groupId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          st.removeTabFromGroup(tab.id);
+                          setTabMenu(null);
+                        }}
+                      >
+                        {tr('tabs.groupRemoveFrom')}
+                      </button>
+                    )}
+                    <hr />
                     <button
                       type="button"
                       onClick={() => {
-                        st.removeTabFromGroup(tab.id);
+                        closeOtherTabs(tabMenu.tabId);
                         setTabMenu(null);
                       }}
                     >
-                      {tr('tabs.groupRemoveFrom')}
+                      {tr('tabs.closeOthers')}
                     </button>
-                  )}
-                  <hr />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeOtherTabs(tabMenu.tabId);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tr('tabs.closeOthers')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeTabsToRight(tabMenu.tabId);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tr('tabs.closeToRight')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeTab(tabMenu.tabId);
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tr('tabs.closeTab')}
-                    <kbd>Ctrl+W</kbd>
-                  </button>
-                  <hr />
-                  <button
-                    type="button"
-                    disabled={!closedTabs.length || tor || priv}
-                    onClick={() => {
-                      reopenClosedTab();
-                      setTabMenu(null);
-                    }}
-                  >
-                    {tr('tabs.reopenClosed')}
-                    {closedTabs.length ? ` (${closedTabs.length})` : ''}
-                    <kbd>Ctrl+Shift+T</kbd>
-                  </button>
-                </>
-              );
-            })()}
-          </motion.div>
-        </div>
-      )}</AnimatePresence>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeTabsToRight(tabMenu.tabId);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tr('tabs.closeToRight')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeTab(tabMenu.tabId);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tr('tabs.closeTab')}
+                      <kbd>Ctrl+W</kbd>
+                    </button>
+                    <hr />
+                    <button
+                      type="button"
+                      disabled={!closedTabs.length || tor || priv}
+                      onClick={() => {
+                        reopenClosedTab();
+                        setTabMenu(null);
+                      }}
+                    >
+                      {tr('tabs.reopenClosed')}
+                      {closedTabs.length ? ` (${closedTabs.length})` : ''}
+                      <kbd>Ctrl+Shift+T</kbd>
+                    </button>
+                  </>
+                );
+              })()}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -20,6 +20,7 @@ function internalLabels(): Record<string, string> {
     'about:downloads': t('pages.downloads'),
     'about:bookmarks': t('pages.bookmarks'),
     'about:extensions': t('pages.extensions'),
+    'about:settings': t('common.settings'),
     'djxxr://about': t('pages.about'),
     'about:about': t('pages.about'),
     'about:tor': t('pages.tor'),
@@ -359,7 +360,9 @@ export function splitOmniboxIdle(url: string): { host: string; rest: string } | 
 /** Suggestion type labels from main (history.cjs), in both UI languages — shown as icons instead. */
 const TYPE_ONLY_SUBTITLES = new Set(
   (['pl', 'en'] as const).flatMap((loc) =>
-    ['main.query', 'main.switchTab', 'main.shortcut', 'main.suggest.history'].map((k) => translate(loc, k)),
+    ['main.query', 'main.switchTab', 'main.shortcut', 'main.suggest.history'].map((k) =>
+      translate(loc, k),
+    ),
   ),
 );
 

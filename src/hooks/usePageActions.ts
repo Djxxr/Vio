@@ -13,10 +13,7 @@ export type UsePageActionsResult = {
   printActivePage: () => void;
 };
 
-export function usePageActions({
-  guestWc,
-  currentView,
-}: UsePageActionsArgs): UsePageActionsResult {
+export function usePageActions({ guestWc, currentView }: UsePageActionsArgs): UsePageActionsResult {
   const saveActivePage = useCallback(() => {
     const id = useStore.getState().activeId;
     const wcId = guestWc[id];

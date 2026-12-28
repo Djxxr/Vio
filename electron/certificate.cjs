@@ -3,12 +3,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
+const { mayWriteToDisk } = require('./lib/ephemeral-session.cjs');
 
-/** @type {Map<number, (proceed: boolean) => void>} */
+/**
+ * Open warnings: webContents id → the certificate in question.
+ * @type {Map<number, { callback: (proceed: boolean) => void, key: string, wc: import('electron').WebContents }>}
+ */
 const pending = new Map();
 
-/** Hosts the user chose to trust after a certificate warning (persisted). */
-let trustedHosts = new Set();
+/**
+ * "host fingerprint" pairs trusted after a warning (persisted). The exception covers that one
+ * certificate: a different one for the same host (an attacker's, for example) warns again.
+ */
+let trusted = new Set();
+
+/** Accepted without "remember": valid until Vio closes, per session (private stays private). */
+const sessionTrusted = new WeakMap();
 
 function storePath() {
   return path.join(app.getPath('userData'), 'djxxr-cert-exceptions.json');
@@ -17,16 +27,16 @@ function storePath() {
 function loadTrusted() {
   try {
     const raw = JSON.parse(fs.readFileSync(storePath(), 'utf8'));
-    const list = Array.isArray(raw?.hosts) ? raw.hosts : [];
-    trustedHosts = new Set(list.map((h) => String(h).toLowerCase()));
+    // The old format (`hosts`) trusted any certificate of a host, so it is not carried over.
+    trusted = new Set((Array.isArray(raw?.certificates) ? raw.certificates : []).map(String));
   } catch {
-    trustedHosts = new Set();
+    trusted = new Set();
   }
 }
 
 function saveTrusted() {
   try {
-    fs.writeFileSync(storePath(), JSON.stringify({ hosts: [...trustedHosts] }, null, 2), { mode: 0o600 });
+    fs.writeFileSync(storePath(), JSON.stringify({ certificates: [...trusted] }, null, 2), { mode: 0o600 });
   } catch (e) {
     console.warn('[cert] save', e);
   }
@@ -52,16 +62,22 @@ function attachCertificateHandler(guestWc, opts = {}) {
   if (!guestWc || guestWc.isDestroyed() || guestWc.__djxxrCertHook) return;
   guestWc.__djxxrCertHook = true;
 
-  guestWc.on('certificate-error', (event, url, error, certificate, callback) => {
+  guestWc.on('certificate-error', (event, url, error, certificate, callback, isMainFrame) => {
     event.preventDefault();
     const host = hostFromUrl(url);
-    if (host && trustedHosts.has(host)) {
+    const key = host && certificate?.fingerprint ? `${host} ${certificate.fingerprint}` : '';
+    if (key && (trusted.has(key) || sessionTrusted.get(guestWc.session)?.has(key))) {
       callback(true);
       return;
     }
+    // Images, scripts and frames with a bad certificate are dropped without a question.
+    if (isMainFrame === false) {
+      callback(false);
+      return;
+    }
     const id = guestWc.id;
-    pending.set(id, callback);
-    if (host) notePendingHost(id, host);
+    settle(id, false);
+    pending.set(id, { callback, key, wc: guestWc });
     const win = opts.getMainWindow?.();
     if (win && !win.isDestroyed()) {
       win.webContents.send('shell:certificate-error', {
@@ -73,54 +89,43 @@ function attachCertificateHandler(guestWc, opts = {}) {
         tor: Boolean(opts.torMode),
       });
     } else {
-      pending.delete(id);
-      callback(false);
+      settle(id, false);
     }
   });
 
-  guestWc.on('destroyed', () => {
-    const cb = pending.get(guestWc.id);
-    if (cb) {
-      pending.delete(guestWc.id);
-      cb(false);
-    }
-  });
+  const wcId = guestWc.id;
+  guestWc.on('destroyed', () => settle(wcId, false));
 }
 
-function respond(webContentsId, proceed, rememberHost) {
-  const id = Number(webContentsId);
-  const cb = pending.get(id);
-  if (!cb) return { ok: false, error: 'no-pending' };
-  const host = pendingHostForId(id);
+/** Answer an open warning (at most once). */
+function settle(id, proceed) {
+  const p = pending.get(id);
+  if (!p) return null;
   pending.delete(id);
-  clearPendingHost(id);
-  if (proceed && rememberHost && host) {
-    trustedHosts.add(host);
-    saveTrusted();
+  p.callback(proceed);
+  return p;
+}
+
+function respond(webContentsId, proceed, remember) {
+  const p = pending.get(Number(webContentsId));
+  if (!p) return { ok: false, error: 'no-pending' };
+  if (proceed && p.key && !p.wc.isDestroyed()) {
+    // Private and Tor windows never leave the visited host on disk.
+    if (remember && mayWriteToDisk(p.wc)) {
+      trusted.add(p.key);
+      saveTrusted();
+    } else {
+      const ses = p.wc.session;
+      if (!sessionTrusted.has(ses)) sessionTrusted.set(ses, new Set());
+      sessionTrusted.get(ses).add(p.key);
+    }
   }
-  cb(Boolean(proceed));
+  settle(Number(webContentsId), Boolean(proceed));
   return { ok: true };
-}
-
-/** @type {Map<number, string>} */
-const pendingHosts = new Map();
-
-function notePendingHost(webContentsId, host) {
-  if (host) pendingHosts.set(Number(webContentsId), host.toLowerCase());
-}
-
-function pendingHostForId(id) {
-  return pendingHosts.get(Number(id)) || '';
-}
-
-function clearPendingHost(webContentsId) {
-  pendingHosts.delete(Number(webContentsId));
 }
 
 module.exports = {
   init,
   attachCertificateHandler,
   respond,
-  notePendingHost,
-  clearPendingHost,
 };

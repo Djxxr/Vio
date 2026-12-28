@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Copy, ExternalLink, FolderOpen, Info } from 'lucide-react';
 import { useT } from '../i18n';
-import { InternalPage } from './InternalPage';
+import { Page } from './pages/PageParts';
 import { CHROME_SHORTCUTS } from '../lib/shortcutsRegistry';
 import { toast } from '../lib/toast';
 
@@ -15,7 +14,8 @@ type AppInfo = {
   userData?: string;
 };
 
-export function AboutPage() {
+/** Versions, folders and keyboard shortcuts: shared by about:about and Settings → About. */
+export function AboutDetails() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
 
@@ -42,97 +42,69 @@ export function AboutPage() {
     toast(t('common.copied'), { id: 'copied' });
   };
 
+  const facts: [string, string | undefined][] = [
+    [t('internal.aboutAppVersion'), info?.appVersion],
+    ['Chromium', info?.chrome],
+    ['Electron', info?.electron],
+    ['Node', info?.node],
+    ['V8', info?.v8],
+    [t('internal.aboutPlatform'), info?.platform],
+    [t('internal.aboutProfile'), info?.userData],
+  ];
+
   return (
-    <InternalPage
-      title={t('internal.about')}
-      icon={<Info size={18} strokeWidth={1.75} />}
-      subtitle={t('internal.aboutSub')}
-      toolbar={
-        <button type="button" className="history-sbtn secondary" onClick={() => void copy()}>
-          <Copy size={14} strokeWidth={1.75} />
+    <div className="abt">
+      <div className="abt-tools">
+        <button type="button" className="pg-btn" onClick={() => void copy()}>
           {t('internal.copyVersion')}
         </button>
-      }
-    >
-      <div className="about-page">
-        <div className="about-hero">
-          <div className="about-logo" aria-hidden>
-            <img src="./vio-256.png" alt="" width={48} height={48} />
-          </div>
-          <div>
-            <h2>Vio</h2>
-            <p className="muted">{t('internal.aboutTagline')}</p>
-          </div>
-        </div>
-
-        <dl className="about-dl">
-          <div>
-            <dt>{t('internal.aboutAppVersion')}</dt>
-            <dd>{info?.appVersion ?? '…'}</dd>
-          </div>
-          <div>
-            <dt>Electron</dt>
-            <dd>{info?.electron ?? '…'}</dd>
-          </div>
-          <div>
-            <dt>Chromium</dt>
-            <dd>{info?.chrome ?? '…'}</dd>
-          </div>
-          <div>
-            <dt>Node</dt>
-            <dd>{info?.node ?? '…'}</dd>
-          </div>
-          {info?.v8 ? (
-            <div>
-              <dt>V8</dt>
-              <dd>{info.v8}</dd>
-            </div>
-          ) : null}
-          <div>
-            <dt>{t('internal.aboutPlatform')}</dt>
-            <dd>{info?.platform ?? '…'}</dd>
-          </div>
-          {info?.userData ? (
-            <div>
-              <dt>{t('internal.aboutProfile')}</dt>
-              <dd className="about-path">{info.userData}</dd>
-            </div>
-          ) : null}
-        </dl>
-
-        <div className="about-actions">
-          <button
-            type="button"
-            className="history-sbtn secondary"
-            onClick={() => void window.shell?.openUserData?.()}
-          >
-            <FolderOpen size={14} strokeWidth={1.75} />
-            {t('internal.openProfile')}
-          </button>
-          <button
-            type="button"
-            className="history-sbtn secondary"
-            onClick={() => void window.shell?.openLogsFolder?.()}
-          >
-            <ExternalLink size={14} strokeWidth={1.75} />
-            {t('internal.openLogs')}
-          </button>
-        </div>
-
-        <h3 className="about-h3">{t('internal.shortcuts')}</h3>
-        <ul className="about-shortcuts">
-          {CHROME_SHORTCUTS.map((s) => (
-            <li key={s.id}>
-              <span>
-                {s.id.startsWith('tab-')
-                  ? t('shortcutNames.tab', { n: s.id.slice(4) })
-                  : t(`shortcutNames.${s.id}`)}
-              </span>
-              <kbd>{s.accelerator}</kbd>
-            </li>
-          ))}
-        </ul>
+        <button
+          type="button"
+          className="pg-btn"
+          onClick={() => void window.shell?.openUserData?.()}
+        >
+          {t('internal.openProfile')}
+        </button>
+        <button
+          type="button"
+          className="pg-btn"
+          onClick={() => void window.shell?.openLogsFolder?.()}
+        >
+          {t('internal.openLogs')}
+        </button>
       </div>
-    </InternalPage>
+      <dl className="abt-facts">
+        {facts.map(([name, value]) =>
+          value ? (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      <h2>{t('internal.shortcuts')}</h2>
+      <ul className="abt-keys">
+        {CHROME_SHORTCUTS.map((s) => (
+          <li key={s.id}>
+            <span>
+              {s.id.startsWith('tab-')
+                ? t('shortcutNames.tab', { n: s.id.slice(4) })
+                : t(`shortcutNames.${s.id}`)}
+            </span>
+            <kbd>{s.accelerator}</kbd>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function AboutPage() {
+  const t = useT();
+  return (
+    <Page title={t('internal.about')}>
+      <AboutDetails />
+    </Page>
   );
 }

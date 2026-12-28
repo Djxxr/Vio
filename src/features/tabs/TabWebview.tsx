@@ -1,20 +1,17 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { t } from '../../i18n/core';
 import { hostFromPageUrl, zoomFactorForHost } from '../../lib/pageHost';
-import { getWindowPartition } from '../../lib/windowBoot';
+import { tabPartition } from '../../lib/tabPartition';
 import { pageScrollbarCss } from '../../lib/page-scrollbars';
 import { letterFavicon } from '../../lib/favicon';
 import { registerDiscardGuest, restoreTabScrollY } from '../../lib/tabDiscard';
 import { noteTabMedia } from '../media/mediaPlayers';
 import { noteTabLoading } from '../omnibox/tabLoading';
-import {
-  HOME_URL,
-  TOR_HOME_URL,
-  ABOUT_URL,
-  useStore,
-  type Tab,
-  type ThemeId,
-} from '../../store';
+import { closeAutofillMenu, onAutofillMessage, sendAutofillConfig } from '../passwords';
+import type { SaveOffer } from '../../lib/saveOffer';
+import { HOME_URL, TOR_HOME_URL, ABOUT_URL, useStore, type Tab, type ThemeId } from '../../store';
+
+type AutofillMessage = Parameters<typeof onAutofillMessage>[2];
 
 export type WebviewEl = HTMLElement & {
   src: string;
@@ -112,13 +109,6 @@ export function recordVisitFromTab(
   });
 }
 
-export type SaveOffer = {
-  mode: 'create' | 'update';
-  origin: string;
-  username: string;
-  id?: string;
-};
-
 function isGoogleAccountsPage(url: string) {
   try {
     const h = new URL(url).hostname.toLowerCase();
@@ -129,7 +119,7 @@ function isGoogleAccountsPage(url: string) {
 }
 
 /** Page scripts only — cosmetic CSS is injected in webview-preload (legacy) or Ghostery session preload. */
-async function injectPageScripts(el: WebviewEl, passwordsOn: boolean) {
+async function injectPageScripts(el: WebviewEl) {
   try {
     let pageUrl = '';
     try {
@@ -141,22 +131,8 @@ async function injectPageScripts(el: WebviewEl, passwordsOn: boolean) {
     if (isGoogleAccountsPage(pageUrl)) return;
     const js = (await window.shell?.adblockPageScript?.(pageUrl)) ?? '';
     if (js) await el.executeJavaScript(js);
-    if (passwordsOn) {
-      const pwJs = await window.shell?.passwordsPageScript?.();
-      if (typeof pwJs === 'string' && pwJs) await el.executeJavaScript(pwJs);
-    }
   } catch {
     /* */
-  }
-}
-
-function pageOrigin(url: string) {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'https:') return '';
-    return u.origin;
-  } catch {
-    return '';
   }
 }
 
@@ -167,8 +143,6 @@ function TabWebviewInner({
   onNav,
   onSaveOffer,
   onGuestMeta,
-  passwordsEnabled,
-  passwordsAutofill,
   zoomFactors,
   onZoomWheel,
   onFoundInPage,
@@ -184,10 +158,8 @@ function TabWebviewInner({
   active: boolean;
   alive: boolean;
   onNav: (canBack: boolean, canForward: boolean, url: string, title: string) => void;
-  onSaveOffer: (offer: SaveOffer | null) => void;
+  onSaveOffer: (offer: SaveOffer) => void;
   onGuestMeta?: (tabId: string, webContentsId: number | null) => void;
-  passwordsEnabled: boolean;
-  passwordsAutofill: boolean;
   zoomFactors: Record<string, number>;
   onZoomWheel?: (deltaY: number, url: string) => void;
   onFoundInPage?: (result: { activeMatchOrdinal?: number; matches?: number }) => void;
@@ -391,7 +363,7 @@ function TabWebviewInner({
       const gen = docGenRef.current;
       if (pageScriptsGenRef.current !== gen) {
         pageScriptsGenRef.current = gen;
-        void injectPageScripts(el, passwordsEnabled);
+        void injectPageScripts(el);
       }
       if (scrollbarsGenRef.current !== gen) {
         scrollbarsGenRef.current = gen;
@@ -511,12 +483,17 @@ function TabWebviewInner({
           void window.shell?.faviconCachePut?.(page, src);
           return;
         }
-        // Show page favicon immediately; cache as data: in background for later
-        if (cur?.favicon !== src) updateTab(tab.id, { favicon: src });
+        // Show page favicon immediately; cache as data: in background for later.
+        // Private tab: wait for the data: copy, because an <img> with the remote address would
+        // be loaded by the app window and land in its on-disk HTTP cache.
+        if (tab.mode !== 'private' && cur?.favicon !== src) updateTab(tab.id, { favicon: src });
         void window.shell?.faviconCachePut?.(page, src).then((local) => {
           if (typeof local === 'string' && local.startsWith('data:')) {
             const latest = useStore.getState().tabs.find((t) => t.id === tab.id);
             if (latest?.favicon !== local) updateTab(tab.id, { favicon: local });
+          } else if (tab.mode === 'private') {
+            // No icon to show: drop the previous site's one.
+            updateTab(tab.id, { favicon: letterFavicon(page) });
           }
         });
       } catch {
@@ -543,8 +520,7 @@ function TabWebviewInner({
       }
       if (e.channel === 'djxxr-link-preview') {
         const msg = e.args?.[0] as
-          | { type?: string; url?: string; x?: number; y?: number }
-          | undefined;
+          { type?: string; url?: string; x?: number; y?: number } | undefined;
         if (!msg?.type) return;
         if (msg.type === 'show' && typeof msg.url === 'string') {
           const r = el.getBoundingClientRect();
@@ -570,80 +546,11 @@ function TabWebviewInner({
         }
         return;
       }
-      if (tab.mode === 'tor') return; // no password IPC in Tor
-      if (e.channel !== 'djxxr-pw') return;
-      const msg = e.args?.[0] as { type?: string; payload?: Record<string, unknown> } | undefined;
-      if (!msg?.type) return;
-
-      let realUrl = '';
-      try {
-        realUrl = el.getURL();
-      } catch {
-        return;
+      if (e.channel === 'djxxr-pw') {
+        onAutofillMessage(tab, el, e.args?.[0] as AutofillMessage, (offer) =>
+          onSaveOfferRef.current(offer),
+        );
       }
-      const origin = pageOrigin(realUrl);
-      if (!origin) return;
-
-      void (async () => {
-        if (msg.type === 'login-submit' && passwordsEnabled) {
-          const payload = msg.payload || {};
-          if (String(payload.origin || '') !== origin) return;
-          const st = await window.shell?.passwordsStatus?.();
-          if (!st?.unlocked) return;
-          const offer = await window.shell?.passwordsShouldSave?.(
-            realUrl,
-            String(payload.username || ''),
-            String(payload.password || ''),
-          );
-          if (offer && 'offer' in offer && offer.offer && offer.origin) {
-            onSaveOfferRef.current({
-              mode: (offer.mode as 'create' | 'update') || 'create',
-              origin: offer.origin,
-              username: offer.username || '',
-              id: offer.id,
-            });
-          }
-          return;
-        }
-
-        if (msg.type === 'scan' && passwordsEnabled && passwordsAutofill) {
-          const st = await window.shell?.passwordsStatus?.();
-          if (!st?.unlocked) {
-            try {
-              el.send('djxxr-pw-cmd', { type: 'accounts', accounts: [] });
-            } catch {
-              /* */
-            }
-            return;
-          }
-          const list = await window.shell?.passwordsFind?.(realUrl);
-          const accounts = Array.isArray(list)
-            ? list.map((a) => ({ id: a.id, username: a.username }))
-            : [];
-          try {
-            el.send('djxxr-pw-cmd', { type: 'accounts', accounts });
-          } catch {
-            /* */
-          }
-          return;
-        }
-
-        if (msg.type === 'fill-request' && passwordsEnabled && passwordsAutofill) {
-          const id = String(msg.payload?.id || '');
-          if (!id) return;
-          const creds = await window.shell?.passwordsAutofill?.(id, realUrl);
-          if (!creds || !('password' in creds)) return;
-          try {
-            el.send('djxxr-pw-cmd', {
-              type: 'fill',
-              username: creds.username,
-              password: creds.password,
-            });
-          } catch {
-            /* */
-          }
-        }
-      })();
     };
 
     el.addEventListener('did-navigate', onCommitted);
@@ -713,9 +620,9 @@ function TabWebviewInner({
     // Intentionally omit tab.url — sync updates url and must not re-bind listeners
     // (that caused Maximum update depth with live webviews).
     active,
+    // The page appears later than this component when adblock is still starting.
+    alive,
     updateTab,
-    passwordsEnabled,
-    passwordsAutofill,
     zoomFactors,
     applyPageScrollbars,
   ]);
@@ -725,6 +632,18 @@ function TabWebviewInner({
     if (!el) return;
     void applyPageScrollbars(el);
   }, [applyPageScrollbars]);
+
+  const pwSettings = useStore((s) =>
+    [
+      s.settings.passwordsEnabled,
+      s.settings.passwordsAutofill,
+      s.settings.passwordsOfferSave,
+    ].join(),
+  );
+  useEffect(() => {
+    if (ref.current) sendAutofillConfig({ id: tab.id, mode: tab.mode }, ref.current);
+    return () => closeAutofillMenu(tab.id);
+  }, [pwSettings, tab.id, tab.mode, alive]);
 
   useEffect(() => {
     const el = ref.current;
@@ -757,15 +676,8 @@ function TabWebviewInner({
     return null;
   if (!alive) return null;
 
-  const partition =
-    tab.mode === 'tor' && tab.partition
-      ? tab.partition
-      : tab.mode === 'private'
-        ? tab.partition || getWindowPartition() || ''
-        : 'persist:main';
-
-  // Never mount a private webview on a missing/ephemeral-less partition
-  if (tab.mode === 'private' && !partition) return null;
+  const partition = tabPartition(tab);
+  if (!partition) return null;
 
   return (
     <webview
@@ -785,8 +697,6 @@ export const TabWebview = memo(TabWebviewInner, (prev, next) => {
   return (
     prev.active === next.active &&
     prev.alive === next.alive &&
-    prev.passwordsEnabled === next.passwordsEnabled &&
-    prev.passwordsAutofill === next.passwordsAutofill &&
     prev.darkPageScrollbars === next.darkPageScrollbars &&
     prev.appTheme === next.appTheme &&
     prev.zoomFactors === next.zoomFactors &&

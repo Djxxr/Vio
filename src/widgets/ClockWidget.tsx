@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore } from '../store';
 import { useT, useUiLocale } from '../i18n';
+import { sentenceCase } from '../lib/dates';
 
 const easeOut = [0.16, 1, 0.3, 1] as const;
 
@@ -87,7 +88,7 @@ export function ClockWidget({ size = 'L', reduced }: { size?: 'S' | 'M' | 'L'; r
           {settings.homeShowClock && (
             <ClockDigits value={timeStr} animate={!reduced && !showSeconds} />
           )}
-          {settings.homeShowDate && <span className="home-date">{dateStr}</span>}
+          {settings.homeShowDate && <span className="home-date">{sentenceCase(dateStr)}</span>}
         </div>
       )}
       {headline && <h1 className="home-title">{headline}</h1>}

@@ -6,20 +6,34 @@ import { useStore, type Bookmark, type BookmarkFolder } from '../store';
 
 let wired = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
-let migrating = false;
+/** True while bookmarks come from disk or another window (nothing to save back). */
+let applying = false;
+
+function flushNow() {
+  if (!flushTimer) return;
+  clearTimeout(flushTimer);
+  flushTimer = null;
+  const { bookmarks, bookmarkFolders } = useStore.getState();
+  void window.shell?.bookmarksReplace?.({ bookmarks, folders: bookmarkFolders }).catch(() => {
+    /* */
+  });
+}
 
 function scheduleFlush() {
-  if (migrating) return;
+  if (applying) return;
   if (flushTimer) clearTimeout(flushTimer);
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    const { bookmarks, bookmarkFolders } = useStore.getState();
-    void window.shell
-      ?.bookmarksReplace?.({ bookmarks, folders: bookmarkFolders })
-      .catch(() => {
-        /* */
-      });
-  }, 280);
+  flushTimer = setTimeout(flushNow, 280);
+}
+
+function apply(data: { bookmarks?: unknown; folders?: unknown } | null | undefined) {
+  if (!Array.isArray(data?.bookmarks) || !Array.isArray(data?.folders)) return false;
+  applying = true;
+  useStore.setState({
+    bookmarks: data.bookmarks as Bookmark[],
+    bookmarkFolders: data.folders as BookmarkFolder[],
+  });
+  applying = false;
+  return true;
 }
 
 export async function initBookmarksDiskSync(): Promise<void> {
@@ -27,37 +41,23 @@ export async function initBookmarksDiskSync(): Promise<void> {
   wired = true;
 
   const state = useStore.getState();
-  const legacy = {
-    bookmarks: state.bookmarks,
-    folders: state.bookmarkFolders,
-  };
-
   try {
-    const mig = await window.shell?.bookmarksMigrate?.(legacy);
-    if (mig?.ok && Array.isArray(mig.bookmarks) && Array.isArray(mig.folders)) {
-      migrating = true;
-      useStore.setState({
-        bookmarks: mig.bookmarks as Bookmark[],
-        bookmarkFolders: mig.folders as BookmarkFolder[],
-      });
-      migrating = false;
-    } else {
-      const res = await window.shell?.bookmarksGet?.();
-      if (res?.ok && Array.isArray(res.bookmarks) && Array.isArray(res.folders)) {
-        migrating = true;
-        useStore.setState({
-          bookmarks: res.bookmarks as Bookmark[],
-          bookmarkFolders: res.folders as BookmarkFolder[],
-        });
-        migrating = false;
-      }
-    }
+    const mig = await window.shell?.bookmarksMigrate?.({
+      bookmarks: state.bookmarks,
+      folders: state.bookmarkFolders,
+    });
+    if (!mig?.ok || !apply(mig)) apply(await window.shell?.bookmarksGet?.());
   } catch {
-    migrating = false;
+    /* */
   }
 
   useStore.subscribe((s, prev) => {
     if (s.bookmarks === prev.bookmarks && s.bookmarkFolders === prev.bookmarkFolders) return;
     scheduleFlush();
   });
+  // Unit tests load the store without a browser window.
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  window.shell?.onBookmarksChanged?.(apply);
+  // Closing the window right after a change must not lose it.
+  window.addEventListener('pagehide', flushNow);
 }

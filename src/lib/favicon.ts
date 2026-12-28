@@ -21,11 +21,6 @@ export function letterFavicon(urlOrHost: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** @deprecated External CDNs removed — always letter */
-export function hostIconUrl(urlOrHost: string): string {
-  return letterFavicon(urlOrHost);
-}
-
 /** Accept local cache (data/file/blob) or https from the page itself; never third-party icon CDNs */
 export function resolveFavicon(url: string, cached?: string | null): string {
   if (cached) {

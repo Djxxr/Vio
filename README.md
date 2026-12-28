@@ -1,78 +1,92 @@
-# Vio
+<p align="center">
+  <img src="assets/logo.svg" width="140" alt="Vio logo">
+</p>
+<h1 align="center">Vio</h1>
+<p align="center">
+  A calm, private web browser with ad blocking, a password vault and Tor windows built in.<br>
+  Windows and Linux. English and Polish.
+</p>
+<p align="center">
+  <a href="https://github.com/Djxxr/Vio/releases/latest"><b>Download for Windows</b></a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/Djxxr/Vio/releases/latest"><b>Download for Linux</b></a>
+  &nbsp;|&nbsp;
+  <a href="CHANGELOG.md">What's new</a>
+</p>
+<p align="center">
+  <a href="https://github.com/Djxxr/Vio/actions/workflows/tests.yml"><img src="https://github.com/Djxxr/Vio/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+</p>
 
-A private desktop web browser built with Electron + Vite + React (Windows first, Linux builds too).
+<img src="docs/screenshots/demo.gif" alt="Vio in use: opening a page, moving a bookmark, changing the protection level and the theme">
 
-The interface follows the system language: Polish on a Polish system, English everywhere else. It can be changed in Settings → General → Interface language.
+Vio blocks ads and trackers from the first start. Bookmarks, history, downloads, passwords and settings share one layout, so everything is where you expect it.
 
-## Requirements
+No account. Your bookmarks, history and passwords stay on your computer.
 
-- **Windows** 10/11 (x64)
-- **Node.js** 20 LTS or newer (npm included)
-- Git (for collaboration and the "Pull changes" button in dev mode)
+## What it does
 
-## Development
+**Shows what protection changes.** Three levels side by side in one table: what gets blocked, what is only limited and what may break a site. Pick one, or set every row yourself.
 
-```bash
-npm ci
-npm run electron:dev
-```
+<img src="docs/screenshots/privacy.png" alt="Privacy: Standard, Strict and Custom levels compared in one table">
 
-Starts Vite on `127.0.0.1:5173` and Electron with `VITE_DEV_SERVER`.
+**Keeps your passwords.** An encrypted vault with 2FA codes, import from a CSV file and a check for weak, reused and leaked passwords.
 
-Tests and type checks only:
+<img src="docs/screenshots/passwords.png" alt="Passwords: saved accounts in the vault">
 
-```bash
-npm run typecheck
-npm test
-```
+**Finds what you saw.** History with a calendar: the stronger the colour, the more you visited that day. Click a day to jump there.
 
-## Build the .exe (NSIS)
+<img src="docs/screenshots/history.png" alt="History grouped by hour, with a calendar and the most visited sites">
 
-```bash
-npm run electron:build
-```
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/bookmarks.png" alt="Bookmarks grouped by folder"></td>
+    <td width="50%"><img src="docs/screenshots/look.png" alt="Appearance settings with a live preview"></td>
+  </tr>
+  <tr>
+    <td><b>Keeps bookmarks tidy.</b> All folders on one page. Drag a bookmark to another folder, or import everything from your old browser.</td>
+    <td><b>Looks the way you like.</b> Eight themes with a live preview, and a home page you arrange yourself, with notes, a calendar, tasks and weather.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/generator.png" alt="Password generator"></td>
+    <td><img src="docs/screenshots/downloads.png" alt="Downloads with progress"></td>
+  </tr>
+  <tr>
+    <td><b>Makes strong passwords.</b> Random characters or words that are easier to type, with an estimate of how strong they are.</td>
+    <td><b>Handles downloads.</b> Pause, resume, open the folder. Files that could be dangerous are marked.</td>
+  </tr>
+</table>
 
-The installer goes to `release/`.
+Also inside:
 
-### Custom installers (Windows)
+- **Ad blocking:** filter lists that update daily, YouTube support and exceptions for single sites
+- **Private windows:** cookies, cache and history live only in memory and disappear with the window
+- **Tor windows:** a separate session through the Tor network, with bridges
+- **Chrome extensions:** install them from the Chrome Web Store and pin them to the toolbar
+- **Tabs:** groups, a switcher with thumbnails, sleeping and archiving of tabs you don't use
+- **Side panel:** messengers, mail and other sites next to the page
 
-Both share the same look and screens (code in `build/installer/app/`). They are compiled with `csc.exe` from the .NET Framework that ships with Windows, so no SDK is needed. They follow the system language too (Polish or English).
+<sub>The screenshots show example data.</sub>
 
-```bash
-# Full installer with everything inside (~120 MB) → release/Vio-Installer-<version>.exe
-npm run electron:build:custom
+## Getting started
 
-# Web installer (a few MB) → release/Vio-Setup-Web.exe
-npm run electron:build:web
-```
+- **Windows 10 and 11:** Download `Vio-Setup` from [Releases](https://github.com/Djxxr/Vio/releases/latest) and open it.
+- **Linux:** Download the AppImage, then `chmod +x Vio-*.AppImage && ./Vio-*.AppImage`. There is also an rpm and a flatpak.
 
-The web installer downloads the newest release from GitHub Releases (the repo is set in `WEB_REPO` in `scripts/build-custom-installer.cjs`). It only installs when the file matches the checksum from the release: `latest.yml` (SHA-512) or a file with `sha256` in its name. The release must contain `Vio-Setup-<version>.exe` and one of those files. Silent mode: `/S`, optionally `/D=path` at the end.
+Windows may warn about an unknown publisher, because the file isn't signed with a paid certificate.
 
-### Custom installers (Linux)
+Vio updates itself on Windows and as an AppImage. The flatpak has to be updated by hand.
 
-Same look and screens, built with Electron (`build/installer/linux/app/`). They install the Vio AppImage for the current user, without root: the file goes to `~/.local/share/vio`, plus an icon, an app menu entry (with an "Uninstall Vio" action) and an optional desktop shortcut. Building works only on Linux or in WSL.
+## Good to know
 
-```bash
-# Full installer with the Vio AppImage inside → release-linux/Vio-Setup-Linux-<version>.AppImage
-npm run electron:build:linux:installer
+- **It's young.** Some extensions use Chrome functions that Vio doesn't have yet. It tells you when that happens.
+- **Remember the master password.** Vio can't recover it. Without it the vault stays locked.
+- **Tor windows are not Tor Browser.** They send traffic through Tor, but Tor Browser protects better against fingerprinting.
 
-# Web installer → release-linux/Vio-Setup-Web-Linux.AppImage
-npm run electron:build:linux:web
-```
+## Building
 
-The web version checks the file against `latest-linux.yml` (SHA-512) or a file with `sha256` in its name. The release must contain `Vio-<version>.AppImage`. Command line: `--silent` (never starts Vio), `--dir=path`, `--uninstall`.
+Electron, React and TypeScript:
 
-Release with `latest.yml` (auto-updates):
+    npm ci
+    npm run electron:dev
 
-```bash
-npm run release
-```
-
-## Translations
-
-UI strings live in `src/i18n/locales/en.json` and `pl.json` (the main process reads the same files through `electron/lib/locale.cjs`). Every key must exist in both files.
-
-## Notes
-
-- Normal session: `persist:main`. Private and Tor windows use separate in-memory partitions (never `persist:private`).
-- Browsing history is not kept in Zustand (only on disk, through the main process).
+More: [Building](docs/BUILDING.md) | [Architecture](docs/ARCHITECTURE.md)

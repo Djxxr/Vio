@@ -22,6 +22,7 @@ import {
   DEFAULT_SIDE_APPS,
   DOWNLOADS_URL,
   EXTENSIONS_URL,
+  SETTINGS_URL,
   HISTORY_URL,
   HOME_GRID_PX,
   HOME_URL,
@@ -60,9 +61,16 @@ import {
   searchUrl,
   searchLanguageParams,
 } from './settingsHelpers';
+import { isPrivateWindow } from '../lib/windowBoot';
 import { createSettingsSlice } from './settingsSlice';
 import type { StoreState } from './storeState';
-import { isBookmarkableUrl, isOnionUrl, isPrivateTab, isTorTab, sortTabsPinnedFirst } from './tabHelpers';
+import {
+  isBookmarkableUrl,
+  isOnionUrl,
+  isPrivateTab,
+  isTorTab,
+  sortTabsPinnedFirst,
+} from './tabHelpers';
 import { createTabsSlice } from './tabsSlice';
 import { createTabGroupsSlice } from './tabGroupsSlice';
 import { createUiSlice } from './uiSlice';
@@ -71,6 +79,9 @@ import type { Settings } from './types';
 // Fill home defaults after helpers are available (same as former store.ts module init).
 DEFAULT_SETTINGS.homeWidgets = defaultHomeWidgets(DEFAULT_SETTINGS);
 DEFAULT_SETTINGS.homeChrome = defaultHomeChrome();
+
+/** Per-site zoom as last read from disk (see partialize). */
+let savedZoomFactors: Settings['zoomFactors'] = {};
 
 type PersistSnapshot = {
   state: Partial<StoreState>;
@@ -142,7 +153,8 @@ export const useStore = create<StoreState>()(
       name: PERSIST_KEY,
       storage: safePersistStorage,
       partialize: (s) => ({
-        settings: s.settings,
+        // Zoom is stored per site, so in a private window it would leave the site's name on disk.
+        settings: isPrivateWindow() ? { ...s.settings, zoomFactors: savedZoomFactors } : s.settings,
         bangs: s.bangs,
         shortcuts: s.shortcuts,
         sideApps: s.sideApps,
@@ -176,6 +188,7 @@ export const useStore = create<StoreState>()(
         if (p.settings && (p.settings as Partial<Settings>).onboardingDone === undefined) {
           mergedSettings.onboardingDone = true;
         }
+        savedZoomFactors = mergedSettings.zoomFactors;
         const bookmarkFolders = Array.isArray(p.bookmarkFolders)
           ? p.bookmarkFolders
           : current.bookmarkFolders;
@@ -208,12 +221,23 @@ export const useStore = create<StoreState>()(
   ),
 );
 
+/**
+ * Every window has its own copy of the settings and saves all of them, so a second window used
+ * to write its old copy over a change made in the first. Take over what another window saves.
+ */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === PERSIST_KEY && e.newValue) void useStore.persist.rehydrate();
+  });
+}
+
 export type { StoreState };
 export type { TabGroup, TabGroupColor } from './tabGroupsSlice';
 export { TAB_GROUP_COLORS } from './tabGroupsSlice';
 
 // Re-export public API (same surface as former src/store.ts)
 export type {
+  PasswordGeneratorOptions,
   Bang,
   BgStyle,
   Bookmark,
@@ -266,6 +290,7 @@ export {
   DEFAULT_SIDE_APPS,
   DOWNLOADS_URL,
   EXTENSIONS_URL,
+  SETTINGS_URL,
   HISTORY_URL,
   HOME_GRID_PX,
   HOME_URL,

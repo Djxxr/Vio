@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../../i18n';
 import { useStore } from '../../../store';
 import { useAppInfo } from '../../../hooks/useAppInfo';
-import { FieldRow, Row, SettingsGroup, Toggle } from '../SettingsControls';
-import { SoulLog } from './SoulLog';
+import { Row, SettingsGroup, Toggle } from '../SettingsControls';
 
 type DevSyncCommit = { hash: string; author: string; subject: string };
 type DevSyncCheck = {
@@ -86,7 +85,9 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
     if (!devCheck?.canFastForward) return;
     const n = devCheck.behind || 0;
     const authorsList = [...new Set((devCheck.commits || []).map((c) => c.author))].join(', ');
-    const authors = authorsList ? t('settings.advanced.devPullAuthors', { authors: authorsList }) : '';
+    const authors = authorsList
+      ? t('settings.advanced.devPullAuthors', { authors: authorsList })
+      : '';
     const ok = confirm(t('settings.advanced.devPullConfirm', { n, authors }));
     if (!ok) return;
     setDevBusy(true);
@@ -127,10 +128,10 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
       {part === 'about' && (
         <div className="about-vio">
           <img className="about-vio-icon" src="./vio-256.png" alt="" width={96} height={96} />
-          <h3 className="about-vio-name">{settings.appName?.trim() || 'Vio'}</h3>
-          <p className="about-vio-version">
-            {appInfo ? t('settings.advanced.versionLabel', { v: appInfo.appVersion }) : ' '}
-          </p>
+          <div>
+            <h2>{settings.appName?.trim() || 'Vio'}</h2>
+            <p>{appInfo ? t('settings.advanced.versionLabel', { v: appInfo.appVersion }) : ' '}</p>
+          </div>
           {updReady ? (
             <button
               type="button"
@@ -167,31 +168,25 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
         </div>
       )}
       {part === 'advanced' && (
-      <SettingsGroup title={t('settings.advanced.devtools')}>
-        <Toggle
-          label={t('settings.advanced.allowInspect')}
-          hint={t('settings.advanced.allowInspectHint')}
-          on={settings.allowInspect}
-          onChange={(v) => patchSettings({ allowInspect: v })}
-        />
-      </SettingsGroup>
-      )}
-      {part === 'advanced' && (
-      <SettingsGroup title={t('settings.advanced.soul')}>
-        <Toggle
-          label={t('settings.advanced.automationEnabled')}
-          hint={t('settings.advanced.automationHint')}
-          on={settings.automationEnabled}
-          onChange={(v) => patchSettings({ automationEnabled: v })}
-        />
-        {settings.automationEnabled && <SoulLog />}
-      </SettingsGroup>
+        <SettingsGroup title={t('settings.advanced.devtools')}>
+          <Toggle
+            label={t('settings.advanced.allowInspect')}
+            hint={t('settings.advanced.allowInspectHint')}
+            on={settings.allowInspect}
+            onChange={(v) => patchSettings({ allowInspect: v })}
+          />
+        </SettingsGroup>
       )}
 
       {part === 'advanced' && devSyncOn && (
         <SettingsGroup title={t('settings.advanced.devCollab')}>
           <Row label={t('settings.advanced.checkRemote')}>
-            <button type="button" className="sbtn" disabled={devBusy} onClick={() => void onDevCheck()}>
+            <button
+              type="button"
+              className="sbtn"
+              disabled={devBusy}
+              onClick={() => void onDevCheck()}
+            >
               {t('settings.advanced.checkChanges')}
             </button>
           </Row>
@@ -218,21 +213,20 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
         </SettingsGroup>
       )}
 
-
       {part === 'advanced' && (
-      <SettingsGroup title={t('settings.advanced.reset')}>
-        <Row label={t('settings.advanced.resetAllLabel')}>
-          <button
-            type="button"
-            className="sbtn danger-text"
-            onClick={() => {
-              if (confirm(t('settings.advanced.resetAllConfirm'))) resetSettings();
-            }}
-          >
-            {t('settings.advanced.resetAll')}
-          </button>
-        </Row>
-      </SettingsGroup>
+        <SettingsGroup title={t('settings.advanced.reset')}>
+          <Row label={t('settings.advanced.resetAllLabel')}>
+            <button
+              type="button"
+              className="sbtn danger-text"
+              onClick={() => {
+                if (confirm(t('settings.advanced.resetAllConfirm'))) resetSettings();
+              }}
+            >
+              {t('settings.advanced.resetAll')}
+            </button>
+          </Row>
+        </SettingsGroup>
       )}
     </div>
   );

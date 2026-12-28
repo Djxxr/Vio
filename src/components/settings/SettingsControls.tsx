@@ -2,6 +2,9 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Switch } from '../ui';
 import { splitMatch } from '../../features/suggest/suggestModel';
+import { useT } from '../../i18n';
+import { fold } from '../../lib/fold';
+import { DEFAULT_SETTINGS, useStore, type Settings } from '../../store';
 
 /**
  * Settings search: rows hide themselves when they do not match, matched text is
@@ -10,7 +13,13 @@ import { splitMatch } from '../../features/suggest/suggestModel';
 type SearchState = { query: string; groupMatch: boolean };
 const SettingsSearchContext = createContext<SearchState>({ query: '', groupMatch: false });
 
-export function SettingsSearchProvider({ query, children }: { query: string; children: ReactNode }) {
+export function SettingsSearchProvider({
+  query,
+  children,
+}: {
+  query: string;
+  children: ReactNode;
+}) {
   return (
     <SettingsSearchContext.Provider value={{ query: query.trim(), groupMatch: false }}>
       {children}
@@ -18,12 +27,8 @@ export function SettingsSearchProvider({ query, children }: { query: string; chi
   );
 }
 
-function fold(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ł/g, 'l');
+export function useSettingsSearching(): boolean {
+  return Boolean(useContext(SettingsSearchContext).query);
 }
 
 function settingsTextMatches(query: string, ...texts: (string | undefined)[]): boolean {
@@ -64,11 +69,7 @@ export function SettingsGroup({
   const search = useContext(SettingsSearchContext);
   const groupMatch = Boolean(search.query) && settingsTextMatches(search.query, title);
   return (
-    <section
-      className="sg"
-      data-settings-anchor={anchor}
-      data-match={groupMatch ? '' : undefined}
-    >
+    <section className="sg" data-settings-anchor={anchor} data-match={groupMatch ? '' : undefined}>
       <h3 className="sg-label">
         <Label text={title} />
       </h3>
@@ -152,7 +153,40 @@ export function CompactToggle({
   );
 }
 
-export function Row({ label, desc, children }: { label: string; desc?: string; children: ReactNode }) {
+/** "Restore" next to a value the user changed; `of` lists the settings the row controls. */
+function Restore({ of, label }: { of?: (keyof Settings)[]; label: string }) {
+  const t = useT();
+  const patchSettings = useStore((s) => s.patchSettings);
+  const changed = useStore((s) => of?.some((k) => s.settings[k] !== DEFAULT_SETTINGS[k]) ?? false);
+  if (!of || !changed) return null;
+  return (
+    <button
+      type="button"
+      className="sr-restore"
+      aria-label={t('settings.restoreAria', { name: label })}
+      onClick={() =>
+        patchSettings(
+          Object.fromEntries(of.map((k) => [k, DEFAULT_SETTINGS[k]])) as Partial<Settings>,
+        )
+      }
+    >
+      {t('settings.restore')}
+    </button>
+  );
+}
+
+export function Row({
+  label,
+  desc,
+  of,
+  children,
+}: {
+  label: string;
+  desc?: string;
+  /** Settings this row controls: shows "Restore" while they differ from the defaults. */
+  of?: (keyof Settings)[];
+  children: ReactNode;
+}) {
   const visible = useRowVisible(label, desc);
   if (!visible) return null;
   return (
@@ -163,7 +197,10 @@ export function Row({ label, desc, children }: { label: string; desc?: string; c
         </span>
         {desc ? <span className="sr-desc">{desc}</span> : null}
       </div>
-      <div className="sr-control">{children}</div>
+      <div className="sr-control">
+        <Restore of={of} label={label} />
+        {children}
+      </div>
     </div>
   );
 }
@@ -171,10 +208,12 @@ export function Row({ label, desc, children }: { label: string; desc?: string; c
 export function FieldRow({
   label,
   desc,
+  of,
   children,
 }: {
   label: string;
   desc?: string;
+  of?: (keyof Settings)[];
   children: ReactNode;
 }) {
   const visible = useRowVisible(label, desc);
@@ -187,7 +226,10 @@ export function FieldRow({
         </span>
         {desc ? <span className="sr-desc">{desc}</span> : null}
       </div>
-      <div className="sr-control">{children}</div>
+      <div className="sr-control">
+        <Restore of={of} label={label} />
+        {children}
+      </div>
     </div>
   );
 }
@@ -229,10 +271,12 @@ export function SliderRow({
   max,
   step,
   disabled,
+  of,
   onChange,
 }: {
   label: string;
   desc?: string;
+  of?: (keyof Settings)[];
   value: string;
   valueNum: number;
   min: number;
@@ -244,7 +288,10 @@ export function SliderRow({
   const visible = useRowVisible(label, desc);
   if (!visible) return null;
   return (
-    <div className={`sr${disabled ? ' is-disabled' : ''}${desc ? ' sr-has-desc' : ''}`} data-srow="">
+    <div
+      className={`sr${disabled ? ' is-disabled' : ''}${desc ? ' sr-has-desc' : ''}`}
+      data-srow=""
+    >
       <div className="sr-copy">
         <span className="sr-title">
           <Label text={label} />
@@ -252,6 +299,7 @@ export function SliderRow({
         {desc ? <span className="sr-desc">{desc}</span> : null}
       </div>
       <div className="sr-control">
+        <Restore of={of} label={label} />
         <div className="sslider">
           <input
             type="range"

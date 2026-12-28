@@ -185,7 +185,7 @@ const downloadsSrc = fs.existsSync(path.join(root, 'electron', 'downloads.cjs'))
 check('downloads manager exists', !!downloadsSrc);
 check('will-download asks before save (Tor session)', downloadsSrc.includes('main.dl.saveViaTor') && catalogs.includes('Save via Tor'));
 check('download warns about IP leak on open', downloadsSrc.includes('main.dl.torDetail') && catalogs.includes('reveal your real IP') && catalogs.includes('prawdziwe IP'));
-check('Tor entries never persisted to disk', downloadsSrc.includes('if (!tor) persistList') || downloadsSrc.includes('.filter((r) => !r.tor)'));
+check('Tor entries never persisted to disk', downloadsSrc.includes('if (!tor) persistList') || /\.filter\(\(r\) => !r\.tor\b/.test(downloadsSrc));
 check('wipeTorEntries on tor stop', tor.includes('wipeTorEntries'));
 check('Zone.Identifier MOTW', downloadsSrc.includes('Zone.Identifier'));
 
@@ -218,7 +218,7 @@ check('AvoidDiskWrites 1 in torrc', daemon.includes("'AvoidDiskWrites 1'") || da
 console.log('\n=== 11. Adblock double-bind ===');
 check('adblock-plus does not require legacy adblock.cjs', !adblockPlus.includes("require('./adblock.cjs')"));
 check('Ghostery enableBlockingInSession wired', adblockPlus.includes('enableBlockingInSession'));
-check('no onBeforeRequest in adblock-plus', !adblockPlus.includes('onBeforeRequest'));
+check('Ghostery bound through the shared request hub', adblockPlus.includes('blocker.enableBlockingInSession(ghosteryFacade(ses))'));
 check('legacy adblock.cjs removed', !fs.existsSync(path.join(root, 'electron', 'adblock.cjs')));
 
 async function openpgpCases() {

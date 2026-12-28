@@ -1,11 +1,34 @@
 /**
  * Pure popup / window.open policy helpers (no Electron).
- * Shared by electron/popups.cjs and unit tests — keep in sync with handleWindowOpen.
+ * electron/popups.cjs acts on decideWindowOpen(); the unit tests check the same function.
  */
 'use strict';
 
-const OAUTH_HOST_RE =
-  /(?:^|\.)((accounts|login|signin|oauth|auth|sso)\.)|(google\.com|googleapis\.com|gstatic\.com|microsoftonline\.com|live\.com|login\.microsoftonline\.com|github\.com|discord\.com|discordapp\.com|apple\.com|facebook\.com|twitter\.com|x\.com|okta\.com|auth0\.com)/i;
+/** Sign-in providers. Their popups may open late (after a network round trip). */
+const OAUTH_PROVIDERS = [
+  'accounts.google.com',
+  'login.microsoftonline.com',
+  'login.live.com',
+  'github.com',
+  'discord.com',
+  'appleid.apple.com',
+  'facebook.com',
+  'twitter.com',
+  'x.com',
+  'okta.com',
+  'auth0.com',
+];
+const SIGN_IN_HOST_RE = /^(accounts|login|signin|oauth|auth|sso)\./i;
+
+/** The provider itself or its subdomain — never a lookalike such as ads-x.com or x.com.evil.net. */
+function isOauthProvider(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return OAUTH_PROVIDERS.some((p) => host === p || host.endsWith(`.${p}`));
+  } catch {
+    return false;
+  }
+}
 
 function parseFeatureSize(features, key, fallback) {
   const m = String(features || '').match(new RegExp(`(?:^|[,;\\s])${key}=(\\d+)`, 'i'));
@@ -19,10 +42,12 @@ function looksLikePopupFeatures(features) {
   return /(?:^|[,;\s])(width|height|popup)=/i.test(feat);
 }
 
+/** Shape of the window only (sign-in sized popup). Says nothing about trust. */
 function looksLikeOauthUrl(url) {
+  if (isOauthProvider(url)) return true;
   try {
     const u = new URL(url);
-    if (OAUTH_HOST_RE.test(u.hostname)) return true;
+    if (SIGN_IN_HOST_RE.test(u.hostname)) return true;
     if (/\/(oauth|authorize|signin|login|sso)\b/i.test(u.pathname)) return true;
   } catch {
     /* */
@@ -31,7 +56,7 @@ function looksLikeOauthUrl(url) {
 }
 
 /**
- * Pure decision mirror of handleWindowOpen (no BrowserWindow).
+ * What to do with window.open / target=_blank.
  * @param {{
  *   url?: string,
  *   disposition?: string,
@@ -49,8 +74,6 @@ function decideWindowOpen(opts = {}) {
   const features = String(opts.features || '');
   const torMode = Boolean(opts.torMode);
   const navOk = opts.navOk === undefined ? true : opts.navOk;
-  const background = disposition === 'background-tab';
-  void background;
 
   const blank = !url || url === 'about:blank';
   const popupFeatures = looksLikePopupFeatures(features);
@@ -78,7 +101,10 @@ function decideWindowOpen(opts = {}) {
   }
 
   if (wantsRealPopup && (blank || (navOk === true && /^https?:/i.test(url)))) {
-    const gestured = Boolean(opts.hasGesture) || Boolean(opts.originAllowed) || blank || oauth;
+    // Like Chrome: no click or key press → no popup. An empty window is no exception, because
+    // that is how ad scripts opened one and pointed it at an ad a moment later.
+    const gestured =
+      Boolean(opts.hasGesture) || Boolean(opts.originAllowed) || isOauthProvider(url);
     if (!gestured) return 'block';
     return 'allow-popup';
   }
@@ -88,7 +114,8 @@ function decideWindowOpen(opts = {}) {
 }
 
 module.exports = {
-  OAUTH_HOST_RE,
+  OAUTH_PROVIDERS,
+  isOauthProvider,
   parseFeatureSize,
   looksLikePopupFeatures,
   looksLikeOauthUrl,

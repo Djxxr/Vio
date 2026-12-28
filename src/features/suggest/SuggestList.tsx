@@ -17,7 +17,9 @@ function hostKey(url: string): string {
 
 export function SuggestFavicon({ url, src }: { url?: string; src?: string }) {
   const key = url ? hostKey(url) : '';
-  const [icon, setIcon] = useState<string | null>(src || (key ? faviconMemo.get(key) ?? null : null));
+  const [icon, setIcon] = useState<string | null>(
+    src || (key ? (faviconMemo.get(key) ?? null) : null),
+  );
   useEffect(() => {
     if (src) {
       setIcon(src);
@@ -78,7 +80,12 @@ function trimAtWord(text: string, max = 60): string {
 }
 
 function rowCopy(item: SuggestItem): { title: string; sub?: string } {
-  if (item.kind === 'completion' || item.kind === 'query' || item.kind === 'remote' || item.kind === 'search') {
+  if (
+    item.kind === 'completion' ||
+    item.kind === 'query' ||
+    item.kind === 'remote' ||
+    item.kind === 'search'
+  ) {
     return { title: item.title };
   }
   if (item.kind === 'bang') return { title: item.title, sub: item.subtitle || undefined };
@@ -134,7 +141,11 @@ export function SuggestList({
           <Search size={15} strokeWidth={1.6} aria-hidden />
         );
         const sub =
-          item.kind === 'tab' ? t('suggest.switchToTab') : item.kind === 'completion' ? undefined : copy.sub;
+          item.kind === 'tab'
+            ? t('suggest.switchToTab')
+            : item.kind === 'completion'
+              ? undefined
+              : copy.sub;
         const removable = Boolean(onRemove) && (item.kind === 'history' || item.kind === 'query');
         return (
           <div

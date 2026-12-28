@@ -9,6 +9,7 @@ import {
   EXTENSIONS_URL,
   HISTORY_URL,
   HOME_URL,
+  SETTINGS_URL,
   TOR_HOME_URL,
 } from '../store';
 
@@ -17,6 +18,7 @@ export function titleForInternalUrl(url: string, tor: boolean, priv = false): st
   if (url === DOWNLOADS_URL) return t('pages.downloads');
   if (url === BOOKMARKS_URL) return t('pages.bookmarks');
   if (url === EXTENSIONS_URL) return t('pages.extensions');
+  if (url === SETTINGS_URL) return t('common.settings');
   if (url === ABOUT_URL || url === 'about:about') return t('pages.aboutVio');
   if (url === HOME_URL || url === TOR_HOME_URL) {
     if (tor) return t('pages.tor');
@@ -34,6 +36,7 @@ export function isInternalPageUrl(url: string): boolean {
     url === DOWNLOADS_URL ||
     url === BOOKMARKS_URL ||
     url === EXTENSIONS_URL ||
+    url === SETTINGS_URL ||
     url === ABOUT_URL ||
     url === 'about:about' ||
     url.startsWith('about:') ||
@@ -49,6 +52,7 @@ export function draftForUrl(url: string): string {
     url === DOWNLOADS_URL ||
     url === BOOKMARKS_URL ||
     url === EXTENSIONS_URL ||
+    url === SETTINGS_URL ||
     url === ABOUT_URL ||
     url === 'about:about'
   ) {

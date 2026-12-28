@@ -1,0 +1,1590 @@
+/* Vio's own pages: library (bookmarks, history, downloads, extensions, passwords) and
+   settings. One frame for all of them: a side list, a title with its tools, then content on
+   the plain background. Hairlines separate rows; nothing sits in a box. Scoped with #root so
+   it does not depend on the order in which the lazy stylesheets arrive. */
+
+#root .pg {
+  --pg-hover: color-mix(in srgb, var(--fg) 6%, transparent);
+  --pg-on: color-mix(in srgb, var(--fg) 10%, transparent);
+  --pg-line: color-mix(in srgb, var(--fg) 10%, transparent);
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.4;
+  container: pages / inline-size;
+}
+
+#root .pg button {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+#root .pg-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Side list ─────────────────────────────────────────────────────── */
+
+#root .pg-nav {
+  width: 232px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 32px 12px 24px;
+  overflow-y: auto;
+  border-right: 1px solid var(--pg-line);
+}
+
+#root .pg-nav h2 {
+  margin: 0 12px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#root .pg-nav-group + h2 {
+  margin-top: 28px;
+}
+
+#root .pg .pg-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#root .pg .pg-nav-item:hover {
+  background: var(--pg-hover);
+  color: var(--fg);
+}
+
+#root .pg .pg-nav-item.on {
+  background: var(--pg-on);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* While searching no page is "the" page. */
+#root .pg:has(.settings-search-results) .pg-nav-item.on {
+  background: transparent;
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+#root .pg-nav-count {
+  color: var(--fg-2);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Page ──────────────────────────────────────────────────────────── */
+
+#root .pg-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#root .pg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 32px 40px 24px;
+}
+
+#root .pg-head h1 {
+  margin: 0 auto 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+#root .pg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#root .pg-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 40px 56px;
+  scrollbar-gutter: stable;
+}
+
+#root .pg-page h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+#root .pg-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tor window: settings cover the whole window, so they need a way back. */
+#root .settings-mode .pg-nav {
+  padding-top: calc(var(--title-h) + 16px);
+}
+#root .pg .pg-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  height: 32px;
+  margin: calc(var(--title-h) + 12px) 40px -20px 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+#root .pg .pg-close:hover {
+  background: var(--pg-hover);
+  color: var(--fg);
+}
+
+/* ── Shared controls ───────────────────────────────────────────────── */
+
+#root .pg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+#root .pg-btn:is(:hover, .open):not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+#root .pg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#root .pg-btn.danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+#root .pg-btn.wide {
+  width: 100%;
+}
+
+#root .pg-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+#root .pg-icon:is(:hover, .open):not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  color: var(--fg);
+}
+#root .pg-icon.on {
+  color: var(--fg);
+}
+#root .pg-icon.on svg {
+  fill: currentColor;
+}
+#root .pg-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+#root .pg-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 300px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg-2);
+}
+#root .pg-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+#root .pg-search svg {
+  flex-shrink: 0;
+}
+#root .pg-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+}
+#root .pg-search input::placeholder {
+  color: var(--fg-2);
+}
+#root .pg-search input::-webkit-search-cancel-button {
+  display: none;
+}
+#root .pg-search .pg-icon {
+  width: 26px;
+  height: 26px;
+}
+
+#root .pg-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 8px;
+  outline: 0;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  font: inherit;
+}
+#root .pg-field::placeholder {
+  color: var(--fg-2);
+}
+
+#root .pg-hover:hover {
+  background: var(--pg-hover);
+}
+#root .pg-on-hover {
+  opacity: 0;
+}
+#root :is(.pg-hover, header):is(:hover, :focus-within) > .pg-on-hover,
+#root .pg-on-hover.open {
+  opacity: 1;
+}
+#root .pg-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root .pg-count {
+  color: var(--fg-2);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+#root .pg-fav {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+#root .pg-fav.letter {
+  background: color-mix(in srgb, var(--fg) 15%, var(--bg));
+  color: var(--fg);
+}
+#root .pg-fav img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+#root .pg-empty {
+  max-width: 46ch;
+  padding-top: 8px;
+}
+#root .pg-empty p {
+  margin: 6px 0 0;
+  color: var(--fg-2);
+}
+#root .pg-empty-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+#root .pg-menu {
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+}
+
+/* ── Bookmarks: every folder is a column ───────────────────────────── */
+
+#root .bmk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 36px 24px;
+  align-items: start;
+  /* Rows have their own padding: pull it out so text lines up with the title. */
+  margin: 0 -10px;
+}
+#root .bmk-folder {
+  min-width: 0;
+  padding-bottom: 6px;
+  border-radius: 10px;
+}
+#root .bmk-folder.over {
+  background: var(--pg-hover);
+}
+#root .bmk-folder > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin-bottom: 6px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--pg-line);
+}
+#root .bmk-folder > header .pg-icon {
+  margin-left: auto;
+}
+#root .bmk-folder > header .bmk-name {
+  margin-left: -10px;
+}
+#root .bmk-row {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-right: 4px;
+  border-radius: 8px;
+}
+#root .bmk-row.dragging {
+  opacity: 0.35;
+}
+#root .bmk-row > .pg-fav {
+  margin: 0 10px;
+}
+#root .pg .bmk-open,
+#root .bmk-ghost .bmk-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+#root .bmk-host {
+  flex-shrink: 0;
+  max-width: 45%;
+  margin-left: auto;
+  color: var(--fg-2);
+  font-size: 13px;
+}
+#root .bmk-ghost {
+  padding-right: 12px;
+  border: 1px solid var(--menu-border);
+  background: var(--bg-elev);
+  box-shadow: var(--menu-shadow);
+}
+#root .bmk-none {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--fg-2);
+}
+#root .pg .bmk-more {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px 0 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+}
+#root .pg .bmk-more:hover {
+  background: var(--pg-hover);
+  color: var(--fg);
+}
+
+/* ── History: time on the left, calendar on the right ──────────────── */
+
+#root .hist .pg-body {
+  overflow: hidden;
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+#root .hist .pg-empty {
+  padding-left: 40px;
+}
+#root .hist-split {
+  display: flex;
+  height: 100%;
+}
+#root .hist-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0 24px 40px 40px;
+}
+#root .hist-day {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  padding-bottom: 8px;
+}
+/* The first day needs no gap above it: the page title is right there. */
+#root .hist-scroll .hist-day:first-child {
+  padding-bottom: 12px;
+}
+#root .hist-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+}
+#root .hist-row.first {
+  box-shadow: inset 0 1px 0 var(--pg-line);
+}
+#root .hist-time {
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+#root .hist-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-left: 10px;
+  border-radius: 8px;
+}
+#root .hist-row.on .hist-entry {
+  background: var(--pg-on);
+}
+#root .hist-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+#root .hist-mark > * {
+  grid-area: 1 / 1;
+}
+#root .hist-mark .ui-check {
+  border-color: color-mix(in srgb, var(--fg) 40%, transparent);
+  opacity: 0;
+}
+#root :is(.hist-entry:hover, .hist-row.on, .hist-row.picking) .hist-mark .ui-check,
+#root .hist-mark .ui-check:focus-visible {
+  opacity: 1;
+}
+#root :is(.hist-entry:hover, .hist-row.on, .hist-row.picking) .hist-mark .pg-fav,
+#root .hist-mark:focus-within .pg-fav {
+  opacity: 0;
+}
+#root .pg .hist-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+#root .hist-host {
+  flex-shrink: 0;
+  max-width: 45%;
+  margin-left: auto;
+  color: var(--fg-2);
+  font-size: 13px;
+}
+#root .hist-actions {
+  position: absolute;
+  right: 2px;
+  display: flex;
+  background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  border-radius: 8px;
+}
+#root .hist-entry:is(:hover, :focus-within) .hist-host {
+  visibility: hidden;
+}
+
+#root .hist-aside {
+  width: 308px;
+  flex-shrink: 0;
+  box-sizing: content-box;
+  overflow-y: auto;
+  padding: 12px 40px 40px 24px;
+}
+#root .hist-month {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+#root .hist-month h2 {
+  margin-right: auto;
+}
+#root .hist-cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+#root .hist-wd {
+  padding-bottom: 4px;
+  color: var(--fg-2);
+  font-size: 13px;
+}
+#root .pg .hist-date {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) var(--shade, 0%), var(--bg));
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+#root .pg .hist-date:disabled {
+  color: var(--fg-3);
+  cursor: default;
+}
+#root .pg .hist-date:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--fg-2);
+}
+#root .pg .hist-date.on {
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+#root .pg .hist-date.today {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+}
+#root .hist-legend {
+  margin: 12px 0 28px;
+  color: var(--fg-2);
+}
+#root .pg .hist-site {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 20px);
+  height: 36px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+#root .pg .hist-site:hover {
+  background: var(--pg-hover);
+}
+#root .hist-site .pg-count {
+  margin-left: auto;
+}
+#root .hist-aside .hist-legend + h2 {
+  margin-bottom: 8px;
+}
+
+/* ── Downloads ─────────────────────────────────────────────────────── */
+
+#root :is(.dls, .exts) .pg-body > * {
+  max-width: 1080px;
+}
+#root .dls section + section {
+  margin-top: 28px;
+}
+#root .dls section h2 {
+  margin-bottom: 8px;
+}
+#root .dls-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 var(--pg-line);
+}
+#root .dls-row > svg {
+  flex-shrink: 0;
+  color: var(--fg-2);
+}
+#root .dls-time {
+  width: 64px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+#root .dls-main {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+}
+#root .dls-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+#root .dls-name em {
+  color: var(--danger);
+  font-size: 13px;
+  font-style: normal;
+}
+#root .dls-row.gone .dls-name > span {
+  color: var(--fg-2);
+  text-decoration: line-through;
+}
+#root .dls-detail {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+#root .dls-row.busy .dls-main {
+  padding: 12px 0;
+}
+#root .dls-bar {
+  height: 4px;
+  margin: 8px 0 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--pg-on);
+}
+#root .dls-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--dur-base) linear;
+}
+#root .dls-pct {
+  width: 44px;
+  text-align: right;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#root .dls .dl-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+#root .dls-row:is(:hover, :focus-within, .busy) .dl-actions {
+  opacity: 1;
+}
+
+/* ── Extensions ────────────────────────────────────────────────────── */
+
+#root .exts-list > li {
+  border-top: 1px solid var(--pg-line);
+}
+#root .exts-list > li:last-child {
+  border-bottom: 1px solid var(--pg-line);
+}
+#root .exts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 68px;
+}
+#root .exts-ico {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  margin-right: 8px;
+  color: var(--fg-2);
+}
+#root .exts-ico img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+#root .exts-text {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+}
+#root .exts-text p,
+#root .exts-details p {
+  margin: 2px 0 0;
+  color: var(--fg-2);
+  max-width: 78ch;
+}
+#root .exts-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#root .exts-name strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+#root .exts-name span {
+  color: var(--fg-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#root .exts-list > li.off :is(.exts-ico, .exts-text) {
+  opacity: 0.5;
+}
+#root .exts-row .ui-switch {
+  margin-left: 10px;
+}
+#root .exts-details {
+  padding: 0 0 16px 48px;
+}
+#root .exts-details h3 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#root .exts-details ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+#root .exts-details code {
+  color: var(--fg-2);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12.5px;
+}
+#root .ext-add-wrap {
+  position: relative;
+}
+#root .ext-add-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 380px;
+  max-width: 80vw;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--menu-border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--menu-shadow);
+}
+#root .ext-add-pop label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+#root .ext-add-link {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#root .ext-add-link .pg-field {
+  height: 36px;
+  border-color: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+
+/* ── About ─────────────────────────────────────────────────────────── */
+
+#root .abt {
+  max-width: 1080px;
+}
+#root .abt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+#root .settings-page .about-vio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 28px;
+}
+#root .settings-page .about-vio img {
+  width: 56px;
+  height: 56px;
+}
+#root .settings-page .about-vio p {
+  margin: 0;
+  color: var(--fg-2);
+}
+#root .settings-page .about-vio .sbtn {
+  margin-left: 24px;
+}
+#root .settings-page .about-vio-progress {
+  width: 200px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--pg-on);
+}
+#root .settings-page .about-vio-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+#root .abt-facts {
+  margin: 0 0 36px;
+}
+#root .abt-facts > div {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--pg-line);
+}
+#root .abt-facts dt {
+  color: var(--fg-2);
+}
+#root .abt-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#root .pg-page .abt-keys {
+  columns: 2;
+  column-gap: 48px;
+  margin-top: 10px;
+}
+#root .abt-keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 36px;
+  border-top: 1px solid var(--pg-line);
+  break-inside: avoid;
+}
+#root .abt-keys kbd {
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+}
+
+/* ── Settings ──────────────────────────────────────────────────────── */
+
+#root .settings-page :is(.settings-stack, .settings-search-results) {
+  max-width: 760px;
+}
+#root .settings-page .settings-section-fade {
+  max-width: none;
+}
+#root .settings-page [data-page='passwords'] {
+  max-width: 760px;
+}
+#root .settings-page .sg {
+  margin-top: 36px;
+}
+#root .settings-page .settings-section-fade > .sg:first-child,
+#root .settings-page .settings-section-fade > form:first-child > .sg,
+#root .settings-page .settings-section-fade > .settings-stack:first-child > .sg:first-child,
+#root .settings-page .settings-section-fade > .settings-anchor:first-child .sg:first-child,
+#root .settings-page .look-split > .settings-stack > .sg:first-child {
+  margin-top: 0;
+}
+#root .settings-page .sg-label {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--fg);
+}
+
+/* Rows: one hairline above each, text on the left edge, control on the right edge. */
+#root .settings-page .sr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 52px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--pg-line);
+}
+#root .settings-page .sr-title {
+  display: block;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+#root .settings-page .sr-desc {
+  display: block;
+  max-width: 62ch;
+  color: var(--fg-2);
+  font-size: 14px;
+}
+#root .settings-page .sr-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+#root
+  .settings-page
+  .sr-field:not(:has(textarea))
+  .sr-control
+  > :is(.ui-input, .ui-select, .pw-field, .pw-stack) {
+  width: 300px;
+}
+#root .settings-page .sr-field:has(textarea) {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 14px;
+}
+#root .settings-page .sr-field:has(textarea) .sr-control {
+  justify-content: stretch;
+}
+#root .settings-page .sr-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  outline: 0;
+  resize: vertical;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg);
+  font:
+    13px/1.5 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+}
+#root .settings-page .sr-field textarea:focus {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+#root .settings-page .sr-value {
+  color: var(--fg-2);
+  font-size: 14px;
+}
+#root .settings-page .sr-restore {
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#root .settings-page .sr-restore:hover {
+  background: var(--pg-hover);
+  color: var(--fg);
+}
+#root .settings-page :is(.snote, .tor-settings-note) {
+  max-width: 70ch;
+  margin: 0;
+  padding: 10px 0;
+  color: var(--fg-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+#root .settings-page .snote {
+  max-width: none;
+  padding-right: max(0px, calc(100% - 70ch));
+  border-top: 1px solid var(--pg-line);
+}
+#root .settings-page .tor-settings-note + .tor-settings-note {
+  padding-top: 0;
+}
+
+/* Controls */
+#root .settings-page .ui-seg {
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+#root .settings-page .ui-seg button {
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 14px;
+  font-weight: 400;
+}
+#root .settings-page .ui-seg button:hover:not(.on) {
+  color: var(--fg);
+}
+#root .settings-page .ui-seg button.on {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: none;
+}
+#root .settings-page .ui-select-trigger,
+#root
+  .settings-page
+  .sg-block
+  input:is([type='text'], [type='url'], [type='password'], :not([type])) {
+  height: 34px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg);
+  font-size: 14px;
+}
+#root .settings-page .sg-block input:focus {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+#root .settings-page .sg-block input::placeholder {
+  color: var(--fg-2);
+}
+#root .settings-page .sbtn:not(.text, .danger-text) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#root .settings-page .sbtn:not(.text, .danger-text):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+#root .settings-page .sbtn.primary:not(.text) {
+  border-color: transparent;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: none;
+}
+#root .settings-page .sbtn.primary:not(.text):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 86%, var(--bg));
+}
+#root .settings-page .sbtn:is(.text, .danger-text) {
+  height: 32px;
+  margin-right: -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+#root .settings-page .sbtn:is(.text, .danger-text):hover {
+  background: var(--pg-hover);
+}
+#root .settings-page .sbtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Lists inside a group */
+#root .settings-page .slist-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--pg-line);
+}
+#root .settings-page .slist-name {
+  font-size: 15px;
+  font-weight: 500;
+}
+#root .settings-page :is(.slist-url, .slist-row code, .slist-row .mono, .sdense-detail) {
+  color: var(--fg-2);
+  font-size: 12.5px;
+}
+#root .settings-page .sform {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--pg-line);
+}
+#root .settings-page .sfold {
+  border: 0;
+  border-top: 1px solid var(--pg-line);
+}
+#root .settings-page .sfold-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+#root .settings-page .sfold-title {
+  font-size: 15px;
+  font-weight: 500;
+}
+#root .settings-page .sfold-desc {
+  color: var(--fg-2);
+  font-size: 14px;
+}
+#root .settings-page .sfold-badge {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font-size: 14px;
+  font-weight: 400;
+}
+#root .settings-page .sfold-body {
+  padding: 0 0 12px 20px;
+}
+#root .settings-page .sfold-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0 0;
+}
+#root .settings-page .sdense-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 42px;
+  border: 0;
+  border-top: 1px solid var(--pg-line);
+}
+#root .settings-page .sdense > .sdense-row:first-child,
+#root .settings-page .sdense > .snote:first-child {
+  border-top: 0;
+}
+#root .settings-page .sdense-label {
+  font-size: 14px;
+}
+#root .settings-page .sdense-group + .sdense-group {
+  margin-top: 14px;
+  border-top: 0;
+}
+#root .settings-page .sdense-group-label {
+  display: block;
+  padding: 8px 0 2px;
+  color: var(--fg-2);
+  font-weight: 600;
+}
+
+#root .settings-page .settings-search-cat {
+  padding-bottom: 44px;
+}
+#root .settings-page .settings-search-cat .sg {
+  margin-top: 16px;
+}
+#root .settings-page .settings-search-cat .sg-label {
+  font-size: 14px;
+  color: var(--fg-2);
+}
+
+/* Look: options on the left, a live window on the right */
+#root .look-split {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(300px, 480px);
+  gap: 24px 64px;
+  align-items: start;
+}
+#root .settings-search-results .look-split {
+  display: block;
+}
+#root .settings-search-results .look-preview {
+  display: none;
+}
+#root .settings-page .stheme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(128px, 24%), 1fr));
+  gap: 4px;
+  margin: 0 0 8px -4px;
+}
+#root .settings-page .stheme {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+#root .settings-page .stheme:hover {
+  background: var(--pg-hover);
+}
+#root .settings-page .stheme.on {
+  border-color: var(--fg);
+  font-weight: 600;
+}
+#root .stheme-chip {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 4px;
+  border: 1px solid rgb(128 136 150 / 0.5);
+  border-radius: 7px;
+}
+#root .stheme-chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+#root .look-preview {
+  position: sticky;
+  top: 0;
+  margin: 0;
+}
+#root .look-preview figcaption {
+  margin-top: 14px;
+  color: var(--fg-2);
+}
+#root .lp-win {
+  --lp: 20px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  border-radius: 12px;
+  background: var(--bg);
+}
+#root .lp-win.compact {
+  --lp: 16px;
+}
+#root .lp-win i {
+  display: block;
+  font-style: normal;
+}
+#root .lp-top {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg-elev);
+}
+#root .lp-tabs {
+  display: flex;
+  gap: 6px;
+}
+#root .lp-tabs span {
+  width: 92px;
+  height: var(--lp);
+  border-radius: 6px;
+}
+#root .lp-tabs span.on,
+#root .lp-omni {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+#root .lp-omni {
+  height: calc(var(--lp) + 4px);
+  border-radius: 7px;
+}
+#root .lp-bookmarks {
+  display: flex;
+  gap: 12px;
+  padding: 0 12px 8px;
+  background: var(--bg-elev);
+}
+#root .lp-bookmarks i {
+  width: 48px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+}
+#root .lp-body {
+  display: flex;
+  height: 260px;
+}
+#root .lp-side {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 12px;
+  width: 34px;
+  padding-top: 12px;
+  background: var(--bg-elev);
+}
+#root .lp-side i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+}
+#root .lp-home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#root .lp-home strong {
+  font-size: 54px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#root .lp-home > span {
+  margin: 12px 0 18px;
+  color: var(--fg-2);
+  font-size: 13px;
+}
+#root .lp-search {
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 68%;
+  height: calc(var(--lp) + 14px);
+  padding: 5px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+#root .lp-search i {
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: var(--accent);
+}
+
+/* Privacy: three levels side by side */
+#root .settings-page .settings-stack:has(> .lv) {
+  max-width: none;
+}
+#root .settings-page .settings-stack:has(> .lv) > .sg {
+  max-width: 760px;
+}
+#root .lv {
+  max-width: 1120px;
+}
+#root .lv table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 6px 0;
+  /* The outer 6px of spacing would push the first column off the page edge. */
+  margin: 0 -6px;
+  table-layout: fixed;
+}
+#root .lv thead th {
+  /* Lets the buttons fill the row, so all three are as tall as the tallest one. */
+  height: 1px;
+  padding: 0;
+  text-align: left;
+  vertical-align: bottom;
+}
+#root .lv thead th:first-child {
+  width: 34%;
+  padding-bottom: 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+#root .pg .lv-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  min-height: 92px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg-2);
+  text-align: left;
+  vertical-align: bottom;
+  cursor: pointer;
+}
+#root .pg .lv-head:hover {
+  color: var(--fg);
+}
+#root .pg .lv-head[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+#root .lv-head strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+#root .lv-head span {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+#root .lv tbody :is(th, td) {
+  height: 44px;
+  border-top: 1px solid var(--pg-line);
+  text-align: left;
+}
+#root .lv tbody th {
+  padding: 4px 16px 4px 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+#root .lv tbody th span {
+  display: block;
+  color: var(--fg-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+#root .lv tbody td {
+  padding: 0 16px;
+  color: var(--fg-2);
+}
+#root .lv tbody td.on {
+  background: var(--pg-on);
+  color: var(--fg);
+}
+#root .lv tr:last-child td.on {
+  border-radius: 0 0 10px 10px;
+}
+#root .pg .lv-edit,
+#root .settings-page .lv td .ui-select-trigger {
+  width: auto;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+#root .pg .lv-edit,
+#root .lv td .ui-select-value {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--fg-2);
+}
+#root .lv td .ui-select {
+  width: auto;
+  min-width: 0;
+}
+#root .pg .lv-edit:hover,
+#root .settings-page .lv td .ui-select-trigger:hover {
+  background: var(--pg-hover);
+}
+#root .lv-note {
+  margin: 14px 0 0;
+  color: var(--fg-2);
+}
+
+/* ── Narrower windows and an open side panel ───────────────────────── */
+
+@container pages (max-width: 1240px) {
+  #root .look-split {
+    grid-template-columns: minmax(0, 760px);
+  }
+  /* No room beside the options, and the real window already shows the change. */
+  #root .look-preview {
+    display: none;
+  }
+}
+
+@container pages (max-width: 1080px) {
+  #root .pg-nav {
+    width: 188px;
+  }
+  #root .pg-head {
+    padding: 24px 24px 20px;
+  }
+  #root .pg-body {
+    padding: 0 24px 40px;
+  }
+  #root .pg-search {
+    width: 220px;
+  }
+  #root .hist-scroll {
+    padding-left: 24px;
+  }
+  #root .hist-aside {
+    display: none;
+  }
+}
+
+@container pages (max-width: 720px) {
+  #root .pg-nav {
+    width: 148px;
+    padding: 24px 6px;
+  }
+  #root .pg-nav-count,
+  #root .hist-host,
+  #root .bmk-host {
+    display: none;
+  }
+  #root .settings-page .sr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .settings-page .sr-control {
+    justify-content: flex-start;
+  }
+  #root .pg-page .abt-keys {
+    columns: 1;
+  }
+}

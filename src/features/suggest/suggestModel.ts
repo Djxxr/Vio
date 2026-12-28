@@ -136,7 +136,12 @@ export function splitMatch(text: string, query: string): { text: string; match: 
 
 /** What the field shows while a row is highlighted with the arrow keys. */
 export function itemDisplay(item: SuggestItem): string {
-  if (item.kind === 'completion' || item.kind === 'query' || item.kind === 'remote' || item.kind === 'search') {
+  if (
+    item.kind === 'completion' ||
+    item.kind === 'query' ||
+    item.kind === 'remote' ||
+    item.kind === 'search'
+  ) {
     return item.fill || item.title || '';
   }
   if (item.kind === 'bang') return item.fill || item.title || '';

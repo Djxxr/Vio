@@ -25,6 +25,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { t, type TParams } from '../i18n/core';
+import { setSiteProtection } from './siteProtection';
 import {
   BOOKMARKS_URL,
   DOWNLOADS_URL,
@@ -32,7 +33,6 @@ import {
   HISTORY_URL,
   HOME_URL,
   THEMES,
-  useStore,
   type ThemeId,
 } from '../store';
 
@@ -313,18 +313,7 @@ export function getCommands(): CommandDef[] {
       group: 'command',
       when: (c) => !c.tor && !!c.activeUrl && /^https?:/i.test(c.activeUrl),
       run: (c) => {
-        try {
-          const hostName = new URL(c.activeUrl || '').hostname;
-          host?.patchSettings({
-            privacySiteExceptions: [
-              ...((getStoreExceptions() as string[]) || []),
-              hostName,
-            ].filter((v, i, a) => a.indexOf(v) === i),
-          });
-          void window.shell?.privacyExceptionAdd?.(hostName);
-        } catch {
-          /* */
-        }
+        void setSiteProtection(c.activeUrl || '', false);
       },
     },
     {
@@ -370,14 +359,6 @@ export function getCommands(): CommandDef[] {
       run: () => host?.patchSettings({ theme: id }),
     })),
   ];
-}
-
-function getStoreExceptions(): string[] {
-  try {
-    return useStore.getState().settings.privacySiteExceptions || [];
-  } catch {
-    return [];
-  }
 }
 
 /** Lightweight fuzzy score — higher is better; -1 = no match */

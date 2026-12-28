@@ -27,8 +27,10 @@ jobs:
         shell: bash
         run: |
           TAG="v$(node -p "require('./package.json').version")"
+          # Release notes = the English list of this version in CHANGELOG.md
+          node -e "const v=require('./package.json').version,s=require('fs').readFileSync('CHANGELOG.md','utf8').replace(/\r/g,'').split('## '+v+'\n')[1]||'';process.stdout.write((s.split('\n## ')[0].split('### EN\n')[1]||'').trim()+'\n')" > notes.md
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes ""
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Vio ${TAG#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run release

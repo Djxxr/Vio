@@ -241,12 +241,10 @@
 }
 
 /* Details rows outside .settings-page (task manager overlay) */
-.mx-overlay-body .sg,
-.settings-stack .sg {
+.mx-overlay-body .sg {
   margin-top: 8px;
 }
-.mx-overlay-body .sg-label,
-.settings-stack .sg-label {
+.mx-overlay-body .sg-label {
   display: block;
   margin: 0 0 8px 2px;
   font-size: 13px;
@@ -255,8 +253,7 @@
   text-transform: none;
   color: var(--fg);
 }
-.mx-overlay-body .sg-block,
-.settings-stack .sg-block {
+.mx-overlay-body .sg-block {
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   background: var(--bg-elev);
@@ -268,8 +265,7 @@
   background: transparent;
   border: 0;
 }
-.mx-overlay-body .sr,
-.settings-stack .sr {
+.mx-overlay-body .sr {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -279,8 +275,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   box-sizing: border-box;
 }
-.mx-overlay-body .sr:last-child,
-.settings-stack .sr:last-child {
+.mx-overlay-body .sr:last-child {
   border-bottom: 0;
 }
 .mx-overlay-body .sr-text,

@@ -35,7 +35,7 @@ function register(deps) {
   ipcMain.handle(
     C.ADBLOCK_UPDATE_LISTS,
     wrapApp(async () => {
-      const r = await adblock.init({ force: true, updateLists: true });
+      const r = await adblock.init({ force: true, download: true });
       return { ...adblock.getStatus(), init: r };
     }),
   );

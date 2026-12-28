@@ -1,248 +1,88 @@
-import { MENU_MOTION } from '../lib/motionPresets';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent,
-} from 'react';
-import { ExternalLink, Globe, Search, Trash2 } from 'lucide-react';
-import { formatUrlForDisplay } from '../lib/url-display';
-import { Dropdown } from './ui/Dropdown';
-import { Input } from './ui/Input';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { useT, useUiLocale } from '../i18n';
-import { t as tCore } from '../i18n/core';
-import { InternalPage } from './InternalPage';
-import { LibrarySwitcher } from './LibrarySwitcher';
-import { fitMenu } from '../lib/fitMenu';
 import { copyLinkWithToast } from '../lib/copyLink';
+import { sentenceCase } from '../lib/dates';
+import {
+  countByDay,
+  dayKey,
+  historyRows,
+  hostOf,
+  mergeVisits,
+  monthCells,
+  topSites,
+  type MergedVisit,
+  type Visit,
+} from '../lib/historyView';
 import { toast } from '../lib/toast';
+import { Page, PageEmpty, PageSearch } from './pages/PageParts';
+import { MenuButton, PointMenu } from './pages/PopMenu';
+import { SiteIcon } from './pages/SiteIcon';
 
-type Visit = {
-  id: string;
-  url: string;
-  title: string;
-  faviconKey: string;
-  lastVisit: number;
-  visitCount: number;
-  typedCount: number;
-};
+const ROW_H = 38;
+const DAY_H = 56;
+const OVERSCAN = 12;
+/** The main process never returns more than this in one answer. */
+const LIMIT = 5000;
 
-type GroupedVisit = Visit & { ids: string[] };
-
-type FlatRow =
-  | { kind: 'header'; key: string; label: string; dayKey: string }
-  | { kind: 'item'; key: string; item: GroupedVisit; flatIndex: number };
-
-const MERGE_MS = 30 * 60 * 1000;
-/** Shared Library row rhythm (bookmarks, downloads use the same 48 px). */
-const ROW_H = 48;
-const HEADER_H = 36;
-const OVERSCAN = 8;
-
-function dayKey(ts: number) {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function dayLabel(ts: number, locale: string) {
-  const d = new Date(ts);
-  const today = new Date();
-  const yday = new Date();
-  yday.setDate(today.getDate() - 1);
-  if (dayKey(ts) === dayKey(today.getTime())) return tCore('internal.today');
-  if (dayKey(ts) === dayKey(yday.getTime())) return tCore('internal.yesterday');
-  return d.toLocaleDateString(locale === 'en' ? 'en-US' : 'pl-PL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
-}
-
-function searchKey(url: string): string | null {
-  const p = formatUrlForDisplay(url);
-  if (p.kind !== 'search' || !p.searchQuery) return null;
-  return `${(p.searchEngine || '').toLowerCase()}::${p.searchQuery.toLowerCase()}`;
-}
-
-function mergeVisits(items: Visit[]): GroupedVisit[] {
-  const sorted = [...items].sort((a, b) => b.lastVisit - a.lastVisit);
-  const out: GroupedVisit[] = [];
-
-  for (const it of sorted) {
-    const sk = searchKey(it.url);
-    let target: GroupedVisit | undefined;
-    for (const g of out) {
-      if (g.lastVisit - it.lastVisit > MERGE_MS) continue;
-      const gsk = searchKey(g.url);
-      if (g.url === it.url || (sk && gsk && sk === gsk)) {
-        target = g;
-        break;
-      }
-    }
-    if (target) {
-      target.visitCount += it.visitCount;
-      target.ids.push(it.id);
-      if (it.lastVisit > target.lastVisit) {
-        target.lastVisit = it.lastVisit;
-        if (it.title) target.title = it.title;
-      }
-    } else {
-      out.push({ ...it, ids: [it.id] });
-    }
-  }
-  return out.sort((a, b) => b.lastVisit - a.lastVisit);
-}
+type Range = 'hour' | 'day' | 'week' | 'all';
+const RANGES: { id: Range; label: string; confirm: string }[] = [
+  { id: 'hour', label: 'internal.historyClearHour', confirm: 'internal.historyClearConfirmHour' },
+  { id: 'day', label: 'internal.historyClearDay', confirm: 'internal.historyClearConfirmDay' },
+  { id: 'week', label: 'internal.historyClearWeek', confirm: 'internal.historyClearConfirmWeek' },
+  { id: 'all', label: 'internal.historyClearAll', confirm: 'internal.historyClearConfirmAll' },
+];
 
 type Props = {
   onOpen: (url: string) => void;
   onOpenNewTab?: (url: string) => void;
 };
 
-type CtxMenu = { x: number; y: number; item: GroupedVisit };
-
 export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   const t = useT();
-  const uiLocale = useUiLocale();
+  const locale = useUiLocale() === 'en' ? 'en-US' : 'pl-PL';
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Visit[]>([]);
-  const [total, setTotal] = useState(0);
-  const [favicons, setFavicons] = useState<Record<string, string>>({});
-  const [clearRange, setClearRange] = useState<'hour' | 'day' | 'week' | 'all'>('hour');
   const [ready, setReady] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [ctx, setCtx] = useState<CtxMenu | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewportH, setViewportH] = useState(480);
+  const [menu, setMenu] = useState<{ x: number; y: number; item: MergedVisit } | null>(null);
+  const [view, setView] = useState({ top: 0, height: 600 });
   const scrollRef = useRef<HTMLDivElement>(null);
-  const lastAnchorRef = useRef<number | null>(null);
-
-  const clearOptions = useMemo(
-    () => [
-      { id: 'hour' as const, label: t('internal.historyClearHour') },
-      { id: 'day' as const, label: t('internal.historyClearDay') },
-      { id: 'week' as const, label: t('internal.historyClearWeek') },
-      { id: 'all' as const, label: t('internal.historyClearAll') },
-    ],
-    [t],
-  );
-
-  const clearConfirmRange = useCallback(
-    (range: 'hour' | 'day' | 'week' | 'all') => {
-      const key =
-        range === 'hour'
-          ? 'internal.historyClearConfirmHour'
-          : range === 'day'
-            ? 'internal.historyClearConfirmDay'
-            : range === 'week'
-              ? 'internal.historyClearConfirmWeek'
-              : 'internal.historyClearConfirmAll';
-      return t('internal.historyClearConfirm', { range: t(key) });
-    },
-    [t],
-  );
+  const anchorRef = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
-    const res = await window.shell?.historyList?.({ q, limit: 2000 });
-    if (!res) {
-      setReady(true);
-      return;
-    }
-    setItems(res.items || []);
-    setTotal(res.total || 0);
+    const res = await window.shell?.historyList?.({ q, limit: LIMIT });
+    if (res) setItems(res.items || []);
     setReady(true);
   }, [q]);
 
   useEffect(() => {
-    const t = setTimeout(() => void reload(), 40);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void reload(), 40);
+    return () => clearTimeout(timer);
   }, [reload]);
 
   useEffect(() => {
     setSelected(new Set());
-    lastAnchorRef.current = null;
+    anchorRef.current = null;
   }, [q, items]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const next: Record<string, string> = {};
-      const uniq = [...new Set(items.slice(0, 120).map((i) => i.url))];
-      await Promise.all(
-        uniq.map(async (url) => {
-          try {
-            const data = await window.shell?.faviconCacheGet?.(url);
-            if (typeof data === 'string' && data.startsWith('data:')) next[url] = data;
-          } catch {
-            /* */
-          }
-        }),
-      );
-      if (!cancelled) setFavicons((prev) => ({ ...prev, ...next }));
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [items]);
-
-  const grouped = useMemo(() => mergeVisits(items), [items]);
-
-  const flatRows = useMemo(() => {
-    const rows: FlatRow[] = [];
-    let flatIndex = 0;
-    let lastDay = '';
-    for (const it of grouped) {
-      const dk = dayKey(it.lastVisit);
-      if (dk !== lastDay) {
-        rows.push({
-          kind: 'header',
-          key: `h-${dk}`,
-          label: dayLabel(it.lastVisit, uiLocale),
-          dayKey: dk,
-        });
-        lastDay = dk;
-      }
-      rows.push({ kind: 'item', key: it.id, item: it, flatIndex });
-      flatIndex += 1;
-    }
-    return rows;
-  }, [grouped, uiLocale]);
-
-  const itemRows = useMemo(
-    () => flatRows.filter((r): r is Extract<FlatRow, { kind: 'item' }> => r.kind === 'item'),
-    [flatRows],
-  );
-
-  const rowOffsets = useMemo(() => {
-    const offsets: number[] = [];
+  const rows = useMemo(() => historyRows(mergeVisits(items)), [items]);
+  const { offsets, total } = useMemo(() => {
+    const list: number[] = [];
     let y = 0;
-    for (const row of flatRows) {
-      offsets.push(y);
-      y += row.kind === 'header' ? HEADER_H : ROW_H;
+    for (const r of rows) {
+      list.push(y);
+      y += r.kind === 'day' ? DAY_H : ROW_H;
     }
-    return { offsets, total: y };
-  }, [flatRows]);
+    return { offsets: list, total: y };
+  }, [rows]);
+  const visits = useMemo(() => rows.flatMap((r) => (r.kind === 'visit' ? [r.item] : [])), [rows]);
 
+  const hasRows = rows.length > 0;
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const sync = () => {
-      setScrollTop(el.scrollTop);
-      setViewportH(el.clientHeight);
-    };
+    const sync = () => setView({ top: el.scrollTop, height: el.clientHeight });
     sync();
     el.addEventListener('scroll', sync, { passive: true });
     const ro = new ResizeObserver(sync);
@@ -251,327 +91,381 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
       el.removeEventListener('scroll', sync);
       ro.disconnect();
     };
-  }, [flatRows.length]);
+  }, [hasRows]);
 
-  const { renderStart, renderEnd, padTop, padBottom } = useMemo(() => {
-    const { offsets, total } = rowOffsets;
-    if (!flatRows.length) {
-      return { renderStart: 0, renderEnd: 0, padTop: 0, padBottom: 0 };
+  const first = useMemo(() => {
+    let lo = 0;
+    let hi = offsets.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (offsets[mid] <= view.top) lo = mid + 1;
+      else hi = mid;
     }
-    const viewTop = scrollTop;
-    const viewBottom = scrollTop + viewportH;
-    let start = 0;
-    while (
-      start < flatRows.length &&
-      offsets[start] + (flatRows[start].kind === 'header' ? HEADER_H : ROW_H) < viewTop
-    ) {
-      start += 1;
-    }
-    start = Math.max(0, start - OVERSCAN);
-    let end = start;
-    while (end < flatRows.length && offsets[end] < viewBottom) end += 1;
-    end = Math.min(flatRows.length, end + OVERSCAN);
+    return Math.max(0, lo - 1);
+  }, [offsets, view.top]);
+  const from = Math.max(0, first - OVERSCAN);
+  const to = Math.min(rows.length, first + Math.ceil(view.height / ROW_H) + OVERSCAN);
+  const currentDay = rows[first]?.day ?? null;
 
-    const visibleDays = new Set<string>();
-    for (let i = start; i < end; i++) {
-      const row = flatRows[i];
-      if (row.kind === 'item') visibleDays.add(dayKey(row.item.lastVisit));
-    }
-    let renderStart = start;
-    for (let i = start - 1; i >= 0; i--) {
-      const row = flatRows[i];
-      if (row.kind === 'header' && visibleDays.has(row.dayKey)) {
-        renderStart = i;
-      }
-    }
+  const goToDay = (day: string) => {
+    const i = rows.findIndex((r) => r.day === day);
+    if (i >= 0) scrollRef.current?.scrollTo({ top: offsets[i] });
+  };
 
-    const padTop = offsets[renderStart] ?? 0;
-    const last = flatRows[end - 1];
-    const lastBottom =
-      last != null ? offsets[end - 1] + (last.kind === 'header' ? HEADER_H : ROW_H) : 0;
-    const padBottom = Math.max(0, total - lastBottom);
-    return { renderStart, renderEnd: end, padTop, padBottom };
-  }, [flatRows, rowOffsets, scrollTop, viewportH]);
+  const time = (ts: number) =>
+    new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const dayTitle = (ts: number) => {
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    const day = dayKey(ts);
+    if (day === dayKey(today.getTime())) return t('internal.today');
+    if (day === dayKey(yesterday.getTime())) return t('internal.yesterday');
+    return sentenceCase(
+      new Date(ts).toLocaleDateString(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        ...(new Date(ts).getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
+      }),
+    );
+  };
 
-  const selectionActive = selected.size > 0;
+  const openNew = (url: string) => (onOpenNewTab ?? onOpen)(url);
 
   const removeIds = async (ids: string[]) => {
     await Promise.all(ids.map((id) => window.shell?.historyDelete?.(id)));
-    setItems((prev) => prev.filter((x) => !ids.includes(x.id)));
-    setTotal((n) => Math.max(0, n - ids.length));
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const id of ids) next.delete(id);
-      return next;
-    });
+    const gone = new Set(ids);
+    setItems((prev) => prev.filter((x) => !gone.has(x.id)));
   };
 
-  const removeOne = async (item: GroupedVisit) => {
-    await removeIds(item.ids);
-  };
-
-  const removeDomain = async (url: string) => {
+  const removeSite = async (url: string) => {
     const host = hostOf(url);
     if (!window.confirm(t('internal.historyDeleteDomainConfirm', { host }))) return;
     await window.shell?.historyDeleteDomain?.(host);
     void reload();
   };
 
-  const removeSelected = async () => {
-    const ids = [...selected];
-    if (!ids.length) return;
-    if (!window.confirm(t('internal.historyDeleteSelectedConfirm', { n: ids.length }))) return;
-    await removeIds(ids);
-  };
-
-  const clearData = async () => {
-    if (!window.confirm(clearConfirmRange(clearRange))) return;
-    await window.shell?.historyClear?.({ range: clearRange });
+  const clear = async (range: (typeof RANGES)[number]) => {
+    if (!window.confirm(t('internal.historyClearConfirm', { range: t(range.confirm) }))) return;
+    await window.shell?.historyClear?.({ range: range.id });
     toast(t('toast.browsingCleared'));
     void reload();
   };
 
-  const openNew = (url: string) => {
-    if (onOpenNewTab) onOpenNewTab(url);
-    else onOpen(url);
-  };
-
-  const copyLink = async (url: string) => {
-    copyLinkWithToast(url);
-  };
-
-  const toggleSelect = (item: GroupedVisit, index: number, shift: boolean) => {
+  const toggle = (item: MergedVisit, index: number, shift: boolean) => {
+    const anchor = anchorRef.current;
+    anchorRef.current = index;
     setSelected((prev) => {
       const next = new Set(prev);
-      const anchor = lastAnchorRef.current;
       if (shift && anchor != null) {
-        const lo = Math.min(anchor, index);
-        const hi = Math.max(anchor, index);
-        for (let i = lo; i <= hi; i++) {
-          const row = itemRows[i];
-          if (row) for (const id of row.item.ids) next.add(id);
-        }
-      } else {
-        const allOn = item.ids.every((id) => next.has(id));
-        if (allOn) {
-          for (const id of item.ids) next.delete(id);
-        } else {
-          for (const id of item.ids) next.add(id);
-        }
-        lastAnchorRef.current = index;
+        for (let i = Math.min(anchor, index); i <= Math.max(anchor, index); i++)
+          visits[i]?.ids.forEach((id) => next.add(id));
+        return next;
       }
+      const all = item.ids.every((id) => next.has(id));
+      item.ids.forEach((id) => (all ? next.delete(id) : next.add(id)));
       return next;
     });
-    if (!shift) lastAnchorRef.current = index;
   };
 
-  const isRowSelected = (item: GroupedVisit) => item.ids.some((id) => selected.has(id));
+  const picked = useMemo(
+    () => visits.filter((v) => v.ids.some((id) => selected.has(id))).length,
+    [visits, selected],
+  );
 
-  const onRowContext = (e: MouseEvent, item: GroupedVisit) => {
-    e.preventDefault();
-    setCtx({ x: e.clientX, y: e.clientY, item });
+  const removePicked = () => {
+    if (window.confirm(t('internal.historyDeleteSelectedConfirm', { n: picked })))
+      void removeIds([...selected]);
   };
 
-  const slice = flatRows.slice(renderStart, renderEnd);
-
-  const isEmpty = ready && total === 0 && !q.trim();
+  const blank = ready && !items.length && !q.trim();
 
   return (
-    <InternalPage
-      className="history-page library-page"
+    <Page
+      className="hist"
       title={t('internal.history')}
-      subtitle={<LibrarySwitcher active="history" />}
-      toolbar={
-        isEmpty ? null : (
+      tools={
+        blank ? null : (
           <>
-            <label className="history-search">
-              <Search size={14} strokeWidth={1.75} />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t('internal.searchHistory')}
-                spellCheck={false}
-              />
-            </label>
-            <div className="history-clear">
-              <Dropdown
-                value={clearRange}
-                options={clearOptions}
-                onChange={(id) => setClearRange(id as typeof clearRange)}
-                aria-label={t('internal.historyClearRangeAria')}
-              />
-              <button
-                type="button"
-                className="history-sbtn secondary"
-                onClick={() => void clearData()}
-              >
-                {t('internal.historyClearData')}
+            <PageSearch value={q} onChange={setQ} placeholder={t('internal.searchHistory')} />
+            {picked ? (
+              <button type="button" className="pg-btn danger" onClick={removePicked}>
+                {t('internal.historyRemovePicked', { n: picked })}
               </button>
-            </div>
+            ) : (
+              <MenuButton label={t('internal.historyClearData')}>
+                {(close) =>
+                  RANGES.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        close();
+                        void clear(r);
+                      }}
+                    >
+                      {t(r.label)}
+                    </button>
+                  ))
+                }
+              </MenuButton>
+            )}
           </>
         )
       }
     >
-      {selectionActive && (
-        <div className="history-toolbar">
-          <span>{t('internal.historySelectedCount', { n: selected.size })}</span>
-          <button
-            type="button"
-            className="history-sbtn danger-text"
-            onClick={() => void removeSelected()}
-          >
-            {t('internal.historyRemoveSelected')}
-          </button>
+      {!ready ? null : !hasRows ? (
+        <PageEmpty
+          title={q.trim() ? t('internal.historyEmptyQuery') : t('internal.historyEmpty')}
+          hint={q.trim() ? undefined : t('internal.historyEmptyHint')}
+        />
+      ) : (
+        <div className="hist-split">
+          <div className="hist-scroll" ref={scrollRef}>
+            <div style={{ height: total, position: 'relative' }}>
+              <div style={{ transform: `translateY(${offsets[from] ?? 0}px)` }}>
+                {rows.slice(from, to).map((r) => {
+                  if (r.kind === 'day') {
+                    return (
+                      <h2 key={r.key} className="hist-day" style={{ height: DAY_H }}>
+                        {dayTitle(r.ts)}
+                      </h2>
+                    );
+                  }
+                  const { item } = r;
+                  const on = item.ids.some((id) => selected.has(id));
+                  const title = item.title || hostOf(item.url);
+                  return (
+                    <div
+                      key={r.key}
+                      className={`hist-row${r.time != null ? ' first' : ''}${on ? ' on' : ''}${picked ? ' picking' : ''}`}
+                      style={{ height: ROW_H }}
+                    >
+                      <time className="hist-time">{r.time != null ? time(r.time) : ''}</time>
+                      <div
+                        className="hist-entry pg-hover"
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setMenu({ x: e.clientX, y: e.clientY, item });
+                        }}
+                      >
+                        <span className="hist-mark">
+                          <SiteIcon url={item.url} label={title} />
+                          <input
+                            type="checkbox"
+                            className="ui-check"
+                            checked={on}
+                            readOnly
+                            aria-label={t('internal.historySelectEntry', { title })}
+                            onClick={(e) => toggle(item, r.index, e.shiftKey)}
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          className="hist-open"
+                          title={`${time(item.lastVisit)}  ${item.url}`}
+                          onClick={(e) =>
+                            e.ctrlKey || e.metaKey ? openNew(item.url) : onOpen(item.url)
+                          }
+                          onAuxClick={(e) => {
+                            if (e.button === 1) openNew(item.url);
+                          }}
+                        >
+                          <span className="pg-ellipsis">{title}</span>
+                          <span className="hist-host pg-ellipsis">
+                            {hostOf(item.url)}
+                            {item.visitCount > 1
+                              ? `, ${t('internal.historyTimes', { n: item.visitCount })}`
+                              : ''}
+                          </span>
+                        </button>
+                        <span className="hist-actions pg-on-hover">
+                          <button
+                            type="button"
+                            className="pg-icon"
+                            title={t('internal.openInNewTab')}
+                            aria-label={t('internal.openInNewTab')}
+                            onClick={() => openNew(item.url)}
+                          >
+                            <ExternalLink size={15} strokeWidth={1.6} />
+                          </button>
+                          <button
+                            type="button"
+                            className="pg-icon"
+                            title={t('internal.historyRemoveEntry')}
+                            aria-label={t('internal.historyRemoveEntry')}
+                            onClick={() => void removeIds(item.ids)}
+                          >
+                            <X size={16} strokeWidth={1.6} />
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <HistoryAside
+            items={items}
+            locale={locale}
+            currentDay={currentDay}
+            onDay={goToDay}
+            onSite={setQ}
+          />
         </div>
       )}
 
-      <div className="history-scroll" ref={scrollRef}>
-        {ready && !flatRows.length && (
-          <div className="ip-empty library-empty">
-            <p>{q.trim() ? t('internal.historyEmptyQuery') : t('internal.historyEmpty')}</p>
-          </div>
-        )}
-        {!!flatRows.length && (
-          <div className="history-virtual" style={{ paddingTop: padTop, paddingBottom: padBottom }}>
-            {slice.map((row) => {
-              if (row.kind === 'header') {
-                return (
-                  <h2 key={row.key} className="history-day-head" style={{ height: HEADER_H }}>
-                    {row.label}
-                  </h2>
-                );
-              }
-              const it = row.item;
-              const ico = favicons[it.url];
-              const sel = isRowSelected(it);
-              return (
-                <div
-                  key={row.key}
-                  className={`history-row ${sel ? 'selected' : ''} ${selectionActive ? 'show-check' : ''}`}
-                  style={{ height: ROW_H }}
-                  onContextMenu={(e) => onRowContext(e, it)}
+      <PointMenu at={menu} onClose={() => setMenu(null)}>
+        {menu
+          ? (
+              [
+                ['common.open', () => onOpen(menu.item.url)],
+                ['internal.openInNewTab', () => openNew(menu.item.url)],
+                ['chrome.copyLink', () => copyLinkWithToast(menu.item.url)],
+                null,
+                ['internal.historyRemoveEntry', () => void removeIds(menu.item.ids)],
+                ['internal.historyRemoveFromSite', () => void removeSite(menu.item.url)],
+              ] as ([string, () => void] | null)[]
+            ).map((x, i) =>
+              x ? (
+                <button
+                  key={x[0]}
+                  type="button"
+                  onClick={() => {
+                    setMenu(null);
+                    x[1]();
+                  }}
                 >
-                  <label className="history-check" title={t('internal.historySelect')}>
-                    <input
-                      type="checkbox"
-                      checked={sel}
-                      onClick={(e) => toggleSelect(it, row.flatIndex, e.shiftKey)}
-                      readOnly
-                    />
-                  </label>
-                  {ico ? (
-                    <img src={ico} alt="" className="history-fav" width={16} height={16} />
-                  ) : (
-                    <Globe size={16} strokeWidth={1.6} className="history-fav lib-fav-generic" aria-hidden />
-                  )}
-                  <button
-                    type="button"
-                    className="history-main"
-                    onClick={() => onOpen(it.url)}
-                    title={it.url}
-                  >
-                    <span className="history-title">{it.title || hostOf(it.url)}</span>
-                    <span className="history-url">{hostOf(it.url).replace(/^www\./i, '')}</span>
-                  </button>
-                  <div className="history-meta">
-                    <span className="history-time">
-                      {new Date(it.lastVisit).toLocaleTimeString(uiLocale === 'en' ? 'en-US' : 'pl-PL', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                    {it.visitCount > 1 && <span className="history-count">{it.visitCount}×</span>}
-                  </div>
-                  <div className="history-actions">
-                    <button
-                      type="button"
-                      className="icon-btn sm"
-                      title={t('internal.openInNewTab')}
-                      onClick={() => openNew(it.url)}
-                    >
-                      <ExternalLink size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn sm"
-                      title={t('internal.historyRemoveEntry')}
-                      onClick={() => void removeOne(it)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                  {t(x[0])}
+                </button>
+              ) : (
+                <hr key={i} />
+              ),
+            )
+          : null}
+      </PointMenu>
+    </Page>
+  );
+}
 
-      <AnimatePresence>{ctx && (
-        <div
-          className="tab-ctx-backdrop"
-          onMouseDown={() => setCtx(null)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setCtx(null);
-          }}
+/** Month calendar (shade = how many pages) and the sites opened most often. */
+function HistoryAside({
+  items,
+  locale,
+  currentDay,
+  onDay,
+  onSite,
+}: {
+  items: Visit[];
+  locale: string;
+  currentDay: string | null;
+  onDay: (day: string) => void;
+  onSite: (host: string) => void;
+}) {
+  const t = useT();
+  const now = new Date();
+  const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const counts = useMemo(() => countByDay(items), [items]);
+  const top = useMemo(() => topSites(items, 6), [items]);
+  const busiest = useMemo(() => Math.max(1, ...counts.values()), [counts]);
+  const oldest = items.length ? new Date(items[items.length - 1].lastVisit) : now;
+  const at = month.y * 12 + month.m;
+  const step = (d: number) => {
+    const next = at + d;
+    setMonth({ y: Math.floor(next / 12), m: next % 12 });
+  };
+
+  // Scrolling the list into another month turns the calendar page too.
+  useEffect(() => {
+    if (!currentDay) return;
+    const [y, m] = currentDay.split('-').map(Number);
+    setMonth({ y, m: m - 1 });
+  }, [currentDay]);
+
+  const weekdays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        // 1 January 2024 was a Monday.
+        new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }),
+      ),
+    [locale],
+  );
+  const title = sentenceCase(
+    `${new Date(month.y, month.m, 1).toLocaleDateString(locale, { month: 'long' })} ${month.y}`,
+  );
+  const today = dayKey(now.getTime());
+
+  return (
+    <aside className="hist-aside" aria-label={t('internal.historyDays')}>
+      <div className="hist-month">
+        <h2>{title}</h2>
+        <button
+          type="button"
+          className="pg-icon"
+          aria-label={t('internal.historyPrevMonth')}
+          disabled={at <= oldest.getFullYear() * 12 + oldest.getMonth()}
+          onClick={() => step(-1)}
         >
-          <motion.div {...MENU_MOTION}
-            className="tab-ctx-menu history-ctx-menu"
-            ref={fitMenu}
-            style={{ left: ctx.x, top: ctx.y }}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
+          <ChevronLeft size={16} strokeWidth={1.75} />
+        </button>
+        <button
+          type="button"
+          className="pg-icon"
+          aria-label={t('internal.historyNextMonth')}
+          disabled={at >= now.getFullYear() * 12 + now.getMonth()}
+          onClick={() => step(1)}
+        >
+          <ChevronRight size={16} strokeWidth={1.75} />
+        </button>
+      </div>
+      <div className="hist-cal">
+        {weekdays.map((w) => (
+          <span key={w} className="hist-wd">
+            {w.replace(/\.$/, '')}
+          </span>
+        ))}
+        {monthCells(month.y, month.m).map((d, i) => {
+          if (d == null) return <span key={`x${i}`} />;
+          const ts = new Date(month.y, month.m, d);
+          const day = dayKey(ts.getTime());
+          const n = counts.get(day) ?? 0;
+          const shade = n ? 8 + Math.round(30 * Math.sqrt(n / busiest)) : 0;
+          return (
             <button
+              key={day}
               type="button"
-              onClick={() => {
-                onOpen(ctx.item.url);
-                setCtx(null);
-              }}
+              disabled={!n}
+              className={`hist-date${day === currentDay ? ' on' : ''}${day === today ? ' today' : ''}`}
+              style={n ? { ['--shade' as string]: `${shade}%` } : undefined}
+              aria-current={day === today ? 'date' : undefined}
+              title={
+                n
+                  ? `${ts.toLocaleDateString(locale, { day: 'numeric', month: 'long' })}, ${t('internal.historyPages', { n })}`
+                  : undefined
+              }
+              onClick={() => onDay(day)}
             >
-              {t('common.open')}
+              {d}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                openNew(ctx.item.url);
-                setCtx(null);
-              }}
-            >
-              {t('internal.openInNewTab')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void copyLink(ctx.item.url);
-                setCtx(null);
-              }}
-            >
-              {t('chrome.copyLink')}
-            </button>
-            <hr />
-            <button
-              type="button"
-              onClick={() => {
-                void removeOne(ctx.item);
-                setCtx(null);
-              }}
-            >
-              {t('common.delete')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void removeDomain(ctx.item.url);
-                setCtx(null);
-              }}
-            >
-              {t('internal.historyRemoveFromSite')}
-              <Globe size={13} />
-            </button>
-          </motion.div>
-        </div>
-      )}</AnimatePresence>
-    </InternalPage>
+          );
+        })}
+      </div>
+      <p className="hist-legend">{t('internal.historyLegend')}</p>
+      <h2>{t('internal.historyTop')}</h2>
+      {top.map((s) => (
+        <button
+          key={s.host}
+          type="button"
+          className="hist-site pg-hover"
+          title={t('internal.historyOnlySite', { host: s.host })}
+          onClick={() => onSite(s.host)}
+        >
+          <SiteIcon url={s.url} label={s.host} />
+          <span className="pg-ellipsis">{s.host}</span>
+          <span className="pg-count">{s.count}</span>
+        </button>
+      ))}
+    </aside>
   );
 }

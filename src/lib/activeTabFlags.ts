@@ -4,6 +4,7 @@ import {
   DOWNLOADS_URL,
   BOOKMARKS_URL,
   EXTENSIONS_URL,
+  SETTINGS_URL,
   ABOUT_URL,
   TOR_HOME_URL,
   isTorTab,
@@ -16,6 +17,7 @@ export type ActiveTabFlags = {
   isDownloadsPage: boolean;
   isBookmarksPage: boolean;
   isExtensionsPage: boolean;
+  isSettingsPage: boolean;
   isAboutPage: boolean;
   isInternalAbout: boolean;
   isHome: boolean;
@@ -28,6 +30,7 @@ export function getActiveTabFlags(active: Tab | undefined): ActiveTabFlags {
   const isDownloadsPage = !!active && !activeIsTor && active.url === DOWNLOADS_URL;
   const isBookmarksPage = !!active && !activeIsTor && active.url === BOOKMARKS_URL;
   const isExtensionsPage = !!active && !activeIsTor && active.url === EXTENSIONS_URL;
+  const isSettingsPage = !!active && !activeIsTor && active.url === SETTINGS_URL;
   const isAboutPage =
     !!active &&
     !activeIsTor &&
@@ -36,7 +39,12 @@ export function getActiveTabFlags(active: Tab | undefined): ActiveTabFlags {
       active.url === 'djxxr://about' ||
       /^https?:\/\/djxxr\/about\/?$/i.test(active.url));
   const isInternalAbout =
-    isHistoryPage || isDownloadsPage || isBookmarksPage || isExtensionsPage || isAboutPage;
+    isHistoryPage ||
+    isDownloadsPage ||
+    isBookmarksPage ||
+    isExtensionsPage ||
+    isSettingsPage ||
+    isAboutPage;
   const isHome =
     !!active &&
     !isInternalAbout &&
@@ -56,6 +64,7 @@ export function getActiveTabFlags(active: Tab | undefined): ActiveTabFlags {
     isDownloadsPage,
     isBookmarksPage,
     isExtensionsPage,
+    isSettingsPage,
     isAboutPage,
     isInternalAbout,
     isHome,

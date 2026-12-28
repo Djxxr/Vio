@@ -37,7 +37,7 @@ export function GeneralSection({
             <Input
               value={settings.downloadsFolder || ''}
               onChange={(e) => patchSettings({ downloadsFolder: e.target.value })}
-              placeholder="C:\\Users\\…\\Downloads"
+              placeholder={'C:\\Users\\…\\Downloads'}
             />
           </FieldRow>
         </SettingsGroup>
@@ -137,7 +137,7 @@ export function GeneralSection({
       </SettingsGroup>
 
       <SettingsGroup title={t('settings.general.behavior')}>
-        <FieldRow label={t('settings.general.onStartup')}>
+        <FieldRow of={['startupMode']} label={t('settings.general.onStartup')}>
           <Select
             aria-label={t('settings.general.onStartup')}
             value={settings.startupMode || 'session'}

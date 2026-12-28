@@ -1,9 +1,4 @@
-export {
-  ChromeOverlays,
-  CrashRestoreOffer,
-  HttpsWarnOverlay,
-  StageOverlays,
-} from './AppOverlays';
+export { ChromeOverlays, CrashRestoreOffer, HttpsWarnOverlay, StageOverlays } from './AppOverlays';
 export type {
   AboutInfo,
   ChromeOverlaysProps,
@@ -22,7 +17,4 @@ export {
   TaskManagerOverlay,
 } from './lazy';
 export { useBookmarkHandlers } from './useBookmarkHandlers';
-export type {
-  UseBookmarkHandlersArgs,
-  UseBookmarkHandlersResult,
-} from './useBookmarkHandlers';
+export type { UseBookmarkHandlersArgs, UseBookmarkHandlersResult } from './useBookmarkHandlers';

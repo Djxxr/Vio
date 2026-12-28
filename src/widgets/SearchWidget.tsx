@@ -25,17 +25,7 @@ import { useSuggestions } from '../features/suggest/useSuggestions';
 const ENGINE_GROUP_IDS: { labelKey: string; ids: SearchEngine[] }[] = [
   {
     labelKey: 'widgets.ui.enginesWeb',
-    ids: [
-      'brave',
-      'google',
-      'bing',
-      'ddg',
-      'startpage',
-      'qwant',
-      'ecosia',
-      'swisscows',
-      'yandex',
-    ],
+    ids: ['brave', 'google', 'bing', 'ddg', 'startpage', 'qwant', 'ecosia', 'swisscows', 'yandex'],
   },
   { labelKey: 'widgets.ui.enginesTor', ids: ['ahmia', 'onionland'] },
   { labelKey: 'widgets.ui.enginesCustom', ids: ['searx', 'custom'] },
@@ -267,7 +257,12 @@ export function SearchWidget({
     <form
       ref={formRef}
       className={`home-search hw-search hw-size-${size} ${focused ? 'is-focus' : ''}${showSuggest ? ' is-open' : ''}`}
-      style={{ width: '100%', minWidth: 'min(540px, 90vw)', maxWidth: '100%', boxSizing: 'border-box' }}
+      style={{
+        width: '100%',
+        minWidth: 'min(540px, 90vw)',
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         const item = active >= 0 ? rows[active]?.item : null;

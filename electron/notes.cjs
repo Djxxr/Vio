@@ -9,7 +9,7 @@ const { t: tr } = require('./lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { writeAtomicSync } = require('./lib/atomic-write.cjs');
+const { writeAtomicSync, keepCorruptCopy } = require('./lib/atomic-write.cjs');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
@@ -95,7 +95,8 @@ function ensureLoaded() {
       return store;
     }
   } catch {
-    /* corrupt — start fresh */
+    // Unreadable: start fresh, but the next save must not destroy the old file.
+    keepCorruptCopy(file);
   }
   store = { version: VERSION, notes: [] };
   return store;

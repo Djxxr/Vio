@@ -133,14 +133,7 @@ export function discardPollMs(idleMs: number): number {
 }
 
 export type DiscardSkipReason =
-  | 'active'
-  | 'already'
-  | 'tor'
-  | 'private'
-  | 'pinned'
-  | 'internal'
-  | 'audio'
-  | null;
+  'active' | 'already' | 'tor' | 'private' | 'pinned' | 'internal' | 'audio' | null;
 
 export function discardSkipReason(
   tab: Tab,
@@ -163,9 +156,6 @@ export function discardSkipReason(
   if (opts.audioPlaying) return 'audio';
   return null;
 }
-
-/** Allowed preset values for settings UI (0 = off). */
-export const DISCARD_MINUTE_OPTIONS = [0, 15, 30, 60] as const;
 
 export function normalizeDiscardMinutes(n: unknown): number {
   const v = typeof n === 'number' ? n : Number(n);

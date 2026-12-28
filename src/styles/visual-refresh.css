@@ -26,16 +26,13 @@ html:not([data-theme='paper']) {
 [data-theme='paper'].glass-on .sidebar.glass,
 [data-theme='paper'].glass-on .bar.glass,
 [data-theme='paper'].glass-on .omnibox.glass,
-[data-theme='paper'].glass-on .settings-nav.glass,
 [data-theme='paper'].glass-on .home-glass .home-search-inner,
 [data-theme='paper'].glass-on .home-glass .home-suggest,
-[data-theme='paper'].glass-on .home-glass .home-panel,
 [data-theme='paper'] .bookmarks-bar-submenu,
 [data-theme='paper'] .bookmarks-bar-overflow-menu,
 [data-theme='paper'] .bookmarks-ctx,
 [data-theme='paper'] .bookmarks-bar-tip,
 [data-theme='paper'] .chrome-flyout,
-[data-theme='paper'] .omni-suggest,
 [data-theme='paper'] .cmdk-panel,
 [data-theme='paper'] .tab-ctx-menu,
 [data-theme='paper'] .bookmark-popover {
@@ -103,14 +100,9 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .bookmarks-bar-overflow-btn,
 .sbtn,
 .btn,
-.settings-nav-item,
 .ui-seg button,
-.hc-seg button,
 .home-fab,
-.home-dock-item,
-.home-bang,
-.home-app,
-.home-app-inline {
+.home-dock-item {
   transition:
     background-color 180ms ease,
     color 180ms ease,
@@ -130,14 +122,10 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .motion-on .bookmarks-bar-overflow-btn:active,
 .motion-on .sbtn:active:not(:disabled),
 .motion-on .btn:active:not(:disabled),
-.motion-on .settings-nav-item:active,
 .motion-on .ui-seg button:active,
 .motion-on .tab:active,
 .motion-on .home-fab:active,
-.motion-on .home-dock-item:active,
-.motion-on .home-bang:active,
-.motion-on .home-app:active,
-.motion-on .home-app-inline:active {
+.motion-on .home-dock-item:active {
   transform: scale(var(--press-scale));
 }
 
@@ -145,7 +133,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .tab.active,
 .sbtn.primary,
 .ui-seg button.on,
-.settings-nav-item.active,
 .side-rail-btn.active {
   box-shadow:
     inset 0 1px 0 var(--btn-sheen),
@@ -210,9 +197,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 }
 
 /* Home shortcuts / widgets lift */
-.motion-on .home-app:hover,
-.motion-on .home-app-inline:hover,
-.motion-on .home-bang:hover,
 .motion-on .home-dock-item:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-lift);
@@ -275,7 +259,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .motion-on .bookmarks-bar-overflow-menu,
 .motion-on .bookmarks-ctx,
 .motion-on .bookmark-popover,
-.motion-on .omni-suggest,
 .motion-on .cmdk-panel,
 .motion-on .tab-ctx-menu,
 .motion-on .hw-settings-pop {
@@ -316,7 +299,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 [data-reduce-motion='on'] .motion-on .bookmarks-ctx,
 [data-reduce-motion='on'] .motion-on .bookmark-popover,
 [data-reduce-motion='on'] .motion-on .chrome-flyout,
-[data-reduce-motion='on'] .motion-on .omni-suggest,
 [data-reduce-motion='on'] .motion-on .cmdk-panel,
 [data-reduce-motion='on'] .motion-on .tab-ctx-menu,
 [data-reduce-motion='on'] .motion-on .hw-settings-pop,
@@ -324,7 +306,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 [data-reduce-motion='on'] .motion-on .settings-section-fade,
 [data-reduce-motion='on'] .motion-on .icon-btn:active:not(:disabled),
 [data-reduce-motion='on'] .motion-on .tab:active,
-[data-reduce-motion='on'] .motion-on .home-app:hover,
 [data-reduce-motion='on'] .motion-on .home-dock-item:hover {
   animation: none !important;
   transform: none !important;
@@ -421,7 +402,7 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1;
-  border-radius: inherit;
+  color: var(--fg-2);
 }
 .home-dock-add .home-dock-ico {
   border-style: solid !important;
@@ -454,24 +435,12 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   padding: 14px 16px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--fg) 6%, transparent);
 }
-.chrome-flyout-head-clean strong,
-.chrome-flyout-head-clean .chrome-flyout-head-label strong {
+.chrome-flyout-head-clean strong {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-transform: none;
   color: var(--fg);
-}
-.chrome-flyout-head-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.chrome-flyout-head-label strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .ext-menu-ico {
   width: 32px !important;
@@ -486,9 +455,7 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   font-size: 13px;
   font-weight: 500;
 }
-.ext-menu-meta span,
-.ext-menu-warn,
-.ext-menu-warn-ico {
+.ext-menu-meta span {
   display: none !important;
 }
 
@@ -587,45 +554,14 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 }
 
 /* History / bookmarks: hover-reveal actions */
-.history-actions,
-.bm-row > .icon-btn.sm {
-  opacity: 0;
-  transition: opacity 160ms ease;
-}
-.history-row:hover .history-actions,
-.history-row:focus-within .history-actions,
-.bm-row:hover > .icon-btn.sm,
-.bm-row:focus-within > .icon-btn.sm {
-  opacity: 1;
-}
 
-/* —— Anti-AI chrome: no icon boxes, no shouting caps —— */
-.settings-page .settings-nav-item .sn-ico,
-.settings-page .settings-nav-item > .sn-ico {
-  all: unset;
-  display: contents;
-}
-.settings-page .settings-nav-label {
-  display: none !important;
-}
-.settings-page .settings-hero h2,
-.chrome-flyout-head-clean strong,
-.internal-page-head-text h1 {
+/* —— No icon boxes, no shouting caps —— */
+.chrome-flyout-head-clean strong {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.internal-page-ico {
-  display: none !important;
-}
 .chrome-flyout-head-clean svg {
   display: none;
-}
-.home-suggest-ico {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  width: 16px !important;
-  height: 16px !important;
 }
 
 /* Icon rail: transparent plane, no seam against NTP */

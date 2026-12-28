@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { t } from '../i18n/core';
+import { newTabMode } from '../lib/tabPartition';
 import { HOME_URL, MAX_CLOSED_TABS, MAX_CLOSED_WINDOWS } from './constants';
 import { isPrivateTab, isTorTab, sortTabsPinnedFirst } from './tabHelpers';
 import type { StoreState } from './storeState';
@@ -43,7 +44,7 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
         navHistory: entry.navHistory || null,
         lastActiveAt: Date.now(),
         discarded: true,
-        mode: 'normal',
+        ...newTabMode(tabs),
       };
       const next = [...tabs];
       next.splice(insertAt, 0, tab);

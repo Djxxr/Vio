@@ -10,6 +10,10 @@ import {
   titleForInternalUrl,
 } from '../src/lib/tabNavigate.ts';
 import { HOME_URL, HISTORY_URL, TOR_HOME_URL } from '../src/store/index.ts';
+import { setUiLocale } from '../src/i18n/core.ts';
+
+// The expected names are Polish, whatever the system language is.
+setUiLocale('pl');
 
 assert.equal(titleForInternalUrl(HISTORY_URL, false), 'Historia');
 assert.equal(titleForInternalUrl(HOME_URL, true), 'Tor');

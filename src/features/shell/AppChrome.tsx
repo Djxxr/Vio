@@ -14,7 +14,11 @@ import {
   type SetStateAction,
 } from 'react';
 import { X } from 'lucide-react';
-import { BookmarksBar, hasBookmarksBarContent, shouldShowBookmarksBar } from '../../components/BookmarksBar';
+import {
+  BookmarksBar,
+  hasBookmarksBarContent,
+  shouldShowBookmarksBar,
+} from '../../components/BookmarksBar';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { TorStatusInfo } from '../../components/TorLanding';
 import { BrowserChrome } from '../omnibox';
@@ -33,7 +37,13 @@ import type {
   PermAsk,
   PopupBlocked,
 } from '../../hooks/useIpcEvents';
-import { TabStrip, type NewTabMenuState, type TabMenuState, type SaveOffer, type WebviewEl } from '../tabs';
+import {
+  TabStrip,
+  type NewTabMenuState,
+  type TabMenuState,
+  type SaveOffer,
+  type WebviewEl,
+} from '../tabs';
 import { useT } from '../../i18n';
 import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type Tab } from '../../store';
 import { fitMenu } from '../../lib/fitMenu';
@@ -90,7 +100,6 @@ export type AppChromeProps = {
   bookmarkPop: { url: string; title: string } | null;
   setBookmarkPop: Dispatch<SetStateAction<{ url: string; title: string } | null>>;
   bookmarkStarRef: RefObject<HTMLButtonElement | null>;
-  pwForPage: number;
   shieldOpen: boolean;
   setShieldOpen: Dispatch<SetStateAction<boolean>>;
   paletteOpen: boolean;
@@ -133,7 +142,6 @@ export type AppChromeProps = {
   setExtInstallAsk: Dispatch<SetStateAction<ExtInstallAsk | null>>;
   saveOffer: SaveOffer | null;
   setSaveOffer: Dispatch<SetStateAction<SaveOffer | null>>;
-  setPwForPage: Dispatch<SetStateAction<number>>;
   httpsWarn: HttpsWarn | null;
   setHttpsWarn: Dispatch<SetStateAction<HttpsWarn | null>>;
 };
@@ -185,7 +193,6 @@ export function AppChrome({
   bookmarkPop,
   setBookmarkPop,
   bookmarkStarRef,
-  pwForPage: _pwForPage,
   shieldOpen,
   setShieldOpen,
   paletteOpen,
@@ -228,7 +235,6 @@ export function AppChrome({
   setExtInstallAsk,
   saveOffer,
   setSaveOffer,
-  setPwForPage,
   httpsWarn,
   setHttpsWarn,
 }: AppChromeProps) {
@@ -279,15 +285,15 @@ export function AppChrome({
   const sidebarHoldRef = useRef(false);
   sidebarHoldRef.current = Boolean(
     settings.sidePanelOpen ||
-      sidebarMenu ||
-      sideAppMenuOpen ||
-      tabMenu ||
-      newTabMenu ||
-      omniMenu ||
-      bookmarkPop ||
-      shieldOpen ||
-      paletteOpen ||
-      tabDraggingRef.current,
+    sidebarMenu ||
+    sideAppMenuOpen ||
+    tabMenu ||
+    newTabMenu ||
+    omniMenu ||
+    bookmarkPop ||
+    shieldOpen ||
+    paletteOpen ||
+    tabDraggingRef.current,
   );
 
   const scheduleSidebarAutoOpen = () => {
@@ -573,7 +579,11 @@ export function AppChrome({
           }}
         >
           {(windowMode === 'private' || windowMode === 'tor') && (
-            <div className={`window-mode-banner ${windowMode}`} role="status">
+            <div
+              className={`window-mode-banner ${windowMode}`}
+              role="status"
+              title={windowMode === 'private' ? t('chrome.privateBanner') : t('chrome.torBanner')}
+            >
               {windowMode === 'private' ? t('chrome.privateBanner') : t('chrome.torBanner')}
             </div>
           )}
@@ -582,63 +592,66 @@ export function AppChrome({
             onAccept={acceptCrashRestore}
             onDecline={declineCrashRestore}
           />
-          <AnimatePresence>{sidebarMenu && (
-            <div
-              className="tab-ctx-backdrop"
-              onMouseDown={() => setSidebarMenu(null)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setSidebarMenu(null);
-              }}
-            >
-              <motion.div {...MENU_MOTION}
-                className="tab-ctx-menu"
-                ref={fitMenu}
-                style={{ left: sidebarMenu.x, top: sidebarMenu.y }}
-                onMouseDown={(e) => e.stopPropagation()}
+          <AnimatePresence>
+            {sidebarMenu && (
+              <div
+                className="tab-ctx-backdrop"
+                onMouseDown={() => setSidebarMenu(null)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setSidebarMenu(null);
+                }}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    newTab();
-                    setSidebarMenu(null);
-                  }}
+                <motion.div
+                  {...MENU_MOTION}
+                  className="tab-ctx-menu"
+                  ref={fitMenu}
+                  style={{ left: sidebarMenu.x, top: sidebarMenu.y }}
+                  onMouseDown={(e) => e.stopPropagation()}
                 >
-                  {t('chrome.newTab')}
-                  <kbd>Ctrl+T</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigateActive(HOME_URL);
-                    setSidebarMenu(null);
-                  }}
-                >
-                  {t('chrome.home')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSettingsTab('general');
-                    setSidebarMenu(null);
-                  }}
-                >
-                  {t('chrome.settings')}
-                </button>
-                <hr />
-                <button
-                  type="button"
-                  onClick={() => {
-                    patchSettings({ showSidebar: false });
-                    setSidebarMenu(null);
-                  }}
-                >
-                  {t('chrome.hideSidebarBar')}
-                  <kbd>Ctrl+B</kbd>
-                </button>
-              </motion.div>
-            </div>
-          )}</AnimatePresence>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      newTab();
+                      setSidebarMenu(null);
+                    }}
+                  >
+                    {t('chrome.newTab')}
+                    <kbd>Ctrl+T</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigateActive(HOME_URL);
+                      setSidebarMenu(null);
+                    }}
+                  >
+                    {t('chrome.home')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsTab('general');
+                      setSidebarMenu(null);
+                    }}
+                  >
+                    {t('chrome.settings')}
+                  </button>
+                  <hr />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      patchSettings({ showSidebar: false });
+                      setSidebarMenu(null);
+                    }}
+                  >
+                    {t('chrome.hideSidebarBar')}
+                    <kbd>Ctrl+B</kbd>
+                  </button>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
           <HttpsWarnOverlay
             httpsWarn={httpsWarn}
             setHttpsWarn={setHttpsWarn}
@@ -669,9 +682,8 @@ export function AppChrome({
             setExtInstallAsk={setExtInstallAsk}
             saveOffer={saveOffer}
             setSaveOffer={setSaveOffer}
-            passwordsOfferSave={settings.passwordsOfferSave}
             activeIsTor={activeIsTor}
-            setPwForPage={setPwForPage}
+            activeId={active?.id ?? ''}
           />
           {children}
         </div>

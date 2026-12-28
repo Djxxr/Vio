@@ -5,4 +5,9 @@ import type { TabsSlice } from './tabsSlice';
 import type { TabGroupsSlice } from './tabGroupsSlice';
 import type { UiSlice } from './uiSlice';
 
-export type StoreState = TabsSlice & TabGroupsSlice & SessionSlice & SettingsSlice & UiSlice & HomeSlice;
+export type StoreState = TabsSlice &
+  TabGroupsSlice &
+  SessionSlice &
+  SettingsSlice &
+  UiSlice &
+  HomeSlice;

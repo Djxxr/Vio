@@ -1,6 +1,8 @@
 import type { StateCreator } from 'zustand';
-import { DEFAULT_SIDE_APPS } from './constants';
+import { t } from '../i18n/core';
+import { DEFAULT_SIDE_APPS, SETTINGS_URL } from './constants';
 import type { StoreState } from './storeState';
+import { isTorTab } from './tabHelpers';
 import type { SettingsTab, SideApp } from './types';
 import { uid } from './uid';
 
@@ -25,7 +27,30 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   sideApps: [...DEFAULT_SIDE_APPS],
 
   setView: (v) => set({ view: v }),
-  setSettingsTab: (t) => set({ settingsTab: t, view: 'settings' }),
+  /**
+   * Settings are a tab like History or Bookmarks, so opening them never unloads the page.
+   * A Tor window has no ordinary tabs: there they stay a full-window view.
+   */
+  setSettingsTab: (tab) => {
+    const { tabs, activeId, newTab, setActive, updateTab } = get();
+    const active = tabs.find((x) => x.id === activeId);
+    if (!active || isTorTab(active)) {
+      set({ settingsTab: tab, view: 'settings' });
+      return;
+    }
+    set({ settingsTab: tab });
+    if (active.url === SETTINGS_URL) return;
+    const title = t('common.settings');
+    const open = tabs.find((x) => x.url === SETTINGS_URL && !isTorTab(x));
+    if (active.url.startsWith('about:')) {
+      updateTab(active.id, { url: SETTINGS_URL, title });
+    } else if (open) {
+      setActive(open.id);
+    } else {
+      newTab(SETTINGS_URL, { besideId: active.id });
+      updateTab(get().activeId, { title });
+    }
+  },
   addSideApp: (s) =>
     set((st) => ({
       sideApps: [

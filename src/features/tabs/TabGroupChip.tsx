@@ -51,7 +51,9 @@ export function TabGroupEditor({
   onClose: () => void;
 }) {
   const tr = useT();
-  const group = useStore((s) => (state ? s.tabGroups.find((g) => g.id === state.groupId) : undefined));
+  const group = useStore((s) =>
+    state ? s.tabGroups.find((g) => g.id === state.groupId) : undefined,
+  );
   const updateTabGroup = useStore((s) => s.updateTabGroup);
   const ungroupTabs = useStore((s) => s.ungroupTabs);
   const closeTabGroup = useStore((s) => s.closeTabGroup);
@@ -91,7 +93,11 @@ export function TabGroupEditor({
                 if (e.key === 'Enter' || e.key === 'Escape') onClose();
               }}
             />
-            <div className="tab-group-swatches" role="radiogroup" aria-label={tr('tabs.groupColor')}>
+            <div
+              className="tab-group-swatches"
+              role="radiogroup"
+              aria-label={tr('tabs.groupColor')}
+            >
               {TAB_GROUP_COLORS.map((c) => (
                 <button
                   key={c}

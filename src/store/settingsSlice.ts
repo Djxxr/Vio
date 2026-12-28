@@ -12,13 +12,7 @@ import {
   HOME_URL,
 } from './constants';
 import type { StoreState } from './storeState';
-import type {
-  Bookmark,
-  BookmarkFolder,
-  HistoryItem,
-  Settings,
-  Shortcut,
-} from './types';
+import type { Bookmark, BookmarkFolder, HistoryItem, Settings, Shortcut } from './types';
 import { uid } from './uid';
 
 export type SettingsSlice = {
@@ -95,17 +89,18 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
       if ('sidebarMode' in p && p.sidebarMode) {
         next.showSidebar = p.sidebarMode !== 'off';
       } else if ('showSidebar' in p && typeof p.showSidebar === 'boolean') {
-        next.sidebarMode = p.showSidebar
-          ? next.sidebarMode === 'auto'
-            ? 'auto'
-            : 'on'
-          : 'off';
+        next.sidebarMode = p.showSidebar ? (next.sidebarMode === 'auto' ? 'auto' : 'on') : 'off';
       }
       if (touchesPrivacy && !('privacyPreset' in p) && next.privacyPreset !== 'custom') {
         next.privacyPreset = 'custom';
       }
       // A light Vio chrome must not leave a forced dark page theme behind
-      if ('theme' in p && p.theme && isLightChromeTheme(p.theme) && next.pageColorScheme === 'dark') {
+      if (
+        'theme' in p &&
+        p.theme &&
+        isLightChromeTheme(p.theme) &&
+        next.pageColorScheme === 'dark'
+      ) {
         next.pageColorScheme = 'light';
       }
       // Picking a theme by hand turns “System” off; a dark pick is remembered for Dark/System
@@ -131,10 +126,7 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
   },
   addBang: (b) =>
     set((s) => ({
-      bangs: [
-        ...s.bangs.filter((x) => x.key !== b.key),
-        { ...b, key: b.key.replace(/^!/, '') },
-      ],
+      bangs: [...s.bangs.filter((x) => x.key !== b.key), { ...b, key: b.key.replace(/^!/, '') }],
     })),
   removeBang: (key) => set((s) => ({ bangs: s.bangs.filter((b) => b.key !== key) })),
   addShortcut: (s) =>

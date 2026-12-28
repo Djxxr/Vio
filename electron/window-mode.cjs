@@ -34,6 +34,13 @@ function getWindowMeta(bw) {
   return windowMeta.get(bw) || { mode: 'normal', partition: null };
 }
 
+/** In-memory session of a private window, null for every other window. */
+function privateSessionOf(meta) {
+  return meta.mode === 'private' && isPrivatePartition(meta.partition)
+    ? session.fromPartition(meta.partition)
+    : null;
+}
+
 function getMetaForWebContents(wc) {
   const { BrowserWindow } = require('electron');
   const win = BrowserWindow.fromWebContents(wc);
@@ -52,13 +59,7 @@ function ensurePrivateSession(ses) {
     downloads.attachToSession(ses, { tor: false, ephemeral: true });
     // Via the hub: Ghostery and privacy both need onHeadersReceived on this session.
     privacy.attachToSession(require('./lib/web-request-hub.cjs').sessionFacade(ses, 'privacy'), {
-      isTracker: (url) => {
-        try {
-          return adblock.shouldBlock(url);
-        } catch {
-          return false;
-        }
-      },
+      isTracker: adblock.isTracker,
     });
     spellcheck.applyToSession(ses, { tor: false });
   } catch (err) {
@@ -70,6 +71,7 @@ async function wipePrivatePartition(partition) {
   if (!isPrivatePartition(partition)) return;
   try {
     const ses = session.fromPartition(partition);
+    downloads.forgetPrivateSession(ses);
     await ses.clearStorageData();
     await ses.clearCache();
   } catch (err) {
@@ -137,6 +139,7 @@ module.exports = {
   setWindowMeta,
   getWindowMeta,
   getMetaForWebContents,
+  privateSessionOf,
   ensurePrivateSession,
   wipePrivatePartition,
   purgeLegacyPrivatePartitionSync,

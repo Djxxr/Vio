@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ExternalLink,
-  FolderOpen,
-  Info,
-  MoreHorizontal,
-  Pin,
-  Plus,
-  Puzzle,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react';
+import { MoreHorizontal, Pin, Puzzle } from 'lucide-react';
 import { useT } from '../i18n';
 import { useStore } from '../store';
-import { InternalPage } from './InternalPage';
-import { LibrarySwitcher } from './LibrarySwitcher';
+import { Page, PageEmpty } from './pages/PageParts';
+import { MenuButton } from './pages/PopMenu';
 import { Switch } from './ui/Switch';
 import { toast } from '../lib/toast';
 
@@ -22,7 +12,6 @@ type ExtRow = {
   name: string;
   version: string;
   enabled: boolean;
-  allowPrivate: boolean;
   pinned?: boolean;
   permissions?: string[];
   loaded?: boolean;
@@ -31,7 +20,6 @@ type ExtRow = {
   source?: string;
   electronId?: string | null;
   chromeId?: string;
-  usesWebRequest?: boolean;
   icon?: string | null;
   limitedSupport?: boolean;
   warnings?: string[];
@@ -49,14 +37,14 @@ export function ExtensionsPage() {
   const [busy, setBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [storeInput, setStoreInput] = useState('');
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const addRef = useRef<HTMLDivElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const reload = useCallback(async () => {
     const res = await window.shell?.extensionsList?.();
     if (res?.ok && Array.isArray(res.extensions)) setRows(res.extensions as ExtRow[]);
+    setReady(true);
   }, []);
 
   useEffect(() => {
@@ -66,18 +54,13 @@ export function ExtensionsPage() {
   }, [reload]);
 
   useEffect(() => {
-    if (!addOpen && !menuId) return;
+    if (!addOpen) return;
     const onPtr = (e: PointerEvent) => {
       const n = e.target as Node;
-      if (addOpen && !addRef.current?.contains(n)) setAddOpen(false);
-      if (menuId && !menuRef.current?.contains(n)) setMenuId(null);
+      if (!addRef.current?.contains(n)) setAddOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAddOpen(false);
-        setMenuId(null);
-        setDetailsId(null);
-      }
+      if (e.key === 'Escape') setAddOpen(false);
     };
     window.addEventListener('pointerdown', onPtr, true);
     window.addEventListener('keydown', onKey, true);
@@ -85,7 +68,7 @@ export function ExtensionsPage() {
       window.removeEventListener('pointerdown', onPtr, true);
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [addOpen, menuId]);
+  }, [addOpen]);
 
   const installFolder = async () => {
     setBusy(true);
@@ -117,7 +100,6 @@ export function ExtensionsPage() {
 
   const updateOne = async (id: string) => {
     setBusy(true);
-    setMenuId(null);
     try {
       const res = await window.shell?.extensionsUpdate?.(id);
       if (!res?.ok) toast(res?.error || t('internal.extUpdateFailed'));
@@ -132,215 +114,210 @@ export function ExtensionsPage() {
     return ext.name;
   };
 
+  const add = (
+    <div className="ext-add-wrap" ref={addRef}>
+      <button
+        type="button"
+        className="pg-btn"
+        disabled={busy}
+        aria-expanded={addOpen}
+        onClick={() => setAddOpen((v) => !v)}
+      >
+        {t('internal.extAddCompact')}
+      </button>
+      {addOpen && (
+        <form
+          className="ext-add-pop"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void installStore();
+          }}
+        >
+          <label htmlFor="ext-store-link">{t('internal.extStoreLabel')}</label>
+          <div className="ext-add-link">
+            <input
+              id="ext-store-link"
+              className="pg-field"
+              type="text"
+              value={storeInput}
+              autoFocus
+              spellCheck={false}
+              placeholder={t('internal.extStorePlaceholder')}
+              onChange={(e) => setStoreInput(e.target.value)}
+              disabled={busy}
+            />
+            <button type="submit" className="pg-btn" disabled={busy || !storeInput.trim()}>
+              {t('internal.extInstall')}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="pg-btn wide"
+            disabled={busy}
+            onClick={() => void installFolder()}
+          >
+            {t('internal.extFolderZip')}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+
   return (
-    <InternalPage
-      className="extensions-page library-page"
+    <Page
+      className="exts"
       title={t('internal.extensions')}
-      subtitle={<LibrarySwitcher active="extensions" />}
-      toolbar={
+      tools={
         <>
           <button
             type="button"
-            className="history-sbtn secondary"
+            className="pg-btn"
             onClick={() => {
               if (activeId) updateTab(activeId, { url: WEBSTORE, title: 'Chrome Web Store' });
             }}
           >
-            <ExternalLink size={14} strokeWidth={1.6} />
             {t('internal.extOpenWebStore')}
           </button>
-          <div className="ext-add-wrap" ref={addRef}>
-            <button
-              type="button"
-              className="history-sbtn secondary"
-              disabled={busy}
-              onClick={() => setAddOpen((v) => !v)}
-            >
-              <Plus size={14} strokeWidth={1.6} />
-              {t('internal.extAddCompact')}
-            </button>
-            {addOpen && (
-              <div className="ext-add-pop">
-                <button type="button" disabled={busy} onClick={() => void installFolder()}>
-                  <FolderOpen size={14} />
-                  {t('internal.extFolderZip')}
-                </button>
-                <div className="ext-add-link">
-                  <input
-                    type="text"
-                    value={storeInput}
-                    onChange={(e) => setStoreInput(e.target.value)}
-                    placeholder={t('internal.extStorePlaceholder')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') void installStore();
-                    }}
-                    disabled={busy}
-                  />
-                  <button
-                    type="button"
-                    className="history-sbtn secondary sm"
-                    disabled={busy || !storeInput.trim()}
-                    onClick={() => void installStore()}
-                  >
-                    {t('internal.extInstall')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          {add}
         </>
       }
     >
-
-      {rows.length === 0 ? (
-        <div className="ip-empty library-empty">
-          <p>{t('internal.extensionsEmpty')}</p>
-        </div>
+      {!ready ? null : !rows.length ? (
+        <PageEmpty title={t('internal.extensionsEmpty')} hint={t('internal.extensionsHint')} />
       ) : (
-        <ul className="ext-card-grid">
-          {rows.map((ext) => (
-            <li key={ext.id} className={`ext-card ${ext.enabled ? '' : 'off'}`}>
-              <div className="ext-card-ico" aria-hidden>
-                {ext.icon ? (
-                  <img src={ext.icon} alt="" width={40} height={40} />
-                ) : (
-                  <Puzzle size={22} strokeWidth={1.5} />
-                )}
-              </div>
-              <div className="ext-card-meta">
-                <strong title={displayName(ext)}>{displayName(ext)}</strong>
-                <span className="ext-card-ver">
-                  {ext.version}
-                  {ext.limitedSupport || (ext.warnings && ext.warnings.length > 0) ? (
-                    <span
-                      className="ext-card-info"
-                      title={
-                        (ext.warnings || []).map((code) => t(`internal.extNote.${code}`)).join('\n') ||
-                        t('internal.extLimitedSupport')
-                      }
-                    >
-                      <Info size={12} strokeWidth={1.75} aria-hidden />
-                    </span>
-                  ) : null}
-                </span>
-              </div>
-              <div className="ext-card-actions">
-                <button
-                  type="button"
-                  className={`icon-btn sm ${ext.pinned ? 'on' : ''}`}
-                  title={ext.pinned ? t('chrome.unpinFromBar') : t('chrome.pinToBar')}
-                  disabled={!ext.enabled}
-                  onClick={() => {
-                    void window.shell
-                      ?.extensionsSetPinned?.(ext.id, !ext.pinned)
-                      .then(() => reload());
-                  }}
-                >
-                  <Pin size={13} strokeWidth={1.75} />
-                </button>
-                <Switch
-                  on={ext.enabled}
-                  onChange={(on) => {
-                    void window.shell?.extensionsSetEnabled?.(ext.id, on).then(() => reload());
-                  }}
-                  aria-label={
-                    ext.enabled
-                      ? t('chrome.disableExtension', { name: displayName(ext) })
-                      : t('chrome.enableExtension', { name: displayName(ext) })
-                  }
-                />
-                <div className="ext-card-more" ref={menuId === ext.id ? menuRef : undefined}>
+        <ul className="exts-list">
+          {rows.map((ext) => {
+            const name = displayName(ext);
+            const notes = (ext.warnings || []).map((code) => t(`internal.extNote.${code}`));
+            if (!notes.length && ext.limitedSupport) notes.push(t('internal.extLimitedSupport'));
+            const details = detailsId === ext.id;
+            return (
+              <li key={ext.id} className={ext.enabled ? '' : 'off'}>
+                <div className="exts-row">
+                  <span className="exts-ico" aria-hidden>
+                    {ext.icon ? (
+                      <img src={ext.icon} alt="" />
+                    ) : (
+                      <Puzzle size={22} strokeWidth={1.5} />
+                    )}
+                  </span>
+                  <div className="exts-text">
+                    <div className="exts-name">
+                      <strong className="pg-ellipsis" title={name}>
+                        {name}
+                      </strong>
+                      <span>{ext.version}</span>
+                    </div>
+                    {notes[0] ? <p>{notes[0]}</p> : null}
+                  </div>
                   <button
                     type="button"
-                    className="icon-btn sm"
-                    title={t('common.more')}
-                    onClick={() => setMenuId((id) => (id === ext.id ? null : ext.id))}
+                    className={`pg-icon${ext.pinned ? ' on' : ''}`}
+                    title={ext.pinned ? t('chrome.unpinFromBar') : t('chrome.pinToBar')}
+                    aria-label={ext.pinned ? t('chrome.unpinFromBar') : t('chrome.pinToBar')}
+                    aria-pressed={Boolean(ext.pinned)}
+                    disabled={!ext.enabled}
+                    onClick={() => {
+                      void window.shell
+                        ?.extensionsSetPinned?.(ext.id, !ext.pinned)
+                        .then(() => reload());
+                    }}
                   >
-                    <MoreHorizontal size={14} strokeWidth={1.75} />
+                    <Pin size={16} strokeWidth={1.6} />
                   </button>
-                  {menuId === ext.id && (
-                    <div className="ext-card-menu">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDetailsId((cur) => (cur === ext.id ? null : ext.id));
-                          setMenuId(null);
-                        }}
-                      >
-                        {t('internal.extDetails')}
-                      </button>
-                      {ext.hasOptions ? (
+                  <MenuButton
+                    className="pg-icon"
+                    title={t('common.more')}
+                    label={<MoreHorizontal size={16} strokeWidth={1.75} />}
+                  >
+                    {(close) => (
+                      <>
                         <button
                           type="button"
                           onClick={() => {
-                            setMenuId(null);
-                            void window.shell?.extensionsOpenOptions?.(ext.id).then((r) => {
-                              if (r && !r.ok && r.error) toast(r.error);
-                            });
+                            close();
+                            setDetailsId(details ? null : ext.id);
                           }}
                         >
-                          {t('internal.extOptions')}
+                          {details ? t('internal.extHideDetails') : t('internal.extDetails')}
                         </button>
-                      ) : null}
-                      {ext.canUpdate ? (
+                        {ext.hasOptions ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              close();
+                              void window.shell?.extensionsOpenOptions?.(ext.id).then((r) => {
+                                if (r && !r.ok && r.error) toast(r.error);
+                              });
+                            }}
+                          >
+                            {t('internal.extOptions')}
+                          </button>
+                        ) : null}
+                        {ext.canUpdate ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              close();
+                              void updateOne(ext.id);
+                            }}
+                          >
+                            {t('internal.extUpdate')}
+                          </button>
+                        ) : null}
+                        <hr />
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => void updateOne(ext.id)}
+                          className="danger-text"
+                          onClick={() => {
+                            close();
+                            if (!window.confirm(t('internal.extRemoveConfirm', { name }))) return;
+                            void window.shell?.extensionsRemove?.(ext.id).then(() => reload());
+                          }}
                         >
-                          <RefreshCw size={12} /> {t('internal.extUpdate')}
+                          {t('common.delete')}
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="danger"
-                        onClick={() => {
-                          setMenuId(null);
-                          if (!window.confirm(t('internal.extRemoveConfirm', { name: displayName(ext) })))
-                            return;
-                          void window.shell?.extensionsRemove?.(ext.id).then(() => reload());
-                        }}
-                      >
-                        <Trash2 size={12} /> {t('common.delete')}
-                      </button>
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </MenuButton>
+                  <Switch
+                    on={ext.enabled}
+                    onChange={(on) => {
+                      void window.shell?.extensionsSetEnabled?.(ext.id, on).then(() => reload());
+                    }}
+                    aria-label={
+                      ext.enabled
+                        ? t('chrome.disableExtension', { name })
+                        : t('chrome.enableExtension', { name })
+                    }
+                  />
                 </div>
-              </div>
-              {detailsId === ext.id ? (
-                <div className="ext-card-details">
-                  {(ext.warnings || []).map((code) => (
-                    <p key={code} className="ext-card-note">
-                      {t(`internal.extNote.${code}`)}
-                    </p>
-                  ))}
-                  <label className="extensions-toggle">
-                    <input
-                      type="checkbox"
-                      checked={ext.allowPrivate}
-                      onChange={(e) => {
-                        void window.shell
-                          ?.extensionsSetPrivate?.(ext.id, e.target.checked)
-                          .then(() => reload());
-                      }}
-                    />
-                    {t('internal.extPrivate')}
-                  </label>
-                  {ext.permissions && ext.permissions.length > 0 ? (
-                    <ul className="extensions-perms-list">
-                      {ext.permissions.map((p) => (
-                        <li key={p}>
-                          <code>{p}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          ))}
+                {details ? (
+                  <div className="exts-details">
+                    {notes.slice(1).map((n) => (
+                      <p key={n}>{n}</p>
+                    ))}
+                    <p>{t('internal.extNotPrivate')}</p>
+                    {ext.permissions?.length ? (
+                      <>
+                        <h3>{t('internal.extPermissions', { n: ext.permissions.length })}</h3>
+                        <ul>
+                          {ext.permissions.map((p) => (
+                            <li key={p}>
+                              <code>{p}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
-    </InternalPage>
+    </Page>
   );
 }

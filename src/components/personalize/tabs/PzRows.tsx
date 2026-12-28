@@ -14,7 +14,15 @@ export function PzGroup({ children }: { children: ReactNode }) {
   return <div className="pz-group">{children}</div>;
 }
 
-export function PzRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function PzRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="pz-row">
       <div className="pz-row-copy">

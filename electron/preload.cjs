@@ -3,7 +3,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('shell', {
   platform: () => ipcRenderer.invoke('shell:platform'),
   debugMouse: process.env.DJXXR_DEBUG_MOUSE === '1' || process.env.DJXXR_DEBUG_MOUSE === 'true',
-  perfBench: process.env.PERF_BENCH === '1' || process.argv.some((a) => String(a).includes('djxxr-perf-bench=1')),
   appInfo: () => ipcRenderer.invoke('shell:app-info'),
   openUserData: () => ipcRenderer.invoke('shell:open-user-data'),
   openLogsFolder: () => ipcRenderer.invoke('shell:open-logs-folder'),
@@ -92,6 +91,11 @@ contextBridge.exposeInMainWorld('shell', {
   bookmarksSaveExport: (html, opts) => ipcRenderer.invoke('shell:bookmarks-save-export', html, opts || {}),
   bookmarksGet: () => ipcRenderer.invoke('shell:bookmarks-get'),
   bookmarksReplace: (payload) => ipcRenderer.invoke('shell:bookmarks-replace', payload),
+  onBookmarksChanged: (cb) => {
+    const handler = (_e, payload) => cb(payload || {});
+    ipcRenderer.on('shell:bookmarks-changed', handler);
+    return () => ipcRenderer.removeListener('shell:bookmarks-changed', handler);
+  },
   bookmarksMigrate: (payload) => ipcRenderer.invoke('shell:bookmarks-migrate', payload),
   searchSuggest: (q) => ipcRenderer.invoke('shell:search-suggest', q),
   weatherFetch: (opts) => ipcRenderer.invoke('shell:weather-fetch', opts || {}),
@@ -114,7 +118,6 @@ contextBridge.exposeInMainWorld('shell', {
   extensionsInstallRespond: (askId, allow) =>
     ipcRenderer.invoke('shell:extensions-install-respond', askId, allow),
   extensionsSetEnabled: (id, enabled) => ipcRenderer.invoke('shell:extensions-set-enabled', id, enabled),
-  extensionsSetPrivate: (id, allow) => ipcRenderer.invoke('shell:extensions-set-private', id, allow),
   extensionsSetPinned: (id, pinned) => ipcRenderer.invoke('shell:extensions-set-pinned', id, pinned),
   extensionsRemove: (id) => ipcRenderer.invoke('shell:extensions-remove', id),
   extensionsUpdate: (id) => ipcRenderer.invoke('shell:extensions-update', id),
@@ -150,7 +153,7 @@ contextBridge.exposeInMainWorld('shell', {
   passwordsList: (q) => ipcRenderer.invoke('shell:passwords-list', q),
   passwordsGet: (id) => ipcRenderer.invoke('shell:passwords-get', id),
   passwordsFind: (pageUrl) => ipcRenderer.invoke('shell:passwords-find', pageUrl),
-  passwordsAutofill: (id, pageUrl) => ipcRenderer.invoke('shell:passwords-autofill', id, pageUrl),
+  passwordsAutofill: (id, pageUrl, opts) => ipcRenderer.invoke('shell:passwords-autofill', id, pageUrl, opts),
   passwordsAdd: (entry) => ipcRenderer.invoke('shell:passwords-add', entry),
   passwordsUpdate: (id, patch) => ipcRenderer.invoke('shell:passwords-update', id, patch),
   passwordsRemove: (id) => ipcRenderer.invoke('shell:passwords-remove', id),
@@ -159,19 +162,22 @@ contextBridge.exposeInMainWorld('shell', {
   passwordsNeverRemove: (origin) => ipcRenderer.invoke('shell:passwords-never-remove', origin),
   passwordsShouldSave: (pageUrl, username, password) =>
     ipcRenderer.invoke('shell:passwords-should-save', pageUrl, username, password),
-  passwordsConfirmSave: () => ipcRenderer.invoke('shell:passwords-confirm-save'),
-  passwordsDismissSave: () => ipcRenderer.invoke('shell:passwords-dismiss-save'),
+  passwordsConfirmSave: (token, edits) => ipcRenderer.invoke('shell:passwords-confirm-save', token, edits),
+  passwordsDismissSave: (token) => ipcRenderer.invoke('shell:passwords-dismiss-save', token),
   passwordsGenerate: (opts) => ipcRenderer.invoke('shell:passwords-generate', opts),
-  passwordsStrength: (pw) => ipcRenderer.invoke('shell:passwords-strength', pw),
+  passwordsStrength: (pw, hints) => ipcRenderer.invoke('shell:passwords-strength', pw, hints),
   passwordsTotp: (id) => ipcRenderer.invoke('shell:passwords-totp', id),
   passwordsCopy: (id) => ipcRenderer.invoke('shell:passwords-copy', id),
+  passwordsCopyText: (text) => ipcRenderer.invoke('shell:passwords-copy-text', text),
   passwordsAudit: () => ipcRenderer.invoke('shell:passwords-audit'),
+  passwordsLeaks: () => ipcRenderer.invoke('shell:passwords-leaks'),
   passwordsExport: (master) => ipcRenderer.invoke('shell:passwords-export', master),
-  passwordsImport: (csv, format) => ipcRenderer.invoke('shell:passwords-import', csv, format),
+  passwordsImport: (csv) => ipcRenderer.invoke('shell:passwords-import', csv),
   passwordsChangeMaster: (oldPw, newPw) => ipcRenderer.invoke('shell:passwords-change-master', oldPw, newPw),
+  passwordsConfirmMaster: (master) => ipcRenderer.invoke('shell:passwords-confirm-master', master),
+  passwordsRemember: (on) => ipcRenderer.invoke('shell:passwords-remember', on),
+  passwordsReset: () => ipcRenderer.invoke('shell:passwords-reset'),
   passwordsIdle: (n) => ipcRenderer.invoke('shell:passwords-idle', n),
-  passwordsPageScript: () => ipcRenderer.invoke('shell:passwords-page-script'),
-  passwordsActivity: () => ipcRenderer.invoke('shell:passwords-activity'),
   webviewPreload: () => ipcRenderer.invoke('shell:webview-preload'),
   metricsSubscribe: () => ipcRenderer.invoke('shell:metrics-subscribe'),
   metricsUnsubscribe: () => ipcRenderer.invoke('shell:metrics-unsubscribe'),
@@ -226,31 +232,6 @@ contextBridge.exposeInMainWorld('shell', {
     return () => ipcRenderer.removeListener('shell:context-action', handler);
   },
   setDevtoolsEnabled: (enabled) => ipcRenderer.invoke('shell:set-devtools-enabled', enabled),
-  automationSetEnabled: (enabled) => ipcRenderer.invoke('shell:automation-set-enabled', enabled),
-  automationDisconnect: () => ipcRenderer.invoke('shell:automation-disconnect'),
-  automationReply: (reqId, result) => ipcRenderer.invoke('shell:automation-reply', reqId, result),
-  onAutomationRequest: (cb) => {
-    const handler = (_e, payload) => cb(payload || {});
-    ipcRenderer.on('shell:automation-request', handler);
-    return () => ipcRenderer.removeListener('shell:automation-request', handler);
-  },
-  onAutomationStatus: (cb) => {
-    const handler = (_e, payload) => cb(payload || {});
-    ipcRenderer.on('shell:automation-status-changed', handler);
-    return () => ipcRenderer.removeListener('shell:automation-status-changed', handler);
-  },
-  automationUiEvent: (name, data) => ipcRenderer.invoke('shell:automation-ui-event', name, data),
-  automationLog: () => ipcRenderer.invoke('shell:automation-log'),
-  onAutomationSoulState: (cb) => {
-    const handler = (_e, payload) => cb(payload || {});
-    ipcRenderer.on('shell:automation-soul-state', handler);
-    return () => ipcRenderer.removeListener('shell:automation-soul-state', handler);
-  },
-  onAutomationPanel: (cb) => {
-    const handler = (_e, payload) => cb(payload || {});
-    ipcRenderer.on('shell:automation-panel', handler);
-    return () => ipcRenderer.removeListener('shell:automation-panel', handler);
-  },
   setShortcutTrap: (enabled) => ipcRenderer.invoke('shell:set-shortcut-trap', enabled),
   onShortcut: (cb) => {
     const handler = (_e, payload) => cb(payload || {});

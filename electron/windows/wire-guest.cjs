@@ -1,16 +1,16 @@
 'use strict';
 
+const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
+
 /**
  * Guest webview / popup navigation wiring (moved from main.cjs).
  * @param {object} deps
  */
 function createWireGuest(deps) {
   const {
-    session,
     BrowserWindow,
     security,
     adblock,
-    downloads,
     privacy,
     spellcheck,
     tor,
@@ -25,29 +25,14 @@ function createWireGuest(deps) {
     shortcutsGuest,
   } = deps;
 
-  /** Lazy-wire persist:private (incognito-like) — same guards as main, separate storage */
-  const wiredPrivateSessions = new WeakSet();
-  function ensurePrivateSession(ses) {
-    if (!ses || wiredPrivateSessions.has(ses)) return;
-    wiredPrivateSessions.add(ses);
-    try {
-      security.attachPermissionHandlers(ses);
-      adblock.attachToSession(ses);
-      downloads.attachToSession(ses, { tor: false });
-      // Via the hub: Ghostery and privacy both need onHeadersReceived on this session.
-      privacy.attachToSession(require('../lib/web-request-hub.cjs').sessionFacade(ses, 'privacy'), {
-        isTracker: (url) => {
-          try {
-            return adblock.shouldBlock(url);
-          } catch {
-            return false;
-          }
-        },
-      });
-      spellcheck.applyToSession(ses, { tor: false });
-    } catch (err) {
-      console.warn('[private] ensurePrivateSession', err);
-    }
+  /**
+   * App window a guest belongs to. A popup window is not an app window (its page has no Vio
+   * UI to receive messages), so it answers with the window that opened it.
+   */
+  function hostFor(guestWc) {
+    const win = contextMenu.hostWindowForGuest(guestWc);
+    const owner = win && win.__djxxrPopupHost ? win.__djxxrPopupHost : win;
+    return owner && !owner.isDestroyed() ? owner : getMainWindow();
   }
 
   function wireGuestTypingSound(guestWc) {
@@ -69,9 +54,7 @@ function createWireGuest(deps) {
         code.startsWith('Digit');
       if (!typing) return;
       try {
-        const mainWindow = getMainWindow();
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        mainWindow.webContents.send('shell:guest-key', { key, code });
+        hostFor(guestWc)?.webContents.send('shell:guest-key', { key, code });
       } catch {
         /* */
       }
@@ -84,7 +67,7 @@ function createWireGuest(deps) {
       if (input.type === 'keyUp') {
         if (input.key === 'Control' || input.key === 'Meta') {
           try {
-            getMainWindow()?.webContents.send('shell:shortcut', { key: input.key, type: 'keyUp' });
+            hostFor(guestWc)?.webContents.send('shell:shortcut', { key: input.key, type: 'keyUp' });
           } catch {
             /* */
           }
@@ -93,12 +76,12 @@ function createWireGuest(deps) {
       }
       if (input.type !== 'keyDown') return;
       const payload = shortcutsGuest.normalizeInput(input);
-      const mainWindow = getMainWindow();
+      const host = hostFor(guestWc);
 
       if (payload.key === 'Escape') {
         let trap = false;
         try {
-          trap = Boolean(mainWindow?.__djxxrShortcutTrap);
+          trap = Boolean(host?.__djxxrShortcutTrap);
         } catch {
           /* */
         }
@@ -117,13 +100,13 @@ function createWireGuest(deps) {
             /* */
           }
         }
-        mainWindow?.webContents.send('shell:shortcut', payload);
+        host?.webContents.send('shell:shortcut', payload);
         return;
       }
 
       if (!shortcutsGuest.isGuestChromeShortcut(input)) return;
       event.preventDefault();
-      mainWindow?.webContents.send('shell:shortcut', payload);
+      host?.webContents.send('shell:shortcut', payload);
     });
   }
 
@@ -131,30 +114,13 @@ function createWireGuest(deps) {
     if (!guestWc || guestWc.isDestroyed?.()) return;
     if (guestWc.__djxxrGuestWired) return;
     guestWc.__djxxrGuestWired = true;
-    try {
-      if (guestWc.session === session.fromPartition('persist:private')) {
-        ensurePrivateSession(guestWc.session);
-      }
-    } catch {
-      /* */
-    }
     // The site panel's "blocked on this page" counter restarts with every navigation.
     const blockedKey = String(guestWc.id);
     guestWc.on('did-start-navigation', (details) => {
       if (details?.isMainFrame && !details.isSameDocument) adblock.resetTabBlockedCount(blockedKey);
     });
     const torMode = tor.isTorWebContents(guestWc);
-    let privateMode = false;
-    try {
-      const partName =
-        (typeof guestWc.session?.partitionName === 'string' && guestWc.session.partitionName) || '';
-      privateMode =
-        !torMode &&
-        (windowMode.isPrivatePartition(partName) ||
-          guestWc.session === session.fromPartition('persist:private'));
-    } catch {
-      /* */
-    }
+    const privateMode = !torMode && !mayWriteToDisk(guestWc);
     if (!torMode) {
       void uaChrome.applyToWebContents(guestWc, { tor: false });
       let isWebview = false;
@@ -183,7 +149,7 @@ function createWireGuest(deps) {
         }
       },
       onOpenUrl: (url, extra = {}) => {
-        const host = contextMenu.hostWindowForGuest(guestWc) || getMainWindow();
+        const host = hostFor(guestWc);
         host?.webContents.send('shell:open-url', {
           url,
           tor: torMode,
@@ -192,7 +158,7 @@ function createWireGuest(deps) {
         });
       },
       onPopupBlocked: (info) => {
-        const host = contextMenu.hostWindowForGuest(guestWc) || getMainWindow();
+        const host = hostFor(guestWc);
         host?.webContents.send('shell:popup-blocked', info || {});
       },
       onPopupWindow: (childWin) => {
@@ -204,7 +170,7 @@ function createWireGuest(deps) {
           console.warn('[popup] wire guest', err);
           try {
             certificate.attachCertificateHandler(childWin.webContents, {
-              getMainWindow: () => childWin,
+              getMainWindow: () => hostFor(childWin.webContents),
               torMode: false,
             });
           } catch (e2) {
@@ -214,7 +180,7 @@ function createWireGuest(deps) {
       },
     });
     certificate.attachCertificateHandler(guestWc, {
-      getMainWindow,
+      getMainWindow: () => hostFor(guestWc),
       torMode,
     });
     if (torMode) {
@@ -228,6 +194,9 @@ function createWireGuest(deps) {
       const linkPreviewGuests = require('../lib/link-preview-guests.cjs');
       const recordGuestVisit = (url, title, soft) => {
         try {
+          // Private windows never write history. The IPC path checks this too, but this one
+          // runs in main and has to check on its own (popups of private pages included).
+          if (!mayWriteToDisk(guestWc)) return;
           // Shift+hover preview webviews must not pollute browsing history
           if (linkPreviewGuests.has(guestWc.id)) return;
           history.recordVisit({
@@ -259,7 +228,8 @@ function createWireGuest(deps) {
         if (next !== url) {
           event.preventDefault();
           if (httpOriginal) guestWc.__djxxrHttpsUpgrade = httpOriginal;
-          guestWc.loadURL(next);
+          // Failures are shown by did-fail-load.
+          guestWc.loadURL(next).catch(() => {});
         }
       });
       guestWc.on('did-fail-load', (_e, errorCode, _desc, validatedURL, isMainFrame) => {
@@ -273,7 +243,7 @@ function createWireGuest(deps) {
           return;
         }
         if (st.httpsOnly === 'block') {
-          getMainWindow()?.webContents.send('shell:https-warn', {
+          hostFor(guestWc)?.webContents.send('shell:https-warn', {
             httpUrl: httpOriginal,
             httpsUrl: validatedURL,
             errorCode,
@@ -311,22 +281,9 @@ function createWireGuest(deps) {
         }
       },
       isTor: (wc) => tor.isTorWebContents(wc),
-      isPrivate: (wc) => {
-        try {
-          const name =
-            (typeof wc.session?.partitionName === 'string' && wc.session.partitionName) ||
-            (typeof wc.session?.getStoragePath === 'function' ? '' : '');
-          // partitionName may be empty on some Electron builds — fall back to window meta
-          if (windowMode.isPrivatePartition(name)) return true;
-          const win = contextMenu.hostWindowForGuest(wc);
-          const meta = windowMode.getWindowMeta(win);
-          return meta.mode === 'private' || windowMode.isPrivatePartition(meta.partition);
-        } catch {
-          return false;
-        }
-      },
+      isPrivate: (wc) => !tor.isTorWebContents(wc) && !mayWriteToDisk(wc),
       openUrl: (url, opts = {}) => {
-        const win = contextMenu.hostWindowForGuest(guestWc) || getMainWindow();
+        const win = hostFor(guestWc);
         win?.webContents.send('shell:open-url', {
           url,
           tor: Boolean(opts.tor),
@@ -335,7 +292,7 @@ function createWireGuest(deps) {
         });
       },
       askRenderer: (action, payload = {}) => {
-        const win = contextMenu.hostWindowForGuest(guestWc) || getMainWindow();
+        const win = hostFor(guestWc);
         win?.webContents.send('shell:context-action', { action, ...payload });
       },
       canInspect: () => Boolean(global.__djxxrAllowInspect),
@@ -356,7 +313,7 @@ function createWireGuest(deps) {
     }
   }
 
-  return { wireGuestNavigation, ensurePrivateSession };
+  return { wireGuestNavigation };
 }
 
 module.exports = { createWireGuest };

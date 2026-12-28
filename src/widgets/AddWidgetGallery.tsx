@@ -3,12 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Plus, X } from 'lucide-react';
 import { useT } from '../i18n';
 import { popupTransition } from '../lib/motionPresets';
-import {
-  normalizeHomeChrome,
-  placeNewHomeWidget,
-  type HomeWidget,
-  useStore,
-} from '../store';
+import { normalizeHomeChrome, placeNewHomeWidget, type HomeWidget, useStore } from '../store';
 import { WIDGET_REGISTRY, widgetTypes, type WidgetSizeId } from './registry';
 import { WidgetPreview } from './WidgetPreview';
 
@@ -28,7 +23,7 @@ export function AddWidgetGallery({
   const t = useT();
   const allTypes = useMemo(() => widgetTypes(), []);
   const [size, setSize] = useState<WidgetSizeId>('M');
-  const [focus, setFocus] = useState<(ReturnType<typeof widgetTypes>)[number] | null>(null);
+  const [focus, setFocus] = useState<ReturnType<typeof widgetTypes>[number] | null>(null);
   const used = useMemo(() => new Set(widgets.map((w) => w.type)), [widgets]);
   const chromeRaw = useStore((s) => s.settings.homeChrome);
   const chrome = useMemo(() => normalizeHomeChrome(chromeRaw), [chromeRaw]);
@@ -89,7 +84,11 @@ export function AddWidgetGallery({
                 <>
                   <WidgetPreview type={active} size={size} className="hw-gallery-live-preview" />
                   <strong className="hw-gallery-live-name">{WIDGET_REGISTRY[active].label}</strong>
-                  <div className="hw-gallery-dots" role="tablist" aria-label={t('widgets.gallerySizeAria')}>
+                  <div
+                    className="hw-gallery-dots"
+                    role="tablist"
+                    aria-label={t('widgets.gallerySizeAria')}
+                  >
                     {(['S', 'M', 'L'] as WidgetSizeId[]).map((s) => (
                       <button
                         key={s}

@@ -25,17 +25,7 @@ export type ArchivedTabEntry = {
 };
 
 export type ArchiveSkipReason =
-  | 'active'
-  | 'pinned'
-  | 'tor'
-  | 'private'
-  | 'internal'
-  | 'audio'
-  | 'sideapp'
-  | null;
-
-/** Allowed setting values (0 = off). Default 12. */
-export const ARCHIVE_HOUR_OPTIONS = [0, 6, 12, 24] as const;
+  'active' | 'pinned' | 'tor' | 'private' | 'internal' | 'audio' | 'sideapp' | null;
 
 export function normalizeArchiveHours(n: unknown): number {
   const v = typeof n === 'number' ? n : Number(n);

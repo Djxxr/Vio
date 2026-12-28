@@ -1,0 +1,158 @@
+'use strict';
+
+/** Extensions: package unpacking, stable id and install events, `browser` in extension pages. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const Module = require('node:module');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const zlib = require('node:zlib');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-ext-'));
+const loaded = new Map();
+const ses = {
+  extensions: {
+    loadExtension: async (dir) => {
+      const { key } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+      const { decodeManifestKey, publicKeyDerToExtensionId } = require('../electron/lib/chrome-extension-id.cjs');
+      const ext = { id: publicKeyDerToExtensionId(decodeManifestKey(key)) };
+      loaded.set(ext.id, dir);
+      return ext;
+    },
+    removeExtension: (id) => loaded.delete(id),
+  },
+};
+const electron = {
+  app: { getPath: () => root, whenReady: async () => {}, getLocale: () => 'en' },
+  session: { fromPartition: () => ses },
+  dialog: {},
+  net: {},
+};
+const load = Module._load;
+Module._load = function patched(id, ...rest) {
+  return id === 'electron' ? electron : load.call(this, id, ...rest);
+};
+const { unzip } = require('../electron/lib/unzip.cjs');
+const extensions = require('../electron/extensions.cjs');
+
+/** Minimal ZIP writer. */
+function zip(files) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const data = Buffer.from(text);
+    const packed = zlib.deflateRawSync(data);
+    const n = Buffer.from(name);
+    const head = Buffer.alloc(26);
+    head.writeUInt16LE(20, 0);
+    head.writeUInt16LE(8, 4);
+    head.writeUInt32LE(zlib.crc32(data), 10);
+    head.writeUInt32LE(packed.length, 14);
+    head.writeUInt32LE(data.length, 18);
+    head.writeUInt16LE(n.length, 22);
+    const local = Buffer.concat([Buffer.from('PK\x03\x04'), head, n, packed]);
+    const tail = Buffer.alloc(14);
+    tail.writeUInt32LE(offset, 10);
+    central.push(Buffer.concat([Buffer.from('PK\x01\x02'), Buffer.from([20, 0]), head, tail, n]));
+    locals.push(local);
+    offset += local.length;
+  }
+  const dir = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(central.length, 8);
+  end.writeUInt16LE(central.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+const pack = (name, files) => {
+  const file = path.join(root, name);
+  fs.writeFileSync(file, zip(files));
+  return file;
+};
+const manifest = (version, more = {}) =>
+  JSON.stringify({ manifest_version: 3, name: 'uBlock test', version, ...more });
+const stored = () =>
+  JSON.parse(fs.readFileSync(path.join(root, 'djxxr-extensions.json'), 'utf8')).extensions;
+
+/** Run extension-preload.cjs + a stand-in for the library's preload in a page. */
+function extensionPage(manifestVersion, event) {
+  const native = { runtime: { id: 'x' }, alarms: { native: true } };
+  const page = vm.createContext({ console, queueMicrotask, location: { href: 'chrome-extension://abc/bg.html' } });
+  page.chrome = { alarms: { native: true }, runtime: { getManifest: () => ({ manifest_version: manifestVersion }) } };
+  page.browser = native;
+  page.process = { contextIsolated: false, type: 'renderer' };
+  page.require = () => ({ ipcRenderer: { invoke: async () => event }, contextBridge: {} });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../electron/extension-preload.cjs'), 'utf8'), page);
+  vm.runInContext(
+    `chrome.permissions = { from: 'library' }; chrome.runtime = { ...chrome.runtime }; Object.freeze(chrome);`,
+    page,
+  );
+  return (code) => vm.runInContext(code, page);
+}
+
+(async () => {
+  // Unpacking
+  await unzip(pack('a.zip', { 'x/manifest.json': '{}', 'x/deep/a.txt': 'zażółć'.repeat(500) }), path.join(root, 'a'));
+  assert.equal(fs.readFileSync(path.join(root, 'a/x/deep/a.txt'), 'utf8'), 'zażółć'.repeat(500));
+  await assert.rejects(unzip(pack('evil.zip', { '../evil.txt': 'x' }), path.join(root, 'b')), /Unsafe path/);
+  assert.equal(fs.existsSync(path.join(root, 'evil.txt')), false);
+  fs.writeFileSync(path.join(root, 'bad.zip'), 'not a zip at all, really not a zip');
+  await assert.rejects(unzip(path.join(root, 'bad.zip'), path.join(root, 'c')), /Not a zip/);
+
+  // A newer zip of the same extension replaces the old copy under the same id
+  const blocker = { permissions: ['webRequest', 'webRequestBlocking'] };
+  const one = await extensions.installFromArchive(pack('v1.zip', { 'manifest.json': manifest('1.0', blocker) }));
+  assert.equal(one.ok, true, one.error);
+  assert.deepEqual(stored()[0].installEvent, { reason: 'install' });
+  assert.deepEqual(one.extension.warnings, ['blocking'], 'the user is told it cannot block here');
+  const two = await extensions.installFromArchive(pack('v2.zip', { 'manifest.json': manifest('2.0', blocker) }));
+  assert.equal(two.extension.id, one.extension.id);
+  assert.equal(two.extension.version, '2.0');
+  assert.equal(loaded.size, 1);
+  assert.deepEqual(stored()[0].installEvent, { reason: 'update', previousVersion: '1.0' });
+  assert.deepEqual(fs.readdirSync(extensions.unpackedRoot()), [one.extension.id]);
+
+  // Damaged package: the working version stays
+  const bad = await extensions.installFromArchive(pack('v3.zip', { 'manifest.json': '{oops' }));
+  assert.equal(bad.ok, false);
+  assert.equal(extensions.list()[0].version, '2.0');
+  assert.equal(loaded.size, 1);
+
+  // The built-in adblock is not switched off by an adblocker extension (which cannot block)
+  const adblock = require('../electron/adblock-plus.cjs');
+  assert.equal(adblock.setExtensionWebRequestPriority, undefined);
+  assert.equal(adblock.getStatus().enabled, true);
+
+  await extensions.remove(one.extension.id);
+  assert.equal(loaded.size, 0);
+  assert.deepEqual(stored(), []);
+
+  // `browser` in Manifest V3 has everything `chrome` has; the library's APIs are locked
+  let run = extensionPage(3, { reason: 'install' });
+  assert.equal(run('browser.permissions.from'), 'library');
+  assert.equal(run('browser.alarms.native'), true);
+  assert.equal(run('chrome.extra = 1; chrome.extra'), 1, 'polyfills may add to chrome');
+  assert.equal(run(`chrome.permissions = 'bare'; chrome.permissions.from`), 'library');
+  run('var seen = []; chrome.runtime.onInstalled.addListener((d) => seen.push(d.reason))');
+  await new Promise((r) => setTimeout(r, 5));
+  run('chrome.runtime.onInstalled.addListener((d) => seen.push("late " + d.reason))');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(run('seen.join()'), 'install,late install');
+
+  // Manifest V2: polyfills must take `chrome`, not a half-empty `browser`
+  run = extensionPage(2, null);
+  assert.equal(run('browser instanceof Object'), false);
+  assert.equal(run('typeof browser.runtime'), 'undefined');
+  assert.equal(run('chrome.permissions.from'), 'library');
+
+  fs.rmSync(root, { recursive: true, force: true });
+  console.log('extensions.test.cjs OK');
+  process.exit(0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

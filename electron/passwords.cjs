@@ -1,11 +1,26 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
-
+/**
+ * Password vault. One file, AES-256-GCM, key from the master password (scrypt, N=2^17).
+ * Everything here runs in the main process; pages never see this module, only the values
+ * that the user picks for them (see autofill-preload.cjs).
+ */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, safeStorage, powerMonitor, clipboard } = require('electron');
+const { promisify } = require('node:util');
+const electron = require('electron');
+
+const { t: tr } = require('./lib/locale.cjs');
+const { siteOf } = require('./lib/site.cjs');
+const csv = require('./lib/password-csv.cjs');
+const generator = require('./lib/password-generator.cjs');
+const strengthLib = require('./lib/password-strength.cjs');
+const totp = require('./lib/totp.cjs');
+const { findLeaked } = require('./lib/password-breaches.cjs');
+
+const { app, safeStorage, powerMonitor, clipboard } = electron;
+const scrypt = promisify(crypto.scrypt);
 
 const MAGIC = 'DXPW';
 const VERSION = 2;
@@ -14,147 +29,408 @@ const SCRYPT_V1 = { N: 16384, r: 8, p: 1, keyLen: 32 };
 const SCRYPT = { N: 131072, r: 8, p: 1, keyLen: 32 };
 const CLIPBOARD_CLEAR_MS = 30_000;
 const DEFAULT_IDLE_MIN = 15;
+const MASTER_MIN_CHARS = 10;
+/** Out of 5: "good". The vault file can be copied and guessed at offline. */
+const MASTER_MIN_SCORE = 3;
+const PENDING_SAVE_MS = 5 * 60_000;
+const OLD_PASSWORDS_KEPT = 5;
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
-/** @typedef {{ id: string, origin: string, username: string, password: string, note: string, totpSecret: string, createdAt: number, lastUsedAt: number, updatedAt: number }} VaultEntry */
+/** @typedef {{ id: string, origin: string, username: string, password: string, note: string, totpSecret: string, createdAt: number, lastUsedAt: number, updatedAt: number, history?: { password: string, until: number }[] }} VaultEntry */
 /** @typedef {{ entries: VaultEntry[], neverSave: string[] }} VaultData */
+/** @typedef {{ origin: string, username: string, password: string, expires: number }} PendingSave */
 
 /** @type {Buffer | null} */
 let unlockedKey = null;
 /** @type {VaultData | null} */
 let vault = null;
-/** @type {string | null} */
-let vaultPath = null;
-/** @type {string | null} */
-let rememberPath = null;
-let lastActivity = 0;
+/** The master password was typed since the last lock (not only the key remembered by the system). */
+let masterTyped = false;
 let idleMinutes = DEFAULT_IDLE_MIN;
+let failedUnlocks = 0;
 /** @type {ReturnType<typeof setInterval> | null} */
 let idleTimer = null;
-/** @type {ReturnType<typeof setTimeout> | null} */
-let clipboardTimer = null;
+/** @type {{ text: string, timer: ReturnType<typeof setTimeout> } | null} */
+let copied = null;
 /** @type {((locked: boolean) => void) | null} */
 let onLockNotify = null;
-/** @type {{ origin: string, username: string, password: string, mode: string, id?: string, expires: number } | null} */
-let pendingSave = null;
+/** Logins waiting for "Save"; the password stays in this process. @type {Map<string, PendingSave>} */
+const pendingSaves = new Map();
+/** Sites that already got the "unlock to save" question while the vault was locked. */
+const askedWhileLocked = new Set();
 
-const EFF_WORDS = (
-  'able acid also apex aqua arch area army atom aunt auto avoid awake ' +
-  'bacon badge baker basil beach beans begin being belly berry black blade ' +
-  'blame blank blast blaze bleak blend bless blind block blood bloom blown ' +
-  'board boast boats bones bonus books boost booth boots bound boxer brace ' +
-  'brain brand brass brave bread break breed brick bride brief bring broad ' +
-  'broke brook brown brush buddy build built bunch bunny burn burst buyer ' +
-  'cabin cable cactus cafe cage cake calm camel camp canal candy canoe canvas ' +
-  'cape carbon card cargo carol carry carve case cash catch cause cave cedar ' +
-  'chain chair chalk champ chant chaos charm chart chase cheap check chess ' +
-  'chest chief child china chip choir chord chunk cider cigar civic civil ' +
-  'claim clamp clang clasp class clean clear clerk click cliff climb cling ' +
-  'clock clone close cloth cloud clown coach coast cocoa code coffee coil ' +
-  'coin cold colon color comet comic coral cord cork corn cost couch cover ' +
-  'crack craft crane crash crawl crazy cream credit creek crime crisp crop ' +
-  'cross crowd crown crude crush cube cumin cupid curly curve cycle daily ' +
-  'dairy daisy dance Daring dark dart dash data dawn deal dear debit decoy ' +
-  'delay delta demon denim dense depot depth derby desk dial diary digit ' +
-  'dine dirty disco ditch diver dizzy dock dodge donor donor door dose doubt ' +
-  'dough dover draft drain drama drank draw dream dress drift drill drink ' +
-  'drive drone drop drown drum dryer eager eagle early earth easel eaten ' +
-  'ebony echo edge eight elbow elder elite empty enact enemy enjoy entry ' +
-  'equal erase error essay ethan event every exact exile exist extra fable ' +
-  'facet fade faint faith false fancy farce fatal fault favor feast ferry ' +
-  'fever fiber field fifty fight film final finch first fish five flame ' +
-  'flare flash flask fleet flesh flint float flock flood floor flora flour ' +
-  'fluid flush foam focus foggy force forge forget forum fossil found frame ' +
-  'frank fraud fresh fridge friend frog front frost fruit funny fuse fuzzy ' +
-  'gauge ghost giant gift gipsy given glass gleam globe glory glove glow ' +
-  'grape grass green greet grill groan groom group grove grow guard guess ' +
-  'guest guide guild guilt guitar gusto habit happy harbor hardy harsh haste ' +
-  'hatch haven hazard head heart heavy hedge hello help herb hero high ' +
-  'hiker hill hinge hippo hobby honey honor hope horse hotel hover human ' +
-  'humid humor hurry husky icon ideal idle image inbox index inland inlet ' +
-  'inner input iris iron island ivory jacket jaguar jazz jelly jewel joint ' +
-  'jolly judge juice jumbo jumper jungle junior kangaroo karma kayak keen ' +
-  'kettle key kid kind king kite kiwi knife knight koala label labor ladder ' +
-  'lager lake lamp lance land large laser later laugh layer leaf learn ' +
-  'lemon level light lilac limit linen lion list liver lizard loaf local ' +
-  'lodge logic lotus loyal lucky lunar lunch lyric magic magnet major maker ' +
-  'mango maple march marsh match maybe medal media melon mercy merit merry ' +
-  'metal meter micro midday midnight mild milk mint mirror mist mixed model ' +
-  'modem moist month moose moral motor motto mount mouse mouth movie music ' +
-  'myth nail navy near nectar needle nerve nest never night noble noise ' +
-  'north novel nurse oasis obey object ocean offer olive omega onion opera ' +
-  'orbit order organ other otter outer oven owner oxide oxygen ozone packet ' +
-  'paddle page paint palace panda panel panic paper parade parent park party ' +
-  'pasta patch path patio pause peace peach pearl pedal penguin pepper perch ' +
-  'petal phase phone photo piano piece pigeon pilot pinch pine pipe pixel ' +
-  'pizza plain plane plant plate plaza plow plum pocket poem polar pond ' +
-  'pony pool poppy porch portal power prairie press pride prime print prize ' +
-  'proof proud prune pulse punch pupil puppy purple puzzle quail queen ' +
-  'query quest quick quiet quilt quote rabbit radar radio radius rainy raise ' +
-  'rally ranch rapid raven razor ready realm rebel recall recipe reef ' +
-  'refer relax remake remote renew repay reply resin rider ridge rifle ' +
-  'right rigid river roast robin robot rocky roller roman roof rope ' +
-  'rose rough round route royal rugby ruler rural sabre saddle safari ' +
-  'salad salon salty sandy sauce scale scare scene scent school scoop ' +
-  'scope score scout scrap screen script scrub sea seal search season ' +
-  'secret seed seize sense serene serve seven shade shadow shaft shake ' +
-  'shame shape share shark sharp shawl sheep shelf shell shift shine ' +
-  'shirt shock shoot shore short shout shovel shrimp shrug sight silk ' +
-  'silly silver simple since singer siren sister sketch skill skirt skull ' +
-  'slate sleep slice slide slope smile smoke snack snake snare snow soap ' +
-  'sober soccer social soda solar solid solve sonic sorry sound south ' +
-  'space spare spark speak speed spell spend spice spider spike spin ' +
-  'spine spirit splash split spoil spoke sponge spoon sport spray spring ' +
-  'square stable stack staff stage stain stair stake stamp stand start ' +
-  'state steak steam steel steep stem step stern stick still stock ' +
-  'stone stool store storm story stove strap straw stream street stress ' +
-  'strict strike string strong studio study stuff stump style sugar suite ' +
-  'sunny super surge sushi swamp swan sweat sweet swift swing sword ' +
-  'syrup table tablet tackle talent talk tango tank tape target taste ' +
-  'taxi teach team teeth tempo tenant tennis terrace thank theme theory ' +
-  'there thick thief thigh thing think third thorn those three throw ' +
-  'thumb thunder ticket tidal tiger timber title toast token tomato ' +
-  'tongue topic torch tortoise total touch tower toxic trace track trade ' +
-  'trail train tramp trash treat tree trend trial tribe trick troop ' +
-  'trophy truck truly trumpet trust truth tube tulip tunnel turkey turn ' +
-  'turtle twelve twenty twin twist typhoon ultra uncle under union ' +
-  'unique unit unity until upper urban urge usage useful vacuum valley ' +
-  'valve vapor vault velvet vendor venom venue verb verify verse vessel ' +
-  'vest veteran vibrant video viking villa vinyl violin virus vision ' +
-  'visit vital vivid vocal voice volcano volume voyage waffle waist ' +
-  'walnut waltz warm wash water wave wealth weapon week weird whale ' +
-  'wheat wheel where which while whirl white whole widen width wild ' +
-  'willow wind wine wing winter wire wisdom witch wolf woman wonder ' +
-  'wood wool word work world worry worth wrap wreck wrist write wrong ' +
-  'yacht year yellow yield young youth zebra zero zinc zone zoom'
-)
-  .toLowerCase()
-  .split(/\s+/)
-  .filter(Boolean);
+function fail(key, code) {
+  const err = new Error(tr(key));
+  if (code) err.code = code;
+  return err;
+}
+
+/* ── file ─────────────────────────────────────────────────────────────── */
 
 function paths() {
-  if (!vaultPath) {
-    const dir = app.getPath('userData');
-    vaultPath = path.join(dir, 'djxxr-passwords.vault');
-    rememberPath = path.join(dir, 'djxxr-passwords.remember');
+  const dir = app.getPath('userData');
+  return {
+    vaultPath: path.join(dir, 'djxxr-passwords.vault'),
+    rememberPath: path.join(dir, 'djxxr-passwords.remember'),
+  };
+}
+const backupPath = () => `${paths().vaultPath}.bak`;
+
+const b64 = (buf) => Buffer.from(buf).toString('base64');
+const fromB64 = (s) => Buffer.from(String(s || ''), 'base64');
+
+function parseEnvelope(file) {
+  const env = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (env.magic !== MAGIC) throw fail('main.pw.badFormat');
+  if (env.version !== 1 && env.version !== 2) throw fail('main.pw.badVersion');
+  if (!env.iv || !env.tag || !env.ciphertext || !env.kdf?.salt) throw fail('main.pw.badFormat');
+  return env;
+}
+
+/** The vault, or the copy from before the last change when the file itself is damaged. */
+function readFileEnvelope() {
+  const { vaultPath } = paths();
+  const backup = backupPath();
+  if (!fs.existsSync(vaultPath) && !fs.existsSync(backup)) return null;
+  try {
+    return parseEnvelope(vaultPath);
+  } catch (err) {
+    if (!fs.existsSync(backup)) throw err;
+    console.warn('[passwords] vault file unreadable, using the backup copy');
+    return parseEnvelope(backup);
   }
-  return { vaultPath, rememberPath };
 }
 
-function b64(buf) {
-  return Buffer.from(buf).toString('base64');
+function writeSynced(file, data) {
+  const fd = fs.openSync(file, 'w', 0o600);
+  try {
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
-function fromB64(s) {
-  return Buffer.from(String(s || ''), 'base64');
+function writeFileEnvelope(env) {
+  const { vaultPath } = paths();
+  const tmp = `${vaultPath}.tmp`;
+  writeSynced(tmp, JSON.stringify(env));
+  try {
+    parseEnvelope(vaultPath);
+    fs.copyFileSync(vaultPath, backupPath());
+  } catch {
+    /* first write, or the current file is damaged: keep the older backup */
+  }
+  fs.renameSync(tmp, vaultPath);
 }
 
-function touchActivity() {
-  lastActivity = Date.now();
+/* ── crypto ───────────────────────────────────────────────────────────── */
+
+function deriveKey(password, salt, params = SCRYPT) {
+  return scrypt(String(password), salt, params.keyLen, {
+    N: params.N,
+    r: params.r,
+    p: params.p,
+    maxmem: 256 * 1024 * 1024,
+  });
 }
 
-function emptyVault() {
-  return { entries: [], neverSave: [] };
+function keyFor(env, master) {
+  const kdf = env.kdf;
+  return deriveKey(master, fromB64(kdf.salt), {
+    N: kdf.N || SCRYPT_V1.N,
+    r: kdf.r || SCRYPT_V1.r,
+    p: kdf.p || SCRYPT_V1.p,
+    keyLen: kdf.keyLen || SCRYPT_V1.keyLen,
+  });
 }
+
+function encryptBlob(key, plaintextObj) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const pt = Buffer.from(JSON.stringify(plaintextObj), 'utf8');
+  const enc = Buffer.concat([cipher.update(pt), cipher.final()]);
+  pt.fill(0);
+  return { iv: b64(iv), tag: b64(cipher.getAuthTag()), ciphertext: b64(enc) };
+}
+
+function decryptBlob(key, envelope) {
+  const tag = fromB64(envelope.tag);
+  if (tag.length !== 16) throw fail('main.pw.badFormat');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, fromB64(envelope.iv));
+  decipher.setAuthTag(tag);
+  const pt = Buffer.concat([decipher.update(fromB64(envelope.ciphertext)), decipher.final()]);
+  const data = JSON.parse(pt.toString('utf8'));
+  pt.fill(0);
+  return data;
+}
+
+const sameKey = (a, b) => Boolean(a && b) && a.length === b.length && crypto.timingSafeEqual(a, b);
+
+function writeVault(key, base, salt) {
+  writeFileEnvelope({
+    ...base,
+    magic: MAGIC,
+    version: VERSION,
+    ...(salt ? { kdf: { name: 'scrypt', salt: b64(salt), ...SCRYPT } } : {}),
+    ...encryptBlob(key, vault),
+    entryCount: vault.entries.length,
+  });
+}
+
+function persistUnlocked() {
+  requireUnlocked();
+  const env = readFileEnvelope();
+  if (!env) throw fail('main.pw.noFile');
+  writeVault(unlockedKey, env);
+}
+
+/* ── remembered key (Windows account) ─────────────────────────────────── */
+
+/** On Linux without a keyring safeStorage "encrypts" with a fixed key: not worth trusting. */
+function canRemember() {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  return safeStorage.getSelectedStorageBackend?.() !== 'basic_text' || process.platform !== 'linux';
+}
+
+function clearRemember() {
+  fs.rmSync(paths().rememberPath, { force: true });
+}
+
+function saveRememberKey(key) {
+  if (!canRemember()) throw fail('main.pw.noSafeStorage');
+  fs.writeFileSync(paths().rememberPath, safeStorage.encryptString(b64(key)), { mode: 0o600 });
+}
+
+function loadRememberKey() {
+  const { rememberPath } = paths();
+  if (!fs.existsSync(rememberPath) || !safeStorage.isEncryptionAvailable()) return null;
+  try {
+    return fromB64(safeStorage.decryptString(fs.readFileSync(rememberPath)));
+  } catch {
+    clearRemember();
+    return null;
+  }
+}
+
+/* ── lock / unlock ────────────────────────────────────────────────────── */
+
+function lockVault(reason = 'manual') {
+  const wasOpen = Boolean(unlockedKey);
+  unlockedKey?.fill(0);
+  unlockedKey = null;
+  vault = null;
+  masterTyped = false;
+  pendingSaves.clear();
+  strengthLib.stop();
+  if (wasOpen) void clearCopied();
+  try {
+    onLockNotify?.(true);
+  } catch {
+    /* window already gone */
+  }
+  return { ok: true, reason };
+}
+
+/**
+ * Locks when nobody uses the computer. The old timer counted calls from pages as activity, so
+ * an open login page kept the vault unlocked, while reading a page for 15 minutes locked it.
+ */
+function checkIdle() {
+  if (!unlockedKey) return;
+  if (powerMonitor.getSystemIdleTime() >= idleMinutes * 60) lockVault('idle');
+}
+
+function status() {
+  let env = null;
+  let damaged = false;
+  try {
+    env = readFileEnvelope();
+  } catch {
+    damaged = true;
+  }
+  return {
+    setup: Boolean(env) || damaged,
+    damaged,
+    unlocked: Boolean(unlockedKey && vault),
+    masterTyped,
+    remember: fs.existsSync(paths().rememberPath),
+    rememberAvailable: canRemember(),
+    entryCount: vault ? vault.entries.length : (env?.entryCount ?? 0),
+    idleMinutes,
+    masterMinChars: MASTER_MIN_CHARS,
+  };
+}
+
+function requireUnlocked() {
+  if (!unlockedKey || !vault) throw fail('main.pw.locked', 'LOCKED');
+}
+
+/** Showing or copying a password needs the master password typed at least once since the lock. */
+function requireMaster() {
+  requireUnlocked();
+  if (!masterTyped) throw fail('main.pw.confirmMaster', 'REAUTH');
+}
+
+async function masterProblem(master) {
+  if (typeof master !== 'string' || master.length < MASTER_MIN_CHARS) return tr('main.pw.masterMin');
+  const { score } = await strengthLib.strength(master);
+  return score < MASTER_MIN_SCORE ? tr('main.pw.masterWeak') : '';
+}
+
+function rememberIfAsked(remember, result) {
+  if (remember === false) clearRemember();
+  if (remember !== true) return result;
+  try {
+    saveRememberKey(unlockedKey);
+  } catch (e) {
+    return { ...result, rememberError: String(e.message || e) };
+  }
+  return { ...result, remember: true };
+}
+
+async function setup(masterPassword, remember) {
+  const problem = await masterProblem(masterPassword);
+  if (problem) return { ok: false, error: problem };
+  if (readFileEnvelope()) return { ok: false, error: tr('main.pw.exists') };
+  const salt = crypto.randomBytes(16);
+  const key = await deriveKey(masterPassword, salt);
+  vault = { entries: [], neverSave: [] };
+  unlockedKey = key;
+  masterTyped = true;
+  writeVault(key, { createdAt: Date.now() }, salt);
+  return rememberIfAsked(Boolean(remember), { ok: true, ...status() });
+}
+
+function openWithKey(env, key) {
+  try {
+    const data = decryptBlob(key, env);
+    vault = { ...data, entries: data.entries || [], neverSave: data.neverSave || [] };
+    unlockedKey = key;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function unlock(masterPassword, remember) {
+  const env = readFileEnvelope();
+  if (!env) return { ok: false, error: tr('main.pw.createFirst') };
+  if (typeof masterPassword !== 'string' || !masterPassword) {
+    return { ok: false, error: tr('main.pw.enterMaster') };
+  }
+  // From the 6th wrong password in a row each try waits longer (up to 30 s).
+  if (failedUnlocks >= 5) {
+    await new Promise((r) => setTimeout(r, Math.min(30_000, 1000 * 2 ** (failedUnlocks - 5))));
+  }
+  const key = await keyFor(env, masterPassword);
+  if (!openWithKey(env, key)) {
+    key.fill(0);
+    failedUnlocks++;
+    return { ok: false, error: tr('main.pw.wrongOrCorrupt') };
+  }
+  failedUnlocks = 0;
+  masterTyped = true;
+  const result = { ok: true, ...status() };
+  if (env.version < VERSION || (env.kdf.N || 0) < SCRYPT.N) {
+    try {
+      await rekey(masterPassword, env);
+      result.migrated = true;
+    } catch (e) {
+      result.migrateError = String(e.message || e);
+    }
+  }
+  return rememberIfAsked(remember, result);
+}
+
+/** Encrypts the open vault with a fresh salt and key for `master`. */
+async function rekey(master, env) {
+  const salt = crypto.randomBytes(16);
+  const key = await deriveKey(master, salt);
+  requireUnlocked();
+  writeVault(key, env, salt);
+  unlockedKey.fill(0);
+  unlockedKey = key;
+  // The backup still opens with the previous master password.
+  fs.rmSync(backupPath(), { force: true });
+  if (fs.existsSync(paths().rememberPath)) {
+    try {
+      saveRememberKey(key);
+    } catch {
+      clearRemember();
+    }
+  }
+}
+
+function tryAutoUnlock() {
+  if (unlockedKey) return status();
+  const key = loadRememberKey();
+  if (!key) return status();
+  try {
+    const env = readFileEnvelope();
+    if (!env || !openWithKey(env, key)) key.fill(0);
+  } catch {
+    key.fill(0);
+  }
+  return status();
+}
+
+async function isMaster(master) {
+  const env = readFileEnvelope();
+  if (!env || !master) return false;
+  const key = await keyFor(env, master);
+  const ok = sameKey(key, unlockedKey);
+  key.fill(0);
+  return ok;
+}
+
+/** "Type the master password to see this" for a vault opened by the remembered key. */
+async function confirmMaster(master) {
+  requireUnlocked();
+  if (!(await isMaster(master))) return { ok: false, error: tr('main.pw.wrongMaster') };
+  requireUnlocked();
+  masterTyped = true;
+  return { ok: true };
+}
+
+async function changeMaster(oldPassword, newPassword) {
+  requireUnlocked();
+  if (!(await isMaster(oldPassword))) return { ok: false, error: tr('main.pw.wrongCurrent') };
+  const problem = await masterProblem(newPassword);
+  if (problem) return { ok: false, error: problem };
+  await rekey(newPassword, readFileEnvelope());
+  masterTyped = true;
+  return { ok: true };
+}
+
+function setRemember(on) {
+  if (!on) {
+    clearRemember();
+    return { ok: true, remember: false };
+  }
+  requireMaster();
+  saveRememberKey(unlockedKey);
+  return { ok: true, remember: true };
+}
+
+/** Forgotten master password: start over. The old file stays next to the new one, still encrypted. */
+function reset() {
+  const { vaultPath } = paths();
+  lockVault('reset');
+  clearRemember();
+  const kept = `${vaultPath}.old-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  if (fs.existsSync(vaultPath)) fs.renameSync(vaultPath, kept);
+  fs.rmSync(backupPath(), { force: true });
+  failedUnlocks = 0;
+  return { ok: true, ...status() };
+}
+
+function setIdleMinutes(n) {
+  idleMinutes = Math.min(240, Math.max(1, Number(n) || DEFAULT_IDLE_MIN));
+  return { idleMinutes };
+}
+
+/* ── entries ──────────────────────────────────────────────────────────── */
 
 function publicEntry(e) {
   return {
@@ -171,298 +447,41 @@ function publicEntry(e) {
 
 function normalizeOrigin(input) {
   try {
-    const u = new URL(String(input || ''));
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    const raw = String(input || '').trim();
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname) return '';
     return u.origin;
   } catch {
     return '';
   }
 }
 
-function isHttpsOrigin(origin) {
-  return /^https:\/\//i.test(origin);
+const isHttpsOrigin = (origin) => /^https:\/\//i.test(origin);
+
+/**
+ * May this entry be offered on this page? "exact": same address. "site": another subdomain of
+ * the same site by the Public Suffix List (konto.sklep.pl ↔ www.sklep.pl, but never two
+ * different users of github.io). Always https; an entry saved for http also fits the https page.
+ */
+function matchLevel(entryOrigin, pageUrl) {
+  const page = normalizeOrigin(pageUrl);
+  if (!page || !isHttpsOrigin(page)) return '';
+  if (entryOrigin.replace(/^http:/, 'https:') === page) return 'exact';
+  const a = new URL(entryOrigin);
+  const b = new URL(page);
+  if (a.port || b.port || !b.hostname.includes('.')) return '';
+  const site = siteOf(b.hostname);
+  const isAddress = /^[\d.]+$|:/.test(b.hostname);
+  return !isAddress && site && siteOf(a.hostname) === site ? 'site' : '';
 }
 
-function deriveKey(password, salt, params = SCRYPT) {
-  return crypto.scryptSync(String(password), salt, params.keyLen, {
-    N: params.N,
-    r: params.r,
-    p: params.p,
-    maxmem: 256 * 1024 * 1024,
-  });
-}
+const byLastUse = (a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0);
 
-function encryptBlob(key, plaintextObj) {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const pt = Buffer.from(JSON.stringify(plaintextObj), 'utf8');
-  const enc = Buffer.concat([cipher.update(pt), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return { iv: b64(iv), tag: b64(tag), ciphertext: b64(enc) };
-}
-
-function decryptBlob(key, envelope) {
-  const iv = fromB64(envelope.iv);
-  const tag = fromB64(envelope.tag);
-  const data = fromB64(envelope.ciphertext);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(tag);
-  const pt = Buffer.concat([decipher.update(data), decipher.final()]);
-  return JSON.parse(pt.toString('utf8'));
-}
-
-function readFileEnvelope() {
-  const { vaultPath: vp } = paths();
-  if (!fs.existsSync(vp)) return null;
-  const raw = fs.readFileSync(vp, 'utf8');
-  const env = JSON.parse(raw);
-  if (env.magic !== MAGIC) throw new Error(tr('main.pw.badFormat'));
-  if (env.version !== 1 && env.version !== 2) throw new Error(tr('main.pw.badVersion'));
-  return env;
-}
-
-function writeFileEnvelope(env) {
-  const { vaultPath: vp } = paths();
-  const tmp = `${vp}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(env), { encoding: 'utf8', mode: 0o600 });
-  fs.renameSync(tmp, vp);
-}
-
-function persistUnlocked() {
-  if (!unlockedKey || !vault) throw new Error(tr('main.pw.locked'));
-  const env = readFileEnvelope();
-  if (!env) throw new Error(tr('main.pw.noFile'));
-  const blob = encryptBlob(unlockedKey, vault);
-  env.iv = blob.iv;
-  env.tag = blob.tag;
-  env.ciphertext = blob.ciphertext;
-  writeFileEnvelope(env);
-}
-
-function clearRemember() {
-  const { rememberPath: rp } = paths();
-  try {
-    if (rp && fs.existsSync(rp)) fs.unlinkSync(rp);
-  } catch {
-    /* */
-  }
-}
-
-function saveRememberKey(key) {
-  const { rememberPath: rp } = paths();
-  if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error(tr('main.pw.noSafeStorage'));
-  }
-  const wrapped = safeStorage.encryptString(b64(key));
-  fs.writeFileSync(rp, wrapped, { mode: 0o600 });
-}
-
-function loadRememberKey() {
-  const { rememberPath: rp } = paths();
-  if (!rp || !fs.existsSync(rp)) return null;
-  if (!safeStorage.isEncryptionAvailable()) return null;
-  try {
-    const wrapped = fs.readFileSync(rp);
-    const b64key = safeStorage.decryptString(wrapped);
-    return fromB64(b64key);
-  } catch {
-    clearRemember();
-    return null;
-  }
-}
-
-function lockVault(reason = 'manual') {
-  if (unlockedKey) {
-    unlockedKey.fill(0);
-  }
-  unlockedKey = null;
-  vault = null;
-  if (onLockNotify) {
-    try {
-      onLockNotify(true);
-    } catch {
-      /* */
-    }
-  }
-  return { ok: true, reason };
-}
-
-function ensureIdleWatch() {
-  if (idleTimer) return;
-  idleTimer = setInterval(() => {
-    if (!unlockedKey) return;
-    const limit = Math.max(1, idleMinutes) * 60_000;
-    if (Date.now() - lastActivity > limit) lockVault('idle');
-  }, 15_000);
-}
-
-function attachPowerMonitor() {
-  try {
-    powerMonitor.on('suspend', () => {
-      if (unlockedKey) lockVault('suspend');
-    });
-    powerMonitor.on('lock-screen', () => {
-      if (unlockedKey) lockVault('screen-lock');
-    });
-  } catch {
-    /* */
-  }
-}
-
-function status() {
-  const env = (() => {
-    try {
-      return readFileEnvelope();
-    } catch {
-      return null;
-    }
-  })();
-  const { rememberPath: rp } = paths();
-  const remember = Boolean(rp && fs.existsSync(rp));
-  return {
-    setup: Boolean(env),
-    unlocked: Boolean(unlockedKey && vault),
-    remember,
-    rememberAvailable: safeStorage.isEncryptionAvailable(),
-    entryCount: vault ? vault.entries.length : env?.entryCount ?? 0,
-    idleMinutes,
-  };
-}
-
-function setup(masterPassword, remember) {
-  if (typeof masterPassword !== 'string' || masterPassword.length < 8) {
-    return { ok: false, error: tr('main.pw.masterMin') };
-  }
-  if (readFileEnvelope()) return { ok: false, error: tr('main.pw.exists') };
-  const salt = crypto.randomBytes(16);
-  const key = deriveKey(masterPassword, salt);
-  vault = emptyVault();
-  unlockedKey = key;
-  touchActivity();
-  const blob = encryptBlob(key, vault);
-  writeFileEnvelope({
-    magic: MAGIC,
-    version: VERSION,
-    kdf: { name: 'scrypt', salt: b64(salt), ...SCRYPT },
-    iv: blob.iv,
-    tag: blob.tag,
-    ciphertext: blob.ciphertext,
-    entryCount: 0,
-    createdAt: Date.now(),
-  });
-  if (remember) {
-    try {
-      saveRememberKey(key);
-    } catch (e) {
-      return { ok: true, rememberError: String(e.message || e) };
-    }
-  } else clearRemember();
-  ensureIdleWatch();
-  return { ok: true, ...status() };
-}
-
-function unlockWithKey(key) {
-  const env = readFileEnvelope();
-  if (!env) return { ok: false, error: tr('main.pw.none') };
-  try {
-    vault = decryptBlob(key, env);
-    if (!vault.entries) vault.entries = [];
-    if (!vault.neverSave) vault.neverSave = [];
-    unlockedKey = key;
-    touchActivity();
-    ensureIdleWatch();
-    env.entryCount = vault.entries.length;
-    writeFileEnvelope(env);
-    return { ok: true, ...status() };
-  } catch {
-    return { ok: false, error: tr('main.pw.wrongOrCorrupt') };
-  }
-}
-
-function migrateToV2(masterPassword) {
-  if (!unlockedKey || !vault) return;
-  const newSalt = crypto.randomBytes(16);
-  const newKey = deriveKey(masterPassword, newSalt, SCRYPT);
-  const blob = encryptBlob(newKey, vault);
-  const prev = readFileEnvelope() || {};
-  writeFileEnvelope({
-    magic: MAGIC,
-    version: VERSION,
-    kdf: { name: 'scrypt', salt: b64(newSalt), ...SCRYPT },
-    iv: blob.iv,
-    tag: blob.tag,
-    ciphertext: blob.ciphertext,
-    entryCount: vault.entries.length,
-    createdAt: prev.createdAt || Date.now(),
-    migratedAt: Date.now(),
-  });
-  unlockedKey.fill(0);
-  unlockedKey = newKey;
-  if (fs.existsSync(paths().rememberPath)) {
-    try {
-      saveRememberKey(newKey);
-    } catch {
-      clearRemember();
-    }
-  }
-}
-
-function unlock(masterPassword, remember) {
-  const env = readFileEnvelope();
-  if (!env) return { ok: false, error: tr('main.pw.createFirst') };
-  if (typeof masterPassword !== 'string' || !masterPassword) {
-    return { ok: false, error: tr('main.pw.enterMaster') };
-  }
-  const params = {
-    N: env.kdf.N || SCRYPT_V1.N,
-    r: env.kdf.r || SCRYPT_V1.r,
-    p: env.kdf.p || SCRYPT_V1.p,
-    keyLen: env.kdf.keyLen || SCRYPT_V1.keyLen,
-  };
-  const salt = fromB64(env.kdf.salt);
-  const key = deriveKey(masterPassword, salt, params);
-  const res = unlockWithKey(key);
-  if (!res.ok) {
-    key.fill(0);
-    return res;
-  }
-  const needsMigrate = env.version < VERSION || (env.kdf.N || 0) < SCRYPT.N;
-  if (needsMigrate) {
-    try {
-      migrateToV2(masterPassword);
-      res.migrated = true;
-    } catch (e) {
-      res.migrateError = String(e.message || e);
-    }
-  }
-  if (remember === true) {
-    try {
-      saveRememberKey(unlockedKey);
-    } catch (e) {
-      return { ...res, rememberError: String(e.message || e) };
-    }
-  } else if (remember === false) {
-    clearRemember();
-  }
-  return res;
-}
-
-function tryAutoUnlock() {
-  if (unlockedKey) return status();
-  const key = loadRememberKey();
-  if (!key) return status();
-  const res = unlockWithKey(key);
-  if (!res.ok) key.fill(0);
-  return status();
-}
-
-function requireUnlocked() {
-  if (!unlockedKey || !vault) {
-    const err = new Error(tr('main.pw.locked'));
-    err.code = 'LOCKED';
-    throw err;
-  }
-  touchActivity();
+function entryById(id) {
+  requireUnlocked();
+  const e = vault.entries.find((x) => x.id === id);
+  if (!e) throw fail('main.pw.entryNotFound');
+  return e;
 }
 
 function listEntries(query) {
@@ -470,124 +489,132 @@ function listEntries(query) {
   const q = String(query || '')
     .trim()
     .toLowerCase();
-  let items = vault.entries.map(publicEntry);
-  if (q) {
-    items = items.filter(
-      (e) =>
-        e.origin.toLowerCase().includes(q) ||
-        e.username.toLowerCase().includes(q) ||
-        (e.note || '').toLowerCase().includes(q),
-    );
-  }
-  items.sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
-  return items;
+  return vault.entries
+    .filter((e) => !q || [e.origin, e.username, e.note].some((s) => (s || '').toLowerCase().includes(q)))
+    .map(publicEntry)
+    .sort(byLastUse);
 }
 
+/** Accounts for a page: the exact address first, then the rest of the site. */
 function findForOrigin(pageUrl) {
   requireUnlocked();
-  const origin = normalizeOrigin(pageUrl);
-  if (!origin || !isHttpsOrigin(origin)) return [];
   return vault.entries
-    .filter((e) => e.origin === origin)
-    .map(publicEntry)
-    .sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+    .map((e) => ({ ...publicEntry(e), match: matchLevel(e.origin, pageUrl) }))
+    .filter((e) => e.match)
+    .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || byLastUse(a, b));
 }
 
 function getEntry(id) {
-  requireUnlocked();
-  const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error(tr('main.pw.entryNotFound'));
+  requireMaster();
+  const e = entryById(id);
   return {
     ...publicEntry(e),
     password: e.password,
     totpSecret: e.totpSecret || '',
+    history: (e.history || []).map((h) => ({ ...h })),
   };
 }
 
-function getPasswordForAutofill(id, pageUrl) {
-  requireUnlocked();
-  const origin = normalizeOrigin(pageUrl);
-  if (!origin || !isHttpsOrigin(origin)) {
-    throw new Error(tr('main.pw.autofillHttps'));
+/**
+ * Values for one page. The page address comes from the browser, never from the page itself.
+ * @param {{ field?: 'login' | 'otp', trace?: boolean }} [opts] trace: false = leave no "last used"
+ */
+function getPasswordForAutofill(id, pageUrl, opts = {}) {
+  const e = entryById(id);
+  if (!isHttpsOrigin(normalizeOrigin(pageUrl))) throw fail('main.pw.autofillHttps');
+  if (!matchLevel(e.origin, pageUrl)) throw fail('main.pw.originMismatch');
+  if (opts.trace !== false) {
+    e.lastUsedAt = Date.now();
+    persistUnlocked();
   }
-  const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error(tr('main.pw.entryNotFound'));
-  if (e.origin !== origin) throw new Error(tr('main.pw.originMismatch'));
-  e.lastUsedAt = Date.now();
-  persistUnlocked();
+  if (opts.field === 'otp') return { code: getTotp(id).code };
   return { username: e.username, password: e.password };
+}
+
+function checkedTotp(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const secret = totp.normalize(raw);
+  if (!secret) throw fail('main.pw.badTotp');
+  return secret;
+}
+
+function sameAccount(origin, username, exceptId) {
+  return vault.entries.find(
+    (e) => e.origin === origin && e.username === username && e.id !== exceptId,
+  );
+}
+
+function newEntry(fields) {
+  const now = Date.now();
+  const entry = {
+    id: crypto.randomUUID(),
+    note: '',
+    totpSecret: '',
+    createdAt: now,
+    lastUsedAt: now,
+    updatedAt: now,
+    ...fields,
+  };
+  vault.entries.push(entry);
+  return entry;
+}
+
+/** The replaced password is kept: a site may refuse the new one after we already saved it. */
+function setPassword(entry, password) {
+  if (entry.password === password) return;
+  if (entry.password) {
+    entry.history = [
+      { password: entry.password, until: Date.now() },
+      ...(entry.history || []),
+    ].slice(0, OLD_PASSWORDS_KEPT);
+  }
+  entry.password = password;
+  entry.updatedAt = Date.now();
 }
 
 function addEntry(input) {
   requireUnlocked();
   const origin = normalizeOrigin(input.origin || input.url);
-  if (!origin) throw new Error(tr('main.pw.badOrigin'));
+  if (!origin) throw fail('main.pw.badOrigin');
   const username = String(input.username || '').trim();
   const password = String(input.password || '');
-  if (!username && !password) throw new Error(tr('main.pw.emptyEntry'));
-  const now = Date.now();
-  const entry = {
-    id: crypto.randomUUID(),
-    origin,
-    username,
-    password,
-    note: String(input.note || ''),
-    totpSecret: String(input.totpSecret || '').replace(/\s+/g, '').toUpperCase(),
-    createdAt: now,
-    lastUsedAt: now,
-    updatedAt: now,
-  };
-  vault.entries.push(entry);
-  const env = readFileEnvelope();
-  if (env) env.entryCount = vault.entries.length;
+  if (!username && !password) throw fail('main.pw.emptyEntry');
+  if (sameAccount(origin, username)) throw fail('main.pw.duplicate', 'DUPLICATE');
+  const totpSecret = checkedTotp(input.totpSecret);
+  const entry = newEntry({ origin, username, password, note: String(input.note || ''), totpSecret });
   persistUnlocked();
-  if (env) writeFileEnvelope({ ...readFileEnvelope(), entryCount: vault.entries.length });
   return publicEntry(entry);
 }
 
 function updateEntry(id, patch) {
-  requireUnlocked();
-  const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error(tr('main.pw.entryNotFound'));
-  if (patch.origin != null || patch.url != null) {
-    const origin = normalizeOrigin(patch.origin || patch.url);
-    if (!origin) throw new Error(tr('main.pw.badOrigin'));
-    e.origin = origin;
-  }
-  if (patch.username != null) e.username = String(patch.username);
-  if (patch.password != null) e.password = String(patch.password);
+  const e = entryById(id);
+  const origin =
+    patch.origin != null || patch.url != null ? normalizeOrigin(patch.origin || patch.url) : e.origin;
+  if (!origin) throw fail('main.pw.badOrigin');
+  const username = patch.username != null ? String(patch.username).trim() : e.username;
+  if (sameAccount(origin, username, id)) throw fail('main.pw.duplicate', 'DUPLICATE');
+  const totpSecret = patch.totpSecret != null ? checkedTotp(patch.totpSecret) : e.totpSecret;
+  Object.assign(e, { origin, username, totpSecret });
   if (patch.note != null) e.note = String(patch.note);
-  if (patch.totpSecret != null) {
-    e.totpSecret = String(patch.totpSecret).replace(/\s+/g, '').toUpperCase();
-  }
-  e.updatedAt = Date.now();
+  if (patch.password != null) setPassword(e, String(patch.password));
   persistUnlocked();
-  const env = readFileEnvelope();
-  if (env) {
-    env.entryCount = vault.entries.length;
-    writeFileEnvelope(env);
-  }
   return publicEntry(e);
 }
 
 function removeEntry(id) {
-  requireUnlocked();
-  const before = vault.entries.length;
-  vault.entries = vault.entries.filter((x) => x.id !== id);
-  if (vault.entries.length === before) throw new Error(tr('main.pw.entryNotFound'));
+  const e = entryById(id);
+  vault.entries = vault.entries.filter((x) => x !== e);
   persistUnlocked();
-  const env = readFileEnvelope();
-  if (env) {
-    env.entryCount = vault.entries.length;
-    writeFileEnvelope(env);
-  }
   return { ok: true };
 }
+
+/* ── "save this password?" ────────────────────────────────────────────── */
 
 function neverSaveAdd(originInput) {
   requireUnlocked();
   const origin = normalizeOrigin(originInput);
-  if (!origin) throw new Error(tr('main.pw.badOrigin'));
+  if (!origin) throw fail('main.pw.badOrigin');
   if (!vault.neverSave.includes(origin)) vault.neverSave.push(origin);
   persistUnlocked();
   return { ok: true, neverSave: [...vault.neverSave] };
@@ -606,603 +633,257 @@ function neverSaveRemove(originInput) {
   return { ok: true };
 }
 
+/**
+ * Entry that a login with these values should update; without a user name only a sole account
+ * fits. An entry saved without a user name (generated password) gets it from the login.
+ */
+function entryToUpdate({ origin, username, password }) {
+  const here = vault.entries.filter((e) => e.origin.replace(/^http:/, 'https:') === origin);
+  if (!username) return here.length === 1 ? here[0] : undefined;
+  return (
+    here.find((e) => e.username.toLowerCase() === username.toLowerCase()) ||
+    here.find((e) => !e.username && e.password === password)
+  );
+}
+
+/** @returns {{ offer: false, reason: string } | { offer: true, mode: 'create' | 'update', entry?: VaultEntry }} */
+function saveDecision({ origin, username, password }) {
+  if (vault.neverSave.includes(origin)) return { offer: false, reason: 'never' };
+  const known = vault.entries.some(
+    (e) =>
+      e.password === password &&
+      matchLevel(e.origin, origin) &&
+      (!username || e.username.toLowerCase() === username.toLowerCase()),
+  );
+  if (known) return { offer: false, reason: 'unchanged' };
+  const entry = entryToUpdate({ origin, username, password });
+  return { offer: true, mode: entry ? 'update' : 'create', entry };
+}
+
+function dropExpiredSaves() {
+  for (const [token, p] of pendingSaves) if (p.expires < Date.now()) pendingSaves.delete(token);
+}
+
 function shouldOfferSave(pageUrl, username, password) {
-  requireUnlocked();
   const origin = normalizeOrigin(pageUrl);
   if (!origin || !isHttpsOrigin(origin)) return { offer: false, reason: 'insecure' };
-  if (vault.neverSave.includes(origin)) return { offer: false, reason: 'never' };
-  const user = String(username || '');
-  const pass = String(password || '');
-  if (!pass) return { offer: false, reason: 'empty' };
-  const existing = vault.entries.find((e) => e.origin === origin && e.username === user);
-  if (existing && existing.password === pass) return { offer: false, reason: 'unchanged' };
-  pendingSave = {
-    origin,
-    username: user,
-    password: pass,
-    mode: existing ? 'update' : 'create',
-    id: existing?.id,
-    expires: Date.now() + 120_000,
-  };
-  if (existing) {
-    return {
-      offer: true,
-      mode: 'update',
-      id: existing.id,
-      origin,
-      username: user,
-    };
+  const login = { origin, username: String(username || '').trim(), password: String(password || '') };
+  if (!login.password) return { offer: false, reason: 'empty' };
+  let mode = 'create';
+  const locked = !vault;
+  if (locked) {
+    // Which accounts exist is encrypted, so ask at most once per site and run.
+    if (!status().setup) return { offer: false, reason: 'no-vault' };
+    if (askedWhileLocked.has(origin)) return { offer: false, reason: 'asked' };
+    askedWhileLocked.add(origin);
+  } else {
+    const d = saveDecision(login);
+    if (!d.offer) return d;
+    mode = d.mode;
+    if (d.entry?.username) login.username = d.entry.username;
   }
-  return { offer: true, mode: 'create', origin, username: user };
+  dropExpiredSaves();
+  const token = crypto.randomUUID();
+  pendingSaves.set(token, { ...login, expires: Date.now() + PENDING_SAVE_MS });
+  return { offer: true, mode, locked, token, origin, username: login.username };
 }
 
-function confirmPendingSave() {
+/** @param {{ username?: string }} [edits] user name corrected in the bar */
+function confirmPendingSave(token, edits = {}) {
   requireUnlocked();
-  if (!pendingSave || pendingSave.expires < Date.now()) {
-    pendingSave = null;
-    throw new Error(tr('main.pw.noPending'));
-  }
-  const p = pendingSave;
-  pendingSave = null;
-  if (p.mode === 'update' && p.id) {
-    return updateEntry(p.id, { password: p.password, username: p.username });
-  }
-  return addEntry({ origin: p.origin, username: p.username, password: p.password });
+  dropExpiredSaves();
+  const p = pendingSaves.get(token);
+  if (!p) throw fail('main.pw.noPending');
+  pendingSaves.delete(token);
+  if (edits.username != null) p.username = String(edits.username).trim();
+  const entry = entryToUpdate(p);
+  if (!entry) return addEntry(p);
+  if (!entry.username) entry.username = p.username;
+  setPassword(entry, p.password);
+  entry.lastUsedAt = Date.now();
+  persistUnlocked();
+  return publicEntry(entry);
 }
 
-function dismissPendingSave() {
-  if (pendingSave) {
-    pendingSave.password = '';
-    pendingSave = null;
-  }
+function dismissPendingSave(token) {
+  pendingSaves.delete(token);
   return { ok: true };
 }
 
-function passwordStrength(pw) {
-  const s = String(pw || '');
-  let score = 0;
-  if (s.length >= 8) score += 1;
-  if (s.length >= 12) score += 1;
-  if (s.length >= 16) score += 1;
-  if (/[a-z]/.test(s) && /[A-Z]/.test(s)) score += 1;
-  if (/\d/.test(s)) score += 1;
-  if (/[^A-Za-z0-9]/.test(s)) score += 1;
-  const labels = [
-    tr('main.pw.strength0'),
-    tr('main.pw.strength1'),
-    tr('main.pw.strength2'),
-    tr('main.pw.strength3'),
-    tr('main.pw.strength4'),
-    tr('main.pw.strength5'),
-  ];
-  return { score: Math.min(score, 5), label: labels[Math.min(score, 5)], length: s.length };
+/* ── generator, strength, one-time codes ──────────────────────────────── */
+
+const label = (score) => tr(`main.pw.strength${score}`);
+
+async function passwordStrength(pw, userInputs) {
+  const res = await strengthLib.strength(pw, Array.isArray(userInputs) ? userInputs : []);
+  return { ...res, label: label(res.score) };
 }
 
 function generatePassword(opts = {}) {
-  const length = Math.min(128, Math.max(8, Number(opts.length) || 20));
-  const useLower = opts.lower !== false;
-  const useUpper = opts.upper !== false;
-  const useDigits = opts.digits !== false;
-  const useSymbols = opts.symbols === true;
-  const passphrase = opts.passphrase === true;
-  const words = Math.min(10, Math.max(3, Number(opts.words) || 5));
-
-  if (passphrase) {
-    const parts = [];
-    for (let i = 0; i < words; i++) {
-      const idx = crypto.randomInt(0, EFF_WORDS.length);
-      parts.push(EFF_WORDS[idx]);
-    }
-    const sep = opts.separator || '-';
-    const phrase = parts.join(sep);
-    return { password: phrase, ...passwordStrength(phrase), kind: 'passphrase' };
-  }
-
-  let alphabet = '';
-  if (useLower) alphabet += 'abcdefghijkmnopqrstuvwxyz';
-  if (useUpper) alphabet += 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  if (useDigits) alphabet += '23456789';
-  if (useSymbols) alphabet += '!@#$%^&*-_=+?';
-  if (!alphabet) alphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-  let out = '';
-  for (let i = 0; i < length; i++) {
-    out += alphabet[crypto.randomInt(0, alphabet.length)];
-  }
-  return { password: out, ...passwordStrength(out), kind: 'password' };
-}
-
-function base32Decode(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const cleaned = String(secret || '')
-    .toUpperCase()
-    .replace(/=+$/, '')
-    .replace(/[^A-Z2-7]/g, '');
-  let bits = '';
-  for (const c of cleaned) {
-    const val = alphabet.indexOf(c);
-    if (val < 0) continue;
-    bits += val.toString(2).padStart(5, '0');
-  }
-  const bytes = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) {
-    bytes.push(parseInt(bits.slice(i, i + 8), 2));
-  }
-  return Buffer.from(bytes);
-}
-
-function totpCode(secret, step = 30, digits = 6) {
-  const key = base32Decode(secret);
-  if (!key.length) throw new Error(tr('main.pw.badTotp'));
-  const counter = Math.floor(Date.now() / 1000 / step);
-  const buf = Buffer.alloc(8);
-  buf.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
-  buf.writeUInt32BE(counter & 0xffffffff, 4);
-  const hmac = crypto.createHmac('sha1', key).update(buf).digest();
-  const offset = hmac[hmac.length - 1] & 0xf;
-  const code =
-    ((hmac[offset] & 0x7f) << 24) |
-    ((hmac[offset + 1] & 0xff) << 16) |
-    ((hmac[offset + 2] & 0xff) << 8) |
-    (hmac[offset + 3] & 0xff);
-  const str = String(code % 10 ** digits).padStart(digits, '0');
-  const remaining = step - (Math.floor(Date.now() / 1000) % step);
-  return { code: str, remaining };
+  const res = generator.generate(opts);
+  return { ...res, label: label(res.score) };
 }
 
 function getTotp(id) {
-  requireUnlocked();
-  const e = vault.entries.find((x) => x.id === id);
-  if (!e || !e.totpSecret) throw new Error(tr('main.pw.noTotp'));
-  return totpCode(e.totpSecret);
+  const e = entryById(id);
+  const res = totp.code(e.totpSecret);
+  if (!res) throw fail('main.pw.noTotp');
+  return res;
+}
+
+/* ── clipboard ────────────────────────────────────────────────────────── */
+
+/** Formats that tell Windows (clipboard history, cloud sync) and KDE not to keep the text. */
+function privateFormats() {
+  const raw = (name) => `electron application/osclipboard;format="${name}"`;
+  const zero = () => new Blob([new Uint8Array(4)]);
+  if (process.platform === 'win32') {
+    return {
+      [raw('ExcludeClipboardContentFromMonitorProcessing')]: zero(),
+      [raw('CanIncludeInClipboardHistory')]: zero(),
+      [raw('CanUploadToCloudClipboard')]: zero(),
+    };
+  }
+  if (process.platform === 'linux') {
+    return { [raw('x-kde-passwordManagerHint')]: new Blob(['secret']) };
+  }
+  return {};
+}
+
+async function clearCopied() {
+  if (!copied) return;
+  const { text, timer } = copied;
+  copied = null;
+  clearTimeout(timer);
+  try {
+    if ((await clipboard.readText()) === text) clipboard.clear();
+  } catch {
+    /* */
+  }
+}
+
+/** Copies a secret and takes it back after 30 s, on lock and on exit. */
+async function copySecret(value) {
+  const text = String(value || '');
+  if (!text) return { ok: false };
+  if (copied) clearTimeout(copied.timer);
+  let excluded = false;
+  try {
+    const item = new electron.ClipboardItem({ 'text/plain': text, ...privateFormats() });
+    await clipboard.write([item]);
+    excluded = true;
+  } catch {
+    await clipboard.writeText(text);
+  }
+  const timer = setTimeout(() => void clearCopied(), CLIPBOARD_CLEAR_MS);
+  copied = { text, timer };
+  return { ok: true, clearMs: CLIPBOARD_CLEAR_MS, excluded };
 }
 
 async function copyPassword(id) {
-  requireUnlocked();
-  const e = vault.entries.find((x) => x.id === id);
-  if (!e) throw new Error(tr('main.pw.entryNotFound'));
-  const written = clipboard.writeText(e.password);
-  if (written && typeof written.then === 'function') await written;
-  e.lastUsedAt = Date.now();
-  persistUnlocked();
-  if (clipboardTimer) clearTimeout(clipboardTimer);
-  const snapshot = e.password;
-  clipboardTimer = setTimeout(() => {
-    void (async () => {
-      try {
-        let text = clipboard.readText();
-        if (text && typeof text.then === 'function') text = await text;
-        if (text === snapshot) {
-          const cleared = clipboard.clear?.();
-          if (cleared && typeof cleared.then === 'function') await cleared;
-        }
-      } catch {
-        /* */
-      }
-    })();
-  }, CLIPBOARD_CLEAR_MS);
-  return { ok: true, clearMs: CLIPBOARD_CLEAR_MS };
+  requireMaster();
+  return copySecret(entryById(id).password);
 }
 
-function audit() {
+/* ── audit ────────────────────────────────────────────────────────────── */
+
+const siteHost = (e) => new URL(e.origin).hostname;
+
+async function audit() {
   requireUnlocked();
-  const byPass = new Map();
+  const entries = vault.entries.filter((e) => e.password);
   const weak = [];
-  const reused = [];
-  const old = [];
-  const yearAgo = Date.now() - 365 * 24 * 60 * 60 * 1000;
-
-  for (const e of vault.entries) {
-    const st = passwordStrength(e.password);
+  for (const e of entries) {
+    const st = await passwordStrength(e.password, [siteOf(siteHost(e)), e.username]);
     if (st.score <= 2) weak.push({ ...publicEntry(e), strength: st.label });
-    if (!byPass.has(e.password)) byPass.set(e.password, []);
-    byPass.get(e.password).push(e);
-    if ((e.updatedAt || e.createdAt) < yearAgo) {
-      old.push(publicEntry(e));
-    }
   }
-  for (const [, group] of byPass) {
-    if (group.length > 1) {
-      for (const e of group) reused.push(publicEntry(e));
-    }
-  }
-  return {
-    total: vault.entries.length,
-    weak,
-    reused,
-    old,
-  };
-}
-
-function escapeCsv(v) {
-  const s = String(v ?? '');
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
-
-function exportCsv(masterPassword) {
   requireUnlocked();
-  const env = readFileEnvelope();
-  if (!env) throw new Error(tr('main.pw.none'));
-  const salt = fromB64(env.kdf.salt);
-  const key = deriveKey(masterPassword, salt, {
-    N: env.kdf.N || SCRYPT.N,
-    r: env.kdf.r || SCRYPT.r,
-    p: env.kdf.p || SCRYPT.p,
-    keyLen: env.kdf.keyLen || SCRYPT.keyLen,
-  });
-  const check = Buffer.compare(key, unlockedKey) === 0;
-  key.fill(0);
-  if (!check) throw new Error(tr('main.pw.wrongMaster'));
+  /** @type {Map<string, VaultEntry[]>} */
+  const byPassword = new Map();
+  for (const e of entries) byPassword.set(e.password, [...(byPassword.get(e.password) || []), e]);
+  // The same account saved for two subdomains is not a reused password.
+  const reused = [...byPassword.values()]
+    .filter((group) => new Set(group.map((e) => siteOf(siteHost(e)))).size > 1)
+    .flatMap((group) => group.map(publicEntry));
+  const old = entries
+    .filter((e) => (e.updatedAt || e.createdAt) < Date.now() - YEAR_MS)
+    .map(publicEntry);
+  return { total: vault.entries.length, weak, reused, old };
+}
 
-  const lines = ['url,username,password,extra,name,grouping,fav'];
-  for (const e of vault.entries) {
-    lines.push(
-      [
-        escapeCsv(e.origin),
-        escapeCsv(e.username),
-        escapeCsv(e.password),
-        escapeCsv(e.note),
-        escapeCsv(new URL(e.origin).hostname),
-        '',
-        '0',
-      ].join(','),
+/** Only on the user's click: asks Have I Been Pwned about 5-character hash prefixes. */
+async function checkLeaks(fetchFn = (url, init) => electron.net.fetch(url, init)) {
+  requireUnlocked();
+  let leaked;
+  try {
+    leaked = await findLeaked(
+      vault.entries.map((e) => e.password),
+      fetchFn,
     );
+  } catch (err) {
+    console.warn('[passwords] leak check', err && err.message);
+    return { ok: false, error: tr('main.pw.leakCheckFailed') };
   }
-  return { ok: true, csv: lines.join('\n') };
-}
-
-function parseCsvLine(line) {
-  const out = [];
-  let cur = '';
-  let inQ = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (inQ) {
-      if (c === '"') {
-        if (line[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else inQ = false;
-      } else cur += c;
-    } else if (c === '"') inQ = true;
-    else if (c === ',') {
-      out.push(cur);
-      cur = '';
-    } else cur += c;
-  }
-  out.push(cur);
-  return out;
-}
-
-function importCsv(csvText, format) {
   requireUnlocked();
-  const text = String(csvText || '').replace(/^\uFEFF/, '');
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return { ok: false, error: tr('main.pw.emptyCsv'), imported: 0 };
+  const hits = vault.entries
+    .filter((e) => leaked.has(e.password))
+    .map((e) => ({ ...publicEntry(e), count: leaked.get(e.password) }));
+  return { ok: true, leaked: hits };
+}
 
-  const header = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
-  const idx = (names) => {
-    for (const n of names) {
-      const i = header.indexOf(n);
-      if (i >= 0) return i;
+/* ── import / export ──────────────────────────────────────────────────── */
+
+async function exportCsv(masterPassword) {
+  requireUnlocked();
+  if (!(await isMaster(masterPassword))) throw fail('main.pw.wrongMaster');
+  requireUnlocked();
+  return { ok: true, csv: csv.toCsv(vault.entries) };
+}
+
+function importCsv(csvText) {
+  requireUnlocked();
+  const rows = csv.parsePasswords(csvText);
+  if (!rows) return { ok: false, error: tr('main.pw.csvColumns') };
+  if (!rows.length) return { ok: false, error: tr('main.pw.emptyCsv') };
+  const result = { ok: true, added: 0, updated: 0, unchanged: 0, skipped: 0 };
+  for (const row of rows) {
+    // Bitwarden puts several addresses into one cell. Apps (android://…) are not websites.
+    const origin = normalizeOrigin(row.url.split(/[,\s]/)[0]);
+    if (!origin || !row.password) {
+      result.skipped++;
+      continue;
     }
-    return -1;
-  };
-
-  let iUrl = idx(['url', 'login_uri', 'origin', 'hostname']);
-  let iUser = idx(['username', 'login_username', 'login', 'user']);
-  let iPass = idx(['password', 'login_password', 'pass']);
-  let iNote = idx(['note', 'notes', 'extra', 'comment']);
-
-  if (format === 'firefox') {
-    iUrl = idx(['url', 'hostname']);
-    iUser = idx(['username']);
-    iPass = idx(['password']);
-  }
-
-  if (iUrl < 0 || iPass < 0) {
-    return { ok: false, error: tr('main.pw.csvColumns'), imported: 0 };
-  }
-
-  let imported = 0;
-  for (let li = 1; li < lines.length; li++) {
-    const cols = parseCsvLine(lines[li]);
-    const rawUrl = cols[iUrl] || '';
-    const origin = normalizeOrigin(rawUrl.includes('://') ? rawUrl : `https://${rawUrl}`);
-    if (!origin) continue;
-    const username = iUser >= 0 ? cols[iUser] || '' : '';
-    const password = cols[iPass] || '';
-    if (!password) continue;
-    const note = iNote >= 0 ? cols[iNote] || '' : '';
-    const existing = vault.entries.find((e) => e.origin === origin && e.username === username);
-    if (existing) {
-      existing.password = password;
-      if (note) existing.note = note;
-      existing.updatedAt = Date.now();
-    } else {
-      const now = Date.now();
-      vault.entries.push({
-        id: crypto.randomUUID(),
-        origin,
-        username,
-        password,
-        note,
-        totpSecret: '',
-        createdAt: now,
-        lastUsedAt: now,
-        updatedAt: now,
-      });
+    const username = row.username.trim();
+    const secret = totp.normalize(row.totp) || '';
+    const existing = sameAccount(origin, username);
+    if (!existing) {
+      newEntry({ origin, username, password: row.password, note: row.note, totpSecret: secret });
+      result.added++;
+      continue;
     }
-    imported++;
+    const before = JSON.stringify(existing);
+    setPassword(existing, row.password);
+    if (row.note && !existing.note) existing.note = row.note;
+    if (secret && !existing.totpSecret) existing.totpSecret = secret;
+    result[JSON.stringify(existing) === before ? 'unchanged' : 'updated']++;
   }
   persistUnlocked();
-  const env = readFileEnvelope();
-  if (env) {
-    env.entryCount = vault.entries.length;
-    writeFileEnvelope(env);
-  }
-  return { ok: true, imported };
+  return result;
 }
 
-function changeMaster(oldPassword, newPassword) {
-  requireUnlocked();
-  if (typeof newPassword !== 'string' || newPassword.length < 8) {
-    return { ok: false, error: tr('main.pw.newMin') };
-  }
-  const env = readFileEnvelope();
-  const salt = fromB64(env.kdf.salt);
-  const oldKey = deriveKey(oldPassword, salt, {
-    N: env.kdf.N || SCRYPT.N,
-    r: env.kdf.r || SCRYPT.r,
-    p: env.kdf.p || SCRYPT.p,
-    keyLen: env.kdf.keyLen || SCRYPT.keyLen,
-  });
-  if (Buffer.compare(oldKey, unlockedKey) !== 0) {
-    oldKey.fill(0);
-    return { ok: false, error: tr('main.pw.wrongCurrent') };
-  }
-  oldKey.fill(0);
-  const newSalt = crypto.randomBytes(16);
-  const newKey = deriveKey(newPassword, newSalt);
-  const blob = encryptBlob(newKey, vault);
-  writeFileEnvelope({
-    ...env,
-    version: VERSION,
-    kdf: { name: 'scrypt', salt: b64(newSalt), ...SCRYPT },
-    iv: blob.iv,
-    tag: blob.tag,
-    ciphertext: blob.ciphertext,
-    entryCount: vault.entries.length,
-  });
-  unlockedKey.fill(0);
-  unlockedKey = newKey;
-  if (fs.existsSync(paths().rememberPath)) {
-    try {
-      saveRememberKey(newKey);
-    } catch {
-      clearRemember();
-    }
-  }
-  return { ok: true };
-}
-
-function setIdleMinutes(n) {
-  const v = Math.min(240, Math.max(1, Number(n) || DEFAULT_IDLE_MIN));
-  idleMinutes = v;
-  return { idleMinutes };
-}
-
-function getPageScript() {
-  // Injected into guest pages; talks only via window.__djxxrPw from webview preload
-  return `(() => {
-  if (window.__djxxrPwHooked) return;
-  window.__djxxrPwHooked = true;
-  const bridge = window.__djxxrPw;
-  if (!bridge || typeof bridge.post !== 'function') return;
-
-  const isVisible = (el) => {
-    if (!el || el.disabled || el.readOnly) return false;
-    const st = window.getComputedStyle(el);
-    if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  };
-
-  const findPasswordFields = () =>
-    Array.from(document.querySelectorAll('input[type="password"]')).filter(isVisible);
-
-  const findUsernameNear = (pwd) => {
-    const form = pwd.form || pwd.closest('form');
-    const scope = form || document;
-    const candidates = Array.from(
-      scope.querySelectorAll(
-        'input[type="email"],input[type="text"],input[name*="user" i],input[name*="login" i],input[name*="email" i],input[autocomplete="username"],input[autocomplete="email"]',
-      ),
-    ).filter(isVisible);
-    return candidates[0] || null;
-  };
-
-  const fill = (username, password) => {
-    const pwds = findPasswordFields();
-    const pwd = pwds[0];
-    if (!pwd) return false;
-    const user = findUsernameNear(pwd);
-    const setVal = (el, v) => {
-      if (!el) return;
-      el.focus();
-      el.value = v;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    setVal(user, username || '');
-    setVal(pwd, password || '');
-    return true;
-  };
-
-  bridge.onCommand((msg) => {
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'fill') fill(msg.username, msg.password);
-    if (msg.type === 'accounts') renderIcon(msg.accounts || []);
-  });
-
-  let iconHost = null;
-  const removeIcon = () => {
-    if (iconHost) {
-      iconHost.remove();
-      iconHost = null;
-    }
-  };
-
-  const renderIcon = (accounts) => {
-    removeIcon();
-    if (!accounts.length) return;
-    const pwd = findPasswordFields()[0];
-    if (!pwd) return;
-    const rect = pwd.getBoundingClientRect();
-    iconHost = document.createElement('div');
-    iconHost.id = 'djxxr-pw-icon';
-    Object.assign(iconHost.style, {
-      position: 'fixed',
-      zIndex: '2147483646',
-      left: Math.max(8, rect.right - 28) + 'px',
-      top: Math.max(8, rect.top + (rect.height - 22) / 2) + 'px',
-      width: '22px',
-      height: '22px',
-      borderRadius: '6px',
-      background: 'rgba(20,22,28,0.92)',
-      border: '1px solid rgba(255,255,255,0.12)',
-      display: 'grid',
-      placeItems: 'center',
-      cursor: 'pointer',
-      boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
-      fontSize: '12px',
-      color: '#e8eaef',
-      fontFamily: 'system-ui,sans-serif',
-    });
-    iconHost.textContent = '🔑';
-    iconHost.title = ${JSON.stringify(tr('main.pw.accountsTitle'))};
-    let menu = null;
-    const closeMenu = () => {
-      if (menu) {
-        menu.remove();
-        menu = null;
-      }
-    };
-    iconHost.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (menu) {
-        closeMenu();
-        return;
-      }
-      menu = document.createElement('div');
-      Object.assign(menu.style, {
-        position: 'fixed',
-        zIndex: '2147483647',
-        left: Math.min(window.innerWidth - 240, rect.left) + 'px',
-        top: rect.bottom + 6 + 'px',
-        minWidth: '220px',
-        maxWidth: '280px',
-        background: 'rgba(18,20,26,0.97)',
-        border: '1px solid rgba(255,255,255,0.1)',
-        borderRadius: '10px',
-        padding: '6px',
-        boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
-        fontFamily: 'system-ui,sans-serif',
-        color: '#e8eaef',
-      });
-      accounts.forEach((acc) => {
-        const row = document.createElement('button');
-        row.type = 'button';
-        Object.assign(row.style, {
-          display: 'block',
-          width: '100%',
-          textAlign: 'left',
-          border: '0',
-          background: 'transparent',
-          color: 'inherit',
-          padding: '8px 10px',
-          borderRadius: '8px',
-          cursor: 'pointer',
-          fontSize: '13px',
-        });
-        row.textContent = acc.username || ${JSON.stringify(tr('main.pw.noLogin'))};
-        row.addEventListener('mouseenter', () => {
-          row.style.background = 'rgba(255,255,255,0.06)';
-        });
-        row.addEventListener('mouseleave', () => {
-          row.style.background = 'transparent';
-        });
-        row.addEventListener('click', (e2) => {
-          e2.preventDefault();
-          e2.stopPropagation();
-          bridge.post('fill-request', { id: acc.id });
-          closeMenu();
-        });
-        menu.appendChild(row);
-      });
-      document.documentElement.appendChild(menu);
-    });
-    document.addEventListener('click', closeMenu, { once: true });
-    document.documentElement.appendChild(iconHost);
-  };
-
-  const scan = () => {
-    const pwds = findPasswordFields();
-    if (!pwds.length) {
-      removeIcon();
-      return;
-    }
-    if (window.top !== window) {
-      try {
-        if (window.location.origin !== window.top.location.origin) return;
-      } catch {
-        return;
-      }
-    }
-    if (location.protocol !== 'https:') return;
-    bridge.post('scan', { hasPassword: true, origin: location.origin });
-  };
-
-  const onSubmit = (ev) => {
-    const form = ev.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    if (location.protocol !== 'https:') return;
-    if (window.top !== window) {
-      try {
-        if (window.location.origin !== window.top.location.origin) return;
-      } catch {
-        return;
-      }
-    }
-    const pwd = Array.from(form.querySelectorAll('input[type="password"]')).find(isVisible);
-    if (!pwd || !pwd.value) return;
-    const user = findUsernameNear(pwd);
-    bridge.post('login-submit', {
-      origin: location.origin,
-      username: user ? user.value : '',
-      password: pwd.value,
-    });
-  };
-
-  document.addEventListener('submit', onSubmit, true);
-  const mo = new MutationObserver(() => scan());
-  mo.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('focusin', (e) => {
-    if (e.target && e.target.type === 'password') scan();
-  });
-  setTimeout(scan, 400);
-})();`;
-}
+/* ── start ────────────────────────────────────────────────────────────── */
 
 function init(opts = {}) {
   if (typeof opts.idleMinutes === 'number') setIdleMinutes(opts.idleMinutes);
   if (typeof opts.onLock === 'function') onLockNotify = opts.onLock;
-  attachPowerMonitor();
-  ensureIdleWatch();
-  tryAutoUnlock();
-  return status();
+  powerMonitor.on('suspend', () => unlockedKey && lockVault('suspend'));
+  powerMonitor.on('lock-screen', () => unlockedKey && lockVault('screen-lock'));
+  app.on('before-quit', () => void clearCopied());
+  if (!idleTimer) {
+    idleTimer = setInterval(checkIdle, 15_000);
+    idleTimer.unref?.();
+  }
+  return tryAutoUnlock();
 }
 
 module.exports = {
@@ -1212,6 +893,12 @@ module.exports = {
   unlock,
   lock: lockVault,
   tryAutoUnlock,
+  confirmMaster,
+  changeMaster,
+  setRemember,
+  reset,
+  setIdleMinutes,
+  checkIdle,
   list: listEntries,
   findForOrigin,
   get: getEntry,
@@ -1228,14 +915,12 @@ module.exports = {
   generate: generatePassword,
   strength: passwordStrength,
   getTotp,
+  copySecret,
   copyPassword,
   audit,
+  checkLeaks,
   exportCsv,
   importCsv,
-  changeMaster,
-  setIdleMinutes,
-  touchActivity,
-  getPageScript,
   normalizeOrigin,
-  isHttpsOrigin,
+  matchLevel,
 };

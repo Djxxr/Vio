@@ -86,7 +86,8 @@ export function PageContextMenu() {
     if (!rows.length) return;
     const at = rows.indexOf(document.activeElement as Element);
     const step = e.key === 'ArrowDown' ? 1 : -1;
-    const next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length;
+    const next =
+      at < 0 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length;
     (rows[next] as HTMLButtonElement).focus();
   };
 
@@ -108,8 +109,7 @@ export function PageContextMenu() {
       const path = [...parent, it.index];
       const key = path.join('.');
       if (it.type === 'separator') return <hr key={key} />;
-      const label =
-        it.tag === 'search' && engine ? t('menu.searchWith', { engine }) : it.label;
+      const label = it.tag === 'search' && engine ? t('menu.searchWith', { engine }) : it.label;
       const sub = it.items;
       return (
         <div key={key} className="page-ctx-entry">

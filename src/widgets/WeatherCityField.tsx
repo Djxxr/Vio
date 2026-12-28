@@ -160,9 +160,7 @@ export function WeatherCityField({
                 }}
               >
                 <strong>{p.name}</strong>
-                <span>
-                  {[p.admin1, p.country].filter(Boolean).join(', ')}
-                </span>
+                <span>{[p.admin1, p.country].filter(Boolean).join(', ')}</span>
               </button>
             </li>
           ))}

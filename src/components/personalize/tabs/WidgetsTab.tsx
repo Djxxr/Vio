@@ -49,7 +49,8 @@ export function WidgetsTab({ onEditOnPage }: { onEditOnPage: () => void }) {
   }, [widgets]);
   const [draftSize, setDraftSize] = useState<Partial<Record<HomeWidgetType, HomeWidgetSize>>>({});
 
-  const setWidgets = (next: HomeWidget[]) => patchSettings({ homeWidgets: normalizeHomeWidgets(next) });
+  const setWidgets = (next: HomeWidget[]) =>
+    patchSettings({ homeWidgets: normalizeHomeWidgets(next) });
 
   const sizeFor = (type: HomeWidgetType) =>
     draftSize[type] || byType.get(type)?.size || WIDGET_REGISTRY[type].defaultSize;
@@ -93,7 +94,11 @@ export function WidgetsTab({ onEditOnPage }: { onEditOnPage: () => void }) {
       </button>
 
       <PzSection title={t('home.personalize.widgetCardStyle')}>
-        <div className="pz-wstyles" role="radiogroup" aria-label={t('home.personalize.widgetCardStyle')}>
+        <div
+          className="pz-wstyles"
+          role="radiogroup"
+          aria-label={t('home.personalize.widgetCardStyle')}
+        >
           {STYLES.map(({ id, label }) => (
             <button
               key={id}

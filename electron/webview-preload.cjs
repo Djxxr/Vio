@@ -1,6 +1,6 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { ipcRenderer } = require('electron');
 
 // Proof / diagnostics: one execution per document in the webview main frame.
 // will-attach-webview sets preload only on the guest main world — iframes must not load this file.
@@ -342,25 +342,6 @@ try {
 } catch (err) {
   console.warn('[webview-preload] cws companion', err && err.message);
 }
-
-contextBridge.exposeInMainWorld('__djxxrPw', {
-  post: (type, payload) => {
-    if (typeof type !== 'string') return;
-    ipcRenderer.sendToHost('djxxr-pw', { type, payload: payload || {} });
-  },
-  onCommand: (cb) => {
-    if (typeof cb !== 'function') return () => {};
-    const handler = (_e, msg) => {
-      try {
-        cb(msg);
-      } catch {
-        /* */
-      }
-    };
-    ipcRenderer.on('djxxr-pw-cmd', handler);
-    return () => ipcRenderer.removeListener('djxxr-pw-cmd', handler);
-  },
-});
 
 /** Video presence / playback → chrome PiP button */
 let lastMediaSent = '';

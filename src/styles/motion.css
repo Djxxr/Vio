@@ -47,13 +47,6 @@
   will-change: opacity, transform;
 }
 
-.stage > .about-view-fade > .internal-page {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  background: var(--bg);
-}
-
 [data-reduce-motion='on'] .app-view-layer,
 [data-reduce-motion='on'] .about-view-fade,
 [data-reduce-motion='on'] .motion-popup {
@@ -66,23 +59,12 @@
 .motion-on .tab,
 .motion-on .tab-add,
 .motion-on .side-rail-btn,
-.motion-on .home-bang,
-.motion-on .home-app,
-.motion-on .home-app-inline,
 .motion-on .home-dock-item,
 .motion-on .home-dock-ico,
 .motion-on .home-fab,
 .motion-on .omnibox,
 .motion-on .home-search-inner,
-.motion-on .settings-nav-item,
-.motion-on .toggle-row,
 .motion-on .btn,
-.motion-on .theme-card,
-.motion-on .hc-layout-card,
-.motion-on .hc-theme-swatch,
-.motion-on .hc-seg button,
-.motion-on .hc-row,
-.motion-on .hc-switch,
 .motion-on .bookmarks-bar-item,
 .motion-on .bookmarks-bar-grid,
 .motion-on .sbtn {
@@ -109,7 +91,6 @@
 .motion-on .side-rail-btn:active,
 .motion-on .home-fab:active,
 .motion-on .btn:active,
-.motion-on .settings-nav-item:active,
 .motion-on .tab:active,
 .motion-on .sbtn:active,
 .motion-on .bookmarks-bar-item:active,
@@ -142,18 +123,9 @@ a:focus,
 .home-fab:focus,
 .home-dock-item:focus,
 .home-dock-add:focus,
-.settings-nav-item:focus,
-.settings-back:focus,
 .btn:focus,
-.toggle-row:focus,
-.hc-layout-card:focus,
-.hc-theme-swatch:focus,
-.hc-seg button:focus,
-.hc-row:focus,
-.home-customize-done:focus,
 .ui-seg button:focus,
 .ui-switch:focus,
-.ui-dd-trigger:focus,
 .ui-option-card:focus {
   outline: none;
 }
@@ -169,23 +141,13 @@ a:focus-visible,
 .home-fab:focus-visible,
 .home-dock-item:focus-visible,
 .home-dock-add:focus-visible,
-.settings-nav-item:focus-visible,
-.settings-back:focus-visible,
 .btn:focus-visible,
-.toggle-row:focus-visible,
 .omnibox:focus-visible,
 .home-search-inner:focus-within,
-.hc-layout-card:focus-visible,
-.hc-theme-swatch:focus-visible,
-.hc-seg button:focus-visible,
-.hc-row:focus-visible,
-.hc-select:focus-visible,
 .field input:focus-visible,
 .field select:focus-visible,
-.home-customize-done:focus-visible,
 .ui-seg button:focus-visible,
 .ui-switch:focus-visible,
-.ui-dd-trigger:focus-visible,
 .ui-option-card:focus-visible,
 .session-crash-actions .sbtn:focus-visible {
   outline: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -321,26 +283,6 @@ a:focus-visible,
   .side-rail-btn[data-tip]:focus-visible::after {
     transition-delay: 0ms;
   }
-}
-
-.settings-nav-item {
-  position: relative;
-  z-index: 0;
-}
-
-.settings-nav-indicator {
-  position: absolute;
-  inset: 0;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  z-index: -1;
-  pointer-events: none;
-}
-
-.settings-nav-item.active {
-  background: transparent;
-  border-color: transparent;
 }
 
 .settings-section-fade {

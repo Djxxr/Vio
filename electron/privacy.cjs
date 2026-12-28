@@ -5,6 +5,7 @@ const path = require('node:path');
 const { app } = require('electron');
 const uaChrome = require('./ua-chrome.cjs');
 const googleAuth = require('./lib/google-auth.cjs');
+const site = require('./lib/site.cjs');
 
 function chromeVersion() {
   return uaChrome.chromeMajor();
@@ -47,10 +48,15 @@ let cfg = {
 let trackerHosts = new Set();
 const storePath = () => path.join(app.getPath('userData'), 'djxxr-privacy.json');
 
+/** Drops entries such as `com.pl`, saved by older versions: they switched off every .com.pl site. */
+function validExceptions(list) {
+  return [...new Set(list.map(String))].filter((x) => x && !site.isPublicSuffix(x));
+}
+
 function loadSiteExceptions() {
   try {
     const raw = JSON.parse(fs.readFileSync(storePath(), 'utf8'));
-    if (Array.isArray(raw.siteExceptions)) cfg.siteExceptions = raw.siteExceptions.map(String);
+    if (Array.isArray(raw.siteExceptions)) cfg.siteExceptions = validExceptions(raw.siteExceptions);
   } catch {}
 }
 
@@ -67,10 +73,7 @@ function hostOf(url) {
 }
 
 function registrableHint(host) {
-  const p = String(host || '').toLowerCase().replace(/^www\./, '');
-  const parts = p.split('.').filter(Boolean);
-  if (parts.length <= 2) return p;
-  return parts.slice(-2).join('.');
+  return site.siteOf(host);
 }
 
 function isException(urlOrHost) {
@@ -148,7 +151,7 @@ function setConfig(next) {
   const { siteExceptions, clearOnQuitKeep, ...rest } = next || {};
   cfg = { ...cfg, ...rest };
   if (Array.isArray(siteExceptions)) {
-    cfg.siteExceptions = siteExceptions.map(String);
+    cfg.siteExceptions = validExceptions(siteExceptions);
     saveSiteExceptions();
   }
   if (Array.isArray(clearOnQuitKeep)) {
@@ -167,7 +170,7 @@ function getConfig() {
 
 function addException(host) {
   const h = registrableHint(hostOf(host.includes('://') ? host : 'https://' + host) || host);
-  if (!h) return getConfig();
+  if (!h || site.isPublicSuffix(h)) return getConfig();
   if (!cfg.siteExceptions.includes(h)) {
     cfg.siteExceptions.push(h);
     saveSiteExceptions();
@@ -177,7 +180,8 @@ function addException(host) {
 
 function removeException(host) {
   const h = registrableHint(hostOf(host.includes('://') ? host : 'https://' + host) || host);
-  cfg.siteExceptions = cfg.siteExceptions.filter((x) => x !== h);
+  // Also entries for one subdomain of the site (older versions saved those).
+  cfg.siteExceptions = cfg.siteExceptions.filter((x) => registrableHint(x) !== h);
   saveSiteExceptions();
   return getConfig();
 }
@@ -227,14 +231,30 @@ function applyBootSwitches() {
 function attachToSession(ses, opts) {
   opts = opts || {};
   loadSiteExceptions();
-  const isTrackerUrl = (url) => {
-    if (typeof opts.isTracker === 'function') return opts.isTracker(url);
+  const isTrackerUrl = (url, pageUrl, type) => {
+    if (typeof opts.isTracker === 'function') return opts.isTracker(url, pageUrl, type);
     return isTrackerHost(hostOf(url));
+  };
+  /**
+   * Must cookies of this request be dropped? The page is taken from the tab itself: judging by
+   * the referrer let every request sent without one keep its cookies.
+   */
+  const dropsCookies = (details) => {
+    if (!cfg.enabled || cfg.thirdPartyCookies === 'allow') return false;
+    if (details.resourceType === 'mainFrame' || isException(details.url)) return false;
+    const pageUrl = site.pageUrlOf(details);
+    if (!pageUrl || isException(pageUrl)) return false;
+    if (registrableHint(hostOf(pageUrl)) === registrableHint(hostOf(details.url))) return false;
+    if (isSensitive(details.url) || isSensitive(pageUrl)) return false;
+    if (cfg.thirdPartyCookies === 'all') return true;
+    return isTrackerUrl(details.url, pageUrl, details.resourceType);
   };
 
   ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
     try {
       const headers = { ...(details.requestHeaders || {}) };
+      const cookieKey = Object.keys(headers).find((k) => k.toLowerCase() === 'cookie');
+      if (cookieKey && dropsCookies(details)) delete headers[cookieKey];
       if (cfg.enabled && !isException(details.url)) {
         const sensitive = isSensitive(details.url);
         const googleAuthReq = isGoogleAuthUrl(details.url);
@@ -278,36 +298,20 @@ function attachToSession(ses, opts) {
   });
 
   ses.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-    if (!cfg.enabled || cfg.thirdPartyCookies === 'allow' || isException(details.url)) {
-      callback({ responseHeaders: details.responseHeaders });
-      return;
-    }
     try {
-      if (details.resourceType === 'mainFrame') {
-        callback({ responseHeaders: details.responseHeaders });
+      const names = Object.keys(details.responseHeaders || {}).filter(
+        (k) => k.toLowerCase() === 'set-cookie',
+      );
+      if (names.length && dropsCookies(details)) {
+        const headers = { ...details.responseHeaders };
+        for (const k of names) delete headers[k];
+        callback({ responseHeaders: headers });
         return;
       }
-      const reqHost = hostOf(details.url);
-      const firstParty = hostOf(details.referrer || '');
-      const thirdParty = firstParty && reqHost && registrableHint(firstParty) !== registrableHint(reqHost);
-      if (!thirdParty) {
-        callback({ responseHeaders: details.responseHeaders });
-        return;
-      }
-      const blockAll = cfg.thirdPartyCookies === 'all';
-      const blockTrackers = cfg.thirdPartyCookies === 'trackers' && isTrackerUrl(details.url);
-      if ((!blockAll && !blockTrackers) || isSensitive(details.url) || isSensitive(details.referrer || '')) {
-        callback({ responseHeaders: details.responseHeaders });
-        return;
-      }
-      const headers = { ...details.responseHeaders };
-      for (const k of Object.keys(headers)) {
-        if (k.toLowerCase() === 'set-cookie') delete headers[k];
-      }
-      callback({ responseHeaders: headers });
-    } catch {
-      callback({ responseHeaders: details.responseHeaders });
+    } catch (err) {
+      console.warn('[privacy] onHeadersReceived', err && err.message);
     }
+    callback({ responseHeaders: details.responseHeaders });
   });
 
   try {

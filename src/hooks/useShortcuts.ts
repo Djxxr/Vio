@@ -230,8 +230,7 @@ export function useShortcuts({
           }
           case 'toggleBookmarksBar': {
             const cur = useStore.getState().settings.bookmarksBarMode;
-            const next =
-              cur === 'never' ? 'always' : cur === 'always' ? 'newtab' : 'never';
+            const next = cur === 'never' ? 'always' : cur === 'always' ? 'newtab' : 'never';
             patchSettings({
               bookmarksBarMode: next,
               showBookmarksBar: next !== 'never',
@@ -257,7 +256,9 @@ export function useShortcuts({
           case 'findInPage':
             setFindOpen(true);
             window.setTimeout(() => {
-              const input = document.getElementById('find-in-page-input') as HTMLInputElement | null;
+              const input = document.getElementById(
+                'find-in-page-input',
+              ) as HTMLInputElement | null;
               input?.focus();
               input?.select();
             }, 0);

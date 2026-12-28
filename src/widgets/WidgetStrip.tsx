@@ -221,9 +221,12 @@ export function WidgetStrip({
   const rafRef = useRef(0);
   const guidesRef = useRef<GuideLine[]>([]);
 
-  const setChrome = useCallback((next: HomeChromeItem[]) => {
-    patchSettings({ homeChrome: normalizeHomeChrome(next) });
-  }, [patchSettings]);
+  const setChrome = useCallback(
+    (next: HomeChromeItem[]) => {
+      patchSettings({ homeChrome: normalizeHomeChrome(next) });
+    },
+    [patchSettings],
+  );
 
   const markCustom = useCallback(() => {
     if (settings.homeLayoutPreset !== 'custom') {
@@ -500,7 +503,14 @@ export function WidgetStrip({
         findFreeSpot(want, [...walls, ...others], m) ??
         findFreeSpot(want, walls, m) ??
         resolveCollision(d.left, d.top, width, height, allOtherBoxes(d.key, m), m);
-      const pos = pxToWidgetPos(resolved.left, resolved.top, width, height, m, anchorFor(resolved.left + width / 2, m));
+      const pos = pxToWidgetPos(
+        resolved.left,
+        resolved.top,
+        width,
+        height,
+        m,
+        anchorFor(resolved.left + width / 2, m),
+      );
       const next = clampWidgetPos({ ...w, ...pos }, m);
       pushUndo(widgets, chrome);
       markCustom();
@@ -582,10 +592,10 @@ export function WidgetStrip({
       const dx = a.left - b.left;
       const dy = a.top - b.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      el.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-        { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
-      );
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
+        duration: 240,
+        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+      });
     });
   });
 
@@ -635,8 +645,7 @@ export function WidgetStrip({
   const restMetrics = metricsOrFallback();
   const visualWidgets = layoutWidgetsVisual(widgets, restMetrics, chromeBoxes(restMetrics));
 
-  const restingBox = (key: string, item: HomeChromeItem): PlaceBox =>
-    chromeToPx(item, restMetrics);
+  const restingBox = (key: string, item: HomeChromeItem): PlaceBox => chromeToPx(item, restMetrics);
 
   return (
     <div className="hw-zone">
@@ -646,11 +655,21 @@ export function WidgetStrip({
             + {t('home.addWidget')}
           </button>
           {undoStack.length > 0 && (
-            <button type="button" className="hw-ios-edit-ghost" onClick={undo} title={t('widgets.ui.undo')}>
+            <button
+              type="button"
+              className="hw-ios-edit-ghost"
+              onClick={undo}
+              title={t('widgets.ui.undo')}
+            >
               <RotateCcw size={14} />
             </button>
           )}
-          <button type="button" className="hw-ios-edit-ghost" onClick={centerAll} title={t('widgets.ui.centerAll')}>
+          <button
+            type="button"
+            className="hw-ios-edit-ghost"
+            onClick={centerAll}
+            title={t('widgets.ui.centerAll')}
+          >
             {t('widgets.ui.centerAll')}
           </button>
           <button type="button" className="hw-ios-edit-done" onClick={() => onExitEdit?.()}>
@@ -690,7 +709,13 @@ export function WidgetStrip({
           let box: PlaceBox = { left: 0, top: 0, width: dim.w, height: dim.h };
           if (!stripMode) {
             box = restingBox(key, c);
-            const chromeW = c.id === 'search' ? Math.min(540, Math.round(typeof window !== 'undefined' ? window.innerWidth * 0.9 : 540)) : dim.w;
+            const chromeW =
+              c.id === 'search'
+                ? Math.min(
+                    540,
+                    Math.round(typeof window !== 'undefined' ? window.innerWidth * 0.9 : 540),
+                  )
+                : dim.w;
             style = {
               ...placeCssVars(c.anchor, c.x, c.y, chromeW, dim.h),
               width: chromeW,
@@ -701,37 +726,31 @@ export function WidgetStrip({
           }
           return (
             <Fragment key={key}>
-            <div
-              ref={(n) => bindCardRef(key, n)}
-              className={[
-                'hw-card',
-                'hw-chrome',
-                `hw-chrome-${c.id}`,
-                !stripMode ? `hw-place hw-place-${c.anchor}` : '',
-                editMode ? 'editable' : '',
-                draggingKey === key ? 'is-dragging' : '',
-                selectedKey === key ? 'is-selected' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              style={style}
-              onPointerDown={(e) => onCardPointerDown(e, key, box)}
-            >
-              <WidgetFrame
-                title={label}
-                icon={Icon}
-                bare
-                editMode={false}
-                locked={locked}
+              <div
+                ref={(n) => bindCardRef(key, n)}
+                className={[
+                  'hw-card',
+                  'hw-chrome',
+                  `hw-chrome-${c.id}`,
+                  !stripMode ? `hw-place hw-place-${c.anchor}` : '',
+                  editMode ? 'editable' : '',
+                  draggingKey === key ? 'is-dragging' : '',
+                  selectedKey === key ? 'is-selected' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={style}
+                onPointerDown={(e) => onCardPointerDown(e, key, box)}
               >
-                {c.id === 'clock' && <ClockWidget reduced={reduced} />}
-                {c.id === 'search' && (
-                  <SearchWidget onGo={onGo} reduced={reduced} inert={preview || editMode} />
-                )}
-                {c.id === 'shortcuts' && <ShortcutsWidget onGo={onGo} />}
-              </WidgetFrame>
-            </div>
-            {stripMode && <div className="hw-strip-break" aria-hidden />}
+                <WidgetFrame title={label} icon={Icon} bare editMode={false} locked={locked}>
+                  {c.id === 'clock' && <ClockWidget reduced={reduced} />}
+                  {c.id === 'search' && (
+                    <SearchWidget onGo={onGo} reduced={reduced} inert={preview || editMode} />
+                  )}
+                  {c.id === 'shortcuts' && <ShortcutsWidget onGo={onGo} />}
+                </WidgetFrame>
+              </div>
+              {stripMode && <div className="hw-strip-break" aria-hidden />}
             </Fragment>
           );
         })}

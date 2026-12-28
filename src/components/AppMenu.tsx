@@ -584,154 +584,158 @@ export function AppMenu({ actions }: Props) {
             transition={popMotion.transition}
             style={{ transformOrigin: 'top right' }}
           >
-          <div className="app-menu-scroll">
-          {items.map((it, i) => {
-            if (it.kind === 'sep') return <hr key={`sep-${i}`} className="app-menu-sep" />;
-            const fIdx = focusables.findIndex((f) => f.i === i);
-            const focused = fIdx === focusIdx;
+            <div className="app-menu-scroll">
+              {items.map((it, i) => {
+                if (it.kind === 'sep') return <hr key={`sep-${i}`} className="app-menu-sep" />;
+                const fIdx = focusables.findIndex((f) => f.i === i);
+                const focused = fIdx === focusIdx;
 
-            if (it.kind === 'sidebar') {
-              return (
-                <div
-                  key="sidebar"
-                  className={`app-menu-sidebar ${focused ? 'focused' : ''}`}
-                  role="group"
-                  aria-label={t('chrome.sidebarBar')}
-                  onMouseEnter={() => {
-                    setFocusIdx(fIdx);
-                    closeSubNow();
-                  }}
-                >
-                  <div className="app-menu-sidebar-label">
-                    <Ico>
-                      <PanelLeft size={16} strokeWidth={1.75} />
-                    </Ico>
-                    <span>{t('chrome.sidebarBar')}</span>
-                  </div>
-                  <div className="app-menu-seg">
-                    {(
-                      [
-                        ['on', t('chrome.sidebarModeOn')],
-                        ['auto', t('chrome.sidebarModeAuto')],
-                        ['off', t('chrome.sidebarModeOff')],
-                      ] as const
-                    ).map(([mode, label]) => (
+                if (it.kind === 'sidebar') {
+                  return (
+                    <div
+                      key="sidebar"
+                      className={`app-menu-sidebar ${focused ? 'focused' : ''}`}
+                      role="group"
+                      aria-label={t('chrome.sidebarBar')}
+                      onMouseEnter={() => {
+                        setFocusIdx(fIdx);
+                        closeSubNow();
+                      }}
+                    >
+                      <div className="app-menu-sidebar-label">
+                        <Ico>
+                          <PanelLeft size={16} strokeWidth={1.75} />
+                        </Ico>
+                        <span>{t('chrome.sidebarBar')}</span>
+                      </div>
+                      <div className="app-menu-seg">
+                        {(
+                          [
+                            ['on', t('chrome.sidebarModeOn')],
+                            ['auto', t('chrome.sidebarModeAuto')],
+                            ['off', t('chrome.sidebarModeOff')],
+                          ] as const
+                        ).map(([mode, label]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            className={actions.sidebarMode === mode ? 'on' : ''}
+                            onClick={() => actions.setSidebarMode(mode)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (it.kind === 'zoom') {
+                  return (
+                    <div
+                      key="zoom"
+                      className={`app-menu-item zoom-row ${focused ? 'focused' : ''}`}
+                      onMouseEnter={() => {
+                        setFocusIdx(fIdx);
+                        closeSubNow();
+                      }}
+                    >
+                      <Ico>
+                        <ZoomIn size={16} strokeWidth={1.75} />
+                      </Ico>
+                      <span className="app-menu-label">{t('chrome.zoom')}</span>
+                      <div className="app-menu-zoom">
+                        <button
+                          type="button"
+                          onClick={() => actions.zoomOut()}
+                          aria-label={t('chrome.zoomOut')}
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          className="zoom-pct"
+                          onClick={() => actions.zoomReset()}
+                        >
+                          {Math.round(actions.zoomPercent)}%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => actions.zoomIn()}
+                          aria-label={t('chrome.zoomIn')}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (it.kind === 'submenu') {
+                  return (
+                    <div
+                      key={it.id}
+                      className="app-menu-subwrap"
+                      ref={subWrapRef}
+                      onMouseEnter={() => {
+                        setFocusIdx(fIdx);
+                        scheduleOpenSub(it.id);
+                      }}
+                      onMouseLeave={(e) => {
+                        const to = e.relatedTarget as Node | null;
+                        if (to && subPanelRef.current?.contains(to)) return;
+                        scheduleCloseSub();
+                      }}
+                    >
                       <button
-                        key={mode}
                         type="button"
-                        className={actions.sidebarMode === mode ? 'on' : ''}
-                        onClick={() => actions.setSidebarMode(mode)}
+                        role="menuitem"
+                        aria-haspopup="menu"
+                        aria-expanded={subOpen === it.id}
+                        className={`app-menu-item has-sub ${focused ? 'focused' : ''} ${subOpen === it.id ? 'active' : ''}`}
+                        onClick={() => {
+                          if (subOpen === it.id) {
+                            setSubOpen(null);
+                          } else {
+                            openSubNow(it.id);
+                          }
+                        }}
                       >
-                        {label}
+                        <Ico>{it.icon}</Ico>
+                        <span className="app-menu-label">{it.label}</span>
+                        <span className="app-menu-chevron" aria-hidden>
+                          ›
+                        </span>
                       </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            }
+                    </div>
+                  );
+                }
 
-            if (it.kind === 'zoom') {
-              return (
-                <div
-                  key="zoom"
-                  className={`app-menu-item zoom-row ${focused ? 'focused' : ''}`}
-                  onMouseEnter={() => {
-                    setFocusIdx(fIdx);
-                    closeSubNow();
-                  }}
-                >
-                  <Ico>
-                    <ZoomIn size={16} strokeWidth={1.75} />
-                  </Ico>
-                  <span className="app-menu-label">{t('chrome.zoom')}</span>
-                  <div className="app-menu-zoom">
-                    <button
-                      type="button"
-                      onClick={() => actions.zoomOut()}
-                      aria-label={t('chrome.zoomOut')}
-                    >
-                      −
-                    </button>
-                    <button type="button" className="zoom-pct" onClick={() => actions.zoomReset()}>
-                      {Math.round(actions.zoomPercent)}%
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => actions.zoomIn()}
-                      aria-label={t('chrome.zoomIn')}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              );
-            }
-
-            if (it.kind === 'submenu') {
-              return (
-                <div
-                  key={it.id}
-                  className="app-menu-subwrap"
-                  ref={subWrapRef}
-                  onMouseEnter={() => {
-                    setFocusIdx(fIdx);
-                    scheduleOpenSub(it.id);
-                  }}
-                  onMouseLeave={(e) => {
-                    const to = e.relatedTarget as Node | null;
-                    if (to && subPanelRef.current?.contains(to)) return;
-                    scheduleCloseSub();
-                  }}
-                >
+                return (
                   <button
+                    key={it.id}
                     type="button"
                     role="menuitem"
-                    aria-haspopup="menu"
-                    aria-expanded={subOpen === it.id}
-                    className={`app-menu-item has-sub ${focused ? 'focused' : ''} ${subOpen === it.id ? 'active' : ''}`}
+                    className={`app-menu-item ${focused ? 'focused' : ''}`}
+                    disabled={it.disabled}
+                    title={it.hint}
+                    onMouseEnter={() => {
+                      setFocusIdx(fIdx);
+                      closeSubNow();
+                    }}
                     onClick={() => {
-                      if (subOpen === it.id) {
-                        setSubOpen(null);
-                      } else {
-                        openSubNow(it.id);
-                      }
+                      if (it.disabled) return;
+                      it.run();
+                      close();
                     }}
                   >
                     <Ico>{it.icon}</Ico>
                     <span className="app-menu-label">{it.label}</span>
-                    <span className="app-menu-chevron" aria-hidden>
-                      ›
-                    </span>
+                    {it.shortcut ? <kbd>{it.shortcut}</kbd> : null}
                   </button>
-                </div>
-              );
-            }
-
-            return (
-              <button
-                key={it.id}
-                type="button"
-                role="menuitem"
-                className={`app-menu-item ${focused ? 'focused' : ''}`}
-                disabled={it.disabled}
-                title={it.hint}
-                onMouseEnter={() => {
-                  setFocusIdx(fIdx);
-                  closeSubNow();
-                }}
-                onClick={() => {
-                  if (it.disabled) return;
-                  it.run();
-                  close();
-                }}
-              >
-                <Ico>{it.icon}</Ico>
-                <span className="app-menu-label">{it.label}</span>
-                {it.shortcut ? <kbd>{it.shortcut}</kbd> : null}
-              </button>
-            );
-          })}
-          </div>
+                );
+              })}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

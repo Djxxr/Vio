@@ -1,8 +1,5 @@
 import { getUiLocale, translate } from '../i18n/core';
-import {
-  BOOKMARKS_BAR_FOLDER_ID,
-  BOOKMARKS_OTHER_FOLDER_ID,
-} from '../store/constants';
+import { BOOKMARKS_BAR_FOLDER_ID, BOOKMARKS_OTHER_FOLDER_ID } from '../store/constants';
 import type { BookmarkFolder } from '../store/types';
 
 /** Default bookmark folder titles follow UI locale (user-visible on first run). */

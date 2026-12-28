@@ -6,7 +6,11 @@ import { EASE_SPRING } from '../lib/motionPresets';
 import { SEARCH_ENGINES, THEMES, useStore, type SearchEngine, type ThemeId } from '../store';
 
 type Profile = { browser: string; path: string; exists: boolean };
-type ImportState = { browser: string; status: 'busy' | 'done' | 'none' | 'error'; count?: number } | null;
+type ImportState = {
+  browser: string;
+  status: 'busy' | 'done' | 'none' | 'error';
+  count?: number;
+} | null;
 
 const STEPS = 3;
 const ENGINES: SearchEngine[] = ['brave', 'google', 'ddg', 'startpage', 'bing', 'ecosia', 'qwant'];
@@ -113,10 +117,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <>
                   <h2 className="onb-title">{t('onboarding.welcomeTitle')}</h2>
                   <p className="onb-text">{t('onboarding.themeText')}</p>
-                  <div className="onb-themes" role="radiogroup" aria-label={t('onboarding.themeText')}>
+                  <div
+                    className="onb-themes"
+                    role="radiogroup"
+                    aria-label={t('onboarding.themeText')}
+                  >
                     {THEME_CHOICES.map(({ id, key }) => {
                       const th = THEMES[id];
-                      const on = key === 'light' ? settings.theme === 'paper' : settings.theme !== 'paper';
+                      const on =
+                        key === 'light' ? settings.theme === 'paper' : settings.theme !== 'paper';
                       return (
                         <button
                           key={id}
@@ -126,10 +135,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                           className={`onb-theme ${on ? 'is-on' : ''}`}
                           onClick={() => {
                             if (key === 'light') patchSettings({ theme: 'paper' });
-                            else if (settings.theme === 'paper') patchSettings({ theme: 'midnight' });
+                            else if (settings.theme === 'paper')
+                              patchSettings({ theme: 'midnight' });
                           }}
                         >
-                          <span className="onb-theme-preview" style={{ background: th.bg }} aria-hidden>
+                          <span
+                            className="onb-theme-preview"
+                            style={{ background: th.bg }}
+                            aria-hidden
+                          >
                             <span style={{ background: th.elev }} />
                             <span style={{ background: th.fg3 }} />
                             <span style={{ background: th.fg3, width: '40%' }} />
@@ -146,7 +160,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <>
                   <h2 className="onb-title">{t('onboarding.searchTitle')}</h2>
                   <p className="onb-text">{t('onboarding.searchText')}</p>
-                  <div className="onb-list" role="radiogroup" aria-label={t('onboarding.searchTitle')}>
+                  <div
+                    className="onb-list"
+                    role="radiogroup"
+                    aria-label={t('onboarding.searchTitle')}
+                  >
                     {ENGINES.map((id) => {
                       const e = SEARCH_ENGINES.find((x) => x.id === id);
                       if (!e) return null;
@@ -185,7 +203,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                             disabled={imp?.status === 'busy' || mine?.status === 'done'}
                             onClick={() => void importFrom(p)}
                           >
-                            <span className="onb-option-main">{t('onboarding.importFrom', { browser: p.browser })}</span>
+                            <span className="onb-option-main">
+                              {t('onboarding.importFrom', { browser: p.browser })}
+                            </span>
                             <span className="onb-option-side">
                               {mine?.status === 'busy'
                                 ? t('onboarding.importBusy')
@@ -211,7 +231,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
 
         <div className="onb-foot">
-          <div className="onb-dots" aria-label={t('onboarding.stepOf', { n: step + 1, total: STEPS })}>
+          <div
+            className="onb-dots"
+            aria-label={t('onboarding.stepOf', { n: step + 1, total: STEPS })}
+          >
             {Array.from({ length: STEPS }, (_, i) => (
               <span key={i} className={i === step ? 'is-on' : ''} />
             ))}
@@ -223,7 +246,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               </button>
             )}
             {step < STEPS - 1 ? (
-              <button type="button" className="onb-btn onb-btn-primary" onClick={() => go(step + 1)}>
+              <button
+                type="button"
+                className="onb-btn onb-btn-primary"
+                onClick={() => go(step + 1)}
+              >
                 {t('onboarding.next')}
               </button>
             ) : (

@@ -106,14 +106,7 @@ export type BgStyle = 'solid' | 'soft' | 'panel' | 'mesh' | 'vignette' | 'custom
 export type HomeClockStyle = 'thin' | 'classic' | 'mono';
 
 export type ThemeId =
-  | 'midnight'
-  | 'graphite'
-  | 'ocean'
-  | 'forest'
-  | 'ember'
-  | 'violet'
-  | 'slate'
-  | 'paper';
+  'midnight' | 'graphite' | 'ocean' | 'forest' | 'ember' | 'violet' | 'slate' | 'paper';
 export type UiDensity = 'comfortable' | 'compact';
 /** Web page appearance (prefers-color-scheme) — separate from the chrome UI theme */
 export type PageColorScheme = 'system' | 'light' | 'dark';
@@ -122,13 +115,7 @@ export type HomeAppsStyle = 'icons' | 'list';
 export type PerfMode = 'balanced' | 'performance' | 'saver';
 
 export type HomeWidgetType =
-  | 'weather'
-  | 'notes'
-  | 'todo'
-  | 'calendar'
-  | 'recent'
-  | 'downloads'
-  | 'resources';
+  'weather' | 'notes' | 'todo' | 'calendar' | 'recent' | 'downloads' | 'resources';
 
 export type HomeWidgetSize = 'S' | 'M' | 'L';
 export type HomeWidgetAnchor = 'center' | 'left' | 'right';
@@ -163,6 +150,21 @@ export type HomeChromeItem = {
 };
 
 export type HomeTodoItem = { id: string; text: string; done: boolean };
+
+export type PasswordGeneratorOptions = {
+  passphrase: boolean;
+  length: number;
+  lower: boolean;
+  upper: boolean;
+  digits: boolean;
+  symbols: boolean;
+  /** Allow characters that look alike (I, l, 1, O, 0). */
+  ambiguous: boolean;
+  words: number;
+  separator: string;
+  capitalize: boolean;
+  number: boolean;
+};
 
 export type Settings = {
   /** First-run welcome finished or skipped (existing profiles count as done). */
@@ -314,10 +316,10 @@ export type Settings = {
   passwordsIdleMinutes: number;
   passwordsAutofill: boolean;
   passwordsOfferSave: boolean;
+  /** Last used generator options; also for suggestions on sign-up forms. */
+  passwordsGenerator: PasswordGeneratorOptions;
   /** Allow Inspect / DevTools on guest pages (Advanced) */
   allowInspect: boolean;
-  /** Local automation API for the Soul assistant (Advanced, off by default) */
-  automationEnabled: boolean;
   /** Per-host zoom factor (host → factor, e.g. 1.25) */
   zoomFactors: Record<string, number>;
   /** @deprecated Prefer bookmarksBarMode — kept for migrate */
@@ -362,7 +364,6 @@ export type SettingsTab =
   | 'passwords'
   | 'performance'
   | 'resources'
-
   | 'advanced'
   | 'tabs'
   | 'downloads'

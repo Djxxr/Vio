@@ -37,34 +37,6 @@ id_rsa*
 credentials.json
 **/passwords-store*
 **/vault*
+!src/components/passwords/VaultGate.tsx
 dev-app-update.yml
 !dev-app-update.yml.example
-
-graphify-out/
-
-# Local-only (never pushed to the shared repo)
-beats/
-
-# Local notes, AI briefs/reports and one-off dev scripts: kept on disk, never pushed
-AGENTS.md
-AUDIT.md
-PROJECT_OVERVIEW.md
-BRIEFING-*.md
-RAPORT-*.md
-DLA_*.md
-.cursor/
-docs/reports/
-docs/FULL_STATE.md
-docs/REPO.md
-/*.png
-scripts/capture-*.cjs
-scripts/debug-*.cjs
-scripts/diag-*.cjs
-scripts/dump-*.cjs
-scripts/final-verify.cjs
-scripts/prove-drag.cjs
-scripts/smoke-round*.cjs
-scripts/probe-home-layout.cjs
-scripts/probe-sidebar-auto.cjs
-scripts/probe-widget-*.cjs
-scripts/probe-rail-bg.cjs

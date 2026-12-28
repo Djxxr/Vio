@@ -63,7 +63,8 @@ check('Accept-Language en-US', tor.includes('en-US,en;q=0.5'));
 
 check('main wires tor IPC', ipcBundle.includes('shell:tor-start') && main.includes('./tor.cjs'));
 check('legacy shell:set-proxy removed', !ipcBundle.includes('shell:set-proxy') && !preload.includes('setProxy:'));
-check('tor guest harden on attach', main.includes('tor.hardenGuestWebContents') || main.includes('isTorWebContents'));
+const wireGuest = fs.readFileSync(path.join(root, 'electron', 'windows', 'wire-guest.cjs'), 'utf8');
+check('tor guest harden on attach', wireGuest.includes('tor.hardenGuestWebContents(guestWc)'));
 
 check('security allows tor partitions', sec.includes('TOR_PARTITION_RE') && sec.includes('isAllowedPartition'));
 check('security torMode blocks external', sec.includes('torMode'));

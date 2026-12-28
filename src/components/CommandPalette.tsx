@@ -21,7 +21,7 @@ type Result =
   | { kind: 'tab'; tab: Tab; score: number }
   | { kind: 'history'; title: string; url: string; score: number }
   | { kind: 'bookmark'; title: string; url: string; score: number }
-  | { kind: 'setting'; label: string; section: string; score: number }
+  | { kind: 'setting'; label: string; section: string; passwords: boolean; score: number }
   | { kind: 'bang'; key: string; label: string; score: number }
   | { kind: 'search'; q: string; score: number };
 
@@ -79,7 +79,9 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
   }, [open]);
 
   const prefix = q.trim()[0];
-  const body = ['>', '@', '#', '*', '!', '?', '/'].includes(prefix) ? q.trim().slice(1).trim() : q.trim();
+  const body = ['>', '@', '#', '*', '!', '?', '/'].includes(prefix)
+    ? q.trim().slice(1).trim()
+    : q.trim();
   const mode =
     prefix === '>'
       ? 'commands'
@@ -178,7 +180,13 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
         const kw = (cmd.keywords || []).join(' ');
         const byTitle = query ? fuzzyScore(query, getCommandTitle(cmd)) : -1;
         const byKw = query && kw ? fuzzyScore(query, kw) - 60 : -1;
-        const score = query ? Math.max(byTitle, byKw >= 0 ? byKw : -1) : recent.includes(cmd.id) ? 100 - recent.indexOf(cmd.id) : mode === 'commands' ? 1 : -1;
+        const score = query
+          ? Math.max(byTitle, byKw >= 0 ? byKw : -1)
+          : recent.includes(cmd.id)
+            ? 100 - recent.indexOf(cmd.id)
+            : mode === 'commands'
+              ? 1
+              : -1;
         if (score >= 0) byKind.command.push({ kind: 'command', cmd, score });
       }
     }
@@ -194,8 +202,13 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
     }
     if (!tor && (mode === 'all' || mode === 'bookmarks')) {
       for (const b of bookmarks) {
-        const score = query ? fuzzyScore(query, `${b.title} ${b.url}`) : mode === 'bookmarks' ? 1 : -1;
-        if (score >= 0) byKind.bookmark.push({ kind: 'bookmark', title: b.title, url: b.url, score });
+        const score = query
+          ? fuzzyScore(query, `${b.title} ${b.url}`)
+          : mode === 'bookmarks'
+            ? 1
+            : -1;
+        if (score >= 0)
+          byKind.bookmark.push({ kind: 'bookmark', title: b.title, url: b.url, score });
       }
     }
     if (!tor && (mode === 'all' || mode === 'history')) {
@@ -209,7 +222,8 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
     if (!tor && (mode === 'all' || mode === 'settings') && (query || mode === 'settings')) {
       for (const s of settingsIndex()) {
         const score = query ? fuzzyScore(query, s.label) : 1;
-        if (score >= (mode === 'settings' ? 0 : 40)) byKind.setting.push({ kind: 'setting', ...s, score });
+        if (score >= (mode === 'settings' ? 0 : 40))
+          byKind.setting.push({ kind: 'setting', ...s, score });
       }
     }
     if (!tor && (mode === 'all' || mode === 'bangs')) {
@@ -247,7 +261,21 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
       })
       .filter((g) => g.items.length);
     // settings.uiLocale: titles come from i18n; recompute on language switch
-  }, [body, mode, tor, tabs, activeId, hist, bookmarks, bangs, prefix, settings.uiLocale, settings.theme, closedTabs.length, t]);
+  }, [
+    body,
+    mode,
+    tor,
+    tabs,
+    activeId,
+    hist,
+    bookmarks,
+    bangs,
+    prefix,
+    settings.uiLocale,
+    settings.theme,
+    closedTabs.length,
+    t,
+  ]);
 
   // Arrow keys follow the visual order (groups top to bottom).
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
@@ -269,8 +297,11 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
     } else if (r.kind === 'history' || r.kind === 'bookmark') {
       onNavigate(r.url, { newTab });
     } else if (r.kind === 'setting') {
-      requestSettingsSearch(r.label);
-      setSettingsTab('general');
+      if (r.passwords) setSettingsTab('passwords');
+      else {
+        requestSettingsSearch(r.label);
+        setSettingsTab('general');
+      }
     } else if (r.kind === 'bang') {
       onRunBang(`!${r.key} `);
     } else if (r.kind === 'search') {

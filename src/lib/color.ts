@@ -24,6 +24,26 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   };
 }
 
+/** WCAG contrast ratio of two colors, 1–21. */
+export function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const { r, g, b: blue } = hexToRgb(hex);
+    const [R, G, B] = [r, g, blue].map((c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Text on a button filled with the accent color: light accents need dark text. */
+export function textOn(background: string): string {
+  const [light, dark] = ['#ffffff', '#101114'];
+  return contrast(light, background) >= contrast(dark, background) ? light : dark;
+}
+
 export function rgbToHex(r: number, g: number, b: number): string {
   const c = (n: number) =>
     Math.max(0, Math.min(255, Math.round(n)))

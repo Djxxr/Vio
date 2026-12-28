@@ -13,30 +13,15 @@
 const path = require('node:path');
 const { BrowserWindow, WebContentsView, ipcMain } = require('electron');
 const {
-  OAUTH_HOST_RE,
+  decideWindowOpen,
   parseFeatureSize,
   looksLikePopupFeatures,
   looksLikeOauthUrl,
 } = require('./lib/popup-policy.cjs');
+const { siteOf } = require('./lib/site.cjs');
 
 const GESTURE_MS = 5000;
 const TOOLBAR_H = 36;
-
-/** Multi-part public suffixes (fallback when tldts unavailable). */
-const MULTI_TLD = new Set([
-  'co.uk',
-  'org.uk',
-  'ac.uk',
-  'gov.uk',
-  'co.jp',
-  'com.au',
-  'com.br',
-  'co.nz',
-  'com.pl',
-  'net.pl',
-  'org.pl',
-  'com.tr',
-]);
 
 /** @type {WeakMap<import('electron').WebContents, number>} */
 const lastGestureAt = new WeakMap();
@@ -102,22 +87,7 @@ function isPopupAllowedForOrigin(origin) {
  * @param {string} hostname
  */
 function registrableDomain(hostname) {
-  const host = String(hostname || '')
-    .replace(/\.$/, '')
-    .toLowerCase();
-  if (!host || host === 'localhost' || /^[\d.]+$/.test(host) || host.includes(':')) return host;
-  try {
-    const tldts = require('tldts-experimental');
-    const d = tldts.getDomain(host);
-    if (d) return d;
-  } catch {
-    /* */
-  }
-  const parts = host.split('.').filter(Boolean);
-  if (parts.length <= 2) return host;
-  const last2 = parts.slice(-2).join('.');
-  if (MULTI_TLD.has(last2) && parts.length >= 3) return parts.slice(-3).join('.');
-  return last2;
+  return siteOf(hostname);
 }
 
 function hostWindowForWebContents(wc) {
@@ -168,6 +138,8 @@ function trackPopupChild(openerWc, childWin) {
     });
   }
   set.add(childWin);
+  // A popup opened by a popup belongs to the same app window.
+  childWin.__djxxrPopupHost = host.__djxxrPopupHost || host;
   childWin.once('closed', () => {
     try {
       set.delete(childWin);
@@ -392,15 +364,18 @@ function attachPopupUrlChrome(childWin) {
 function attachGestureTracker(wc) {
   if (!wc || wc.isDestroyed() || wc.__djxxrPopupGesture) return;
   wc.__djxxrPopupGesture = true;
+  // Only real input counts. A finished page load used to count too, which let every page open
+  // popups for the first five seconds.
   wc.on('before-input-event', (_e, input) => {
-    if (input.type === 'keyDown' || input.type === 'mouseDown') noteGesture(wc);
+    if (input.type === 'keyDown') noteGesture(wc);
   });
-  wc.on('dom-ready', () => {
-    noteGesture(wc);
+  // Also fires for frames of other sites (payment and sign-in buttons).
+  wc.on('before-mouse-event', (_e, mouse) => {
+    if (mouse?.type === 'mouseDown' || mouse?.type === 'mouseUp') noteGesture(wc);
   });
   wc.on('input-event', (_e, input) => {
     try {
-      if (input?.type === 'mouseDown' || input?.type === 'rawKeyDown') noteGesture(wc);
+      if (/^(mouseDown|rawKeyDown|gestureTap)$/.test(String(input?.type))) noteGesture(wc);
     } catch {
       /* */
     }
@@ -428,69 +403,42 @@ function handleWindowOpen(openerWc, ctx) {
   const torMode = Boolean(ctx.torMode);
   const r = ctx.isAllowedNav(url);
   const background = disposition === 'background-tab';
-  const openerOrigin = (() => {
+  const openerUrl = (() => {
     try {
-      return originOf(openerWc.getURL());
+      return openerWc.getURL();
     } catch {
       return '';
     }
   })();
+  const openerOrigin = originOf(openerUrl);
 
   const blank = !url || url === 'about:blank';
-  const popupFeatures = looksLikePopupFeatures(features);
-  const oauth = blank || looksLikeOauthUrl(url);
-  const tabDisposition =
-    disposition === 'foreground-tab' ||
-    disposition === 'background-tab' ||
-    disposition === 'default';
+  // A web page may not open files from the user's disk; a local page may link to another one.
+  const fromFile = /^file:/i.test(openerUrl);
+  const navOk = /^file:/i.test(url) && !fromFile ? false : r.ok;
+  const decision = decideWindowOpen({
+    url,
+    disposition,
+    features,
+    torMode,
+    navOk,
+    hasGesture: hasRecentGesture(openerWc),
+    originAllowed: isPopupAllowedForOrigin(openerOrigin),
+  });
 
-  if (tabDisposition && !popupFeatures) {
-    if (r.ok === true && (/^https?:/i.test(url) || /^file:\/\//i.test(url))) {
-      if (ctx.onOpenUrl) ctx.onOpenUrl(url, { background });
-      return { action: 'deny' };
-    }
-    if (!torMode && r.ok === 'prompt' && ctx.askExternal) {
-      void ctx.askExternal(url);
+  if (decision === 'open-tab') {
+    if (!blank && ctx.onOpenUrl) ctx.onOpenUrl(url, { background });
+    return { action: 'deny' };
+  }
+  if (decision === 'block') {
+    console.log('[popup] blocked (no gesture)', { url: url.slice(0, 120), openerOrigin });
+    if (ctx.onPopupBlocked) {
+      ctx.onPopupBlocked({ url, origin: openerOrigin, webContentsId: openerWc.id });
     }
     return { action: 'deny' };
   }
-
-  if (torMode) {
-    if (r.ok === true && (/^https?:/i.test(url) || blank)) {
-      if (!blank && ctx.onOpenUrl) ctx.onOpenUrl(url, { background: false });
-      return { action: 'deny' };
-    }
-    return { action: 'deny' };
-  }
-
-  const wantsRealPopup = disposition === 'new-window' && (popupFeatures || oauth || blank);
-
-  if (disposition === 'new-window' && !wantsRealPopup) {
-    if (r.ok === true && /^https?:/i.test(url)) {
-      if (ctx.onOpenUrl) ctx.onOpenUrl(url, { background: false });
-      return { action: 'deny' };
-    }
-    return { action: 'deny' };
-  }
-
-  if (wantsRealPopup && (blank || (r.ok === true && /^https?:/i.test(url)))) {
-    const gestured =
-      hasRecentGesture(openerWc) ||
-      isPopupAllowedForOrigin(openerOrigin) ||
-      blank ||
-      oauth;
-    if (!gestured) {
-      console.log('[popup] blocked (no gesture)', { url: url.slice(0, 120), openerOrigin });
-      if (ctx.onPopupBlocked) {
-        ctx.onPopupBlocked({
-          url,
-          origin: openerOrigin,
-          webContentsId: openerWc.id,
-        });
-      }
-      return { action: 'deny' };
-    }
-
+  if (decision === 'allow-popup') {
+    const oauth = blank || looksLikeOauthUrl(url);
     const width = parseFeatureSize(features, 'width', oauth || blank ? 520 : 900);
     const height = parseFeatureSize(features, 'height', oauth || blank ? 680 : 700);
 
@@ -524,10 +472,6 @@ function handleWindowOpen(openerWc, ctx) {
     };
   }
 
-  if (r.ok === true && (/^https?:/i.test(url) || /^file:\/\//i.test(url))) {
-    if (ctx.onOpenUrl) ctx.onOpenUrl(url, { background });
-    return { action: 'deny' };
-  }
   if (!torMode && r.ok === 'prompt' && ctx.askExternal) {
     void ctx.askExternal(url);
   }
@@ -638,6 +582,7 @@ module.exports = {
   handleWindowOpen,
   attachDidCreateWindow,
   attachPopupUrlChrome,
+  trackPopupChild,
   allowPopupsForOrigin,
   disallowPopupsForOrigin,
   isPopupAllowedForOrigin,
@@ -648,5 +593,4 @@ module.exports = {
   GESTURE_MS,
   TOOLBAR_H,
   DARK_SCROLLBAR_CSS,
-  OAUTH_HOST_RE,
 };

@@ -172,16 +172,15 @@
 }
 
 /* —— B. Menus, context menus, popovers: one material —— */
-#root :is(
+#root
+  :is(
     .app-menu-popover,
     .app-menu-submenu,
     .tab-ctx-menu,
     .bookmarks-ctx,
     .bookmarks-bar-submenu,
     .bookmarks-bar-overflow-menu,
-    .ui-select-menu,
-    .bm-import-pop,
-    .ext-card-menu
+    .ui-select-menu
   ),
 :is(.app-menu-submenu, .ui-select-menu) {
   padding: 5px;
@@ -204,13 +203,7 @@
 }
 
 /* Rows: 30 px, quiet hover, shortcut muted on the right. */
-#root :is(
-    .tab-ctx-menu button,
-    .bookmarks-ctx button,
-    .bookmarks-bar-subitem,
-    .bm-import-pop button,
-    .ext-card-menu button
-  ),
+#root :is(.tab-ctx-menu button, .bookmarks-ctx button, .bookmarks-bar-subitem),
 #root .app-menu-item,
 .app-menu-submenu .app-menu-item {
   min-height: var(--menu-row-h);
@@ -228,13 +221,11 @@
   padding-bottom: 4px;
 }
 
-#root :is(
-    .tab-ctx-menu button,
-    .bookmarks-ctx button,
-    .bookmarks-bar-subitem,
-    .bm-import-pop button,
-    .ext-card-menu button
-  ):is(:hover, :focus-visible):not(:disabled),
+#root
+  :is(.tab-ctx-menu button, .bookmarks-ctx button, .bookmarks-bar-subitem):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled),
 #root :is(.app-menu-item:hover:not(:disabled), .app-menu-item.focused, .app-menu-item.active),
 .app-menu-submenu :is(.app-menu-item:hover:not(:disabled), .app-menu-item.focused) {
   background: var(--menu-hover);
@@ -280,21 +271,14 @@
 }
 
 /* Open: scale + fade from the anchor (transform-origin set by fitMenu / the trigger side). */
-#root .motion-on :is(
-    .tab-ctx-menu,
-    .bookmarks-ctx,
-    .bookmarks-bar-submenu,
-    .bookmarks-bar-overflow-menu,
-    .bm-import-pop,
-    .ext-card-menu
-  ) {
+#root
+  .motion-on
+  :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu, .bookmarks-bar-overflow-menu) {
   animation: vio-menu-in var(--dur-panel) var(--ease-spring) both;
 }
 
 #root .bookmarks-bar-submenu,
-#root .bookmarks-bar-overflow-menu,
-#root .bm-import-pop,
-#root .ext-card-menu {
+#root .bookmarks-bar-overflow-menu {
   transform-origin: top right;
 }
 
@@ -313,14 +297,9 @@
   }
 }
 
-[data-reduce-motion='on'] #root :is(
-    .tab-ctx-menu,
-    .bookmarks-ctx,
-    .bookmarks-bar-submenu,
-    .bookmarks-bar-overflow-menu,
-    .bm-import-pop,
-    .ext-card-menu
-  ) {
+[data-reduce-motion='on']
+  #root
+  :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu, .bookmarks-bar-overflow-menu) {
   animation: none !important;
 }
 
@@ -472,7 +451,11 @@
   background: color-mix(in srgb, var(--win-tint) 12%, var(--chrome));
 }
 #root .app:is(.window-tor, .window-private) .bar .omnibox::before {
-  background: color-mix(in srgb, var(--win-tint) 10%, color-mix(in srgb, var(--fg) 6%, transparent));
+  background: color-mix(
+    in srgb,
+    var(--win-tint) 10%,
+    color-mix(in srgb, var(--fg) 6%, transparent)
+  );
 }
 #root .app:is(.window-tor, .window-private)::after {
   content: '';
@@ -551,14 +534,22 @@
   flex: 0 0 auto;
 }
 @container (max-width: 72px) {
-  .tab .tab-cpu-hint { display: none; }
+  .tab .tab-cpu-hint {
+    display: none;
+  }
 }
 @container (max-width: 56px) {
-  .tab .tab-title { display: none; }
-  .tab:not(.active) .tab-x { display: none; }
+  .tab .tab-title {
+    display: none;
+  }
+  .tab:not(.active) .tab-x {
+    display: none;
+  }
 }
 @container (max-width: 40px) {
-  .tab .tab-x { display: none; }
+  .tab .tab-x {
+    display: none;
+  }
 }
 #root .tabs .tab:not(.pinned) {
   padding-inline: clamp(6px, 8cqi, 10px) 6px;
@@ -662,7 +653,9 @@
   transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 #root .tab-group-editor .tab-group-swatch.is-on {
-  box-shadow: 0 0 0 2px var(--menu-bg), 0 0 0 4px var(--tab-group-color);
+  box-shadow:
+    0 0 0 2px var(--menu-bg),
+    0 0 0 4px var(--tab-group-color);
 }
 #root .tab-ctx-menu .tab-ctx-group-row {
   gap: 8px;
@@ -1043,7 +1036,7 @@
 }
 .onb-btn-primary {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   font-weight: 500;
 }
 .onb-btn-primary:hover {

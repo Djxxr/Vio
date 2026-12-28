@@ -194,17 +194,6 @@
   overflow: hidden;
 }
 
-.adblock-dot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 70%, var(--fg-3));
-  box-shadow: 0 0 0 1.5px var(--chrome);
-}
-
 .icon-btn.adblock-btn {
   position: relative;
   overflow: hidden;
@@ -276,36 +265,7 @@
   flex-direction: column;
 }
 
-.home-shell-ios,
-.home-shell {
-  justify-content: center;
-  align-items: center;
-  /* Size against the content column (.main / .stage), not viewport vw */
-  width: min(var(--home-chrome-w, 540px), 90vw);
-  max-width: calc(100% - 48px);
-  min-height: 0;
-  padding: 0;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-
 /* Header column stays optically high; full-bleed widget canvas sits behind it */
-.home:not(.home-preview-virtual) .home-shell-header {
-  position: relative;
-  z-index: 2;
-  margin-top: max(48px, 12vh);
-  margin-bottom: 8px;
-  transform: none;
-  /* Empty shell chrome must not block dragging widgets into corners */
-  pointer-events: none;
-}
-.home:not(.home-preview-virtual) .home-shell-header .home-header-stack {
-  pointer-events: auto;
-}
-.home.is-editing-widgets:not(.home-preview-virtual) .home-shell-header,
-.home.is-editing-widgets:not(.home-preview-virtual) .home-shell-header .home-header-stack {
-  pointer-events: none !important;
-}
 
 .home-preview-virtual.home,
 .home.home-preview-virtual {
@@ -314,33 +274,9 @@
   overflow: hidden;
   position: relative;
 }
-.home-preview-virtual .home-shell-header {
-  position: relative;
-  z-index: 2;
-  margin-top: 120px;
-  margin-bottom: 16px;
-  width: var(--home-chrome-w, 540px);
-  max-width: var(--home-chrome-w, 540px);
-  transform: none;
-  pointer-events: none;
-}
 .home-preview-virtual .home-widgets-band {
   position: absolute;
   inset: 0;
-}
-
-.home-ios.home-align-center .home-main,
-.home-align-center .home-main {
-  align-items: center;
-  text-align: center;
-  width: 100%;
-  gap: 14px;
-}
-
-.home-main {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
 }
 
 .home-ios .home-clock,
@@ -423,10 +359,6 @@
   font-size: clamp(18px, 2vw, 24px);
 }
 
-.home-engine {
-  display: none;
-}
-
 .home-subline {
   margin: 0;
   font-size: 13px;
@@ -448,39 +380,6 @@
   padding: 0 14px 0 10px;
   border-radius: 12px;
   color: var(--fg);
-}
-
-.home-engine-btn {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  flex-shrink: 0;
-  overflow: hidden;
-  color: var(--fg-3);
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-
-.home-engine-btn:hover,
-.home-engine-btn[aria-expanded='true'] {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
-}
-
-.home-engine-btn img {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-}
-
-.home-engine-wrap {
-  position: relative;
-  flex-shrink: 0;
-  z-index: 8;
 }
 
 /* Home search engine picker — Select with icon trigger */
@@ -732,19 +631,8 @@
 }
 
 @media (max-height: 720px) {
-  .home:not(.home-preview-virtual) .home-shell-header {
-    margin-top: max(32px, 6vh);
-  }
-
   .home:not(.home-preview-virtual) .home-ios .home-clock,
   .home:not(.home-preview-virtual) .home-clock {
     font-size: clamp(56px, 6vw, 88px) !important;
-  }
-}
-
-@media (min-width: 2400px) {
-  .home-shell-ios,
-  .home-shell {
-    width: min(var(--home-chrome-w, 540px), 90vw);
   }
 }

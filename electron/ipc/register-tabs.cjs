@@ -90,9 +90,13 @@ function register(deps) {
   ipcMain.handle(C.SESSION_STATUS, wrapApp(() => appSession.getStatus()));
   ipcMain.handle(
     C.SESSION_SAVE,
-    wrapApp((_e, snapshot) =>
-      appSession.saveSnapshot(snapshot && typeof snapshot === 'object' ? snapshot : {}),
-    ),
+    wrapApp((e, snapshot) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const data = snapshot && typeof snapshot === 'object' ? snapshot : {};
+      if (!win || windowMode.getWindowMeta(win).mode !== 'normal') return { ok: false };
+      if (win !== getMainWindow()) return appSession.saveSecondary(win.id, data);
+      return appSession.saveSnapshot(data);
+    }),
   );
   ipcMain.handle(C.SESSION_CLEAR, wrapApp(() => appSession.clearSession()));
   ipcMain.handle(C.SESSION_DISMISS_CRASH, wrapApp(() => appSession.dismissCrashOffer()));
@@ -133,15 +137,15 @@ function register(deps) {
 
   ipcMain.handle(
     C.SET_TITLEBAR,
-    wrapApp((_e, opts) => {
-      const mainWindow = getMainWindow();
-      if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
+    wrapApp((e, opts) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (!win || win.isDestroyed()) return { ok: false };
       const color = typeof opts?.color === 'string' ? opts.color : '#12151c';
       const symbolColor = typeof opts?.symbolColor === 'string' ? opts.symbolColor : '#c8cdd6';
       const height = typeof opts?.height === 'number' ? opts.height : 32;
       try {
-        mainWindow.setTitleBarOverlay({ color, symbolColor, height });
-        mainWindow.setBackgroundColor(color);
+        win.setTitleBarOverlay({ color, symbolColor, height });
+        win.setBackgroundColor(color);
         return { ok: true, color, symbolColor, height };
       } catch (err) {
         return { ok: false, error: String(err) };
@@ -372,10 +376,7 @@ function register(deps) {
   ipcMain.handle(
     C.CERTIFICATE_RESPOND,
     wrapApp((_e, webContentsId, proceed, rememberHost) => {
-      const id = Number(webContentsId);
-      const res = certificate.respond(id, Boolean(proceed), Boolean(rememberHost));
-      certificate.clearPendingHost(id);
-      return res;
+      return certificate.respond(webContentsId, Boolean(proceed), Boolean(rememberHost));
     }),
   );
 }

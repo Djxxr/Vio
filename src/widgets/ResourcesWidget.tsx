@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { Cpu } from 'lucide-react';
 import { useT } from '../i18n';
 import { useMetrics } from '../lib/useMetrics';
 import { useStore } from '../store';
@@ -47,10 +46,12 @@ export function ResourcesWidget({ size, preview }: { size: 'S' | 'M' | 'L'; prev
 
   return (
     <div className={`hw-resources hw-size-${size}`}>
-      <Stat value={cpu} label={t('widgets.ui.resources.cpu')} detail={t('widgets.ui.resources.cpuDetail')} />
+      <Stat
+        value={cpu}
+        label={t('widgets.ui.resources.cpu')}
+        detail={t('widgets.ui.resources.cpuDetail')}
+      />
       <Stat value={ram} label={t('widgets.ui.resources.ram')} detail={ramDetail} />
     </div>
   );
 }
-
-export const ResourcesIcon = Cpu;

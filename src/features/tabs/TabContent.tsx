@@ -10,20 +10,18 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { HomeSearch } from '../../components/HomeSearch';
 import { ErrorPage } from '../../components/ErrorPage';
+import { PageNav } from '../../components/pages/PageNav';
+import { LIBRARY, pageForTab, type PageId } from '../../components/pages/nav';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { TorStatusInfo } from '../../components/TorLanding';
-import {
-  ABOUT_URL,
-  HOME_URL,
-  TOR_HOME_URL,
-  useStore,
-  type Tab,
-} from '../../store';
+import { ABOUT_URL, HOME_URL, TOR_HOME_URL, useStore, type Tab } from '../../store';
 import { useT } from '../../i18n';
 import { useLinkPreview } from '../../hooks/useLinkPreview';
 import { DURATION, EASE_OUT, isMotionOff } from '../../lib/motionPresets';
 import { LinkPreviewPopover } from './LinkPreviewPopover';
-import { TabWebview, type SaveOffer, type WebviewEl } from './TabWebview';
+import { TabWebview, type WebviewEl } from './TabWebview';
+import { AutofillMenu } from '../passwords';
+import type { SaveOffer } from '../../lib/saveOffer';
 
 const AboutPage = lazy(() =>
   import('../../components/AboutPage').then((m) => ({ default: m.AboutPage })),
@@ -36,6 +34,9 @@ const BookmarksPage = lazy(() =>
 );
 const ExtensionsPage = lazy(() =>
   import('../../components/ExtensionsPage').then((m) => ({ default: m.ExtensionsPage })),
+);
+const SettingsPage = lazy(() =>
+  import('../../components/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 const DownloadsPage = lazy(() =>
   import('../../components/DownloadsUI').then((m) => ({ default: m.DownloadsPage })),
@@ -62,6 +63,7 @@ export type TabContentProps = {
   isDownloadsPage: boolean;
   isBookmarksPage: boolean;
   isExtensionsPage: boolean;
+  isSettingsPage: boolean;
   isAboutPage: boolean;
   isInternalAbout: boolean;
   isHome: boolean;
@@ -98,6 +100,7 @@ export function TabContent({
   isDownloadsPage,
   isBookmarksPage,
   isExtensionsPage,
+  isSettingsPage,
   isAboutPage,
   isInternalAbout,
   isHome,
@@ -166,63 +169,85 @@ export function TabContent({
     },
     transition: { duration: motionOff ? DURATION.reduced : DURATION.fast, ease: EASE_OUT },
   };
-  const aboutKey = active?.url || 'about';
+  const settingsTab = useStore((s) => s.settingsTab);
+  const pageId: PageId | null = isSettingsPage
+    ? pageForTab(settingsTab).page
+    : isAboutPage
+      ? 'about'
+      : (LIBRARY.find((x) => x.url === active?.url)?.id ?? null);
 
   return (
     <>
       <AnimatePresence initial={false}>
         {isInternalAbout && active && (
           <motion.div
-            key={aboutKey}
-            className="about-view-fade"
+            key="pages"
+            className="about-view-fade pg"
             initial={aboutMotion.initial}
             animate={aboutMotion.animate}
             exit={aboutMotion.exit}
             transition={aboutMotion.transition}
           >
-            {isHistoryPage && (
-              <ErrorBoundary name="about:history">
-                <Suspense fallback={<LazyFallback />}>
-                  <HistoryPage
-                    onOpen={(url) => {
-                      navigateActive(url);
-                    }}
-                    onOpenNewTab={(url) => newTab(url)}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            )}
-            {isDownloadsPage && (
-              <ErrorBoundary name="about:downloads">
-                <Suspense fallback={<LazyFallback />}>
-                  <DownloadsPage />
-                </Suspense>
-              </ErrorBoundary>
-            )}
-            {isBookmarksPage && (
-              <ErrorBoundary name="about:bookmarks">
-                <Suspense fallback={<LazyFallback />}>
-                  <BookmarksPage
-                    onOpen={openBookmarkUrl}
-                    onEditBookmark={(b) => openBookmarkDialog(b.url, b.title)}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            )}
-            {isExtensionsPage && (
-              <ErrorBoundary name="about:extensions">
-                <Suspense fallback={<LazyFallback />}>
-                  <ExtensionsPage />
-                </Suspense>
-              </ErrorBoundary>
-            )}
-            {isAboutPage && (
-              <ErrorBoundary name="about:about">
-                <Suspense fallback={<LazyFallback />}>
-                  <AboutPage />
-                </Suspense>
-              </ErrorBoundary>
-            )}
+            {/* The side list stays put; only the page next to it changes. */}
+            <PageNav active={pageId} />
+            <motion.div
+              key={active.url}
+              className="pg-view"
+              initial={aboutMotion.initial}
+              animate={aboutMotion.animate}
+              transition={aboutMotion.transition}
+            >
+              {isHistoryPage && (
+                <ErrorBoundary name="about:history">
+                  <Suspense fallback={<LazyFallback />}>
+                    <HistoryPage
+                      onOpen={(url) => {
+                        navigateActive(url);
+                      }}
+                      onOpenNewTab={(url) => newTab(url)}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+              {isDownloadsPage && (
+                <ErrorBoundary name="about:downloads">
+                  <Suspense fallback={<LazyFallback />}>
+                    <DownloadsPage />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+              {isBookmarksPage && (
+                <ErrorBoundary name="about:bookmarks">
+                  <Suspense fallback={<LazyFallback />}>
+                    <BookmarksPage
+                      onOpen={openBookmarkUrl}
+                      onEditBookmark={(b) => openBookmarkDialog(b.url, b.title)}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+              {isExtensionsPage && (
+                <ErrorBoundary name="about:extensions">
+                  <Suspense fallback={<LazyFallback />}>
+                    <ExtensionsPage />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+              {isAboutPage && (
+                <ErrorBoundary name="about:about">
+                  <Suspense fallback={<LazyFallback />}>
+                    <AboutPage />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+              {isSettingsPage && (
+                <ErrorBoundary name="about:settings">
+                  <Suspense fallback={<LazyFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -266,27 +291,23 @@ export function TabContent({
           />
         </>
       )}
-      {active?.loadError &&
-        active.id === activeId &&
-        !isHome &&
-        !isTorHome &&
-        !isInternalAbout && (
-          <ErrorPage
-            url={active.loadError.url}
-            errorCode={active.loadError.errorCode}
-            description={active.loadError.description}
-            kind={active.loadError.kind === 'crash' ? 'crash' : 'network'}
-            onRetry={() => {
-              const err = active.loadError;
-              updateTab(active.id, { loadError: null });
-              try {
-                currentView()?.reload?.();
-              } catch {
-                if (err?.url) navigateActive(err.url);
-              }
-            }}
-          />
-        )}
+      {active?.loadError && active.id === activeId && !isHome && !isTorHome && !isInternalAbout && (
+        <ErrorPage
+          url={active.loadError.url}
+          errorCode={active.loadError.errorCode}
+          description={active.loadError.description}
+          kind={active.loadError.kind === 'crash' ? 'crash' : 'network'}
+          onRetry={() => {
+            const err = active.loadError;
+            updateTab(active.id, { loadError: null });
+            try {
+              currentView()?.reload?.();
+            } catch {
+              if (err?.url) navigateActive(err.url);
+            }
+          }}
+        />
+      )}
       {tabs.map((t) => {
         const isActive =
           t.id === activeId &&
@@ -306,7 +327,6 @@ export function TabContent({
           // Lazy = session restore marks inactive as discarded; discard timer separately.
           // Previously perfLazyTabs unmounted every inactive tab → killed YouTube/forms.
           (t.id === activeId || !t.discarded);
-        const pwOn = settings.passwordsEnabled && t.mode !== 'tor';
         return (
           <TabWebview
             key={t.id}
@@ -358,13 +378,12 @@ export function TabContent({
               if (msg.type === 'hide') linkPreview.close();
               else linkPreview.scheduleClose();
             }}
-            passwordsEnabled={pwOn}
-            passwordsAutofill={pwOn && settings.passwordsAutofill}
             darkPageScrollbars={settings.darkPageScrollbars}
             appTheme={settings.theme}
           />
         );
       })}
+      <AutofillMenu activeId={activeId} />
       <LinkPreviewPopover
         target={linkPreview.target}
         onClose={linkPreview.close}

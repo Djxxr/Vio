@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { session, app } = require('electron');
+const { t: tr } = require('./lib/locale.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:side']);
 /** Ephemeral Tor sessions: tor-<uuid> (no persist: prefix) */
@@ -203,19 +204,32 @@ function attachWebAuthnAccountPicker(ses) {
         callback();
         return;
       }
-      const pick = accounts[0];
-      const id = pick && pick.credentialId;
-      if (!id) {
-        callback();
+      if (accounts.length === 1) {
+        callback(accounts[0].credentialId);
         return;
       }
-      if (accounts.length > 1) {
-        console.log(
-          '[security] webauthn multi-account → first',
-          accounts.map((a) => a.name || a.username || a.displayName || '?'),
-        );
-      }
-      callback(id);
+      // Several passkeys for this site: the user picks one (the first used to win silently).
+      const { dialog, BrowserWindow } = require('electron');
+      const shown = accounts.slice(0, 8);
+      const parent = BrowserWindow.getFocusedWindow();
+      const options = {
+        type: 'question',
+        buttons: [
+          ...shown.map((a) => String(a.name || a.username || a.displayName || '?').slice(0, 80)),
+          tr('common.cancel'),
+        ],
+        defaultId: 0,
+        cancelId: shown.length,
+        noLink: true,
+        title: tr('main.passkeyTitle'),
+        message: tr('main.passkeyMessage'),
+        detail: String(details?.relyingPartyId || ''),
+      };
+      const ask = parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+      ask.then(
+        ({ response }) => callback(shown[response]?.credentialId),
+        () => callback(),
+      );
     } catch (err) {
       console.warn('[security] select-webauthn-account', err && err.message);
       try {
@@ -290,8 +304,9 @@ function attachPermissionHandlers(ses) {
 
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     try {
-      const origin = requestingOrigin || '';
-      if (/^chrome-extension:/i.test(origin)) return true;
+      if (/^chrome-extension:/i.test(requestingOrigin || '')) return true;
+      // Electron passes "https://site/" here; decisions are saved under "https://site".
+      const origin = new URL(requestingOrigin).origin;
       if (!/^https:/i.test(origin)) return false;
       // Must allow check — Chromium denies WebAuthn before Request if check is false
       if (isWebAuthnPermission(permission)) return true;
@@ -386,6 +401,7 @@ function attachWebviewGuard(ses, preloadPath) {
             /* */
           }
         }
+        require('./autofill.cjs').registerAutofill(partition);
         webPreferences.nodeIntegration = false;
         webPreferences.nodeIntegrationInSubFrames = false;
         webPreferences.contextIsolation = true;

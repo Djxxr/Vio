@@ -9,6 +9,11 @@ type PwStatus = {
   rememberAvailable: boolean;
   entryCount: number;
   idleMinutes: number;
+  /** Vault file and its backup cannot be read. */
+  damaged?: boolean;
+  /** Master password typed since the last lock: passwords may be shown. */
+  masterTyped?: boolean;
+  masterMinChars?: number;
   ok?: boolean;
   error?: string;
 };
@@ -22,7 +27,11 @@ type PwPublicEntry = {
   createdAt: number;
   lastUsedAt: number;
   updatedAt: number;
+  /** Only in results for a page: same address, or another subdomain of the site. */
+  match?: 'exact' | 'site';
 };
+
+type PwFail = { ok: false; error?: string; code?: string };
 
 /** Tab handed between windows (tear-off). */
 type PageMenuItem = {
@@ -59,7 +68,6 @@ declare global {
     shell?: {
       platform: () => Promise<string>;
       debugMouse?: boolean;
-      perfBench?: boolean;
       appInfo: () => Promise<{
         appVersion: string;
         electron: string;
@@ -242,8 +250,6 @@ declare global {
         ready?: boolean;
         networkActive?: boolean;
         /** An enabled adblocker extension took over network filtering. */
-        extensionWebRequestPriority?: boolean;
-        extensionWebRequestOwner?: string;
         lists?: {
           id: string;
           name: string;
@@ -270,11 +276,7 @@ declare global {
         privateMb: number;
         metrics: { type: string; cpu: number; memMb: number }[];
       }>;
-      setTitleBar: (opts: {
-        color?: string;
-        symbolColor?: string;
-        height?: number;
-      }) => Promise<{
+      setTitleBar: (opts: { color?: string; symbolColor?: string; height?: number }) => Promise<{
         ok: boolean;
         color?: string;
         symbolColor?: string;
@@ -293,35 +295,43 @@ declare global {
         remember?: boolean | null,
       ) => Promise<PwStatus & { rememberError?: string }>;
       passwordsLock: () => Promise<{ ok: boolean; reason?: string }>;
-      passwordsList: (q?: string) => Promise<PwPublicEntry[] | { ok: false; error?: string }>;
-      passwordsGet: (
-        id: string,
-      ) => Promise<
-        | (PwPublicEntry & { password: string; totpSecret: string; ok?: boolean; error?: string })
-        | { ok: false; error?: string }
+      passwordsConfirmMaster: (master: string) => Promise<{ ok: true } | PwFail>;
+      passwordsChangeMaster: (oldPw: string, newPw: string) => Promise<{ ok: true } | PwFail>;
+      passwordsRemember: (
+        on: boolean,
+      ) => Promise<{ ok: boolean; remember?: boolean; error?: string; code?: string }>;
+      passwordsReset: () => Promise<PwStatus>;
+      passwordsIdle: (n: number) => Promise<{ idleMinutes: number }>;
+      passwordsList: (q?: string) => Promise<PwPublicEntry[] | PwFail>;
+      passwordsGet: (id: string) => Promise<
+        | (PwPublicEntry & {
+            password: string;
+            totpSecret: string;
+            history: { password: string; until: number }[];
+            code?: undefined;
+          })
+        | PwFail
       >;
-      passwordsFind: (pageUrl: string) => Promise<PwPublicEntry[] | { ok: false; error?: string }>;
+      passwordsFind: (pageUrl: string) => Promise<PwPublicEntry[] | PwFail>;
       passwordsAutofill: (
         id: string,
         pageUrl: string,
-      ) => Promise<{ username: string; password: string } | { ok: false; error?: string }>;
+        opts?: { field?: 'login' | 'otp'; trace?: boolean },
+      ) => Promise<{ username: string; password: string } | { ok?: true; code: string } | PwFail>;
       passwordsAdd: (entry: {
         origin?: string;
-        url?: string;
         username?: string;
         password?: string;
         note?: string;
         totpSecret?: string;
-      }) => Promise<PwPublicEntry | { ok: false; error?: string }>;
+      }) => Promise<PwPublicEntry | PwFail>;
       passwordsUpdate: (
         id: string,
         patch: Record<string, unknown>,
-      ) => Promise<PwPublicEntry | { ok: false; error?: string }>;
+      ) => Promise<PwPublicEntry | PwFail>;
       passwordsRemove: (id: string) => Promise<{ ok: boolean; error?: string }>;
-      passwordsNeverAdd: (
-        origin: string,
-      ) => Promise<{ ok: boolean; neverSave?: string[]; error?: string }>;
-      passwordsNeverList: () => Promise<string[] | { ok: false; error?: string }>;
+      passwordsNeverAdd: (origin: string) => Promise<{ ok: boolean; neverSave?: string[] }>;
+      passwordsNeverList: () => Promise<string[] | PwFail>;
       passwordsNeverRemove: (origin: string) => Promise<{ ok: boolean; error?: string }>;
       passwordsShouldSave: (
         pageUrl: string,
@@ -332,51 +342,60 @@ declare global {
             offer: boolean;
             reason?: string;
             mode?: string;
-            id?: string;
+            locked?: boolean;
+            token?: string;
             origin?: string;
             username?: string;
           }
-        | { ok: false; error?: string }
+        | PwFail
       >;
-      passwordsConfirmSave: () => Promise<{
-        id?: string;
-        origin?: string;
-        ok?: boolean;
-        error?: string;
-      }>;
-      passwordsDismissSave: () => Promise<{ ok: boolean; error?: string }>;
+      passwordsConfirmSave: (
+        token: string,
+        edits?: { username?: string },
+      ) => Promise<{ id?: string; origin?: string; ok?: boolean; error?: string }>;
+      passwordsDismissSave: (token: string) => Promise<{ ok: boolean; error?: string }>;
       passwordsGenerate: (opts?: Record<string, unknown>) => Promise<{
         password: string;
         score: number;
         label: string;
         length: number;
+        bits: number;
         kind: string;
-        error?: string;
       }>;
-      passwordsStrength: (pw: string) => Promise<{ score: number; label: string; length: number }>;
+      passwordsStrength: (
+        pw: string,
+        hints?: string[],
+      ) => Promise<{ score: number; label: string; length: number }>;
       passwordsTotp: (
         id: string,
-      ) => Promise<{ code: string; remaining: number } | { ok: false; error?: string }>;
-      passwordsCopy: (id: string) => Promise<{ ok: boolean; clearMs?: number; error?: string }>;
-      passwordsAudit: () => Promise<{
-        total: number;
-        weak: PwPublicEntry[];
-        reused: PwPublicEntry[];
-        old: PwPublicEntry[];
+      ) => Promise<{ code: string; remaining: number; period: number } | { ok: false }>;
+      passwordsCopy: (
+        id: string,
+      ) => Promise<{ ok: boolean; clearMs?: number; error?: string; code?: string }>;
+      passwordsCopyText: (text: string) => Promise<{ ok: boolean; clearMs?: number }>;
+      passwordsAudit: () => Promise<
+        | {
+            total: number;
+            weak: (PwPublicEntry & { strength: string })[];
+            reused: PwPublicEntry[];
+            old: PwPublicEntry[];
+          }
+        | PwFail
+      >;
+      passwordsLeaks: () => Promise<{
+        ok: boolean;
+        leaked?: (PwPublicEntry & { count: number })[];
         error?: string;
       }>;
       passwordsExport: (master: string) => Promise<{ ok: boolean; csv?: string; error?: string }>;
-      passwordsImport: (
-        csv: string,
-        format?: string,
-      ) => Promise<{ ok: boolean; imported?: number; error?: string }>;
-      passwordsChangeMaster: (
-        oldPw: string,
-        newPw: string,
-      ) => Promise<{ ok: boolean; error?: string }>;
-      passwordsIdle: (n: number) => Promise<{ idleMinutes: number }>;
-      passwordsPageScript: () => Promise<string | { ok: false; error?: string }>;
-      passwordsActivity: () => Promise<{ ok: boolean }>;
+      passwordsImport: (csv: string) => Promise<{
+        ok: boolean;
+        added?: number;
+        updated?: number;
+        unchanged?: number;
+        skipped?: number;
+        error?: string;
+      }>;
       webviewPreload: () => Promise<string>;
       metricsSubscribe: () => Promise<{ ok: boolean; subscribers: number; intervalMs: number }>;
       metricsUnsubscribe: () => Promise<{ ok: boolean; subscribers: number }>;
@@ -441,39 +460,6 @@ declare global {
         }) => void,
       ) => () => void;
       setDevtoolsEnabled: (enabled: boolean) => Promise<{ ok: boolean; enabled: boolean }>;
-      automationSetEnabled: (enabled: boolean) => Promise<{
-        ok: boolean;
-        error?: string;
-        enabled: boolean;
-        port: number | null;
-        connected: number;
-        infoPath: string;
-      }>;
-      automationDisconnect: () => Promise<{ ok: boolean }>;
-      automationReply: (reqId: string, result: unknown) => Promise<{ ok: boolean }>;
-      onAutomationRequest: (
-        cb: (payload: { reqId: string; cmd: string; args?: Record<string, unknown> }) => void,
-      ) => () => void;
-      onAutomationStatus: (cb: (payload: { connected?: number }) => void) => () => void;
-      automationUiEvent: (name: string, data?: unknown) => Promise<{ ok: boolean }>;
-      automationLog: () => Promise<
-        { time: number; cmd: string; tabId: string; result: string }[]
-      >;
-      onAutomationSoulState: (
-        cb: (payload: {
-          state?: 'idle' | 'listening' | 'thinking' | 'speaking' | 'acting';
-          text?: string;
-        }) => void,
-      ) => () => void;
-      onAutomationPanel: (
-        cb: (payload: {
-          open?: boolean;
-          content?: {
-            title: string;
-            items: { text: string; action?: string; payload?: unknown }[];
-          };
-        }) => void,
-      ) => () => void;
       setShortcutTrap: (enabled: boolean) => Promise<{ ok: boolean; enabled?: boolean }>;
       onShortcut: (
         cb: (payload: {
@@ -488,7 +474,9 @@ declare global {
         }) => void,
       ) => () => void;
       onGuestKey: (cb: (payload: { key?: string; code?: string }) => void) => () => void;
-      onBrowserNav: (cb: (payload: { dir?: string; source?: string; handled?: boolean }) => void) => () => void;
+      onBrowserNav: (
+        cb: (payload: { dir?: string; source?: string; handled?: boolean }) => void,
+      ) => () => void;
       onPasswordsLocked: (cb: () => void) => () => void;
       onMetrics: (cb: (payload: Record<string, unknown>) => void) => () => void;
       onPageMenu: (cb: (menu: PageMenu) => void) => () => void;
@@ -538,12 +526,8 @@ declare global {
       historyImportQueries: (
         items: { q: string; at?: number }[],
       ) => Promise<{ ok: boolean; imported?: number }>;
-      linkPreviewRegister: (
-        webContentsId: number,
-      ) => Promise<{ ok: boolean; id?: number }>;
-      linkPreviewUnregister: (
-        webContentsId: number,
-      ) => Promise<{ ok: boolean; id?: number }>;
+      linkPreviewRegister: (webContentsId: number) => Promise<{ ok: boolean; id?: number }>;
+      linkPreviewUnregister: (webContentsId: number) => Promise<{ ok: boolean; id?: number }>;
       historySuggest: (
         q: string,
         opts?: {
@@ -733,18 +717,15 @@ declare global {
         }[];
         folders?: { id: string; title: string; parentId?: string }[];
       }>;
-      bookmarksReplace: (payload: {
-        bookmarks?: unknown[];
-        folders?: unknown[];
-      }) => Promise<{
+      bookmarksReplace: (payload: { bookmarks?: unknown[]; folders?: unknown[] }) => Promise<{
         ok: boolean;
         bookmarks?: unknown[];
         folders?: unknown[];
       }>;
-      bookmarksMigrate: (payload: {
-        bookmarks?: unknown[];
-        folders?: unknown[];
-      }) => Promise<{
+      onBookmarksChanged: (
+        cb: (payload: { bookmarks?: unknown[]; folders?: unknown[] }) => void,
+      ) => () => void;
+      bookmarksMigrate: (payload: { bookmarks?: unknown[]; folders?: unknown[] }) => Promise<{
         ok: boolean;
         migrated?: boolean;
         bookmarks?: unknown[];
@@ -918,7 +899,6 @@ declare global {
           name: string;
           version: string;
           enabled: boolean;
-          allowPrivate: boolean;
           pinned?: boolean;
           permissions?: string[];
           loaded?: boolean;
@@ -931,7 +911,6 @@ declare global {
           limitedSupport?: boolean;
           warnings?: string[];
           canUpdate?: boolean;
-          usesWebRequest?: boolean;
           hasPopup?: boolean;
           hasOptions?: boolean;
         }[];
@@ -948,17 +927,10 @@ declare global {
         error?: string;
         extension?: unknown;
       }>;
-      extensionsInstallRespond: (
-        askId: string,
-        allow: boolean,
-      ) => Promise<{ ok: boolean }>;
+      extensionsInstallRespond: (askId: string, allow: boolean) => Promise<{ ok: boolean }>;
       extensionsSetEnabled: (
         id: string,
         enabled: boolean,
-      ) => Promise<{ ok: boolean; error?: string }>;
-      extensionsSetPrivate: (
-        id: string,
-        allow: boolean,
       ) => Promise<{ ok: boolean; error?: string }>;
       extensionsSetPinned: (
         id: string,
@@ -981,7 +953,12 @@ declare global {
       extensionsOpenOptions: (id: string) => Promise<{ ok: boolean; error?: string }>;
       extensionsSelectTab: (webContentsId: number) => Promise<{ ok: boolean }>;
       onExtensionsInstallAsk: (
-        cb: (payload: { askId: string; extensionId: string; sourceUrl?: string; name?: string }) => void,
+        cb: (payload: {
+          askId: string;
+          extensionId: string;
+          sourceUrl?: string;
+          name?: string;
+        }) => void,
       ) => () => void;
       onExtensionsActivateTab: (cb: (payload: { webContentsId: number }) => void) => () => void;
       /** Main → renderer: extension list changed (install, update, remove, enable, pin). */
@@ -1017,7 +994,9 @@ declare global {
         screenY: number;
       }) => Promise<{ ok: boolean; moved?: boolean }>;
       /** A tab dropped onto this window from another one (x/y relative to the content). */
-      onTabReceive?: (cb: (payload: { tab?: DetachedTab; x?: number; y?: number }) => void) => () => void;
+      onTabReceive?: (
+        cb: (payload: { tab?: DetachedTab; x?: number; y?: number }) => void,
+      ) => () => void;
       printPage: (
         webContentsId: number,
         opts?: { silent?: boolean },
@@ -1063,7 +1042,7 @@ declare module 'react' {
       'browser-action-list': React.DetailedHTMLProps<
         React.HTMLAttributes<HTMLElement> & {
           partition?: string;
-          tab?: string;
+          tab?: number;
           alignment?: string;
         },
         HTMLElement

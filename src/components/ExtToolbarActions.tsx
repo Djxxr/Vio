@@ -9,7 +9,8 @@ export function ExtToolbarActions({
   tab,
 }: {
   partition: string;
-  tab: string;
+  /** webContents id of the active page; the element ignores anything but a number. */
+  tab: number | undefined;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());

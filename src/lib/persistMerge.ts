@@ -152,7 +152,11 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   const s: Record<string, unknown> = { ...merged };
   if (!Array.isArray(s.homeTodos)) s.homeTodos = [];
   s.homeLayoutPreset = deriveHomeLayoutPreset(s);
-  if (s.homeWidgetStyle !== 'transparent' && s.homeWidgetStyle !== 'glass' && s.homeWidgetStyle !== 'solid') {
+  if (
+    s.homeWidgetStyle !== 'transparent' &&
+    s.homeWidgetStyle !== 'glass' &&
+    s.homeWidgetStyle !== 'solid'
+  ) {
     s.homeWidgetStyle = 'glass';
   }
   if (typeof s.homeWidgetRadius !== 'number') s.homeWidgetRadius = 14;
@@ -188,7 +192,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     s.showSidebar = s.sidebarMode !== 'off';
   }
   if (typeof s.allowInspect !== 'boolean') s.allowInspect = true;
-  if (typeof s.automationEnabled !== 'boolean') s.automationEnabled = false;
+  delete s.automationEnabled; // removed Soul API
   if (typeof s.privacySearchSuggest !== 'boolean') s.privacySearchSuggest = true;
   if (typeof s.privacyAllowAppNetwork !== 'boolean') s.privacyAllowAppNetwork = true;
   if (typeof s.newTabIsSearch !== 'boolean') s.newTabIsSearch = true;
@@ -228,7 +232,11 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     s.showBookmarksBar = s.bookmarksBarMode === 'always' || s.bookmarksBarMode === 'newtab';
   }
   if (typeof s.darkPageScrollbars !== 'boolean') s.darkPageScrollbars = true;
-  if (s.pageColorScheme !== 'system' && s.pageColorScheme !== 'light' && s.pageColorScheme !== 'dark') {
+  if (
+    s.pageColorScheme !== 'system' &&
+    s.pageColorScheme !== 'light' &&
+    s.pageColorScheme !== 'dark'
+  ) {
     // `system` = match Vio chrome theme (Paper → light pages)
     s.pageColorScheme = 'system';
   }

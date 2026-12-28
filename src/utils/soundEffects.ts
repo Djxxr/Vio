@@ -255,10 +255,6 @@ export function configureSounds(next: Partial<SoundConfig>) {
   cfg = { ...cfg, ...next };
 }
 
-export function getSoundConfig(): SoundConfig {
-  return { ...cfg };
-}
-
 export function playSound(kind: SoundKind) {
   if (!cfg.enabled && kind !== 'sample') return;
   if (!categoryAllows(kind)) return;

@@ -3,15 +3,37 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.0
+
+### PL
+
+- Zakładki, historia, pobrane, hasła i ustawienia w jednym, nowym układzie
+- Nowy menedżer haseł: generator, kody 2FA, import i bezpieczne autouzupełnianie
+- Skuteczniejszy adblock, także na YouTube, i trzy czytelne poziomy ochrony
+- Ustawienia otwierają się w karcie i nie zamykają strony
+- Historia z kalendarzem i zakładki z przeciąganiem między folderami
+- Nowszy Electron i wiele poprawek w rozszerzeniach, pobieraniu i oknach prywatnych
+
+### EN
+
+- Bookmarks, history, downloads, passwords and settings share one new layout
+- A new password manager: generator, 2FA codes, import and safer autofill
+- A stronger ad blocker, on YouTube too, and three clear protection levels
+- Settings open in a tab and no longer unload the page
+- History with a calendar, bookmarks you can drag between folders
+- Newer Electron and many fixes in extensions, downloads and private windows
+
 ## 0.1.5
 
 ### PL
+
 - Mini odtwarzacz w pasku bocznym steruje muzyką z każdej karty
 - Panel pod kłódką pokazuje uprawnienia strony
 - Nowe szukanie na stronie, powiększenie i menu pod prawym przyciskiem
 - Nowy instalator z naprawą i spokojnym odinstalowaniem
 
 ### EN
+
 - A mini player in the sidebar controls music from any tab
 - A panel under the lock shows what a site is allowed to do
 - New find on page, zoom and right-click menu

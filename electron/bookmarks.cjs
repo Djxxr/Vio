@@ -10,7 +10,7 @@ const { t: tr } = require('./lib/locale.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { writeAtomicSync } = require('./lib/atomic-write.cjs');
+const { writeAtomicSync, keepCorruptCopy } = require('./lib/atomic-write.cjs');
 
 let app;
 try {
@@ -76,6 +76,7 @@ function load() {
     const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
     store = ensureDefaults(JSON.parse(text));
   } catch {
+    keepCorruptCopy(storePath());
     store = ensureDefaults({ bookmarks: [], folders: [] });
   }
   return store;

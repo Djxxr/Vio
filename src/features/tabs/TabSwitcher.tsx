@@ -56,7 +56,10 @@ export function TabSwitcher({ motionOff }: { motionOff: boolean }) {
     const onKeyDown = (e: KeyboardEvent) => {
       const cols = Math.max(
         1,
-        Math.round((gridRef.current?.clientWidth ?? 0) / ((gridRef.current?.firstElementChild as HTMLElement | null)?.offsetWidth || 1)),
+        Math.round(
+          (gridRef.current?.clientWidth ?? 0) /
+            ((gridRef.current?.firstElementChild as HTMLElement | null)?.offsetWidth || 1),
+        ),
       );
       const cur = getTabSwitcherState();
       const n = Math.max(1, cur.order.length);
@@ -141,7 +144,13 @@ export function TabSwitcher({ motionOff }: { motionOff: boolean }) {
                         {thumb ? (
                           <img src={thumb} alt="" draggable={false} />
                         ) : t.favicon ? (
-                          <img className="tab-switcher-fav-lg" src={t.favicon} alt="" width={28} height={28} />
+                          <img
+                            className="tab-switcher-fav-lg"
+                            src={t.favicon}
+                            alt=""
+                            width={28}
+                            height={28}
+                          />
                         ) : (
                           <Globe size={24} strokeWidth={1.5} />
                         )}
@@ -162,4 +171,3 @@ export function TabSwitcher({ motionOff }: { motionOff: boolean }) {
     </>
   );
 }
-

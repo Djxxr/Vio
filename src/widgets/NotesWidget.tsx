@@ -138,7 +138,7 @@ export function NotesWidget({ size, preview }: { size: 'S' | 'M' | 'L'; preview?
   const demoRows = previewNotes(t);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(preview ? 'p1' : null);
-  const [draft, setDraft] = useState(preview ? demoRows[0]?.body ?? '' : '');
+  const [draft, setDraft] = useState(preview ? (demoRows[0]?.body ?? '') : '');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(!preview);
   const [saving, setSaving] = useState(false);

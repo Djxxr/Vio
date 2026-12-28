@@ -1,14 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { ArrowLeft } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useStore } from './store';
 import { TabContent, type SaveOffer } from './features/tabs';
 import { AppChrome } from './features/shell';
-import {
-  ShellOverlays,
-  type AboutInfo,
-  useBookmarkHandlers,
-} from './features/dialogs';
+import { ShellOverlays, type AboutInfo, useBookmarkHandlers } from './features/dialogs';
 import { useOmniboxDraft } from './features/omnibox';
 import { getActiveTabFlags } from './lib/activeTabFlags';
 import { isMotionOff, viewTransition } from './lib/motionPresets';
@@ -22,11 +19,12 @@ import { useBrowserNav } from './hooks/useBrowserNav';
 import { usePictureInPicture } from './hooks/usePictureInPicture';
 import { useShellEffects } from './hooks/useShellEffects';
 import { usePageActions } from './hooks/usePageActions';
-import { useAutomationBridge } from './hooks/useAutomationBridge';
 import { useUiSounds } from './hooks/useUiSounds';
 import { useT } from './i18n';
 import { ToastHost } from './components/ui/ToastHost';
 import { PageContextMenu } from './components/PageContextMenu';
+import { PageNav } from './components/pages/PageNav';
+import { pageForTab } from './components/pages/nav';
 
 /** Heavy routes / dialogs — not needed for first paint */
 const SettingsPage = lazy(() =>
@@ -48,6 +46,8 @@ export function App() {
   const activeId = useStore((s) => s.activeId);
   const settings = useStore((s) => s.settings);
   const view = useStore((s) => s.view);
+  const setView = useStore((s) => s.setView);
+  const settingsTab = useStore((s) => s.settingsTab);
   const patchSettings = useStore((s) => s.patchSettings);
 
   const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
@@ -57,6 +57,7 @@ export function App() {
     isDownloadsPage,
     isBookmarksPage,
     isExtensionsPage,
+    isSettingsPage,
     isAboutPage,
     isInternalAbout,
     isHome,
@@ -72,7 +73,6 @@ export function App() {
   });
 
   const [saveOffer, setSaveOffer] = useState<SaveOffer | null>(null);
-  const [pwForPage, setPwForPage] = useState(0);
   const [taskMgrOpen, setTaskMgrOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const {
@@ -147,7 +147,6 @@ export function App() {
     guestWc,
     windowMode,
   });
-  useAutomationBridge(guestWc, settings.automationEnabled);
   useUiSounds();
 
   useShellEffects({
@@ -155,10 +154,8 @@ export function App() {
     activeId,
     activeUrl: active?.url,
     activeTabId: active?.id,
-    isHome,
     activeIsTor,
     htmlFullscreen,
-    setPwForPage,
     setSaveOffer,
     patchSettings,
   });
@@ -285,7 +282,16 @@ export function App() {
             <div className="drag-strip absolute-drag" />
             <ErrorBoundary name="settings">
               <Suspense fallback={<LazyFallback label={`${t('settings.brand')}…`} />}>
-                <SettingsPage />
+                <div className="pg">
+                  <PageNav active={pageForTab(settingsTab).page} tor />
+                  <div className="pg-view">
+                    <button type="button" className="pg-close" onClick={() => setView('browser')}>
+                      <ArrowLeft size={16} strokeWidth={1.6} aria-hidden />
+                      {t('settings.backToBrowser')}
+                    </button>
+                    <SettingsPage />
+                  </div>
+                </div>
               </Suspense>
             </ErrorBoundary>
           </motion.div>
@@ -344,7 +350,6 @@ export function App() {
               bookmarkPop={bookmarkPop}
               setBookmarkPop={setBookmarkPop}
               bookmarkStarRef={bookmarkStarRef}
-              pwForPage={pwForPage}
               shieldOpen={shieldOpen}
               setShieldOpen={setShieldOpen}
               paletteOpen={paletteOpen}
@@ -387,7 +392,6 @@ export function App() {
               setExtInstallAsk={setExtInstallAsk}
               saveOffer={saveOffer}
               setSaveOffer={setSaveOffer}
-              setPwForPage={setPwForPage}
               httpsWarn={httpsWarn}
               setHttpsWarn={setHttpsWarn}
             >
@@ -400,6 +404,7 @@ export function App() {
                 isDownloadsPage={isDownloadsPage}
                 isBookmarksPage={isBookmarksPage}
                 isExtensionsPage={isExtensionsPage}
+                isSettingsPage={isSettingsPage}
                 isAboutPage={isAboutPage}
                 isInternalAbout={isInternalAbout}
                 isHome={isHome}

@@ -21,7 +21,10 @@ type ErrorKind =
   | 'address'
   | 'generic';
 
-const CERT_CODES = new Set([-200, -201, -202, -203, -204, -205, -206, -207, -208, -210, -211, -212, -213, -214, -215, -216, -217, -218, -219, -324]);
+const CERT_CODES = new Set([
+  -200, -201, -202, -203, -204, -205, -206, -207, -208, -210, -211, -212, -213, -214, -215, -216,
+  -217, -218, -219, -324,
+]);
 
 export function classifyError(code: number, kind?: string, description?: string): ErrorKind {
   if (kind === 'crash' || code === -9001) return 'crash';
@@ -49,7 +52,9 @@ function hostOf(url: string): string {
 export function ErrorPage({ url, errorCode, description, onRetry, kind }: Props) {
   const t = useT();
   const k = classifyError(errorCode, kind, description);
-  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  const [offline, setOffline] = useState(
+    () => typeof navigator !== 'undefined' && !navigator.onLine,
+  );
   const retryRef = useRef(onRetry);
   retryRef.current = onRetry;
 

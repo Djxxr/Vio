@@ -15,6 +15,8 @@ type Props = {
   onChange: (hex: string) => void;
   'aria-label'?: string;
   className?: string;
+  /** The value is not a color picked here: show "any color" instead of a swatch. */
+  empty?: boolean;
 };
 
 function clamp01(n: number) {
@@ -26,6 +28,7 @@ export function ColorPicker({
   onChange,
   'aria-label': ariaLabel = tr('common.chooseColor'),
   className,
+  empty = false,
 }: Props) {
   const hex = normalizeHex(value);
   const hsv = hexToHsv(hex);
@@ -179,10 +182,7 @@ export function ColorPicker({
             className="ui-color-hue"
             onPointerDown={(e) => bindDrag((x) => dragHue(x), e)}
           >
-            <i
-              className="ui-color-hue-thumb"
-              style={{ left: `${(hue / 360) * 100}%` }}
-            />
+            <i className="ui-color-hue-thumb" style={{ left: `${(hue / 360) * 100}%` }} />
           </div>
 
           <div className="ui-color-hex-row">
@@ -211,11 +211,11 @@ export function ColorPicker({
     <div className={`ui-color${className ? ` ${className}` : ''}`} ref={rootRef}>
       <button
         type="button"
-        className={`ui-color-trigger${open ? ' on' : ''}`}
+        className={`ui-color-trigger${open ? ' on' : ''}${empty ? ' empty' : ''}`}
         aria-label={ariaLabel}
         aria-expanded={open}
         aria-controls={open ? uid : undefined}
-        style={{ background: hex }}
+        style={empty ? undefined : { background: hex }}
         onClick={() => {
           if (!open) {
             const next = hexToHsv(hex);

@@ -62,10 +62,16 @@ export function pruneTabGroups(groups: TabGroup[], tabs: Tab[]): TabGroup[] {
 
 function nextColor(groups: TabGroup[]): TabGroupColor {
   const used = new Set(groups.map((g) => g.color));
-  return TAB_GROUP_COLORS.find((c) => !used.has(c)) ?? TAB_GROUP_COLORS[groups.length % TAB_GROUP_COLORS.length];
+  return (
+    TAB_GROUP_COLORS.find((c) => !used.has(c)) ??
+    TAB_GROUP_COLORS[groups.length % TAB_GROUP_COLORS.length]
+  );
 }
 
-export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSlice> = (set, get) => ({
+export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSlice> = (
+  set,
+  get,
+) => ({
   tabGroups: [],
 
   createTabGroup: (tabId, opts) => {
@@ -73,8 +79,13 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
     if (!tab || tab.pinned) return null;
     const id = uid();
     set((s) => {
-      const groups = [...s.tabGroups, { id, name: opts?.name ?? '', color: opts?.color ?? nextColor(s.tabGroups) }];
-      const tabs = keepGroupsContiguous(s.tabs.map((t) => (t.id === tabId ? { ...t, groupId: id } : t)));
+      const groups = [
+        ...s.tabGroups,
+        { id, name: opts?.name ?? '', color: opts?.color ?? nextColor(s.tabGroups) },
+      ];
+      const tabs = keepGroupsContiguous(
+        s.tabs.map((t) => (t.id === tabId ? { ...t, groupId: id } : t)),
+      );
       return { tabs, tabGroups: pruneTabGroups(groups, tabs) };
     });
     return id;
@@ -123,7 +134,9 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
     const g = s.tabGroups.find((x) => x.id === groupId);
     if (!g) return;
     const collapsing = !g.collapsed;
-    set({ tabGroups: s.tabGroups.map((x) => (x.id === groupId ? { ...x, collapsed: collapsing } : x)) });
+    set({
+      tabGroups: s.tabGroups.map((x) => (x.id === groupId ? { ...x, collapsed: collapsing } : x)),
+    });
     // Collapsing the group that holds the active tab: move focus to the nearest visible tab.
     const active = s.tabs.find((t) => t.id === s.activeId);
     if (collapsing && active?.groupId === groupId) {

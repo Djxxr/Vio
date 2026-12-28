@@ -27,6 +27,7 @@ export function SidebarSection() {
           }
         />
         <SliderRow
+          of={['sidePanelWidth']}
           label={t('settings.sidebar.panelWidth')}
           value={`${settings.sidePanelWidth} px`}
           min={280}

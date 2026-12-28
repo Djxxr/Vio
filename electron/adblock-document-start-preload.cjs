@@ -4,8 +4,9 @@
  * Session frame preload (registered by adblock-plus.cjs on sessions with Ghostery on).
  * Applies the engine's cosmetic CSS and scriptlets at document_start, before any page
  * script runs. Ghostery's own path asks main over async IPC and injects with
- * executeJavaScript once the reply arrives — after YouTube's inline
- * `ytInitialPlayerResponse` may already have been read, and only in the main frame.
+ * executeJavaScript once the page has loaded. That is too late for the rules that matter
+ * most on YouTube: they mark the player's request so that no ads are sent at all. Cutting
+ * ads out of the answer instead is what the site detects.
  * No page-visible API is exposed; the page cannot reach ipcRenderer.
  */
 const { ipcRenderer, webFrame, contextBridge } = require('electron');
@@ -30,6 +31,13 @@ const { ipcRenderer, webFrame, contextBridge } = require('electron');
       webFrame.insertCSS(res.styles, { cssOrigin: 'user' });
     } catch {
       /* */
+    }
+  }
+  for (const code of Array.isArray(res.isolated) ? res.isolated : []) {
+    try {
+      new Function(code)();
+    } catch (err) {
+      console.warn('[adblock] scriptlet', err && err.message);
     }
   }
   const scripts = Array.isArray(res.scripts) ? res.scripts : [];

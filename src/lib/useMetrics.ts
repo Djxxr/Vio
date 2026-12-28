@@ -168,10 +168,6 @@ export async function metricsOnce(): Promise<MetricsPayload | null> {
   return null;
 }
 
-export function getLatestMetrics() {
-  return latest;
-}
-
 /** Force re-subscribe + snapshot (task manager retry). */
 export async function metricsRetry(): Promise<MetricsPayload | null> {
   await enqueueIpc(async () => {

@@ -22,7 +22,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -30,10 +29,10 @@ import { formatUrlPlain } from '../lib/url-display';
 import { popupTransition } from '../lib/motionPresets';
 import { useT, useUiLocale } from '../i18n';
 import { t as tCore } from '../i18n/core';
-import { Input } from './ui/Input';
-import { InternalPage } from './InternalPage';
-import { LibrarySwitcher } from './LibrarySwitcher';
+import { Page, PageEmpty, PageSearch } from './pages/PageParts';
 import { useMotionOff } from '../hooks/useMotionOff';
+import { sentenceCase } from '../lib/dates';
+import { fold } from '../lib/fold';
 
 export type DownloadRow = {
   id: string;
@@ -54,10 +53,15 @@ export type DownloadRow = {
 
 function fmtBytes(n: number) {
   if (!n || n < 0) return '—';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(2)} GB`;
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  const digits = i === 0 || n >= 100 ? 0 : i === 3 ? 2 : 1;
+  const loc = document.documentElement.lang === 'en' ? 'en-US' : 'pl-PL';
+  return `${n.toLocaleString(loc, { maximumFractionDigits: digits })} ${units[i]}`;
 }
 
 function fmtSpeed(bps: number) {
@@ -93,12 +97,14 @@ function dayLabel(ts: number, locale: string) {
   yday.setDate(today.getDate() - 1);
   if (dayKey(ts) === dayKey(today.getTime())) return tCore('internal.today');
   if (dayKey(ts) === dayKey(yday.getTime())) return tCore('internal.yesterday');
-  return d.toLocaleDateString(locale === 'en' ? 'en-US' : 'pl-PL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  return sentenceCase(
+    d.toLocaleDateString(locale === 'en' ? 'en-US' : 'pl-PL', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  );
 }
 
 function hostOf(url: string) {
@@ -399,9 +405,7 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
         type="button"
         className={`icon-btn dl-btn ${active.length ? 'busy' : ''} ${open ? 'on' : ''}`}
         title={
-          active.length
-            ? t('internal.dlTitleCount', { n: active.length })
-            : t('pages.downloads')
+          active.length ? t('internal.dlTitleCount', { n: active.length }) : t('pages.downloads')
         }
         aria-expanded={open}
         data-dl-menu-btn
@@ -411,7 +415,9 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
           <Download size={active.length ? 12 : 16} strokeWidth={1.9} />
         </span>
         {active.length ? <ProgressRing value={ringValue} size={24} /> : null}
-        {active.length > 0 && <span className="dl-badge">{active.length > 9 ? '9+' : active.length}</span>}
+        {active.length > 0 && (
+          <span className="dl-badge">{active.length > 9 ? '9+' : active.length}</span>
+        )}
       </button>
       <AnimatePresence>
         {open && (
@@ -484,155 +490,154 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
   );
 }
 
+function DownloadItem({ rec, time }: { rec: DownloadRow; time: string }) {
+  const t = useT();
+  const busy = rec.state === 'progressing' || rec.state === 'paused';
+  const pct = progressPct(rec);
+  const size = fmtBytes(rec.totalBytes || rec.receivedBytes);
+  const eta = fmtEta(rec);
+  const gone = rec.state === 'cancelled' || rec.fileMissing;
+  const failed = gone || rec.state === 'interrupted';
+  const canOpen = rec.state === 'completed' && !rec.fileMissing;
+
+  let detail = `${size}, ${sourceLabel(rec.url)}`;
+  if (failed) detail = `${stateHint(rec)}, ${sourceLabel(rec.url)}`;
+  if (busy) {
+    detail = t('internal.dlOf', { done: fmtBytes(rec.receivedBytes), all: size });
+    if (rec.state === 'paused') detail += `, ${t('internal.dlPaused').toLowerCase()}`;
+    else {
+      if (rec.speedBps) detail += `, ${fmtSpeed(rec.speedBps)}`;
+      if (eta) detail += `, ${t('internal.dlLeft', { time: eta })}`;
+    }
+  }
+
+  return (
+    <li
+      className={`dls-row pg-hover${busy ? ' busy' : ''}${gone ? ' gone' : ''}`}
+      draggable={canOpen}
+      onMouseDown={(e) => {
+        if (!(e.target as HTMLElement).closest('.dl-actions')) onDragMouseDown(e, rec);
+      }}
+      onDoubleClick={() => {
+        if (canOpen) void window.shell?.downloadsOpen?.(rec.id);
+      }}
+    >
+      <span className="dls-time">{time}</span>
+      <FileTypeIcon filename={rec.filename} size={18} />
+      <div className="dls-main">
+        <div className="dls-name">
+          <span className="pg-ellipsis" title={rec.filename}>
+            {rec.filename}
+          </span>
+          {rec.risky ? <em>{t('internal.dlRisky')}</em> : null}
+        </div>
+        {busy ? (
+          <div
+            className="dls-bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+          >
+            <i style={{ transform: `scaleX(${pct / 100})` }} />
+          </div>
+        ) : null}
+        <div className="dls-detail pg-ellipsis" title={rec.url}>
+          {detail}
+        </div>
+      </div>
+      {busy ? <span className="dls-pct">{pct}%</span> : null}
+      <RowActions rec={rec} />
+    </li>
+  );
+}
+
 export function DownloadsPage() {
   const t = useT();
   const uiLocale = useUiLocale();
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<DownloadRow[]>([]);
+  const [ready, setReady] = useState(false);
 
-  const reload = () => {
-    void window.shell?.downloadsList?.().then((list) => {
-      if (Array.isArray(list)) setRows((list as DownloadRow[]).filter((r) => !r.tor));
-    });
+  const take = (list: unknown) => {
+    if (Array.isArray(list)) setRows((list as DownloadRow[]).filter((r) => !r.tor));
+    setReady(true);
   };
+  const reload = () => void window.shell?.downloadsList?.().then(take);
 
   useEffect(() => {
     reload();
-    const off = window.shell?.onDownloadsChanged?.((list) => {
-      if (Array.isArray(list)) setRows((list as DownloadRow[]).filter((r) => !r.tor));
-    });
-    return () => off?.();
+    return window.shell?.onDownloadsChanged?.(take);
   }, []);
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter(
-      (r) =>
-        r.filename.toLowerCase().includes(needle) ||
-        r.url.toLowerCase().includes(needle) ||
-        hostOf(r.url).toLowerCase().includes(needle),
-    );
-  }, [rows, q]);
-
-  const groups = useMemo(() => {
+  const needle = fold(q.trim());
+  const { running, days } = useMemo(() => {
+    const running: DownloadRow[] = [];
     const map = new Map<string, DownloadRow[]>();
-    for (const r of filtered) {
+    for (const r of [...rows].sort((a, b) => b.startedAt - a.startedAt)) {
+      if (needle && !fold(`${r.filename} ${r.url}`).includes(needle)) continue;
+      if (r.state === 'progressing' || r.state === 'paused') {
+        running.push(r);
+        continue;
+      }
       const key = dayKey(r.startedAt);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(r);
+      const list = map.get(key);
+      if (list) list.push(r);
+      else map.set(key, [r]);
     }
-    return [...map.entries()]
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([key, items]) => ({
-        key,
-        label: dayLabel(items[0].startedAt, uiLocale),
-        items: items.sort((a, b) => b.startedAt - a.startedAt),
-      }));
-  }, [filtered, uiLocale]);
+    return { running, days: [...map.values()] };
+  }, [rows, needle]);
 
-  const clearList = () => {
-    if (!window.confirm(t('internal.dlClearConfirm'))) return;
-    void window.shell?.downloadsClear?.().then(reload);
-  };
-
-  const isEmpty = !rows.length && !q.trim();
+  const item = (r: DownloadRow) => (
+    <DownloadItem key={r.id} rec={r} time={fmtTime(r.endedAt || r.startedAt, uiLocale)} />
+  );
+  const finished = rows.length > running.length || Boolean(needle);
 
   return (
-    <InternalPage
-      className="dl-page library-page"
+    <Page
+      className="dls"
       title={t('internal.downloads')}
-      subtitle={<LibrarySwitcher active="downloads" />}
-      toolbar={
-        isEmpty ? null : (
+      tools={
+        rows.length ? (
           <>
-            <label className="history-search">
-              <Search size={14} strokeWidth={1.75} />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t('internal.searchDownloads')}
-                spellCheck={false}
-              />
-            </label>
-            <button type="button" className="history-sbtn secondary" onClick={clearList}>
-              {t('internal.clearList')}
-            </button>
+            <PageSearch value={q} onChange={setQ} placeholder={t('internal.searchDownloads')} />
+            {finished ? (
+              <button
+                type="button"
+                className="pg-btn"
+                onClick={() => {
+                  if (window.confirm(t('internal.dlClearConfirm')))
+                    void window.shell?.downloadsClear?.().then(reload);
+                }}
+              >
+                {t('internal.clearList')}
+              </button>
+            ) : null}
           </>
-        )
+        ) : null
       }
     >
-      <div className="history-scroll">
-        {!groups.length && (
-          <div className="ip-empty library-empty">
-            <p>{q.trim() ? t('internal.downloadsEmptyQuery') : t('internal.downloadsEmpty')}</p>
-          </div>
-        )}
-        {groups.map((g) => (
-          <section key={g.key} className="dl-day">
-            <h2 className="history-day-head">{g.label}</h2>
-            <ul className="dl-list">
-              {g.items.map((r) => {
-                const pct = progressPct(r);
-                const busy = r.state === 'progressing' || r.state === 'paused';
-                const hint = stateHint(r);
-                const draggable = r.state === 'completed' && !r.fileMissing;
-                return (
-                  <li
-                    key={r.id}
-                    className={`dl-row ${r.fileMissing ? 'is-missing' : ''} ${busy ? 'is-busy' : ''}`}
-                    draggable={draggable}
-                    onMouseDown={(e) => onDragMouseDown(e, r)}
-                  >
-                    <div className="dl-row-icon">
-                      <FileTypeIcon filename={r.filename} />
-                    </div>
-                    <div className="dl-row-main">
-                      <div className="dl-row-title">
-                        <span
-                          className={`dl-filename ${r.fileMissing ? 'dl-missing' : ''}`}
-                          title={r.filename}
-                        >
-                          {r.filename}
-                        </span>
-                        {r.risky ? <em className="dl-risk">{t('internal.dlRisky')}</em> : null}
-                      </div>
-                      <div className="dl-row-meta muted">
-                        <span>
-                          {fmtBytes(r.receivedBytes)}
-                          {r.totalBytes ? ` / ${fmtBytes(r.totalBytes)}` : ''}
-                        </span>
-                        <span className="dl-dot">·</span>
-                        <span title={r.url}>{sourceLabel(r.url)}</span>
-                        <span className="dl-dot">·</span>
-                        <span>{fmtTime(r.endedAt || r.startedAt, uiLocale)}</span>
-                      </div>
-                      {busy && (
-                        <div className="dl-row-progress">
-                          <div className="dl-bar">
-                            <i style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="dl-progress-meta muted">
-                            {pct}% · {fmtSpeed(r.speedBps)}
-                            {fmtEta(r)
-                              ? ` · ${t('internal.dlRemaining', { eta: fmtEta(r) })}`
-                              : ''}
-                            {r.state === 'paused' ? ` · ${t('internal.dlPaused').toLowerCase()}` : ''}
-                          </span>
-                        </div>
-                      )}
-                      {!busy && hint && (r.state === 'interrupted' || r.fileMissing) && (
-                        <p className="dl-row-hint muted">{hint}</p>
-                      )}
-                    </div>
-                    <RowActions rec={r} />
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </InternalPage>
+      {!ready ? null : !running.length && !days.length ? (
+        <PageEmpty
+          title={needle ? t('internal.downloadsEmptyQuery') : t('internal.downloadsEmpty')}
+          hint={needle ? undefined : t('internal.downloadsEmptyHint')}
+        />
+      ) : (
+        <>
+          {running.length ? (
+            <section>
+              <h2>{t('internal.dlNow')}</h2>
+              <ul>{running.map(item)}</ul>
+            </section>
+          ) : null}
+          {days.map((list) => (
+            <section key={dayKey(list[0].startedAt)}>
+              <h2>{dayLabel(list[0].startedAt, uiLocale)}</h2>
+              <ul>{list.map(item)}</ul>
+            </section>
+          ))}
+        </>
+      )}
+    </Page>
   );
 }

@@ -1,9 +1,5 @@
-import {
-  Suspense,
-  type Dispatch,
-  type SetStateAction,
-} from 'react';
-import { KeyRound, Puzzle, TriangleAlert } from 'lucide-react';
+import { Suspense, type Dispatch, type SetStateAction } from 'react';
+import { Puzzle, TriangleAlert } from 'lucide-react';
 import { FindBar } from '../../components/FindBar';
 import { Switch } from '../../components/ui/Switch';
 import type { CertWarn, ExtInstallAsk, HttpsWarn, PermAsk } from '../../hooks/useIpcEvents';
@@ -11,8 +7,8 @@ import { useT } from '../../i18n';
 import { AnimatePresence } from 'motion/react';
 import { PermissionPrompt } from './PermissionPrompt';
 import type { SaveOffer } from '../tabs';
+import { SaveOfferBar } from '../passwords';
 import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
-
 
 export type AboutInfo = {
   appVersion: string;
@@ -71,19 +67,19 @@ export function ChromeOverlays({
   return (
     <>
       <AnimatePresence>
-      {findOpen && (
-        <FindBar
-          query={findQuery}
-          activeMatch={findActive}
-          matchCount={findTotal}
-          onQueryChange={(q) => {
-            setFindQuery(q);
-            runFind(q);
-          }}
-          onClose={closeFind}
-          onNext={(backward) => runFind(findQuery, backward)}
-        />
-      )}
+        {findOpen && (
+          <FindBar
+            query={findQuery}
+            activeMatch={findActive}
+            matchCount={findTotal}
+            onQueryChange={(q) => {
+              setFindQuery(q);
+              runFind(q);
+            }}
+            onClose={closeFind}
+            onNext={(backward) => runFind(findQuery, backward)}
+          />
+        )}
       </AnimatePresence>
       {certWarn && (
         <div className="cert-warn-overlay" role="alertdialog">
@@ -240,9 +236,8 @@ export type StageOverlaysProps = {
   setExtInstallAsk: Dispatch<SetStateAction<ExtInstallAsk | null>>;
   saveOffer: SaveOffer | null;
   setSaveOffer: Dispatch<SetStateAction<SaveOffer | null>>;
-  passwordsOfferSave: boolean;
+  activeId: string;
   activeIsTor: boolean;
-  setPwForPage: Dispatch<SetStateAction<number>>;
 };
 
 /** Permission ask + save-password prompts (after Tor banners in stage). */
@@ -253,9 +248,8 @@ export function StageOverlays({
   setExtInstallAsk,
   saveOffer,
   setSaveOffer,
-  passwordsOfferSave,
+  activeId,
   activeIsTor,
-  setPwForPage,
 }: StageOverlaysProps) {
   const t = useT();
   return (
@@ -293,55 +287,8 @@ export function StageOverlays({
         </div>
       )}
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />
-      {saveOffer && passwordsOfferSave && !activeIsTor && (
-        <div className="pw-save-bar" role="status">
-          <KeyRound size={14} strokeWidth={1.75} />
-          <span>
-            {t('dialogs.savePasswordFor', {
-              action:
-                saveOffer.mode === 'update'
-                  ? t('dialogs.savePasswordUpdate')
-                  : t('dialogs.savePasswordCreate'),
-              origin: saveOffer.origin.replace(/^https:\/\//, ''),
-              user: saveOffer.username ? ` (${saveOffer.username})` : '',
-            })}
-          </span>
-          <div className="pw-save-actions">
-            <button
-              type="button"
-              className="sbtn"
-              onClick={() => {
-                void window.shell?.passwordsConfirmSave?.().then(() => {
-                  setSaveOffer(null);
-                  setPwForPage((n) => n + (saveOffer.mode === 'create' ? 1 : 0));
-                });
-              }}
-            >
-              {t('dialogs.savePasswordSave')}
-            </button>
-            <button
-              type="button"
-              className="sbtn ghost"
-              onClick={() => {
-                void window.shell?.passwordsDismissSave?.();
-                setSaveOffer(null);
-              }}
-            >
-              {t('dialogs.savePasswordNotNow')}
-            </button>
-            <button
-              type="button"
-              className="sbtn danger-text"
-              onClick={() => {
-                void window.shell?.passwordsNeverAdd?.(saveOffer.origin);
-                void window.shell?.passwordsDismissSave?.();
-                setSaveOffer(null);
-              }}
-            >
-              {t('dialogs.savePasswordNever')}
-            </button>
-          </div>
-        </div>
+      {saveOffer && saveOffer.tabId === activeId && !activeIsTor && (
+        <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />
       )}
     </>
   );

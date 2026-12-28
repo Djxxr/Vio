@@ -38,14 +38,8 @@ import {
 } from 'lucide-react';
 import { useT } from '../i18n';
 import { MediaMiniPlayer } from '../features/media';
-import {
-  HOME_URL,
-  TOR_HOME_URL,
-  isBookmarkableUrl,
-  useStore,
-  type SideApp,
-} from '../store';
-import { resolveFavicon, faviconImgFallback } from '../lib/favicon';
+import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type SideApp } from '../store';
+import { SiteGlyph } from './SiteGlyph';
 
 const PANEL_W_MIN = 280;
 const PANEL_W_MAX = 720;
@@ -64,7 +58,8 @@ type WebviewEl = HTMLElement & {
 };
 
 function parseTitleBadge(title: string): number {
-  const m = String(title || '').match(/^\((\d{1,3})\)\s*/) || String(title || '').match(/\((\d{1,3})\)/);
+  const m =
+    String(title || '').match(/^\((\d{1,3})\)\s*/) || String(title || '').match(/\((\d{1,3})\)/);
   if (!m) return 0;
   const n = Number(m[1]);
   return Number.isFinite(n) && n > 0 ? Math.min(99, n) : 0;
@@ -74,23 +69,13 @@ function SideAppIcon({ app }: { app: SideApp }) {
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if (app.id === 'messenger' || app.id === 'gemini') return;
+    if (app.id === 'messenger') return;
     let cancelled = false;
     void (async () => {
-      const cached = await window.shell?.faviconCacheGet?.(app.url);
-      if (cancelled) return;
-      if (cached) {
-        setSrc(cached);
-        return;
-      }
-      try {
-        const origin = new URL(app.url).origin;
-        const put = await window.shell?.faviconCachePut?.(app.url, `${origin}/favicon.ico`);
-        if (!cancelled && put) setSrc(put);
-        else if (!cancelled) setSrc(resolveFavicon(app.url));
-      } catch {
-        if (!cancelled) setSrc(resolveFavicon(app.url));
-      }
+      const found =
+        (await window.shell?.faviconCacheGet?.(app.url)) ||
+        (await window.shell?.faviconCachePut?.(app.url, ''));
+      if (!cancelled) setSrc(found || null);
     })();
     return () => {
       cancelled = true;
@@ -98,18 +83,12 @@ function SideAppIcon({ app }: { app: SideApp }) {
   }, [app.id, app.url]);
 
   if (app.id === 'messenger') return <MessageCircle size={18} strokeWidth={1.75} />;
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt=""
-        width={18}
-        height={18}
-        onError={(e) => faviconImgFallback(e, app.url)}
-      />
-    );
-  }
-  return <span className="side-rail-letter">{app.label.slice(0, 1)}</span>;
+  if (src) return <img src={src} alt="" width={18} height={18} onError={() => setSrc(null)} />;
+  return (
+    <span className="side-rail-letter">
+      <SiteGlyph url={app.url} label={app.label} size={18} />
+    </span>
+  );
 }
 
 function wantsCompactSideUa(app: SideApp) {
@@ -304,9 +283,7 @@ export function AppSidebar({
     (typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const onBadge = useCallback((id: string, count: number) => {
     setBadges((prev) => (prev[id] === count ? prev : { ...prev, [id]: count }));
@@ -464,9 +441,16 @@ export function AppSidebar({
 
           <div className="side-rail-sep" aria-hidden />
 
-          <div className="side-rail-group side-rail-apps" role="group" aria-label={t('sidebar.appsGroup')}>
+          <div
+            className="side-rail-group side-rail-apps"
+            role="group"
+            aria-label={t('sidebar.appsGroup')}
+          >
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext items={sideApps.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+              <SortableContext
+                items={sideApps.map((a) => a.id)}
+                strategy={verticalListSortingStrategy}
+              >
                 {sideApps.map((app) => {
                   const on = panelOpen && active?.id === app.id;
                   return (

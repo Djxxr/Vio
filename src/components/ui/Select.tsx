@@ -28,8 +28,7 @@ export type SelectGroup = {
 };
 
 type FlatRow =
-  | { type: 'group'; label: string }
-  | { type: 'option'; option: SelectOption; flatIndex: number };
+  { type: 'group'; label: string } | { type: 'option'; option: SelectOption; flatIndex: number };
 
 function flattenOptions(
   options: SelectOption[] | undefined,

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT, useUiLocale } from '../i18n';
+import { sentenceCase } from '../lib/dates';
 
 export function CalendarWidget({ size, preview }: { size: 'S' | 'M' | 'L'; preview?: boolean }) {
   const t = useT();
@@ -45,7 +46,7 @@ export function CalendarWidget({ size, preview }: { size: 'S' | 'M' | 'L'; previ
   return (
     <div className={`hw-cal hw-size-${size}`}>
       <div className="hw-cal-nav">
-        <span className="hw-cal-month">{title}</span>
+        <span className="hw-cal-month">{sentenceCase(title)}</span>
         {!preview && (
           <>
             <button

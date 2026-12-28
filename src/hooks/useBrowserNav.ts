@@ -26,18 +26,8 @@ import {
   tabSessionPeekBack,
   tabSessionPeekForward,
 } from '../lib/tabSessionHistory';
-import {
-  markTypedUrl,
-  recordVisitFromTab,
-  type WebviewEl,
-} from '../features/tabs';
-import {
-  HOME_URL,
-  TOR_HOME_URL,
-  isTorTab,
-  normalizeInput,
-  useStore,
-} from '../store';
+import { markTypedUrl, recordVisitFromTab, type WebviewEl } from '../features/tabs';
+import { HOME_URL, TOR_HOME_URL, isTorTab, normalizeInput, useStore } from '../store';
 
 export type UseBrowserNavArgs = {
   isHome: boolean;
@@ -109,16 +99,11 @@ export function useBrowserNav({
     return null;
   };
 
-  const refreshNavFlags = useCallback(
-    (tabId: string, webBack = false, webForward = false) => {
-      const back = tabSessionCanBack(tabId) || webBack;
-      const forward = tabSessionCanForward(tabId) || webForward;
-      setNav((prev) =>
-        prev.back === back && prev.forward === forward ? prev : { back, forward },
-      );
-    },
-    [],
-  );
+  const refreshNavFlags = useCallback((tabId: string, webBack = false, webForward = false) => {
+    const back = tabSessionCanBack(tabId) || webBack;
+    const forward = tabSessionCanForward(tabId) || webForward;
+    setNav((prev) => (prev.back === back && prev.forward === forward ? prev : { back, forward }));
+  }, []);
 
   const applySessionUrl = useCallback(
     (tabId: string, url: string) => {
@@ -128,9 +113,7 @@ export function useBrowserNav({
       const tor = isTorTab(tab);
       const nextUrl = resolveTorHomeUrl(url, tor);
       const internal = isInternalPageUrl(nextUrl);
-      const title = internal
-        ? titleForInternalUrl(nextUrl, tor, tab.mode === 'private')
-        : '…';
+      const title = internal ? titleForInternalUrl(nextUrl, tor, tab.mode === 'private') : '…';
       st.updateTab(tabId, {
         url: nextUrl,
         title,
@@ -201,8 +184,7 @@ export function useBrowserNav({
       if (tab.url === HOME_URL || tab.url === TOR_HOME_URL) return;
 
       const curInternal = isInternalPageUrl(tab.url);
-      const peek =
-        dir === 'back' ? tabSessionPeekBack(id) : tabSessionPeekForward(id);
+      const peek = dir === 'back' ? tabSessionPeekBack(id) : tabSessionPeekForward(id);
       const peekInternal = peek ? isInternalPageUrl(peek) : false;
 
       // Cross about:* ↔ www (or about ↔ about) via session stack — webview has no about:* history.

@@ -4,13 +4,8 @@ import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import { getUiLocale, useT } from '../../../i18n';
 import { useStore } from '../../../store';
-import {
-  CompactToggle,
-  Row,
-  SettingsDisclosure,
-  SettingsGroup,
-  Toggle,
-} from '../SettingsControls';
+import { adblockPageExceptions } from '../../../lib/adblockExceptions';
+import { CompactToggle, Row, SettingsDisclosure, SettingsGroup, Toggle } from '../SettingsControls';
 
 type ListRow = {
   id: string;
@@ -89,16 +84,12 @@ export function AdblockSection() {
   const [blockedCount, setBlockedCount] = useState(0);
   const [updating, setUpdating] = useState(false);
   const [exceptionDraft, setExceptionDraft] = useState('');
-  /** Extension that took over network filtering (Ghostery network is paused). */
-  const [extOwner, setExtOwner] = useState<string | null>(null);
-
   const refreshStatus = useCallback(() => {
     void window.shell?.adblockStatus?.().then((st) => {
       if (!st) return;
       if (typeof st.blockedToday === 'number') setBlockedToday(st.blockedToday);
       if (typeof st.blockedCount === 'number') setBlockedCount(st.blockedCount);
       if (Array.isArray(st.lists)) setLists(st.lists as ListRow[]);
-      setExtOwner(st.extensionWebRequestPriority ? st.extensionWebRequestOwner || '' : null);
     });
     void window.shell?.adblockConfig?.().then((st) => {
       if (!st) return;
@@ -116,7 +107,8 @@ export function AdblockSection() {
   }, [refreshStatus]);
 
   const pushEngine = (patch: Record<string, unknown>) => {
-    const rules = (patch.customRules as string[] | undefined) ??
+    const rules =
+      (patch.customRules as string[] | undefined) ??
       settings.adblockCustomRules
         .split(/\r?\n/)
         .map((l) => l.trim())
@@ -128,7 +120,7 @@ export function AdblockSection() {
         cosmetic: settings.adblockCosmetic,
         trackers: settings.adblockTrackers,
         level: settings.adblockLevel,
-        exceptions: settings.adblockExceptions,
+        exceptions: adblockPageExceptions(settings),
         builtinDisabled: settings.adblockBuiltinDisabled,
         listsEnabled: settings.adblockListsEnabled,
         customRules: rules,
@@ -138,7 +130,11 @@ export function AdblockSection() {
   };
 
   const addException = () => {
-    const host = exceptionDraft.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    const host = exceptionDraft
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/$/, '');
     if (!host) return;
     if (settings.adblockExceptions.includes(host)) {
       setExceptionDraft('');
@@ -146,7 +142,7 @@ export function AdblockSection() {
     }
     const next = [...settings.adblockExceptions, host];
     patchSettings({ adblockExceptions: next });
-    pushEngine({ exceptions: next });
+    pushEngine({ exceptions: adblockPageExceptions({ ...settings, adblockExceptions: next }) });
     setExceptionDraft('');
   };
 
@@ -172,13 +168,6 @@ export function AdblockSection() {
   return (
     <div className="settings-stack">
       <SettingsGroup title={t('settings.adblock.blocking')}>
-        {extOwner !== null && (
-          <p className="adblock-owner-note" role="status">
-            {extOwner
-              ? t('settings.adblock.extensionOwns', { name: extOwner })
-              : t('settings.adblock.extensionOwnsGeneric')}
-          </p>
-        )}
         <Toggle
           label={t('settings.adblock.enable')}
           on={settings.adblockEnabled}
@@ -344,7 +333,9 @@ export function AdblockSection() {
                   onClick={() => {
                     const next = settings.adblockExceptions.filter((x) => x !== d);
                     patchSettings({ adblockExceptions: next });
-                    pushEngine({ exceptions: next });
+                    pushEngine({
+                      exceptions: adblockPageExceptions({ ...settings, adblockExceptions: next }),
+                    });
                   }}
                 >
                   <Trash2 size={14} />

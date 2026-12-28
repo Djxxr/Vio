@@ -106,7 +106,9 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
       onContextMenu={(e) => {
         const tEl = e.target as HTMLElement;
         if (
-          tEl.closest('input, textarea, button, a, .hw-card, .hw-frame, .home-fab, .hw-ios-edit-capsule')
+          tEl.closest(
+            'input, textarea, button, a, .hw-card, .hw-frame, .home-fab, .hw-ios-edit-capsule',
+          )
         )
           return;
         e.preventDefault();

@@ -11,11 +11,7 @@ import {
   type DragEndEvent,
   type DragOverEvent,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  horizontalListSortingStrategy,
-  useSortable,
-} from '@dnd-kit/sortable';
+import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Folder, LayoutGrid } from 'lucide-react';
 import { useT } from '../i18n';
@@ -55,8 +51,7 @@ type CtxTarget =
   | null;
 
 type BarEntry =
-  | { kind: 'bookmark'; bookmark: Bookmark }
-  | { kind: 'folder'; folder: BookmarkFolder };
+  { kind: 'bookmark'; bookmark: Bookmark } | { kind: 'folder'; folder: BookmarkFolder };
 
 function folderChildren(folders: BookmarkFolder[], parentId: string): BookmarkFolder[] {
   return folders
@@ -73,7 +68,8 @@ function barBookmarks(bookmarks: Bookmark[]): Bookmark[] {
 /** Anything to show on the bar (bookmarks or subfolders in the bar folder)? */
 export function hasBookmarksBarContent(bookmarks: Bookmark[], folders: BookmarkFolder[]): boolean {
   return (
-    barBookmarks(bookmarks).length > 0 || folders.some((f) => f.parentId === BOOKMARKS_BAR_FOLDER_ID)
+    barBookmarks(bookmarks).length > 0 ||
+    folders.some((f) => f.parentId === BOOKMARKS_BAR_FOLDER_ID)
   );
 }
 
@@ -81,7 +77,11 @@ function bookmarksInFolder(bookmarks: Bookmark[], folderId: string): Bookmark[] 
   return bookmarks.filter((b) => (b.folderId ?? BOOKMARKS_OTHER_FOLDER_ID) === folderId);
 }
 
-function collectFolderUrls(bookmarks: Bookmark[], folders: BookmarkFolder[], folderId: string): string[] {
+function collectFolderUrls(
+  bookmarks: Bookmark[],
+  folders: BookmarkFolder[],
+  folderId: string,
+): string[] {
   const urls = bookmarksInFolder(bookmarks, folderId).map((b) => b.url);
   for (const sf of folderChildren(folders, folderId)) {
     urls.push(...collectFolderUrls(bookmarks, folders, sf.id));
@@ -126,7 +126,11 @@ function BookmarkFavicon({
 }
 
 function parseDropUrl(dt: DataTransfer): string | null {
-  const uri = dt.getData('text/uri-list')?.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#'));
+  const uri = dt
+    .getData('text/uri-list')
+    ?.split('\n')
+    .map((l) => l.trim())
+    .find((l) => l && !l.startsWith('#'));
   if (uri && /^https?:\/\//i.test(uri)) return uri;
   const plain = (dt.getData('text/plain') || '').trim();
   if (/^https?:\/\//i.test(plain)) return plain;
@@ -137,7 +141,9 @@ function parseDropUrl(dt: DataTransfer): string | null {
 
 export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
   const t = useT();
-  const mode = useStore((s) => s.settings.bookmarksBarMode ?? (s.settings.showBookmarksBar ? 'always' : 'never'));
+  const mode = useStore(
+    (s) => s.settings.bookmarksBarMode ?? (s.settings.showBookmarksBar ? 'always' : 'never'),
+  );
   const linkPreviewEnabled = useStore((s) => s.settings.linkPreviewEnabled !== false);
   const bookmarks = useStore((s) => s.bookmarks);
   const bookmarkFolders = useStore((s) => s.bookmarkFolders);
@@ -328,21 +334,22 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     [onLinkPreview],
   );
 
-  const addDroppedUrl = useCallback(
-    (url: string, folderId = BOOKMARKS_BAR_FOLDER_ID) => {
-      let title = url;
-      try {
-        title = new URL(url).hostname.replace(/^www\./, '') || url;
-      } catch {
-        /* */
-      }
-      addBookmarkWithToast({ title, url, folderId });
-    },
-    [],
-  );
+  const addDroppedUrl = useCallback((url: string, folderId = BOOKMARKS_BAR_FOLDER_ID) => {
+    let title = url;
+    try {
+      title = new URL(url).hostname.replace(/^www\./, '') || url;
+    } catch {
+      /* */
+    }
+    addBookmarkWithToast({ title, url, folderId });
+  }, []);
 
   const onNativeDragOver = (e: React.DragEvent) => {
-    if ([...e.dataTransfer.types].some((x) => x === 'text/uri-list' || x === 'text/plain' || x === 'application/x-vio-tab-url')) {
+    if (
+      [...e.dataTransfer.types].some(
+        (x) => x === 'text/uri-list' || x === 'text/plain' || x === 'application/x-vio-tab-url',
+      )
+    ) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       setDropOver(true);
@@ -448,7 +455,8 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
         onDragLeave={() => setDropOver(false)}
         onDrop={onNativeDrop}
         onContextMenu={(e) => {
-          if ((e.target as HTMLElement).closest('.bookmarks-bar-item, .bookmarks-bar-folder')) return;
+          if ((e.target as HTMLElement).closest('.bookmarks-bar-item, .bookmarks-bar-folder'))
+            return;
           e.preventDefault();
           setCtx({ kind: 'bar', x: e.clientX, y: e.clientY });
         }}
@@ -472,103 +480,108 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
           onDragOver={onDragOver}
         >
           <div className="bookmarks-bar-dnd">
-          <SortableContext items={sortableIds} strategy={horizontalListSortingStrategy}>
-            <div
-              className="bookmarks-bar"
-              role="toolbar"
-              aria-label={t('bookmarks.barAria')}
-              ref={barRef}
-            >
-              {visibleEntries.map((entry) =>
-                entry.kind === 'bookmark' ? (
-                  renderBookmarkBtn(entry.bookmark, { sortable: true })
-                ) : (
-                  <div key={entry.folder.id} data-bar-entry>
-                    <FolderMenu
-                      folder={entry.folder}
-                      bookmarks={bookmarks}
-                      folders={bookmarkFolders}
-                      favicons={favicons}
-                      dropHighlight={folderDropId === entry.folder.id}
-                      onOpen={onOpen}
-                      onCtxFolder={(f, x, y) => setCtx({ kind: 'folder', folder: f, x, y })}
-                      onCtxBookmark={(b, x, y) => setCtx({ kind: 'bookmark', bookmark: b, x, y })}
-                      onLinkPreview={onLinkPreview}
-                    />
-                  </div>
-                ),
-              )}
-
-              {!entries.length ? (
-                <button
-                  type="button"
-                  className="bookmarks-bar-empty-add"
-                  onClick={() => {
-                    if (activeUrl && !activeUrl.startsWith('about:')) {
-                      addDroppedUrl(activeUrl);
-                    }
-                  }}
-                  title={t('bookmarks.barAddPage')}
-                >
-                  {t('bookmarks.barAddPage')}
-                </button>
-              ) : null}
-            </div>
-          </SortableContext>
-
-          {overflowEntries.length > 0 && (
-            <div className="bookmarks-bar-overflow">
-              <button
-                type="button"
-                className="bookmarks-bar-overflow-btn"
-                title={t('bookmarks.barMore')}
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => setOverflowOpen((v) => !v)}
+            <SortableContext items={sortableIds} strategy={horizontalListSortingStrategy}>
+              <div
+                className="bookmarks-bar"
+                role="toolbar"
+                aria-label={t('bookmarks.barAria')}
+                ref={barRef}
               >
-                »
-              </button>
-              {overflowOpen && (
-                <div className="bookmarks-bar-overflow-menu" onMouseDown={(e) => e.stopPropagation()}>
-                  {overflowEntries.map((entry) =>
-                    entry.kind === 'bookmark' ? (
-                      <button
-                        key={entry.bookmark.id}
-                        type="button"
-                        className="bookmarks-bar-subitem"
-                        onClick={(e) => {
-                          onItemClick(e, entry.bookmark.url);
-                          setOverflowOpen(false);
-                        }}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          setCtx({
-                            kind: 'bookmark',
-                            bookmark: entry.bookmark,
-                            x: e.clientX,
-                            y: e.clientY,
-                          });
-                        }}
-                      >
-                        {entry.bookmark.title}
-                      </button>
-                    ) : (
+                {visibleEntries.map((entry) =>
+                  entry.kind === 'bookmark' ? (
+                    renderBookmarkBtn(entry.bookmark, { sortable: true })
+                  ) : (
+                    <div key={entry.folder.id} data-bar-entry>
                       <FolderMenu
-                        key={entry.folder.id}
                         folder={entry.folder}
                         bookmarks={bookmarks}
                         folders={bookmarkFolders}
                         favicons={favicons}
+                        dropHighlight={folderDropId === entry.folder.id}
                         onOpen={onOpen}
                         onCtxFolder={(f, x, y) => setCtx({ kind: 'folder', folder: f, x, y })}
                         onCtxBookmark={(b, x, y) => setCtx({ kind: 'bookmark', bookmark: b, x, y })}
                         onLinkPreview={onLinkPreview}
                       />
-                    ),
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+                    </div>
+                  ),
+                )}
+
+                {!entries.length ? (
+                  <button
+                    type="button"
+                    className="bookmarks-bar-empty-add"
+                    onClick={() => {
+                      if (activeUrl && !activeUrl.startsWith('about:')) {
+                        addDroppedUrl(activeUrl);
+                      }
+                    }}
+                    title={t('bookmarks.barAddPage')}
+                  >
+                    {t('bookmarks.barAddPage')}
+                  </button>
+                ) : null}
+              </div>
+            </SortableContext>
+
+            {overflowEntries.length > 0 && (
+              <div className="bookmarks-bar-overflow">
+                <button
+                  type="button"
+                  className="bookmarks-bar-overflow-btn"
+                  title={t('bookmarks.barMore')}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => setOverflowOpen((v) => !v)}
+                >
+                  »
+                </button>
+                {overflowOpen && (
+                  <div
+                    className="bookmarks-bar-overflow-menu"
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {overflowEntries.map((entry) =>
+                      entry.kind === 'bookmark' ? (
+                        <button
+                          key={entry.bookmark.id}
+                          type="button"
+                          className="bookmarks-bar-subitem"
+                          onClick={(e) => {
+                            onItemClick(e, entry.bookmark.url);
+                            setOverflowOpen(false);
+                          }}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            setCtx({
+                              kind: 'bookmark',
+                              bookmark: entry.bookmark,
+                              x: e.clientX,
+                              y: e.clientY,
+                            });
+                          }}
+                        >
+                          {entry.bookmark.title}
+                        </button>
+                      ) : (
+                        <FolderMenu
+                          key={entry.folder.id}
+                          folder={entry.folder}
+                          bookmarks={bookmarks}
+                          folders={bookmarkFolders}
+                          favicons={favicons}
+                          onOpen={onOpen}
+                          onCtxFolder={(f, x, y) => setCtx({ kind: 'folder', folder: f, x, y })}
+                          onCtxBookmark={(b, x, y) =>
+                            setCtx({ kind: 'bookmark', bookmark: b, x, y })
+                          }
+                          onLinkPreview={onLinkPreview}
+                        />
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </DndContext>
 
@@ -588,124 +601,127 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
         </div>
       </div>
 
-      <AnimatePresence>{ctx ? (
-        <motion.div {...MENU_MOTION}
-          className="bookmarks-ctx"
-          ref={fitMenu}
-          style={{ left: ctx.x, top: ctx.y }}
-          role="menu"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {ctx.kind === 'bookmark' ? (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onOpen(ctx.bookmark.url);
-                  setCtx(null);
-                }}
-              >
-                {t('bookmarks.ctxOpen')}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onOpen(ctx.bookmark.url, { newTab: true, background: true });
-                  setCtx(null);
-                }}
-              >
-                {t('bookmarks.ctxOpenTab')}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onOpen(ctx.bookmark.url, { private: true });
-                  setCtx(null);
-                }}
-              >
-                {t('bookmarks.ctxOpenPrivate')}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onEdit(ctx.bookmark);
-                  setCtx(null);
-                }}
-              >
-                {t('bookmarks.ctxEdit')}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  updateBookmark(ctx.bookmark.id, { iconOnly: !ctx.bookmark.iconOnly });
-                  setCtx(null);
-                }}
-              >
-                {ctx.bookmark.iconOnly ? t('bookmarks.ctxShowTitle') : t('bookmarks.ctxIconOnly')}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="danger-text"
-                onClick={() => {
-                  removeBookmark(ctx.bookmark.id);
-                  setCtx(null);
-                }}
-              >
-                {t('bookmarks.ctxDelete')}
-              </button>
-            </>
-          ) : null}
+      <AnimatePresence>
+        {ctx ? (
+          <motion.div
+            {...MENU_MOTION}
+            className="bookmarks-ctx"
+            ref={fitMenu}
+            style={{ left: ctx.x, top: ctx.y }}
+            role="menu"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {ctx.kind === 'bookmark' ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onOpen(ctx.bookmark.url);
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxOpen')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onOpen(ctx.bookmark.url, { newTab: true, background: true });
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxOpenTab')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onOpen(ctx.bookmark.url, { private: true });
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxOpenPrivate')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onEdit(ctx.bookmark);
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxEdit')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    updateBookmark(ctx.bookmark.id, { iconOnly: !ctx.bookmark.iconOnly });
+                    setCtx(null);
+                  }}
+                >
+                  {ctx.bookmark.iconOnly ? t('bookmarks.ctxShowTitle') : t('bookmarks.ctxIconOnly')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="danger-text"
+                  onClick={() => {
+                    removeBookmark(ctx.bookmark.id);
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxDelete')}
+                </button>
+              </>
+            ) : null}
 
-          {ctx.kind === 'folder' ? (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const urls = collectFolderUrls(bookmarks, bookmarkFolders, ctx.folder.id);
-                  urls.forEach((u, i) => onOpen(u, { newTab: true, background: i > 0 }));
-                  setCtx(null);
-                }}
-              >
-                {t('bookmarks.ctxOpenAll')}
-              </button>
+            {ctx.kind === 'folder' ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const urls = collectFolderUrls(bookmarks, bookmarkFolders, ctx.folder.id);
+                    urls.forEach((u, i) => onOpen(u, { newTab: true, background: i > 0 }));
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxOpenAll')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const name = window.prompt(t('internal.bookmarksFolderNamePrompt'));
+                    if (!name?.trim()) return;
+                    addBookmarkFolder({ title: name.trim(), parentId: ctx.folder.id });
+                    setCtx(null);
+                  }}
+                >
+                  {t('bookmarks.ctxNewFolder')}
+                </button>
+              </>
+            ) : null}
+
+            {ctx.kind === 'bar' ? (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   const name = window.prompt(t('internal.bookmarksFolderNamePrompt'));
                   if (!name?.trim()) return;
-                  addBookmarkFolder({ title: name.trim(), parentId: ctx.folder.id });
+                  addBookmarkFolder({ title: name.trim(), parentId: BOOKMARKS_BAR_FOLDER_ID });
                   setCtx(null);
                 }}
               >
                 {t('bookmarks.ctxNewFolder')}
               </button>
-            </>
-          ) : null}
-
-          {ctx.kind === 'bar' ? (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const name = window.prompt(t('internal.bookmarksFolderNamePrompt'));
-                if (!name?.trim()) return;
-                addBookmarkFolder({ title: name.trim(), parentId: BOOKMARKS_BAR_FOLDER_ID });
-                setCtx(null);
-              }}
-            >
-              {t('bookmarks.ctxNewFolder')}
-            </button>
-          ) : null}
-        </motion.div>
-      ) : null}</AnimatePresence>
+            ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {tip ? (
         <div className="bookmarks-bar-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">

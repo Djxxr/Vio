@@ -64,7 +64,3 @@ export function nativeThemeSource(
   if (chromeTheme) return isLightChromeTheme(chromeTheme) ? 'light' : 'dark';
   return 'system';
 }
-
-export function nativeThemeSourceFromChromeTheme(theme: ThemeId): 'dark' | 'light' {
-  return isLightChromeTheme(theme) ? 'light' : 'dark';
-}

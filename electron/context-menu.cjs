@@ -258,7 +258,7 @@ function showGuestContextMenu(wc, params, deps) {
         enabled: !tor && /^https?:/i.test(imgUrl),
         click: () => {
           const lens = `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(imgUrl)}`;
-          deps.openUrl(lens, { tor: false });
+          openSame(lens);
         },
       },
     );

@@ -13,30 +13,19 @@ import {
   ArrowRight,
   AppWindow,
   PictureInPicture2,
-  Search,
-  Lock,
   Mic,
   PanelLeft,
   Puzzle,
   RefreshCw,
   Shield,
   Star,
-  TriangleAlert,
   Video,
 } from 'lucide-react';
 import { DownloadsButton } from '../../components/DownloadsUI';
-import { SoulIndicator } from '../../components/SoulIndicator';
 import { BookmarkPopover } from '../../components/BookmarkPopover';
 import { AppMenu } from '../../components/AppMenu';
 import { OmniboxSuggest } from '../../components/OmniboxSuggest';
-import { getWindowPartition } from '../../lib/windowBoot';
-import {
-  DOWNLOADS_URL,
-  EXTENSIONS_URL,
-  isBookmarkableUrl,
-  useStore,
-  type Tab,
-} from '../../store';
+import { DOWNLOADS_URL, EXTENSIONS_URL, isBookmarkableUrl, useStore, type Tab } from '../../store';
 import type { TorStatusInfo } from '../../components/TorLanding';
 import type { PopupBlocked } from '../../hooks/useIpcEvents';
 import { useAppMenuActions } from '../../hooks/useAppMenuActions';
@@ -48,6 +37,7 @@ import { SiteSecurityIcon } from './SiteSecurityIcon';
 import type { WebviewEl } from '../tabs';
 import { fitMenu } from '../../lib/fitMenu';
 import { toast } from '../../lib/toast';
+import { setSiteProtection } from '../../lib/siteProtection';
 
 const ShieldPanel = lazy(() =>
   import('../../components/ShieldPanel').then((m) => ({ default: m.ShieldPanel })),
@@ -168,7 +158,8 @@ export function BrowserChrome({
   const activeId = useStore((s) => s.activeId);
   const setActive = useStore((s) => s.setActive);
   const setView = useStore((s) => s.setView);
-  const patchSettings = useStore((s) => s.patchSettings);
+  // Extensions run only in normal tabs; their toolbar would act on the normal session.
+  const extensionsHere = !activeIsTor && windowMode !== 'private' && active?.mode !== 'private';
   const [extMenuOpen, setExtMenuOpen] = useState(false);
   const [downloadsOpen, setDownloadsOpen] = useState(false);
 
@@ -248,9 +239,7 @@ export function BrowserChrome({
             isPrivate={windowMode === 'private' || active?.mode === 'private'}
           />
           <OmniboxSuggest
-            idleLabel={
-              isInternalAbout && active ? formatOmniboxIdleDisplay(active.url) : undefined
-            }
+            idleLabel={isInternalAbout && active ? formatOmniboxIdleDisplay(active.url) : undefined}
             value={draft}
             onChange={setDraft}
             pageUrl={
@@ -376,17 +365,10 @@ export function BrowserChrome({
         )}
 
         <div className="bar-actions">
-          {!activeIsTor ? (
+          {extensionsHere ? (
             <>
               <Suspense fallback={null}>
-                <ExtToolbarActions
-                  partition={
-                    windowMode === 'private' && getWindowPartition()
-                      ? getWindowPartition()!
-                      : 'persist:main'
-                  }
-                  tab={String(guestWc[activeId] || '')}
-                />
+                <ExtToolbarActions partition="persist:main" tab={guestWc[activeId] || undefined} />
               </Suspense>
               <div className="bar-ext-wrap">
                 <button
@@ -454,33 +436,14 @@ export function BrowserChrome({
                     })
                   }
                   onToggleProtection={(on) => {
-                    try {
-                      const h = new URL(active?.url || '').hostname.replace(/^www\./, '');
-                      const base = h.split('.').slice(-2).join('.');
-                      if (!on) {
-                        patchSettings({
-                          privacySiteExceptions: [
-                            ...new Set([...(settings.privacySiteExceptions || []), base || h]),
-                          ],
-                        });
-                        void window.shell?.privacyExceptionAdd?.(base || h);
-                        const el = currentView();
-                        try {
-                          el?.reloadIgnoringCache?.();
-                        } catch {
-                          el?.reload?.();
-                        }
-                      } else {
-                        patchSettings({
-                          privacySiteExceptions: (settings.privacySiteExceptions || []).filter(
-                            (x) => x !== base && x !== h,
-                          ),
-                        });
-                        void window.shell?.privacyExceptionRemove?.(base || h);
+                    void setSiteProtection(active?.url || '', on).then(() => {
+                      const el = currentView();
+                      try {
+                        el?.reloadIgnoringCache?.();
+                      } catch {
+                        el?.reload?.();
                       }
-                    } catch {
-                      /* */
-                    }
+                    });
                   }}
                   onForget={() => {
                     void window.shell
@@ -492,7 +455,6 @@ export function BrowserChrome({
               </Suspense>
             )}
           </div>
-          <SoulIndicator />
           <DownloadsButton
             open={downloadsOpen}
             onOpenChange={(next) => {
@@ -512,91 +474,94 @@ export function BrowserChrome({
         </div>
       </div>
 
-      <AnimatePresence>{omniMenu && (
-        <div
-          className="tab-ctx-backdrop"
-          onMouseDown={() => setOmniMenu(null)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setOmniMenu(null);
-          }}
-        >
-          <motion.div {...MENU_MOTION}
-            className="tab-ctx-menu"
-            ref={fitMenu}
-            style={{ left: omniMenu.x, top: omniMenu.y }}
-            onMouseDown={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {omniMenu && (
+          <div
+            className="tab-ctx-backdrop"
+            onMouseDown={() => setOmniMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setOmniMenu(null);
+            }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                document.execCommand('cut');
-                setOmniMenu(null);
-              }}
+            <motion.div
+              {...MENU_MOTION}
+              className="tab-ctx-menu"
+              ref={fitMenu}
+              style={{ left: omniMenu.x, top: omniMenu.y }}
+              onMouseDown={(e) => e.stopPropagation()}
             >
-              {t('menu.cut')}
-              <kbd>Ctrl+X</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                document.execCommand('copy');
-                setOmniMenu(null);
-              }}
-            >
-              {t('menu.copy')}
-              <kbd>Ctrl+C</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  const clip = await navigator.clipboard.readText();
-                  const el = document.getElementById('omnibox-input') as HTMLInputElement | null;
-                  if (el) {
-                    const start = el.selectionStart ?? el.value.length;
-                    const end = el.selectionEnd ?? el.value.length;
-                    const next = el.value.slice(0, start) + clip + el.value.slice(end);
-                    setDraft(next);
+              <button
+                type="button"
+                onClick={() => {
+                  document.execCommand('cut');
+                  setOmniMenu(null);
+                }}
+              >
+                {t('menu.cut')}
+                <kbd>Ctrl+X</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  document.execCommand('copy');
+                  setOmniMenu(null);
+                }}
+              >
+                {t('menu.copy')}
+                <kbd>Ctrl+C</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const clip = await navigator.clipboard.readText();
+                    const el = document.getElementById('omnibox-input') as HTMLInputElement | null;
+                    if (el) {
+                      const start = el.selectionStart ?? el.value.length;
+                      const end = el.selectionEnd ?? el.value.length;
+                      const next = el.value.slice(0, start) + clip + el.value.slice(end);
+                      setDraft(next);
+                    }
+                  } catch {
+                    /* */
                   }
-                } catch {
-                  /* */
-                }
-                setOmniMenu(null);
-              }}
-            >
-              {t('chrome.paste')}
-              <kbd>Ctrl+V</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  const clip = (await navigator.clipboard.readText()).trim();
-                  if (clip) go(clip, { typed: true });
-                } catch {
-                  /* */
-                }
-                setOmniMenu(null);
-              }}
-            >
-              {t('chrome.pasteAndGo')}
-            </button>
-            <hr />
-            <button
-              type="button"
-              onClick={() => {
-                document.getElementById('omnibox-input')?.focus();
-                (document.getElementById('omnibox-input') as HTMLInputElement | null)?.select();
-                setOmniMenu(null);
-              }}
-            >
-              {t('chrome.selectAll')}
-              <kbd>Ctrl+A</kbd>
-            </button>
-          </motion.div>
-        </div>
-      )}</AnimatePresence>
+                  setOmniMenu(null);
+                }}
+              >
+                {t('chrome.paste')}
+                <kbd>Ctrl+V</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const clip = (await navigator.clipboard.readText()).trim();
+                    if (clip) go(clip, { typed: true });
+                  } catch {
+                    /* */
+                  }
+                  setOmniMenu(null);
+                }}
+              >
+                {t('chrome.pasteAndGo')}
+              </button>
+              <hr />
+              <button
+                type="button"
+                onClick={() => {
+                  document.getElementById('omnibox-input')?.focus();
+                  (document.getElementById('omnibox-input') as HTMLInputElement | null)?.select();
+                  setOmniMenu(null);
+                }}
+              >
+                {t('chrome.selectAll')}
+                <kbd>Ctrl+A</kbd>
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

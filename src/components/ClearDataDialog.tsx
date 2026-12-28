@@ -14,13 +14,7 @@ type Props = {
   description?: string;
 };
 
-export function ClearDataDialog({
-  open,
-  onClose,
-  onConfirm,
-  title,
-  description,
-}: Props) {
+export function ClearDataDialog({ open, onClose, onConfirm, title, description }: Props) {
   const t = useT();
   const [range, setRange] = useState<ClearDataRange>('hour');
   const [busy, setBusy] = useState(false);
@@ -88,17 +82,12 @@ export function ClearDataDialog({
           />
         </label>
         <div className="clear-data-actions">
-          <button
-            type="button"
-            className="history-sbtn secondary"
-            disabled={busy}
-            onClick={onClose}
-          >
+          <button type="button" className="pg-btn" disabled={busy} onClick={onClose}>
             {t('common.cancel')}
           </button>
           <button
             type="button"
-            className="history-sbtn danger-text"
+            className="pg-btn danger"
             disabled={busy}
             onClick={() => void runClear()}
           >

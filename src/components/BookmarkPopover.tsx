@@ -15,14 +15,7 @@ type Props = {
   sensitiveSession?: boolean;
 };
 
-export function BookmarkPopover({
-  open,
-  onClose,
-  url,
-  title,
-  anchorRef,
-  sensitiveSession,
-}: Props) {
+export function BookmarkPopover({ open, onClose, url, title, anchorRef, sensitiveSession }: Props) {
   const t = useT();
   const popId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -118,7 +111,9 @@ export function BookmarkPopover({
         />
       </label>
       {hintFolder ? (
-        <p className="bookmark-pop-hint muted">{t('bookmarks.popDomainHint', { folder: hintFolder })}</p>
+        <p className="bookmark-pop-hint muted">
+          {t('bookmarks.popDomainHint', { folder: hintFolder })}
+        </p>
       ) : null}
       {sensitiveSession && !existing ? (
         <p className="bookmark-pop-hint muted">{t('bookmarks.sensitiveHint')}</p>

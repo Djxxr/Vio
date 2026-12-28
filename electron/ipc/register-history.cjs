@@ -4,7 +4,7 @@ const C = require('./channels.cjs');
 
 function register(deps) {
   const { ipcMain, wrapApp, history, windowMode } = deps;
-  // Private windows never write history (also keeps them out of the Soul searchHistory command).
+  // Private windows never write history.
   const fromPrivate = (e) => windowMode.getMetaForWebContents(e.sender).mode !== 'normal';
 
   ipcMain.handle(

@@ -261,7 +261,10 @@ export function MediaMiniPlayer({ motionOff }: { motionOff: boolean }) {
     const place = () => {
       const r = btnRef.current?.getBoundingClientRect();
       if (!r) return;
-      setPos({ left: Math.round(r.right + 10), bottom: Math.max(8, Math.round(window.innerHeight - r.bottom)) });
+      setPos({
+        left: Math.round(r.right + 10),
+        bottom: Math.max(8, Math.round(window.innerHeight - r.bottom)),
+      });
     };
     place();
     window.addEventListener('resize', place);

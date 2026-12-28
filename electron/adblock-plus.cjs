@@ -9,6 +9,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, net } = require('electron');
+const { siteOf, pageUrlOf, isPublicSuffix } = require('./lib/site.cjs');
+const { applyConditions } = require('./lib/filter-conditions.cjs');
+const { writeAtomicSync } = require('./lib/atomic-write.cjs');
 
 /**
  * @typedef {{
@@ -32,6 +35,7 @@ const FILTER_LISTS = [
   },
   {
     id: 'easyprivacy',
+    trackers: true,
     name: 'EasyPrivacy',
     url: 'https://easylist.to/easylist/easyprivacy.txt',
   },
@@ -41,10 +45,17 @@ const FILTER_LISTS = [
     url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt',
   },
   {
-    // Fastest-moving uBO fixes (YouTube changes land here first).
+    // Fastest-moving uBO fixes (YouTube changes land here first; "Expires: 8 hours").
     id: 'ublock-quick',
+    ttl: 8 * 60 * 60 * 1000,
     name: 'uBlock filters – Quick fixes',
     url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt',
+  },
+  {
+    // Exceptions that keep sites working; part of uBO's own default set.
+    id: 'ublock-unbreak',
+    name: 'uBlock filters – Unbreak',
+    url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt',
   },
   {
     // annoyances.txt is only !#include lines (not followed by the engine) — use the parts.
@@ -123,7 +134,9 @@ let config = {
 
 let blockedCount = 0;
 let blockedToday = 0;
-let dayKey = new Date().toISOString().slice(0, 10);
+let dayKey = today();
+let statsLoaded = false;
+let statsTimer = null;
 /** @type {((n: number) => void) | null} */
 let onBlocked = null;
 
@@ -138,6 +151,13 @@ const recentBlocked = new Map();
 /** Blocked requests since the tab's last navigation (the list above is capped). */
 const tabBlockedCount = new Map();
 let updateLists = true;
+/** Number of the newest list build; an older one that ends later is dropped. */
+let initRun = 0;
+const LIST_TTL_MS = 24 * 60 * 60 * 1000;
+/** How often the engine is rebuilt: the shortest `ttl` of a list. Fresh files are reused. */
+const REFRESH_MS = 8 * 60 * 60 * 1000;
+/** After an incomplete update. */
+const RETRY_MS = 60 * 60 * 1000;
 let lastInitError = null;
 /** @type {Promise<{ ok: boolean, engine?: string, fromCache?: boolean, error?: string }> | null} */
 let initPromise = null;
@@ -152,30 +172,18 @@ let firstGuestRequestAt = 0;
 let firstGuestRequestUrl = '';
 let bootGateInstalled = false;
 
-/** @type {import('@ghostery/adblocker').NetworkFilter[]} */
+/** Ids of the rules now in the engine: its update() removes rules by id. @type {number[]} */
 let appliedCustomNetwork = [];
-/** @type {import('@ghostery/adblocker').CosmeticFilter[]} */
+/** @type {number[]} */
 let appliedCustomCosmetic = [];
+/** @type {Set<number>} */
+let customFilterIds = new Set();
 
 /** @type {Set<string>} */
 let customHosts = new Set();
 
-/** @type {import('@ghostery/adblocker').NetworkFilter[]} */
+/** @type {number[]} */
 let appliedBuiltinNetwork = [];
-/** Cosmetic part of the built-in rules (BUILTIN_SCRIPTLET_RULES). */
-let appliedBuiltinCosmetic = [];
-
-/**
- * Vio's own additions on top of the lists. YouTube can still schedule a mid-roll through
- * the ad-break service when the player response keeps adBreakHeartbeatParams after
- * adPlacements/playerAds/adSlots are removed (seen 1 in 7 mid-video seeks). Applied on
- * YouTube's late scriptlet path (see isLateScriptletHost), never at document_start.
- */
-const BUILTIN_SCRIPTLET_RULES = [
-  'youtube.com,youtube-nocookie.com##+js(set-constant, ytInitialPlayerResponse.adBreakHeartbeatParams, undefined)',
-  'youtube.com,youtube-nocookie.com##+js(set-constant, playerResponse.adBreakHeartbeatParams, undefined)',
-];
-
 /**
  * Normalize host / wildcard pattern to comparable form.
  * @param {string} host
@@ -188,17 +196,9 @@ function normalizeHost(host) {
     .trim();
 }
 
-/**
- * Cheap eTLD+1 hint (2 labels). Good enough for google.com / youtube.com / co.uk edge cases
- * are rare for our allowlist / first-party gate.
- * @param {string} host
- */
+/** @param {string} host */
 function etld1(host) {
-  const h = normalizeHost(host);
-  if (!h) return '';
-  const parts = h.split('.').filter(Boolean);
-  if (parts.length <= 2) return h;
-  return parts.slice(-2).join('.');
+  return siteOf(normalizeHost(host));
 }
 
 /**
@@ -237,6 +237,11 @@ function isAllowlistedUrl(url) {
     if (row.pathPrefix && !pathname.startsWith(row.pathPrefix)) continue;
     return true;
   }
+  return matchesUserException(host, pathname);
+}
+
+/** @param {string} host @param {string} pathname */
+function matchesUserException(host, pathname) {
   for (const ex of config.exceptions || []) {
     const e = String(ex || '').trim().toLowerCase();
     if (!e) continue;
@@ -254,6 +259,30 @@ function isAllowlistedUrl(url) {
     if (hostMatchesPattern(host, e)) return true;
   }
   return false;
+}
+
+/**
+ * The user switched blocking off for this page (Shield or Settings → exceptions): nothing on
+ * it is blocked or hidden, whatever address the ads come from.
+ * @param {string} pageUrl
+ */
+function isExceptedPage(pageUrl) {
+  if (!pageUrl || !(config.exceptions || []).length) return false;
+  try {
+    const u = new URL(pageUrl);
+    return matchesUserException(u.hostname, u.pathname || '/');
+  } catch {
+    return false;
+  }
+}
+
+/** Page that sent a preload message (the top one, also for messages from its frames). */
+function senderPageUrl(event, frameUrl) {
+  try {
+    return String(event?.senderFrame?.top?.url || event?.sender?.getURL?.() || frameUrl || '');
+  } catch {
+    return String(frameUrl || '');
+  }
 }
 
 /**
@@ -276,7 +305,6 @@ function buildAllowlistRules() {
   }
   // Always keep consent hosts (consent loop) even if somehow missing above
   rules.push('@@||consent.google.com^', '@@||consent.youtube.com^', '@@||consent.google.pl^');
-  rules.push(...BUILTIN_SCRIPTLET_RULES);
   for (const ex of config.exceptions || []) {
     const e = String(ex || '').trim().toLowerCase();
     if (!e) continue;
@@ -337,6 +365,8 @@ function isGenericNetworkFilter(filter) {
 function shouldCancelMatch(request, result) {
   if (!result || !result.match || result.exception) return false;
   if (isAllowlistedUrl(request.url)) return false;
+  // The user's own rules always apply, also to addresses of the site itself.
+  if (result.filter && customFilterIds.has(result.filter.getId())) return true;
   const sameSite = isSameSiteRequest(request);
   if (sameSite) {
     // Never apply generic / regex rules to same-domain requests (Google consent loop).
@@ -381,6 +411,10 @@ function installRequestGate(b) {
   b.onBeforeRequest = (details, callback) => {
     try {
       if (!config.enabled || !config.network) {
+        callback({});
+        return;
+      }
+      if (isExceptedPage(pageUrlOf(details))) {
         callback({});
         return;
       }
@@ -598,7 +632,12 @@ function shouldSkipNetworkMatch(details) {
   try {
     const h = new URL(String(details.url || '')).hostname.toLowerCase();
     if (!h) return false;
-    if (h === 'googlevideo.com' || h.endsWith('.googlevideo.com')) return true;
+    if (h === 'googlevideo.com' || h.endsWith('.googlevideo.com')) {
+      // Real segments expire in the future. YouTube also hands out dead addresses to hold the
+      // video back when it suspects a blocker; uBO has a rule for those, so let it decide.
+      const expire = Number(/[?&]expire=(\d+)/.exec(String(details.url))?.[1]);
+      return !expire || expire * 1000 > Date.now();
+    }
     if (h === 'ytimg.com' || h.endsWith('.ytimg.com')) return true;
     if (h === 'ggpht.com' || h.endsWith('.ggpht.com')) return true;
   } catch {
@@ -668,8 +707,50 @@ function refreshCustom() {
   }
 }
 
+/** Local calendar day (UTC would start a new day at 1 or 2 a.m. in Poland). */
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Counters only (numbers, no addresses), so they survive a restart. */
+function statsPath() {
+  return path.join(cacheDir(), 'stats.json');
+}
+
+function loadStats() {
+  if (statsLoaded) return;
+  statsLoaded = true;
+  try {
+    const raw = JSON.parse(fs.readFileSync(statsPath(), 'utf8'));
+    blockedCount += Number(raw.total) || 0;
+    if (raw.day === dayKey) blockedToday += Number(raw.today) || 0;
+  } catch {
+    /* first run */
+  }
+}
+
+function flushStats() {
+  if (!statsTimer) return;
+  clearTimeout(statsTimer);
+  statsTimer = null;
+  try {
+    writeAtomicSync(
+      statsPath(),
+      JSON.stringify({ day: dayKey, today: blockedToday, total: blockedCount }),
+    );
+  } catch (err) {
+    console.warn('[adblock+] save counters', err && err.message);
+  }
+}
+
+function scheduleStatsSave() {
+  if (!statsTimer) statsTimer = setTimeout(flushStats, 10_000);
+}
+
 function rollDay() {
-  const k = new Date().toISOString().slice(0, 10);
+  loadStats();
+  const k = today();
   if (k !== dayKey) {
     dayKey = k;
     blockedToday = 0;
@@ -680,6 +761,7 @@ function bump() {
   rollDay();
   blockedCount += 1;
   blockedToday += 1;
+  scheduleStatsSave();
   if (onBlocked) onBlocked(blockedToday);
 }
 
@@ -698,7 +780,8 @@ function listsNeedRefresh() {
     // engine.bin built from another set of lists (lists added/toggled) → rebuild in the
     // background; files already cached are reused, only new lists are downloaded.
     if (JSON.stringify(meta.lists || []) !== JSON.stringify(activeListUrls())) return true;
-    return Date.now() - (Number(meta.at) || 0) >= 24 * 60 * 60 * 1000;
+    if (meta.build !== ENGINE_BUILD) return true;
+    return Date.now() - (Number(meta.at) || 0) >= REFRESH_MS;
   } catch {
     return true;
   }
@@ -732,10 +815,16 @@ function rulesSidecarFor(engineFile) {
   return String(engineFile).replace(/.bin$/i, '.rules.json');
 }
 
+/**
+ * Raise when lists are read or applied differently: an engine.bin from an older Vio is then
+ * not used at all, the one bundled with this version takes its place until the next build.
+ */
+const ENGINE_BUILD = 2;
+
 function readRulesSidecar(engineFile = engineCachePath()) {
   try {
     const raw = JSON.parse(fs.readFileSync(rulesSidecarFor(engineFile), 'utf8'));
-    if (raw && Array.isArray(raw.allow) && typeof raw.custom === 'string') return raw;
+    if (raw?.build === ENGINE_BUILD && Array.isArray(raw.allow) && typeof raw.custom === 'string') return raw;
   } catch {
     /* missing / old cache */
   }
@@ -827,10 +916,8 @@ function deserializeEngineFile(file, label) {
     const prev = readRulesSidecar(file);
     const prevCustom = parseFilters(prev ? prev.custom : '');
     const prevBuiltin = parseFilters(prev ? prev.allow.join('\n') : '');
-    appliedBuiltinNetwork = prevBuiltin.networkFilters;
-    appliedBuiltinCosmetic = prevBuiltin.cosmeticFilters;
-    appliedCustomNetwork = prevCustom.networkFilters;
-    appliedCustomCosmetic = prevCustom.cosmeticFilters;
+    appliedBuiltinNetwork = filterIds(prevBuiltin.networkFilters);
+    setAppliedCustom(prevCustom);
     refreshCustom();
     const cur = currentRulesSnapshot();
     const rulesBaked =
@@ -870,11 +957,11 @@ function loadCachedEngineSync() {
     return { ok: true, ms: 0 };
   }
   const file = engineCachePath();
-  if (fs.existsSync(file)) {
+  if (fs.existsSync(file) && readRulesSidecar(file)) {
     return deserializeEngineFile(file, 'engine.bin');
   }
   for (const bundled of bundledEnginePaths()) {
-    if (!fs.existsSync(bundled)) continue;
+    if (!fs.existsSync(bundled) || !readRulesSidecar(bundled)) continue;
     const r = deserializeEngineFile(bundled, 'bundled adblock-engine.bin');
     if (r.ok) {
       try {
@@ -901,7 +988,11 @@ function saveEngineCache() {
     const buf = blocker.serialize();
     fs.writeFileSync(engineCachePath(), Buffer.from(buf));
     // Snapshot of the rules currently applied to the serialized engine.
-    fs.writeFileSync(engineRulesPath(), JSON.stringify(currentRulesSnapshot()), 'utf8');
+    fs.writeFileSync(
+      engineRulesPath(),
+      JSON.stringify({ build: ENGINE_BUILD, ...currentRulesSnapshot() }),
+      'utf8',
+    );
     console.log(`[adblock+] wrote engine.bin (${buf.byteLength || buf.length} bytes)`);
   } catch (err) {
     console.warn('[adblock+] serialize failed', err.message || err);
@@ -936,65 +1027,21 @@ function parseHost(url) {
 }
 
 /**
- * YouTube player scriptlets must NOT run before the page: when ytInitialPlayerResponse
- * loses adPlacements/adSlots before the player reads it, YouTube holds the video back
- * (probe: set-constant at document_start → 0 ads but median start 6.9 s vs 2.0 s).
- * Applied right after page scripts (Ghostery's path) the player has initialised and the
- * ad fields are gone before any ad break: 0 ads, normal start. YouTube frames therefore
- * get CSS at document_start and keep their scriptlets on the late path.
+ * Scriptlets that edit inline scripts before they run. They belong in the preload's own
+ * world, as in uBlock Origin: the page's Trusted Types policy (YouTube) does not apply there.
  */
-/**
- * Runs at document_start on YouTube frames (main world). Leaves ytInitialPlayerResponse
- * untouched at the moment the page assigns it (removing ad fields before that is what
- * makes YouTube hold playback) and clears the ad fields in the microtask right after the
- * assigning script — deterministic, before the player initialises. The late uBO
- * scriptlets still follow; this only closes the cold-start race where they arrived after
- * the player had scheduled a mid-roll.
- */
-const YOUTUBE_DEFERRED_PRUNE = `(function () {
-  try {
-    if (window.__vioYtDeferredPrune) return;
-    window.__vioYtDeferredPrune = true;
-    var KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
-    var prune = function (o) {
-      if (!o || typeof o !== 'object') return;
-      for (var i = 0; i < KEYS.length; i++) {
-        try { if (o[KEYS[i]] !== undefined) o[KEYS[i]] = undefined; } catch (e) {}
-      }
-    };
-    var d = Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse');
-    if (d && !d.configurable) return;
-    var cur = d ? d.value : undefined;
-    Object.defineProperty(window, 'ytInitialPlayerResponse', {
-      configurable: true,
-      enumerable: true,
-      get: function () { return cur; },
-      set: function (v) {
-        cur = v;
-        Promise.resolve().then(function () { prune(cur); });
-      },
-    });
-  } catch (e) {}
-})();`;
+const ISOLATED_SCRIPTLET = /;\(function (?:replaceNodeText|removeNodeText)\(/;
 
-function isLateScriptletHost(hostname) {
-  const h = String(hostname || '').toLowerCase();
-  return (
-    h === 'youtube.com' ||
-    h.endsWith('.youtube.com') ||
-    h === 'youtube-nocookie.com' ||
-    h.endsWith('.youtube-nocookie.com')
-  );
-}
+const isYouTubeHost = (hostname) => /(?:^|\.)youtube(?:-nocookie)?\.com$/i.test(String(hostname || ''));
 
 /**
  * Sync reply for the document_start preload: cosmetic CSS + scriptlets for this frame.
  * @param {{ frameId?: number, processId?: number }} event
  * @param {string} url
- * @returns {{ styles: string, scripts: string[] }}
+ * @returns {{ styles: string, scripts: string[], isolated: string[] }}
  */
 function getDocumentStartCosmetics(event, url) {
-  const empty = { styles: '', scripts: [] };
+  const empty = { styles: '', scripts: [], isolated: [] };
   if (!blocker || !config.enabled || !config.cosmetic) return empty;
   const u = String(url || '');
   if (!/^https?:\/\//i.test(u) || u.length > 8192) return empty;
@@ -1008,7 +1055,7 @@ function getDocumentStartCosmetics(event, url) {
   // Built-in exceptions (consent, sign-in, payments) and the user's allowlist get no
   // cosmetics at all — the cookie-annoyance list would otherwise script Google/YouTube
   // consent pages. Marking the frame served also stops Ghostery's late first-run reply.
-  if (isAllowlistedUrl(u)) {
+  if (isAllowlistedUrl(u) || isExceptedPage(senderPageUrl(event, u))) {
     markServed();
     return empty;
   }
@@ -1026,12 +1073,13 @@ function getDocumentStartCosmetics(event, url) {
       callerContext: { frameId: event?.frameId, processId: event?.processId, lifecycle: 'start' },
     });
     if (!r || r.active === false) return empty;
-    if (isLateScriptletHost(hostname)) {
-      // Not marked served: Ghostery's first-run reply injects the uBO scriptlets late.
-      return { styles: r.styles || '', scripts: [YOUTUBE_DEFERRED_PRUNE] };
-    }
     markServed();
-    return { styles: r.styles || '', scripts: Array.isArray(r.scripts) ? r.scripts : [] };
+    const scripts = Array.isArray(r.scripts) ? r.scripts : [];
+    return {
+      styles: r.styles || '',
+      scripts: scripts.filter((code) => !ISOLATED_SCRIPTLET.test(code)),
+      isolated: scripts.filter((code) => ISOLATED_SCRIPTLET.test(code)),
+    };
   } catch (err) {
     console.warn('[adblock+] document_start cosmetics', err && err.message);
     return empty;
@@ -1048,6 +1096,8 @@ function installCosmeticDedupe(b) {
   b.__vioDocStartDedupe = true;
   const original = b.onInjectCosmeticFilters;
   b.onInjectCosmeticFilters = async (event, url, msg) => {
+    // Both the first run and the later updates for elements added to the page.
+    if (isAllowlistedUrl(String(url)) || isExceptedPage(senderPageUrl(event, url))) return;
     if (msg === undefined) {
       // Ghostery's preload is registered before ours, so its async request usually
       // reaches main BEFORE our sync one — a served-map lookup missed and every scriptlet
@@ -1060,18 +1110,48 @@ function installCosmeticDedupe(b) {
       } catch {
         ses = null;
       }
-      let lateHost = false;
-      try {
-        lateHost = isLateScriptletHost(new URL(String(url)).hostname);
-      } catch {
-        lateHost = false;
-      }
-      if (ses && docStartPreloadIds.has(ses) && !lateHost) return;
+      if (ses && docStartPreloadIds.has(ses)) return;
       const key = `${event?.processId}:${event?.frameId}`;
       if (docStartServed.get(key) === url) return;
     }
     return original(event, url, msg);
   };
+}
+
+/**
+ * Session preloads do not run in frames, so an embedded YouTube player on another site got
+ * no scriptlets at all. Run them as soon as the frame has its new document.
+ * @param {import('electron').WebContents} contents
+ */
+function protectEmbeds(contents) {
+  contents.on('did-frame-navigate', (_event, url, _code, _status, isMainFrame, processId, routingId) => {
+    if (isMainFrame) return;
+    try {
+      const { hostname, domain } = parseHost(url);
+      if (!isYouTubeHost(hostname) || !config.enabled || !config.cosmetic) return;
+      // The document_start preload is registered exactly where blocking is on.
+      if (!blocker || !docStartPreloadIds.has(contents.session)) return;
+      if (isAllowlistedUrl(url) || isExceptedPage(contents.getURL())) return;
+      const frame = require('electron').webFrameMain.fromId(processId, routingId);
+      const r = blocker.getCosmeticsFilters({
+        domain,
+        hostname,
+        url,
+        getBaseRules: false,
+        getInjectionRules: true,
+        getExtendedRules: false,
+        getRulesFromHostname: true,
+        getRulesFromDOM: false,
+      });
+      if (!frame || !r || r.active === false || !r.scripts?.length) return;
+      // One call, so nothing of the page runs in between; each in a scope of its own (two
+      // scriptlets may declare the same class).
+      const code = r.scripts.map((x) => `try { (function () {\n${x}\n})(); } catch {}`).join('\n');
+      frame.executeJavaScript(code).catch(() => {});
+    } catch (err) {
+      console.warn('[adblock+] embed', err && err.message);
+    }
+  });
 }
 
 /**
@@ -1291,47 +1371,28 @@ function cryptoHash(s) {
 }
 
 /** When true, Ghostery releases session.webRequest so chrome.webRequest extensions can own it. */
-let extensionWebRequestPriority = false;
-/** Name of the extension that owns network filtering while the priority is on. */
-let extensionWebRequestOwner = '';
-
 function ghosteryBlockingWanted() {
-  if (extensionWebRequestPriority) return false;
   return Boolean(blocker && config.enabled && config.network);
 }
 
-/**
- * Suspend Ghostery network blocking while an enabled extension uses chrome.webRequest / DNR.
- * Cosmetic filters stay available via getPageScript / getCosmeticCss when engine is loaded.
- * @param {boolean} active
- */
-/**
- * @param {boolean} active
- * @param {string} [ownerName] extension that took over network filtering (shown in UI)
- */
-function setExtensionWebRequestPriority(active, ownerName) {
-  const next = Boolean(active);
-  extensionWebRequestOwner = next ? String(ownerName || '') : '';
-  if (extensionWebRequestPriority === next) return getStatus();
-  extensionWebRequestPriority = next;
-  console.log('[adblock+] extension webRequest priority', next ? 'ON (Ghostery network off)' : 'OFF');
-  syncBlockingOnSessions();
-  return getStatus();
+const filterIds = (filters) => filters.map((f) => f.getId());
+
+function setAppliedCustom({ networkFilters, cosmeticFilters }) {
+  appliedCustomNetwork = filterIds(networkFilters);
+  appliedCustomCosmetic = filterIds(cosmeticFilters);
+  customFilterIds = new Set(appliedCustomNetwork);
 }
 
 function applyBuiltinAllowlist() {
   if (!blocker) return;
   try {
     const { parseFilters } = require('@ghostery/adblocker');
-    const { networkFilters, cosmeticFilters } = parseFilters(buildAllowlistRules().join('\n'));
+    const { networkFilters } = parseFilters(buildAllowlistRules().join('\n'));
     blocker.update({
       newNetworkFilters: networkFilters,
       removedNetworkFilters: appliedBuiltinNetwork,
-      newCosmeticFilters: cosmeticFilters,
-      removedCosmeticFilters: appliedBuiltinCosmetic,
     });
-    appliedBuiltinNetwork = networkFilters;
-    appliedBuiltinCosmetic = cosmeticFilters;
+    appliedBuiltinNetwork = filterIds(networkFilters);
   } catch (err) {
     console.warn('[adblock+] builtin allowlist', err.message || err);
   }
@@ -1349,8 +1410,7 @@ function applyCustomRulesToBlocker() {
       removedNetworkFilters: appliedCustomNetwork,
       removedCosmeticFilters: appliedCustomCosmetic,
     });
-    appliedCustomNetwork = networkFilters;
-    appliedCustomCosmetic = cosmeticFilters;
+    setAppliedCustom({ networkFilters, cosmeticFilters });
   } catch (err) {
     console.warn('[adblock+] custom rules update', err.message || err);
   }
@@ -1464,37 +1524,61 @@ async function init(opts = {}) {
   if (initPromise && !opts.force) {
     return initPromise;
   }
+  const run = ++initRun;
+  /** Some lists could not be downloaded: try again soon instead of tomorrow. */
+  let incomplete = false;
   initPromise = (async () => {
     try {
       const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+      const urls = activeListUrls();
+      /** @type {string[]} */
+      const failed = [];
       const cachedFetch = async (url) => {
+        const text = await cachedText(url);
+        return new Response(LIST_URLS.includes(url) ? applyConditions(text) : text, {
+          headers: { 'content-type': 'text/plain' },
+        });
+      };
+      const cachedText = async (url) => {
         fs.mkdirSync(cacheDir(), { recursive: true });
         const key = cryptoHash(url);
         const file = path.join(cacheDir(), `${key}.txt`);
-        let meta = { at: 0 };
-        try {
-          meta = JSON.parse(fs.readFileSync(cacheMetaPath(), 'utf8'));
-        } catch {
-          /* */
-        }
-        const fresh = Date.now() - (meta.at || 0) < 24 * 60 * 60 * 1000;
-        if (fresh && fs.existsSync(file)) {
-          return new Response(fs.readFileSync(file, 'utf8'), { headers: { 'content-type': 'text/plain' } });
+        const isList = LIST_URLS.includes(url);
+        const ttl = FILTER_LISTS.find((l) => l.url === url)?.ttl || LIST_TTL_MS;
+        const age = fs.existsSync(file) ? Date.now() - fs.statSync(file).mtimeMs : Infinity;
+        if (!opts.download && age < ttl) {
+          return fs.readFileSync(file, 'utf8');
         }
         if (!updateLists && fs.existsSync(file)) {
-          return new Response(fs.readFileSync(file, 'utf8'), { headers: { 'content-type': 'text/plain' } });
+          return fs.readFileSync(file, 'utf8');
         }
         if (!updateLists) {
           throw new Error('List updates disabled and no cache');
         }
-        const text = await fetchText(url);
-        fs.writeFileSync(file, text, 'utf8');
-        return new Response(text, { headers: { 'content-type': 'text/plain' } });
+        let text = '';
+        try {
+          text = await fetchText(url);
+          // A login page of a hotel Wi-Fi or an error page is not a filter list.
+          if (isList && /^\s*<(?:!doctype|html)/i.test(text)) throw new Error(`Not a list: ${url}`);
+          fs.writeFileSync(file, text, 'utf8');
+        } catch (err) {
+          // One unreachable list must not stop the update of all the others.
+          if (!isList && !fs.existsSync(file)) throw err;
+          incomplete = true;
+          if (isList) failed.push(url);
+          console.warn('[adblock+] list not updated', url, err && err.message);
+          if (fs.existsSync(file)) text = fs.readFileSync(file, 'utf8');
+        }
+        return text;
       };
 
-      const next = await ElectronBlocker.fromLists(cachedFetch, activeListUrls(), {
+      const next = await ElectronBlocker.fromLists(cachedFetch, urls, {
         enableCompression: true,
       });
+      // Offline: an engine without lists would be worse than the one already running.
+      if (failed.length && failed.length === urls.length) throw new Error('No list could be downloaded');
+      // A newer request (list switched on or off meanwhile) replaces this one.
+      if (run !== initRun) return { ok: Boolean(blocker), superseded: true };
       blocker = next;
       // Fresh instance — re-wire gate
       blocker.__djxxrWired = false;
@@ -1502,14 +1586,16 @@ async function init(opts = {}) {
       wireBlockerEvents();
       fs.writeFileSync(
         cacheMetaPath(),
-        JSON.stringify({ at: Date.now(), lists: activeListUrls() }),
+        JSON.stringify({
+          at: Date.now() - (incomplete ? REFRESH_MS - RETRY_MS : 0),
+          lists: urls,
+          build: ENGINE_BUILD,
+        }),
         'utf8',
       );
 
-      appliedCustomNetwork = [];
-      appliedCustomCosmetic = [];
+      setAppliedCustom({ networkFilters: [], cosmeticFilters: [] });
       appliedBuiltinNetwork = [];
-      appliedBuiltinCosmetic = [];
       refreshCustom();
       applyCustomRulesToBlocker();
       // Serialize after rules are applied so the next boot can skip engine.update().
@@ -1529,14 +1615,25 @@ async function init(opts = {}) {
           readyResolve = null;
         }
       }
-      appliedCustomNetwork = [];
-      appliedCustomCosmetic = [];
-      appliedBuiltinNetwork = [];
-      appliedBuiltinCosmetic = [];
       return { ok: Boolean(blocker), error: lastInitError, engine: blocker ? 'ghostery' : 'fallback-cosmetic' };
     }
   })();
-  return initPromise;
+  const current = initPromise;
+  // Keep only a successful build: a failed one used to be returned to every later caller.
+  void current.then((r) => {
+    if (!r.ok && initPromise === current) initPromise = null;
+  });
+  return current;
+}
+
+let refreshTimer = null;
+/** Vio may stay open for days; without this the lists were refreshed only at start. */
+function scheduleListRefresh() {
+  if (refreshTimer) return;
+  refreshTimer = setInterval(() => {
+    if (updateLists && config.enabled && listsNeedRefresh()) void init({ force: true });
+  }, 60 * 60 * 1000);
+  refreshTimer.unref?.();
 }
 
 /**
@@ -1562,7 +1659,12 @@ function setConfig(next) {
       config.listsEnabled = { ...config.listsEnabled, ...next.listsEnabled };
       listsChanged = prev !== JSON.stringify(config.listsEnabled);
     }
+    if (typeof next.trackers === 'boolean' && next.trackers !== config.trackers) listsChanged = true;
     const { listsEnabled: _le, updateLists: _ul, forceLists: _fl, ...rest } = next;
+    if (Array.isArray(rest.exceptions)) {
+      // `com.pl` is not a site: older versions saved it and it covered every .com.pl page.
+      rest.exceptions = rest.exceptions.map(String).filter((x) => !isPublicSuffix(x));
+    }
     config = { ...config, ...rest };
     if (Array.isArray(next.customRules)) refreshCustom();
     if (Array.isArray(next.exceptions) || Array.isArray(next.builtinDisabled) || next.level) {
@@ -1581,8 +1683,8 @@ function setConfig(next) {
     }
     syncBlockingOnSessions();
   }
-  if (listsChanged || next?.forceLists) {
-    void init({ force: true, updateLists: true });
+  if (listsChanged) {
+    void init({ force: true });
   }
   return getStatus();
 }
@@ -1694,18 +1796,41 @@ function getBuiltinExceptions() {
   }));
 }
 
+/**
+ * Would the lists treat this third-party address as an ad or tracker? Independent of whether
+ * request blocking is on (used for third-party cookies).
+ * @param {string} url
+ * @param {string} pageUrl
+ * @param {string} [type]
+ */
+function isTracker(url, pageUrl, type) {
+  if (!blocker || isAllowlistedUrl(url)) return false;
+  try {
+    const { Request } = require('@ghostery/adblocker');
+    const request = Request.fromRawDetails({ url, sourceUrl: pageUrl, type: type || 'other' });
+    const result = blocker.match(request);
+    return Boolean((result.match || result.redirect) && !result.exception);
+  } catch {
+    return false;
+  }
+}
+
 function clearStats() {
   blockedCount = 0;
   blockedToday = 0;
-  dayKey = new Date().toISOString().slice(0, 10);
+  dayKey = today();
   recentBlocked.clear();
+  tabBlockedCount.clear();
+  scheduleStatsSave();
   if (onBlocked) onBlocked(0);
   return getStatus();
 }
 
 function activeListUrls() {
   const enabledMap = config.listsEnabled || {};
-  return FILTER_LISTS.filter((l) => enabledMap[l.id] !== false).map((l) => l.url);
+  return FILTER_LISTS.filter(
+    (l) => enabledMap[l.id] !== false && (!l.trackers || config.trackers !== false),
+  ).map((l) => l.url);
 }
 
 function getStatus() {
@@ -1722,8 +1847,6 @@ function getStatus() {
     boot: getBootTiming(),
     lists: getListsStatus(),
     builtinExceptions: getBuiltinExceptions(),
-    extensionWebRequestPriority,
-    extensionWebRequestOwner,
     networkActive: ghosteryBlockingWanted(),
   };
 }
@@ -1735,8 +1858,10 @@ function setBlockedListener(fn) {
 refreshCustom();
 
 module.exports = {
+  protectEmbeds,
   getDocumentStartCosmetics,
   init,
+  scheduleListRefresh,
   loadCachedEngineSync,
   listsNeedRefresh,
   whenReady,
@@ -1748,6 +1873,8 @@ module.exports = {
   getCosmeticCss,
   getPageScript,
   shouldBlock,
+  isTracker,
+  flushStats,
   setBlockedListener,
   bump,
   getRecentBlocked,
@@ -1758,7 +1885,6 @@ module.exports = {
   getListsStatus,
   getBuiltinExceptions,
   getBootTiming,
-  setExtensionWebRequestPriority,
   LIST_URLS,
   FILTER_LISTS,
   BUILTIN_EXCEPTIONS,

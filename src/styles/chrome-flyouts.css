@@ -34,30 +34,6 @@
   z-index: 1;
 }
 
-.chrome-flyout-head-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--fg-3);
-}
-
-.chrome-flyout-head-label svg {
-  flex-shrink: 0;
-  opacity: 0.85;
-}
-
-.chrome-flyout-head-label strong {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  text-transform: none;
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .chrome-flyout-body {
   padding: 12px 14px 14px;
 }
@@ -136,36 +112,6 @@
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
-.dl-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
-  margin: 0;
-  padding: 36px 20px 40px;
-  color: var(--fg-3);
-}
-
-.dl-empty svg {
-  opacity: 0.55;
-  margin-bottom: 4px;
-}
-
-.dl-empty p {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 550;
-  color: var(--fg-2);
-}
-
-.dl-empty span {
-  font-size: 12px;
-  line-height: 1.45;
-  max-width: 220px;
-  color: var(--fg-3);
-}
-
 .dl-name {
   font-size: 13px;
   font-weight: 550;
@@ -240,13 +186,6 @@
   color: var(--fg);
 }
 
-.shield-hint {
-  margin: 0 0 12px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--fg-3);
-}
-
 .shield-actions {
   display: flex;
   flex-direction: column;
@@ -265,16 +204,6 @@
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
-}
-
-.shield-blocked-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  text-transform: none;
-  color: var(--fg-3);
-  margin-bottom: 8px;
 }
 
 .shield-blocked ul {
@@ -302,16 +231,6 @@
 /* —— Extensions —— */
 .ext-menu-panel.chrome-flyout {
   width: min(360px, 92vw);
-}
-
-.ext-menu-err {
-  margin: 0 12px 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: #f0b4b4;
-  background: color-mix(in srgb, #d93025 18%, transparent);
 }
 
 .ext-menu-list {
@@ -387,12 +306,4 @@
 
 .ext-menu-row .icon-btn.on {
   color: var(--accent);
-}
-
-/* Network filtering handed to an adblocker extension (shield + settings). */
-.adblock-owner-note {
-  margin: 0 0 10px;
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  color: var(--fg-2);
 }

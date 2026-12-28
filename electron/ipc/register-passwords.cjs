@@ -23,7 +23,12 @@ function register(deps) {
   );
   ipcMain.handle(
     C.PASSWORDS_AUTOFILL,
-    wrapPw((id, pageUrl) => passwords.getPasswordForAutofill(String(id || ''), String(pageUrl || ''))),
+    wrapPw((id, pageUrl, opts) =>
+      passwords.getPasswordForAutofill(String(id || ''), String(pageUrl || ''), {
+        field: opts?.field === 'otp' ? 'otp' : 'login',
+        trace: opts?.trace !== false,
+      }),
+    ),
   );
   ipcMain.handle(
     C.PASSWORDS_ADD,
@@ -51,39 +56,51 @@ function register(deps) {
       passwords.shouldOfferSave(String(pageUrl || ''), username, password),
     ),
   );
-  ipcMain.handle(C.PASSWORDS_CONFIRM_SAVE, wrapPw(() => passwords.confirmPendingSave()));
-  ipcMain.handle(C.PASSWORDS_DISMISS_SAVE, wrapPw(() => passwords.dismissPendingSave()));
+  ipcMain.handle(
+    C.PASSWORDS_CONFIRM_SAVE,
+    wrapPw((token, edits) =>
+      passwords.confirmPendingSave(
+        String(token || ''),
+        typeof edits?.username === 'string' ? { username: edits.username } : {},
+      ),
+    ),
+  );
+  ipcMain.handle(
+    C.PASSWORDS_DISMISS_SAVE,
+    wrapPw((token) => passwords.dismissPendingSave(String(token || ''))),
+  );
   ipcMain.handle(
     C.PASSWORDS_GENERATE,
     wrapPw((opts) => passwords.generate(opts && typeof opts === 'object' ? opts : {})),
   );
-  ipcMain.handle(C.PASSWORDS_STRENGTH, wrapPw((pw) => passwords.strength(String(pw || ''))));
+  ipcMain.handle(
+    C.PASSWORDS_STRENGTH,
+    wrapPw((pw, hints) => passwords.strength(String(pw || ''), hints)),
+  );
   ipcMain.handle(C.PASSWORDS_TOTP, wrapPw((id) => passwords.getTotp(String(id || ''))));
   ipcMain.handle(C.PASSWORDS_COPY, wrapPw((id) => passwords.copyPassword(String(id || ''))));
+  ipcMain.handle(C.PASSWORDS_COPY_TEXT, wrapPw((text) => passwords.copySecret(String(text || ''))));
   ipcMain.handle(C.PASSWORDS_AUDIT, wrapPw(() => passwords.audit()));
+  ipcMain.handle(C.PASSWORDS_LEAKS, wrapPw(() => passwords.checkLeaks()));
   ipcMain.handle(
     C.PASSWORDS_EXPORT,
     wrapPw((master) => passwords.exportCsv(String(master || ''))),
   );
   ipcMain.handle(
     C.PASSWORDS_IMPORT,
-    wrapPw((csv, format) =>
-      passwords.importCsv(String(csv || ''), typeof format === 'string' ? format : 'chrome'),
-    ),
+    wrapPw((csv) => passwords.importCsv(String(csv || ''))),
   );
   ipcMain.handle(
     C.PASSWORDS_CHANGE_MASTER,
     wrapPw((oldPw, newPw) => passwords.changeMaster(String(oldPw || ''), String(newPw || ''))),
   );
   ipcMain.handle(C.PASSWORDS_IDLE, wrapPw((n) => passwords.setIdleMinutes(n)));
-  ipcMain.handle(C.PASSWORDS_PAGE_SCRIPT, wrapPw(() => passwords.getPageScript()));
   ipcMain.handle(
-    C.PASSWORDS_ACTIVITY,
-    wrapPw(() => {
-      passwords.touchActivity();
-      return { ok: true };
-    }),
+    C.PASSWORDS_CONFIRM_MASTER,
+    wrapPw((master) => passwords.confirmMaster(String(master || ''))),
   );
+  ipcMain.handle(C.PASSWORDS_REMEMBER, wrapPw((on) => passwords.setRemember(on === true)));
+  ipcMain.handle(C.PASSWORDS_RESET, wrapPw(() => passwords.reset()));
 }
 
 module.exports = { register };

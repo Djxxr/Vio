@@ -19,47 +19,35 @@ if (!allowMultiInstance && !app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
-/** Perf bench wall-clock (measurement only). */
-global.__DJXXR_PERF_T0 = Date.now();
-global.__DJXXR_REQUIRE_TIMES__ = {};
-
-function timedRequire(label, id) {
-  const t0 = Date.now();
-  const mod = require(id);
-  const ms = Date.now() - t0;
-  global.__DJXXR_REQUIRE_TIMES__[label] = (global.__DJXXR_REQUIRE_TIMES__[label] || 0) + ms;
-  return mod;
-}
-
 const homeBgEarly = require('./home-bg.cjs');
 homeBgEarly.registerPrivilegedScheme();
 
-const adblock = timedRequire('adblock-plus', './adblock-plus.cjs');
-const perf = timedRequire('perf', './perf.cjs');
-const passwords = timedRequire('passwords', './passwords.cjs');
-const metrics = timedRequire('metrics', './metrics.cjs');
-const security = timedRequire('security', './security.cjs');
-const tor = timedRequire('tor', './tor.cjs');
-const torDaemon = timedRequire('tor-daemon', './tor-daemon.cjs');
-const privacy = timedRequire('privacy', './privacy.cjs');
-const faviconCache = timedRequire('favicon-cache', './favicon-cache.cjs');
-const history = timedRequire('history', './history.cjs');
-const notes = timedRequire('notes', './notes.cjs');
-const tabArchive = timedRequire('tab-archive', './tab-archive.cjs');
-const appSession = timedRequire('session', './session.cjs');
-const downloads = timedRequire('downloads', './downloads.cjs');
-const homeBg = timedRequire('home-bg', './home-bg.cjs');
-const contextMenu = timedRequire('context-menu', './context-menu.cjs');
-const windowMode = timedRequire('window-mode', './window-mode.cjs');
-const certificate = timedRequire('certificate', './certificate.cjs');
-const shortcutsGuest = timedRequire('shortcuts-guest', './shortcuts-guest.cjs');
-const pip = timedRequire('pip', './pip.cjs');
-const bookmarksImport = timedRequire('bookmarks-import', './bookmarks-import.cjs');
-const bookmarks = timedRequire('bookmarks', './bookmarks.cjs');
-const extensions = timedRequire('extensions', './extensions.cjs');
-const uaChrome = timedRequire('ua-chrome', './ua-chrome.cjs');
-const mouseNav = timedRequire('mouse-nav', './mouse-nav.cjs');
-const spellcheck = timedRequire('spellcheck', './spellcheck.cjs');
+const adblock = require('./adblock-plus.cjs');
+const perf = require('./perf.cjs');
+const passwords = require('./passwords.cjs');
+const metrics = require('./metrics.cjs');
+const security = require('./security.cjs');
+const tor = require('./tor.cjs');
+const torDaemon = require('./tor-daemon.cjs');
+const privacy = require('./privacy.cjs');
+const faviconCache = require('./favicon-cache.cjs');
+const history = require('./history.cjs');
+const notes = require('./notes.cjs');
+const tabArchive = require('./tab-archive.cjs');
+const appSession = require('./session.cjs');
+const downloads = require('./downloads.cjs');
+const homeBg = require('./home-bg.cjs');
+const contextMenu = require('./context-menu.cjs');
+const windowMode = require('./window-mode.cjs');
+const certificate = require('./certificate.cjs');
+const shortcutsGuest = require('./shortcuts-guest.cjs');
+const pip = require('./pip.cjs');
+const bookmarksImport = require('./bookmarks-import.cjs');
+const bookmarks = require('./bookmarks.cjs');
+const extensions = require('./extensions.cjs');
+const uaChrome = require('./ua-chrome.cjs');
+const mouseNav = require('./mouse-nav.cjs');
+const spellcheck = require('./spellcheck.cjs');
 const { webContents: electronWebContents } = require('electron');
 const { getLogger } = require('./lib/logger.cjs');
 const { createWireGuest } = require('./windows/wire-guest.cjs');
@@ -88,13 +76,6 @@ try {
 }
 // history/notes/downloads init runs after createWindow (setImmediate) so disk I/O
 // does not compete with first paint. First IPC use still ensureLoaded()-s safely.
-
-if (
-  !app.isPackaged &&
-  (process.env.PERF_BENCH === '1' || process.env.PERF_STARTUP === '1')
-) {
-  console.log('[boot] require times', JSON.stringify(global.__DJXXR_REQUIRE_TIMES__));
-}
 
 /** @type {ReturnType<typeof createWindow> | null} */
 let mainWindow = null;
@@ -157,7 +138,6 @@ function wrapPw(fn) {
   return async (event, ...args) => {
     try {
       assertFromApp(event);
-      passwords.touchActivity();
       return await fn(...args);
     } catch (err) {
       return { ok: false, error: String(err?.message || err), code: err?.code };
@@ -165,9 +145,23 @@ function wrapPw(fn) {
   };
 }
 
+/** The app window the user is in, or the main one. */
+function activeAppWindow() {
+  const focused = BrowserWindow.getFocusedWindow();
+  if (focused && appWindows.has(focused)) return focused;
+  return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+}
+
+function sendToAllWindows(channel, payload) {
+  for (const win of appWindows) {
+    if (!win.isDestroyed()) win.webContents.send(channel, payload);
+  }
+}
+
 async function askExternalProtocol(url) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const result = await dialog.showMessageBox(mainWindow, {
+  const parent = activeAppWindow();
+  if (!parent) return;
+  const result = await dialog.showMessageBox(parent, {
     type: 'question',
     buttons: [t('common.cancel'), t('common.open')],
     defaultId: 0,
@@ -186,11 +180,9 @@ async function askExternalProtocol(url) {
 }
 
 const { wireGuestNavigation } = createWireGuest({
-  session,
   BrowserWindow,
   security,
   adblock,
-  downloads,
   privacy,
   spellcheck,
   tor,
@@ -238,26 +230,15 @@ function guestWebContentsById(id) {
 }
 
 app.whenReady().then(async () => {
-  global.__DJXXR_PERF_READY_AT = Date.now();
-  const perfStartup =
-    process.env.PERF_STARTUP === '1' || process.env.PERF_BENCH === '1';
-  const phase = (label) => {
-    if (!perfStartup) return;
-    if (!global.__DJXXR_PERF_PHASES__) global.__DJXXR_PERF_PHASES__ = {};
-    global.__DJXXR_PERF_PHASES__[label] = Date.now() - global.__DJXXR_PERF_READY_AT;
-  };
-
   // FIRST: purge legacy Partitions/private before any session.fromPartition
   try {
     windowMode.purgeLegacyPrivatePartitionSync();
   } catch (err) {
     console.warn('[window-mode] purge boot', err);
   }
-  phase('purgePrivate');
 
   security.init();
   certificate.init();
-  phase('securityInit');
 
   // Backup: patch fanout BEFORE any guest listeners; then wire navigation
   app.on('web-contents-created', (_e, contents) => {
@@ -287,6 +268,7 @@ app.whenReady().then(async () => {
         }
         console.log('[ctx-menu] web-contents-created webview', contents.id);
         wireGuestNavigation(contents);
+        adblock.protectEmbeds(contents);
       }
     } catch (err) {
       console.warn('[ctx-menu] web-contents-created', err);
@@ -315,11 +297,8 @@ app.whenReady().then(async () => {
     }
   });
   extensions.setInstallAskHandler((req) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('shell:extensions-install-ask', req);
-    }
+    activeAppWindow()?.webContents.send('shell:extensions-install-ask', req);
   });
-  phase('sessionWire');
 
   // Show shell ASAP: createWindow, attach boot-gate (no engine yet), yield the
   // event loop so ready-to-show can fire, THEN deserialize engine.bin.
@@ -332,34 +311,19 @@ app.whenReady().then(async () => {
     },
   });
   metrics.attachNetwork(webRequestHub.sessionFacade(ses, 'metrics'));
-  phase('beforeCreateWindow');
 
   createWindow();
-  global.__DJXXR_PERF_WINDOW_CREATED_AT = Date.now();
-  phase('afterCreateWindow');
 
   // Gate + session hooks without blocking on engine.bin (blocker still null).
   adblock.attachToSession(ses);
   downloads.attachToSession(ses, { tor: false });
-  downloads.setPushHandler((list) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('shell:downloads-changed', list);
-    }
-  });
   privacy.attachToSession(webRequestHub.sessionFacade(ses, 'privacy'), {
-    isTracker: (url) => {
-      try {
-        return adblock.shouldBlock(url);
-      } catch {
-        return false;
-      }
-    },
+    isTracker: adblock.isTracker,
   });
   spellcheck.applyToSession(ses, { tor: false });
   adblock.setBlockedListener((n) => {
-    mainWindow?.webContents.send('shell:adblock-blocked', n);
+    sendToAllWindows('shell:adblock-blocked', n);
   });
-  phase('sessionAttach');
 
   try {
     require('./updater.cjs').scheduleStartupCheck();
@@ -371,9 +335,9 @@ app.whenReady().then(async () => {
   setImmediate(() => {
     const cacheLoad = adblock.loadCachedEngineSync();
     console.log('[adblock+] cache load', cacheLoad);
-    phase('adblockCache');
     // Re-attach enables Ghostery now that blocker exists.
     adblock.attachToSession(ses);
+    adblock.scheduleListRefresh();
     try {
       history.init();
       notes.init();
@@ -382,12 +346,19 @@ app.whenReady().then(async () => {
     } catch (err) {
       console.warn('[boot] deferred data init', err && err.message);
     }
-    // The Spotify widget was removed: drop its saved (encrypted) tokens from the profile.
-    for (const name of ['spotify-auth.json', 'spotify-auth.json.tmp']) {
+    // The Spotify widget and the Soul API were removed: drop their saved tokens and logs
+    // from the profile.
+    for (const name of [
+      'spotify-auth.json',
+      'spotify-auth.json.tmp',
+      'automation.json',
+      path.join('logs', 'automation.log'),
+      path.join('logs', 'automation.log.1'),
+    ]) {
       try {
         fs.rmSync(path.join(app.getPath('userData'), name), { force: true });
       } catch (err) {
-        console.warn('[boot] remove old Spotify data', err && err.message);
+        console.warn('[boot] remove old feature data', err && err.message);
       }
     }
     try {
@@ -399,15 +370,19 @@ app.whenReady().then(async () => {
     try {
       extensions.initChromeApi({
         getMainWindow: () => mainWindow,
+        isNormalWindow: (win) =>
+          appWindows.has(win) && windowMode.getWindowMeta(win).mode === 'normal',
         onOpenUrl: (url, extra = {}) => {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('shell:open-url', {
+          const win = extra.window && appWindows.has(extra.window) ? extra.window : mainWindow;
+          if (win && !win.isDestroyed()) {
+            win.webContents.send('shell:open-url', {
               url,
               background: Boolean(extra.background),
             });
           }
         },
-        createWindow: () => createWindow({ secondary: true }),
+        createWindow: (url) =>
+          createWindow({ secondary: true, restoreTabs: url ? [{ url, title: '' }] : null }),
       });
       // Load after chrome API so getAllExtensions + extension-loaded are wired
       void extensions.init().catch((err) => console.warn('[ext] init', err && err.message));
@@ -416,7 +391,7 @@ app.whenReady().then(async () => {
     }
     passwords.init({
       onLock: () => {
-        mainWindow?.webContents.send('shell:passwords-locked');
+        sendToAllWindows('shell:passwords-locked');
       },
     });
     const ensureEngine = adblock.isReady()
@@ -469,117 +444,8 @@ app.whenReady().then(async () => {
       .applySessionPerf(ses, { cacheMb: boot.cacheMb })
       .then(() => spellcheck.applyToSession(ses, { tor: false }))
       .catch((err) => log.warn('session perf setup failed', err));
-    global.__DJXXR_PERF_HEAVY_DONE_AT = Date.now();
   });
 
-  // Perf bench: env-gated (safe off by default). Allowed in --dir builds for startup compare.
-  if (process.env.PERF_BENCH === '1') {
-    try {
-      const bench = require('../scripts/perf-bench.cjs');
-      void bench.run(() => mainWindow);
-    } catch (err) {
-      console.error('[perf-bench] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.PERF_STARTUP === '1') {
-    try {
-      const probe = require('../scripts/probe-startup.cjs');
-      void probe.run(() => mainWindow);
-    } catch (err) {
-      console.error('[probe-startup] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.PERF_PROBE_LISTENERS === '1') {
-    try {
-      const probe = require('../scripts/probe-listeners.cjs');
-      void probe.run(() => mainWindow);
-    } catch (err) {
-      console.error('[probe-listeners] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.PERF_PROBE_HEAP === '1') {
-    try {
-      const probe = require('../scripts/probe-main-heap.cjs');
-      void probe.run(() => mainWindow);
-    } catch (err) {
-      console.error('[probe-heap] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.PERF_VERIFY_TABS === '1') {
-    try {
-      const probe = require('../scripts/probe-perf-verify-tabs.cjs');
-      void probe.run(() => mainWindow).then((r) => {
-        if (process.env.PERF_VERIFY_QUIT === '1') {
-          setTimeout(() => app.quit(), r?.ok ? 500 : 2000);
-        }
-      });
-    } catch (err) {
-      console.error('[perf-verify-tabs] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.PERF_VERIFY_ADBLOCK === '1') {
-    try {
-      const probe = require('../scripts/probe-perf-verify-adblock.cjs');
-      void probe.run(() => mainWindow).then((r) => {
-        if (process.env.PERF_VERIFY_QUIT === '1') {
-          setTimeout(() => app.quit(), r?.ok ? 500 : 2000);
-        }
-      });
-    } catch (err) {
-      console.error('[perf-verify-adblock] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.MEASURE_YT === '1') {
-    try {
-      const probe = require('../scripts/measure-yt-adblock.cjs');
-      void probe.run(() => mainWindow).then((r) => {
-        if (process.env.PERF_VERIFY_QUIT === '1') {
-          setTimeout(() => app.quit(), r?.ok ? 800 : 2500);
-        }
-      });
-    } catch (err) {
-      console.error('[measure-yt] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.YT_AD_PROBE === '1') {
-    try {
-      const probe = require('../scripts/probe-yt-ads.cjs');
-      void probe
-        .run(() => mainWindow)
-        .catch((err) => console.error('[yt-ads] failed', err))
-        .finally(() => setTimeout(() => app.quit(), 800));
-    } catch (err) {
-      console.error('[yt-ads] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.CAPTURE_NOTES === '1') {
-    try {
-      const cap = require('../scripts/capture-notes-layout.cjs');
-      void cap.run(() => mainWindow);
-    } catch (err) {
-      console.error('[capture-notes] failed', err);
-    }
-  } else if (!app.isPackaged && process.env.SMOKE_MOUSE === '1') {
-    try {
-      const smoke = require('../scripts/smoke-mouse-xbutton.cjs');
-      void smoke.run(() => mainWindow);
-    } catch (err) {
-      console.error('[smoke-mouse] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.SMOKE_ROUND7 === '1') {
-    try {
-      const smoke = require('../scripts/smoke-round7-live.cjs');
-      void smoke.run(() => mainWindow);
-    } catch (err) {
-      console.error('[smoke7] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.SMOKE_ROUND5 === '1') {
-    try {
-      const smoke = require('../scripts/smoke-round5-live.cjs');
-      void smoke.run(() => mainWindow);
-    } catch (err) {
-      console.error('[smoke5] failed to start', err);
-    }
-  } else if (!app.isPackaged && process.env.SMOKE_ROUND4 === '1') {
-    try {
-      const smoke = require('../scripts/smoke-round4-live.cjs');
-      void smoke.run(() => mainWindow);
-    } catch (err) {
-      console.error('[smoke4] failed to start', err);
-    }
-  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -654,19 +520,43 @@ app.on('before-quit', () => {
   } catch (err) {
     console.warn('[tab-archive] flush on quit', err);
   }
-  markSessionCleanExit('before-quit');
-  try {
-    const ses = session.fromPartition('persist:main');
-    void privacy.clearOnQuitIfNeeded(ses);
-  } catch {
-    /* */
+  for (const [name, flush] of [
+    ['history', history.flushSync],
+    ['bookmarks', bookmarks.flushNow],
+    ['adblock', adblock.flushStats],
+    ['session', appSession.keepSecondaryWindows],
+  ]) {
+    try {
+      flush();
+    } catch (err) {
+      console.warn(`[${name}] flush on quit`, err && err.message);
+    }
   }
+  markSessionCleanExit('before-quit');
   void tor.stop();
   void torDaemon.stop();
 });
 
-app.on('will-quit', () => {
+/** 'idle' → 'running' → 'done': "clear data on quit" is async, so the quit waits for it. */
+let quitCleanup = 'idle';
+const QUIT_CLEANUP_MAX_MS = 5000;
+
+app.on('will-quit', (event) => {
   markSessionCleanExit('will-quit');
+  if (quitCleanup === 'done' || !privacy.getConfig().clearOnQuit) return;
+  event.preventDefault();
+  if (quitCleanup === 'running') return;
+  quitCleanup = 'running';
+  const ses = session.fromPartition('persist:main');
+  const clear = privacy
+    .clearOnQuitIfNeeded(ses)
+    .then(() => ses.cookies.flushStore())
+    .catch((err) => log.warn('clear on quit failed', err));
+  const limit = new Promise((resolve) => setTimeout(resolve, QUIT_CLEANUP_MAX_MS));
+  void Promise.race([clear, limit]).then(() => {
+    quitCleanup = 'done';
+    app.quit();
+  });
 });
 
 // Dev / taskkill: SIGTERM often skips a graceful window close path
@@ -727,6 +617,7 @@ const ipcDeps = {
   appWindows,
   askExternalProtocol,
   suggestedSaveName,
+  wireGuestNavigation,
   wvPreloadPath,
   windowMode,
   appSession,
@@ -767,8 +658,3 @@ require('./ipc/register-passwords.cjs').register(ipcDeps);
 require('./ipc/register-metrics.cjs').register(ipcDeps);
 require('./ipc/register-dev-sync.cjs').register(ipcDeps);
 require('./ipc/register-updater.cjs').register(ipcDeps);
-try {
-  require('./ipc/register-automation.cjs').register(ipcDeps);
-} catch (err) {
-  console.warn('[main] automation IPC skipped:', err?.message || err);
-}

@@ -44,7 +44,17 @@ async function writeAtomic(filePath, data) {
   }
 }
 
+/** Keep an unreadable data file as `<name>.corrupt` before it gets overwritten. */
+function keepCorruptCopy(filePath) {
+  try {
+    if (fs.existsSync(filePath)) fs.copyFileSync(filePath, `${filePath}.corrupt`);
+  } catch (err) {
+    console.warn('[store] backup of an unreadable file failed', err && err.message);
+  }
+}
+
 module.exports = {
+  keepCorruptCopy,
   writeAtomicSync,
   writeAtomic,
 };
