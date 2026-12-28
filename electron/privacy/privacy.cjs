@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
 const uaChrome = require('./ua-chrome.cjs');
-const googleAuth = require('./lib/google-auth.cjs');
-const site = require('./lib/site.cjs');
-const { reachesLocal } = require('./lib/local-network.cjs');
-const { fingerprintNoise } = require('./lib/fingerprint-noise.cjs');
+const googleAuth = require('./google-auth.cjs');
+const site = require('../lib/site.cjs');
+const { reachesLocal } = require('./local-network.cjs');
+const { fingerprintNoise } = require('./fingerprint-noise.cjs');
 
 function chromeVersion() {
   return uaChrome.chromeMajor();

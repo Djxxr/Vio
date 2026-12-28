@@ -15,7 +15,7 @@ Module._load = function patched(id, ...rest) {
     ? { app: { getPath: () => userData, commandLine: { appendSwitch() {} } } }
     : load.call(this, id, ...rest);
 };
-const privacy = require('../electron/privacy.cjs');
+const privacy = require('../electron/privacy/privacy.cjs');
 const { siteOf, isPublicSuffix } = require('../electron/lib/site.cjs');
 
 assert.equal(siteOf('https://www.sklep.com.pl/x'), 'sklep.com.pl');

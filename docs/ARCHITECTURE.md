@@ -34,7 +34,7 @@ Renderer (Vite/React)
 | `tor-<uuid>`      | no            | Tor mode session           |
 | `persist:private` | **forbidden** | Legacy — purged at boot    |
 
-Helpers: `electron/lib/partition-names.cjs`, `electron/window-mode.cjs`.
+Helpers: `electron/lib/partition-names.cjs`, `electron/windows/window-mode.cjs`.
 
 ## IPC flow
 
@@ -57,8 +57,8 @@ A new channel is added in three places: `electron/ipc/channels.cjs`, `electron/p
 | Look of Vio's own pages                   | `src/styles/pages.css`                                                     |
 | Settings defaults / migrate               | `DEFAULT_SETTINGS` + `src/lib/persistMerge.ts`                             |
 | Keyboard shortcuts allowlist              | `src/lib/shortcutsRegistry.ts` + `src/hooks/useShortcuts.ts`               |
-| Popup / OAuth policy                      | `electron/lib/popup-policy.cjs` → `electron/popups.cjs`                    |
-| Chrome UA brands                          | `electron/lib/ua-brands.cjs`                                               |
-| History / notes on disk                   | `electron/history.cjs`, `electron/notes.cjs` (atomic write)                |
+| Popup / OAuth policy                      | `electron/security/popup-policy.cjs` → `electron/security/popups.cjs`                    |
+| Chrome UA brands                          | `electron/privacy/ua-brands.cjs`                                               |
+| History / notes on disk                   | `electron/data/history.cjs`, `electron/data/notes.cjs` (atomic write)                |
 | Bookmarks export                          | `electron/ipc/register-bookmarks.cjs` (atomic)                             |
 | Panel crash isolation                     | `src/components/ErrorBoundary.tsx`                                         |

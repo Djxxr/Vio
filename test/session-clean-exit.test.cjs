@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const session = require('../electron/session.cjs');
+const session = require('../electron/data/session.cjs');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-session-'));
 session._setRootForTests(tmp);

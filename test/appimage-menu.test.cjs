@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { addToMenu, entryTarget } = require('../electron/lib/appimage-menu.cjs');
+const { addToMenu, entryTarget } = require('../electron/system/appimage-menu.cjs');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-menu-'));
 const icon = path.join(__dirname, '..', 'build', 'vio-512.png');

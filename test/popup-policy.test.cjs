@@ -5,7 +5,7 @@ const {
   looksLikeOauthUrl,
   looksLikePopupFeatures,
   parseFeatureSize,
-} = require('../electron/lib/popup-policy.cjs');
+} = require('../electron/security/popup-policy.cjs');
 
 assert.equal(looksLikeOauthUrl('https://accounts.google.com/o/oauth2'), true);
 assert.equal(looksLikeOauthUrl('https://github.com/login/oauth/authorize'), true);

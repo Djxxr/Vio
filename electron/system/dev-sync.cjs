@@ -1,6 +1,6 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 // Dev-only git sync helpers (unpackaged Electron). Never used in NSIS builds.
 
@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { app } = require('electron');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 
 function runGit(args, opts = {}) {
   return new Promise((resolve) => {

@@ -14,9 +14,9 @@ Module._load = function patched(id, ...rest) {
     ? { app: { getPath: () => userData, commandLine: { appendSwitch() {} } } }
     : load.call(this, id, ...rest);
 };
-const privacy = require('../electron/privacy.cjs');
-const { isLocalAddress } = require('../electron/lib/local-network.cjs');
-const { fingerprintNoise } = require('../electron/lib/fingerprint-noise.cjs');
+const privacy = require('../electron/privacy/privacy.cjs');
+const { isLocalAddress } = require('../electron/privacy/local-network.cjs');
+const { fingerprintNoise } = require('../electron/privacy/fingerprint-noise.cjs');
 
 for (const url of [
   'http://localhost:3000/',

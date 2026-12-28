@@ -27,7 +27,7 @@ const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron' ? electron : load.call(this, id, ...rest);
 };
-const downloads = require('../electron/downloads.cjs');
+const downloads = require('../electron/data/downloads.cjs');
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
 function start(ses, name) {

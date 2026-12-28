@@ -1,5 +1,5 @@
 'use strict';
-const { t: tr, getAppLocale } = require('./lib/locale.cjs');
+const { t: tr, getAppLocale } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,15 +13,15 @@ const {
   generateDevPublicKey,
   isChromeExtensionId,
   isChromeWebStoreUrl,
-} = require('./lib/chrome-extension-id.cjs');
-const { extraPermissions } = require('./lib/extension-permissions.cjs');
+} = require('./chrome-extension-id.cjs');
+const { extraPermissions } = require('./extension-permissions.cjs');
 const {
   storeIdOf,
   compareVersions,
   newerVersionFromUpdateXml,
   friendlyInstallError,
-} = require('./lib/extension-store.cjs');
-const { unzip } = require('./lib/unzip.cjs');
+} = require('./extension-store.cjs');
+const { unzip } = require('./unzip.cjs');
 
 const storeFile = () => path.join(app.getPath('userData'), 'djxxr-extensions.json');
 const unpackedRoot = () => path.join(app.getPath('userData'), 'extensions');
@@ -607,7 +607,7 @@ function parseChromeStoreId(input) {
 
 function chromeProdVersion() {
   try {
-    const { chromeFull } = require('./ua-chrome.cjs');
+    const { chromeFull } = require('../privacy/ua-chrome.cjs');
     if (typeof chromeFull === 'function') {
       const v = String(chromeFull() || '');
       if (/^\d+\.\d+\.\d+\.\d+/.test(v)) return v.split(' ')[0];
@@ -621,7 +621,7 @@ function chromeProdVersion() {
 
 function chromeDownloadUa(prod) {
   try {
-    const { buildChromeUa } = require('./ua-chrome.cjs');
+    const { buildChromeUa } = require('../privacy/ua-chrome.cjs');
     if (typeof buildChromeUa === 'function') return buildChromeUa();
   } catch {}
   return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${prod} Safari/537.36`;
@@ -1611,12 +1611,12 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
   }
   try {
     if (hostWin && !hostWin.isDestroyed()) {
-      require('./window-events.cjs').patchWindow(hostWin);
+      require('../windows/window-events.cjs').patchWindow(hostWin);
       try {
-        require('./webcontents-events.cjs').patchWebContents(hostWin.webContents);
+        require('../windows/webcontents-events.cjs').patchWebContents(hostWin.webContents);
       } catch {}
     }
-    require('./webcontents-events.cjs').patchWebContents(guestWc);
+    require('../windows/webcontents-events.cjs').patchWebContents(guestWc);
     chromeExtApi.addTab(guestWc, hostWin);
     guestWc.__djxxrExtTab = true;
     const waiting = waitingForGuest.findIndex((w) => w.win === hostWin);

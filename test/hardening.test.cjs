@@ -10,9 +10,9 @@ const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron' ? { net: {}, app: { getPath: () => '/tmp' } } : load.call(this, id, ...rest);
 };
-const { isCrxSignedFor, publicKeyDerToExtensionId } = require('../electron/lib/chrome-extension-id.cjs');
-const { extraPermissions } = require('../electron/lib/extension-permissions.cjs');
-const { serveLocalFile } = require('../electron/lib/local-pages.cjs');
+const { isCrxSignedFor, publicKeyDerToExtensionId } = require('../electron/extensions/chrome-extension-id.cjs');
+const { extraPermissions } = require('../electron/extensions/extension-permissions.cjs');
+const { serveLocalFile } = require('../electron/security/local-pages.cjs');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
@@ -68,7 +68,7 @@ assert.deepEqual(extraPermissions(manifest, [], { permissions: ['history'], orig
 ]);
 assert.deepEqual(extraPermissions(manifest, ['history'], { permissions: ['history'] }), []);
 assert.deepEqual(extraPermissions({ host_permissions: ['<all_urls>'] }, [], { origins: ['https://b.pl/*'] }), []);
-assert.doesNotMatch(read('electron/extensions.cjs'), /requestPermissions: async \([^)]*\) => true/);
+assert.doesNotMatch(read('electron/extensions/extensions.cjs'), /requestPermissions: async \([^)]*\) => true/);
 
 // ── The window's own policy, and no way to write a file without the save dialog ──
 const policy = /Content-Security-Policy"\s+content="([^"]+)"/.exec(read('index.html'))[1];
@@ -76,7 +76,7 @@ assert.match(policy, /script-src 'self';/);
 assert.doesNotMatch(policy, /unsafe-eval|localhost|127\.0\.0\.1/);
 for (const f of ['electron/ipc/register-tabs.cjs', 'electron/ipc/register-bookmarks.cjs'])
   assert.doesNotMatch(read(f), /forcePath/);
-assert.doesNotMatch(read('electron/home-bg.cjs'), /bypassCSP: true/);
+assert.doesNotMatch(read('electron/system/home-bg.cjs'), /bypassCSP: true/);
 const fuses = JSON.parse(read('package.json')).build.electronFuses;
 assert.equal(fuses.runAsNode, false);
 assert.equal(fuses.enableNodeOptionsEnvironmentVariable, false);

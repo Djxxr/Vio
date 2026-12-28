@@ -19,7 +19,7 @@ Module._load = function patched(id, ...rest) {
       }
     : load.call(this, id, ...rest);
 };
-const security = require('../electron/security.cjs');
+const security = require('../electron/security/security.cjs');
 
 function fakeSession(persistent) {
   const ses = {

@@ -1,4 +1,4 @@
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 const { app, dialog, BrowserWindow, protocol, net } = require('electron');
 const fs = require('fs');
 const path = require('path');

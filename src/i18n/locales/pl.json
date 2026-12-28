@@ -1397,7 +1397,7 @@
       "badSumsUrl": "Zły URL listy sum",
       "sumsHostRejected": "Odrzucono host listy sum: {{host}}",
       "sumsHttp": "HTTP {{code}} lista sum Tor",
-      "noKeyFile": "Brak electron/tor-keys/torbrowser.asc w instalacji",
+      "noKeyFile": "Brak electron/tor/tor-keys/torbrowser.asc w instalacji",
       "notOpenPgp": "torbrowser.asc nie wygląda na klucz OpenPGP",
       "keyRead": "Nie odczytano klucza Tor Browser Developers",
       "fingerprint": "Fingerprint klucza Tor ({{fp}}) ≠ oczekiwany {{want}}",

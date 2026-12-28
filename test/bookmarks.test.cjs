@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const bookmarks = require('../electron/bookmarks.cjs');
+const bookmarks = require('../electron/data/bookmarks.cjs');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-bm-'));
 bookmarks._setRootForTests(dir);

@@ -13,7 +13,7 @@ const cache = path.join(userData, 'adblock-lists');
 fs.mkdirSync(cache);
 fs.writeFileSync(path.join(cache, 'engine.bin'), Buffer.from([0, 0, 3, 1, 9, 9]));
 fs.copyFileSync(
-  path.join(__dirname, '../resources/adblock-engine.rules.json'),
+  path.join(__dirname, '..', 'resources', 'adblock-engine.rules.json'),
   path.join(cache, 'engine.rules.json'),
 );
 const electron = {
@@ -26,7 +26,7 @@ Module._load = function patched(id, ...rest) {
   return id === 'electron' ? electron : load.call(this, id, ...rest);
 };
 
-const r = require('../electron/adblock-plus.cjs').loadCachedEngineSync();
+const r = require('../electron/adblock/adblock-plus.cjs').loadCachedEngineSync();
 assert.equal(r.ok, true, r.error);
 assert.equal(r.fromBundle, true);
 fs.rmSync(userData, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 'use strict';
 
-const { t: tr } = require('./locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 const { isChromeExtensionId } = require('./chrome-extension-id.cjs');
 

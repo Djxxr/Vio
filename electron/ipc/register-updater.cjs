@@ -2,7 +2,7 @@
 
 const { ipcMain } = require('electron');
 const C = require('./channels.cjs');
-const updater = require('../updater.cjs');
+const updater = require('../system/updater.cjs');
 
 function register({ wrapApp }) {
   ipcMain.handle(C.UPDATE_CHECK, wrapApp(() => updater.checkForUpdates()));

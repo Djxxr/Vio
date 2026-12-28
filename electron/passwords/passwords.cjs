@@ -11,13 +11,13 @@ const path = require('node:path');
 const { promisify } = require('node:util');
 const electron = require('electron');
 
-const { t: tr } = require('./lib/locale.cjs');
-const { siteOf } = require('./lib/site.cjs');
-const csv = require('./lib/password-csv.cjs');
-const generator = require('./lib/password-generator.cjs');
-const strengthLib = require('./lib/password-strength.cjs');
-const totp = require('./lib/totp.cjs');
-const { findLeaked } = require('./lib/password-breaches.cjs');
+const { t: tr } = require('../lib/locale.cjs');
+const { siteOf } = require('../lib/site.cjs');
+const csv = require('./password-csv.cjs');
+const generator = require('./password-generator.cjs');
+const strengthLib = require('./password-strength.cjs');
+const totp = require('./totp.cjs');
+const { findLeaked } = require('./password-breaches.cjs');
 
 const { app, safeStorage, powerMonitor, clipboard } = electron;
 const scrypt = promisify(crypto.scrypt);

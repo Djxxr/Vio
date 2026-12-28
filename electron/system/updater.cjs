@@ -3,8 +3,8 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { app, BrowserWindow, net, shell } = require('electron');
-const { t: tr } = require('./lib/locale.cjs');
-const flatpak = require('./lib/flatpak-update.cjs');
+const { t: tr } = require('../lib/locale.cjs');
+const flatpak = require('./flatpak-update.cjs');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -53,7 +53,7 @@ function getUpdater() {
   autoUpdater.allowDowngrade = false;
 
   if (!app.isPackaged) {
-    const cfg = path.join(__dirname, '..', 'dev-app-update.yml');
+    const cfg = path.join(__dirname, '..', '..', 'dev-app-update.yml');
     if (!fs.existsSync(cfg)) return null;
     autoUpdater.forceDevUpdateConfig = true;
     autoUpdater.updateConfigPath = cfg;
@@ -158,7 +158,7 @@ async function installDownloaded() {
     // The NSIS installer may kill this process before before-quit runs, so save the clean exit
     // now. Otherwise the new version would offer a crash restore.
     try {
-      require('./session.cjs').markCleanExit();
+      require('../data/session.cjs').markCleanExit();
     } catch (err) {
       console.warn('[updater] clean exit before install', err && err.message);
     }

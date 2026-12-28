@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
-const { mayWriteToDisk } = require('./lib/ephemeral-session.cjs');
+const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 
 const pending = new Map();
 

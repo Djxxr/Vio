@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const archive = require('../electron/tab-archive.cjs');
+const archive = require('../electron/data/tab-archive.cjs');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tab-archive-test-'));
 archive._setRootForTests(tmp);

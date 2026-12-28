@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { session, app } = require('electron');
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:side']);
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
@@ -418,10 +418,10 @@ function attachWebviewGuard(ses, preloadPath) {
         }
         if (String(params['data-djxxr-link-preview'] || '') === '1') {
           try {
-            require('./lib/link-preview-guests.cjs').expectAttach();
+            require('../windows/link-preview-guests.cjs').expectAttach();
           } catch {}
         }
-        require('./autofill.cjs').registerAutofill(partition);
+        require('../passwords/autofill.cjs').registerAutofill(partition);
         webPreferences.nodeIntegration = false;
         webPreferences.nodeIntegrationInSubFrames = false;
         webPreferences.contextIsolation = true;
@@ -432,7 +432,7 @@ function attachWebviewGuard(ses, preloadPath) {
         delete webPreferences.preloadURL;
         // webview has its own UA, set before first navigation (session alone is not enough).
         try {
-          const uaChrome = require('./ua-chrome.cjs');
+          const uaChrome = require('../privacy/ua-chrome.cjs');
           const wantCompact = /VioSideCompact/i.test(String(params.useragent || ''));
           params.useragent = wantCompact
             ? uaChrome.buildMobileChromeUa()

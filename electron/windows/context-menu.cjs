@@ -1,7 +1,7 @@
 const { Menu, clipboard, nativeImage, dialog, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { t } = require('./lib/locale.cjs');
+const { t } = require('../lib/locale.cjs');
 
 const CTX_LOG = process.env.DJXXR_CTX_LOG !== '0';
 
@@ -38,7 +38,7 @@ function attachContextMenu(wc, deps) {
 
   // Spellcheck for guest editing, Tor stays off (dictionary download risk)
   try {
-    const spellcheck = require('./spellcheck.cjs');
+    const spellcheck = require('../system/spellcheck.cjs');
     const tor = Boolean(typeof deps?.isTor === 'function' && deps.isTor(wc));
     spellcheck.applyToWebContents(wc, { tor });
   } catch {}
@@ -466,7 +466,7 @@ function showGuestContextMenu(wc, params, deps) {
   }
 
   try {
-    const extensions = require('./extensions.cjs');
+    const extensions = require('../extensions/extensions.cjs');
     const extItems = extensions.getContextMenuItems?.(wc, params) || [];
     if (extItems.length) {
       template.push({ type: 'separator' });

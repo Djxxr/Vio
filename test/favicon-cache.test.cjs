@@ -41,7 +41,7 @@ const request = ({ url, session = null }) => {
 const load = Module._load;
 Module._load = (name, ...rest) =>
   name === 'electron' ? { app: { getPath: () => dir }, net: { fetch, request } } : load(name, ...rest);
-const fav = require('../electron/favicon-cache.cjs');
+const fav = require('../electron/data/favicon-cache.cjs');
 
 (async () => {
   const html = `<link rel="stylesheet" href="/x.css"><link rel=icon href=/16.png sizes=16x16>

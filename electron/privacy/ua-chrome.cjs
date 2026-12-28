@@ -1,7 +1,7 @@
 'use strict';
 
 const { app } = require('electron');
-const brands = require('./lib/ua-brands.cjs');
+const brands = require('./ua-brands.cjs');
 
 // Electron's stock UA before we overwrite with Chrome (needed for Google auth).
 let originalElectronUa = '';

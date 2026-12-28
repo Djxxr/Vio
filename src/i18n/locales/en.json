@@ -1397,7 +1397,7 @@
       "badSumsUrl": "Invalid checksum list URL",
       "sumsHostRejected": "Checksum list host rejected: {{host}}",
       "sumsHttp": "HTTP {{code}} for the Tor checksum list",
-      "noKeyFile": "electron/tor-keys/torbrowser.asc is missing from the installation",
+      "noKeyFile": "electron/tor/tor-keys/torbrowser.asc is missing from the installation",
       "notOpenPgp": "torbrowser.asc does not look like an OpenPGP key",
       "keyRead": "Couldn't read the Tor Browser Developers key",
       "fingerprint": "Tor key fingerprint ({{fp}}) ≠ expected {{want}}",

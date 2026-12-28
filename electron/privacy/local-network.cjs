@@ -1,6 +1,6 @@
 'use strict';
 
-const { hostOf } = require('./site.cjs');
+const { hostOf } = require('../lib/site.cjs');
 
 function privateIpv4(host) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);

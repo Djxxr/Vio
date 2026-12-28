@@ -1,6 +1,6 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 const os = require('node:os');
 const { app, webContents } = require('electron');

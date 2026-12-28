@@ -20,42 +20,42 @@ if (!allowMultiInstance && !app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
-const homeBgEarly = require('./home-bg.cjs');
+const homeBgEarly = require('./system/home-bg.cjs');
 homeBgEarly.registerPrivilegedScheme();
 
-const adblock = require('./adblock-plus.cjs');
-const perf = require('./perf.cjs');
-const passwords = require('./passwords.cjs');
-const metrics = require('./metrics.cjs');
-const security = require('./security.cjs');
-const tor = require('./tor.cjs');
-const torDaemon = require('./tor-daemon.cjs');
-const privacy = require('./privacy.cjs');
-const faviconCache = require('./favicon-cache.cjs');
-const history = require('./history.cjs');
-const notes = require('./notes.cjs');
-const tabArchive = require('./tab-archive.cjs');
-const appSession = require('./session.cjs');
-const downloads = require('./downloads.cjs');
-const homeBg = require('./home-bg.cjs');
-const contextMenu = require('./context-menu.cjs');
-const windowMode = require('./window-mode.cjs');
-const certificate = require('./certificate.cjs');
-const shortcutsGuest = require('./shortcuts-guest.cjs');
-const pip = require('./pip.cjs');
-const bookmarks = require('./bookmarks.cjs');
-const extensions = require('./extensions.cjs');
-const uaChrome = require('./ua-chrome.cjs');
-const mouseNav = require('./mouse-nav.cjs');
-const spellcheck = require('./spellcheck.cjs');
+const adblock = require('./adblock/adblock-plus.cjs');
+const perf = require('./system/perf.cjs');
+const passwords = require('./passwords/passwords.cjs');
+const metrics = require('./system/metrics.cjs');
+const security = require('./security/security.cjs');
+const tor = require('./tor/tor.cjs');
+const torDaemon = require('./tor/tor-daemon.cjs');
+const privacy = require('./privacy/privacy.cjs');
+const faviconCache = require('./data/favicon-cache.cjs');
+const history = require('./data/history.cjs');
+const notes = require('./data/notes.cjs');
+const tabArchive = require('./data/tab-archive.cjs');
+const appSession = require('./data/session.cjs');
+const downloads = require('./data/downloads.cjs');
+const homeBg = require('./system/home-bg.cjs');
+const contextMenu = require('./windows/context-menu.cjs');
+const windowMode = require('./windows/window-mode.cjs');
+const certificate = require('./security/certificate.cjs');
+const shortcutsGuest = require('./windows/shortcuts-guest.cjs');
+const pip = require('./windows/pip.cjs');
+const bookmarks = require('./data/bookmarks.cjs');
+const extensions = require('./extensions/extensions.cjs');
+const uaChrome = require('./privacy/ua-chrome.cjs');
+const mouseNav = require('./windows/mouse-nav.cjs');
+const spellcheck = require('./system/spellcheck.cjs');
 const { webContents: electronWebContents } = require('electron');
 const { getLogger } = require('./lib/logger.cjs');
 const { createWireGuest } = require('./windows/wire-guest.cjs');
 const { createCreateWindow } = require('./windows/create-window.cjs');
 const webRequestHub = require('./lib/web-request-hub.cjs');
-const screenShare = require('./screen-share.cjs');
-const { guardLocalPages } = require('./lib/local-pages.cjs');
-const { readLaunchArgs } = require('./lib/launch-args.cjs');
+const screenShare = require('./security/screen-share.cjs');
+const { guardLocalPages } = require('./security/local-pages.cjs');
+const { readLaunchArgs } = require('./system/launch-args.cjs');
 
 const log = getLogger('main');
 
@@ -116,7 +116,7 @@ function wrapAppOrGuest(fn) {
 }
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER);
-const wvPreloadPath = path.join(__dirname, 'webview-preload.cjs');
+const wvPreloadPath = path.join(__dirname, 'windows', 'webview-preload.cjs');
 
 tor.setAdblockAttach((ses) => adblock.attachToSession(ses));
 tor.setMainWindowGetter(() => mainWindow);
@@ -241,14 +241,14 @@ app.whenReady().then(async () => {
 
   app.on('web-contents-created', (_e, contents) => {
     try {
-      require('./webcontents-events.cjs').patchWebContents(contents);
+      require('./windows/webcontents-events.cjs').patchWebContents(contents);
     } catch (err) {
       console.warn('[webcontents-events] patch', err && err.message);
     }
     const wcId = contents.id;
     contents.once('destroyed', () => {
       try {
-        require('./lib/link-preview-guests.cjs').unregister(wcId);
+        require('./windows/link-preview-guests.cjs').unregister(wcId);
         adblock.clearRecentBlocked(String(wcId));
         metrics.forgetWebContents(wcId);
       } catch (err) {
@@ -258,7 +258,7 @@ app.whenReady().then(async () => {
     try {
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
         try {
-          require('./lib/link-preview-guests.cjs').claimPending(contents.id);
+          require('./windows/link-preview-guests.cjs').claimPending(contents.id);
         } catch {}
         console.log('[ctx-menu] web-contents-created webview', contents.id);
         wireGuestNavigation(contents);
@@ -320,7 +320,7 @@ app.whenReady().then(async () => {
   });
 
   try {
-    require('./updater.cjs').scheduleStartupCheck();
+    require('./system/updater.cjs').scheduleStartupCheck();
   } catch (err) {
     console.warn('[updater] schedule', err && err.message);
   }
@@ -328,7 +328,7 @@ app.whenReady().then(async () => {
   if (process.platform === 'linux' && process.env.APPIMAGE && app.isPackaged) {
     try {
       const { t: tr } = require('./lib/locale.cjs');
-      require('./lib/appimage-menu.cjs').addToMenu({
+      require('./system/appimage-menu.cjs').addToMenu({
         appImage: process.env.APPIMAGE,
         icon: path.join(__dirname, '..', 'build', 'vio-512.png'),
         comment: tr('main.appComment'),

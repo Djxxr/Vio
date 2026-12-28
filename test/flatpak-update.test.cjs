@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { isNewer, pickUpdate, download } = require('../electron/lib/flatpak-update.cjs');
+const { isNewer, pickUpdate, download } = require('../electron/system/flatpak-update.cjs');
 
 const body = crypto.randomBytes(300_000);
 const sha256 = crypto.createHash('sha256').update(body).digest('hex');

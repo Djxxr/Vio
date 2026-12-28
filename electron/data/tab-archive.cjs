@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const os = require('node:os');
-const { writeAtomicSync } = require('./lib/atomic-write.cjs');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 
 let app;
 try {

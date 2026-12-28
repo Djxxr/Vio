@@ -1,6 +1,6 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 /**
  * Isolated Tor mode — ephemeral in-memory partition, SOCKS only on that session.
@@ -236,12 +236,12 @@ function hardenTorSession(ses) {
   });
 
   // Downloads use THIS session's Tor proxy — handled by downloads manager (Tor dialog preserved)
-  const downloads = require('./downloads.cjs');
+  const downloads = require('../data/downloads.cjs');
   downloads.attachToSession(ses, { tor: true });
 
   // No spellcheck on Tor: Hunspell may download dictionaries outside the circuit
   try {
-    const spellcheck = require('./spellcheck.cjs');
+    const spellcheck = require('../system/spellcheck.cjs');
     spellcheck.applyToSession(ses, { tor: true });
   } catch (err) {
     console.warn('[tor] spellcheck off', err);
@@ -453,7 +453,7 @@ async function start(opts = {}) {
 async function stop() {
   // Clear in-memory Tor download entries
   try {
-    require('./downloads.cjs').wipeTorEntries();
+    require('../data/downloads.cjs').wipeTorEntries();
   } catch {
     /* */
   }
@@ -496,7 +496,7 @@ async function newIdentity() {
 
   // Wipe + drop partition (do NOT stop embedded daemon — keep circuits for NEWNYM)
   try {
-    require('./downloads.cjs').wipeTorEntries();
+    require('../data/downloads.cjs').wipeTorEntries();
   } catch {
     /* */
   }

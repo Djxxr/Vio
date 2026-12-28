@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { listProfiles } = require('../electron/lib/browser-profiles.cjs');
-const { read } = require('../electron/lib/browser-reader.cjs');
+const { listProfiles } = require('../electron/data/browser-profiles.cjs');
+const { read } = require('../electron/data/browser-reader.cjs');
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-imp-'));
 const put = (rel, text) => {

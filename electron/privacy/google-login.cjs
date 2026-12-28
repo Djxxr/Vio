@@ -1,6 +1,6 @@
 'use strict';
 
-const googleAuth = require('./lib/google-auth.cjs');
+const googleAuth = require('./google-auth.cjs');
 
 function isGoogleAccountsUrl(url) {
   return googleAuth.isGoogleAuthUrl(url);

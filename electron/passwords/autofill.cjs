@@ -6,7 +6,7 @@
  */
 const path = require('node:path');
 const { session } = require('electron');
-const { isPrivatePartition } = require('./lib/partition-names.cjs');
+const { isPrivatePartition } = require('../lib/partition-names.cjs');
 
 const PRELOAD = path.join(__dirname, 'autofill-preload.cjs');
 /** @type {WeakSet<import('electron').Session>} */

@@ -1,6 +1,6 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 /**
  * Embedded Tor Expert Bundle (Windows x86_64) or system `tor` on Linux.

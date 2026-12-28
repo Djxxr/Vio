@@ -1,10 +1,10 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { writeAtomicSync, keepCorruptCopy } = require('./lib/atomic-write.cjs');
+const { writeAtomicSync, keepCorruptCopy } = require('../lib/atomic-write.cjs');
 const crypto = require('node:crypto');
 const os = require('node:os');
 

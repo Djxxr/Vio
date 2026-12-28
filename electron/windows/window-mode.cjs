@@ -1,14 +1,14 @@
 const { session } = require('electron');
-const security = require('./security.cjs');
-const privacy = require('./privacy.cjs');
-const downloads = require('./downloads.cjs');
-const adblock = require('./adblock-plus.cjs');
-const spellcheck = require('./spellcheck.cjs');
+const security = require('../security/security.cjs');
+const privacy = require('../privacy/privacy.cjs');
+const downloads = require('../data/downloads.cjs');
+const adblock = require('../adblock/adblock-plus.cjs');
+const spellcheck = require('../system/spellcheck.cjs');
 const {
   isPrivatePartition,
   createPrivatePartition,
   PRIVATE_PARTITION_RE,
-} = require('./lib/partition-names.cjs');
+} = require('../lib/partition-names.cjs');
 
 const windowMeta = new WeakMap();
 
@@ -45,7 +45,7 @@ function ensurePrivateSession(ses) {
     security.attachPermissionHandlers(ses);
     adblock.attachToSession(ses);
     downloads.attachToSession(ses, { tor: false, ephemeral: true });
-    privacy.attachToSession(require('./lib/web-request-hub.cjs').sessionFacade(ses, 'privacy'), {
+    privacy.attachToSession(require('../lib/web-request-hub.cjs').sessionFacade(ses, 'privacy'), {
       isTracker: adblock.isTracker,
       askLocalNetwork: (wc, origin) => security.askLocalNetwork(ses, wc, origin),
       onBlocked: (d) => adblock.pushBlocked(String(d.webContentsId ?? 'global'), d.url),

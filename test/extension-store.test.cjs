@@ -6,7 +6,7 @@ const {
   compareVersions,
   newerVersionFromUpdateXml,
   friendlyInstallError,
-} = require('../electron/lib/extension-store.cjs');
+} = require('../electron/extensions/extension-store.cjs');
 
 const CWS = 'cmeakgjggjdlcpncigglobpjbkabhmjl';
 const DEV = 'lfoeajgcchlidpicbabpmckkejpckcfb';

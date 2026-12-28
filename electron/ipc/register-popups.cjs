@@ -8,7 +8,7 @@ function register(deps) {
   ipcMain.handle(
     C.POPUP_ALLOW,
     wrapApp((_e, origin) => {
-      const popups = require('../popups.cjs');
+      const popups = require('../security/popups.cjs');
       const o = String(origin || '');
       if (o) popups.allowPopupsForOrigin(o);
       return { ok: true, origin: o };
@@ -18,7 +18,7 @@ function register(deps) {
   ipcMain.handle(
     C.POPUP_OPEN_ALLOWED,
     wrapApp((event, url, webContentsId) => {
-      const popups = require('../popups.cjs');
+      const popups = require('../security/popups.cjs');
       const u = String(url || '');
       if (!/^https?:/i.test(u) && u !== 'about:blank') return { ok: false, reason: 'url' };
       let opener = null;
@@ -64,9 +64,9 @@ function register(deps) {
           },
         });
         try {
-          const uaChrome = require('../ua-chrome.cjs');
+          const uaChrome = require('../privacy/ua-chrome.cjs');
           void uaChrome.applyToWebContents(child.webContents, { tor: false });
-          const googleLogin = require('../google-login.cjs');
+          const googleLogin = require('../privacy/google-login.cjs');
           googleLogin.attachGoogleAccountsHardening(child.webContents, { torMode: false });
           if (googleLogin.isGoogleAccountsUrl(u)) {
             googleLogin.pauseSessionPreloads(child.webContents.session);

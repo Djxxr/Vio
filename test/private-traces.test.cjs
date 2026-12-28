@@ -55,7 +55,7 @@ const nop = () => {};
 const anything = new Proxy({}, { get: () => nop });
 
 async function testHistory() {
-  const history = require('../electron/history.cjs');
+  const history = require('../electron/data/history.cjs');
   history.init();
   const { createWireGuest } = require('../electron/windows/wire-guest.cjs');
   const win = { isDestroyed: () => false, webContents: { send: nop } };
@@ -107,7 +107,7 @@ async function testHistory() {
 }
 
 async function testDownloads() {
-  const downloads = require('../electron/downloads.cjs');
+  const downloads = require('../electron/data/downloads.cjs');
   downloads.setConfig({ folder: path.join(userData, 'dl') });
   downloads.attachToSession(mainSes, { tor: false });
   downloads.attachToSession(privSes, { tor: false, ephemeral: true });
@@ -164,7 +164,7 @@ async function testFavicons() {
     wrapApp: (fn) => fn,
     session: electron.session,
     homeBg: { register: nop },
-    faviconCache: require('../electron/favicon-cache.cjs'),
+    faviconCache: require('../electron/data/favicon-cache.cjs'),
     bookmarks: { getAll: () => ({ bookmarks: [] }) },
     windowMode: {
       isPrivatePartition,

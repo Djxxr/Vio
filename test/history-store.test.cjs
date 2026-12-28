@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const history = require('../electron/history.cjs');
+const history = require('../electron/data/history.cjs');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-history-'));
 history._setRootForTests(dir);

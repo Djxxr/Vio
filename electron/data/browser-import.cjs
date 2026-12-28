@@ -2,7 +2,7 @@
 
 const path = require('node:path');
 const { Worker } = require('node:worker_threads');
-const { listProfiles } = require('./lib/browser-profiles.cjs');
+const { listProfiles } = require('./browser-profiles.cjs');
 const favicons = require('./favicon-cache.cjs');
 const history = require('./history.cjs');
 
@@ -10,7 +10,7 @@ const KINDS = ['bookmarks', 'history', 'extensions'];
 
 function read(profile, what, since) {
   return new Promise((resolve) => {
-    const worker = new Worker(path.join(__dirname, 'lib', 'browser-reader.cjs'), {
+    const worker = new Worker(path.join(__dirname, 'browser-reader.cjs'), {
       workerData: { browserImport: { profile, what, since } },
     });
     worker.once('message', (m) => {

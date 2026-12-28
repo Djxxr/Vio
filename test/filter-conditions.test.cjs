@@ -2,7 +2,7 @@
 
 // `!#if` blocks of filter lists: only the parts for uBlock Origin in Chrome are used.
 const assert = require('node:assert/strict');
-const { applyConditions } = require('../electron/lib/filter-conditions.cjs');
+const { applyConditions } = require('../electron/adblock/filter-conditions.cjs');
 
 const run = (...lines) => applyConditions(lines.join('\n')).split('\n').join(' ');
 

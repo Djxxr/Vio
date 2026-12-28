@@ -14,7 +14,7 @@ const ses = {
   extensions: {
     loadExtension: async (dir) => {
       const { key } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-      const { decodeManifestKey, publicKeyDerToExtensionId } = require('../electron/lib/chrome-extension-id.cjs');
+      const { decodeManifestKey, publicKeyDerToExtensionId } = require('../electron/extensions/chrome-extension-id.cjs');
       const ext = { id: publicKeyDerToExtensionId(decodeManifestKey(key)) };
       loaded.set(ext.id, dir);
       return ext;
@@ -32,8 +32,8 @@ const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron' ? electron : load.call(this, id, ...rest);
 };
-const { unzip } = require('../electron/lib/unzip.cjs');
-const extensions = require('../electron/extensions.cjs');
+const { unzip } = require('../electron/extensions/unzip.cjs');
+const extensions = require('../electron/extensions/extensions.cjs');
 
 function zip(files) {
   const locals = [];
@@ -83,7 +83,7 @@ function extensionPage(manifestVersion, event) {
   page.browser = native;
   page.process = { contextIsolated: false, type: 'renderer' };
   page.require = () => ({ ipcRenderer: { invoke: async () => event }, contextBridge: {} });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../electron/extension-preload.cjs'), 'utf8'), page);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'extensions', 'extension-preload.cjs'), 'utf8'), page);
   vm.runInContext(
     `chrome.permissions = { from: 'library' }; chrome.runtime = { ...chrome.runtime }; Object.freeze(chrome);`,
     page,
@@ -117,7 +117,7 @@ function extensionPage(manifestVersion, event) {
   assert.equal(loaded.size, 1);
 
   // The built-in adblock is not switched off by an adblocker extension (which cannot block)
-  const adblock = require('../electron/adblock-plus.cjs');
+  const adblock = require('../electron/adblock/adblock-plus.cjs');
   assert.equal(adblock.setExtensionWebRequestPriority, undefined);
   assert.equal(adblock.getStatus().enabled, true);
 

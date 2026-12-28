@@ -2,7 +2,7 @@
 
 const { ipcMain, app } = require('electron');
 const C = require('./channels.cjs');
-const devSync = require('../dev-sync.cjs');
+const devSync = require('../system/dev-sync.cjs');
 
 function register({ wrapApp }) {
   ipcMain.handle(

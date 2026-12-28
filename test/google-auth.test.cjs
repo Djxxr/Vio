@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const googleAuth = require('../electron/lib/google-auth.cjs');
+const googleAuth = require('../electron/privacy/google-auth.cjs');
 
 assert.equal(googleAuth.isGoogleAuthUrl('https://accounts.google.com/'), true);
 assert.equal(googleAuth.isGoogleAuthUrl('https://accounts.google.com/v3/signin/identifier'), true);

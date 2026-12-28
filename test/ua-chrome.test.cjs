@@ -5,7 +5,7 @@ const {
   fullVersionList,
   reducedChromeVersion,
   userAgentMetadataFromFull,
-} = require('../electron/lib/ua-brands.cjs');
+} = require('../electron/privacy/ua-brands.cjs');
 
 const full = '152.0.7977.130';
 const brands = brandList(full);
@@ -35,7 +35,7 @@ assert.equal(meta.platform, 'Windows');
 assert.equal(meta.fullVersion, full);
 assert.deepEqual(meta.brands, brands);
 
-const { buildMobileChromeUa } = require('../electron/ua-chrome.cjs');
+const { buildMobileChromeUa } = require('../electron/privacy/ua-chrome.cjs');
 const mua = buildMobileChromeUa();
 assert.match(mua, /Android/);
 assert.match(mua, /Mobile Safari/);

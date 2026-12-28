@@ -113,7 +113,7 @@ function createWireGuest(deps) {
       }
       if (isWebview) {
         try {
-          const googleLogin = require('../google-login.cjs');
+          const googleLogin = require('../privacy/google-login.cjs');
           googleLogin.attachGoogleAccountsHardening(guestWc, { torMode: false });
         } catch (err) {
           console.warn('[google-login] attach', err);
@@ -171,7 +171,7 @@ function createWireGuest(deps) {
       spellcheck.applyToWebContents(guestWc, { tor: false });
       guestWc.__djxxrHttpsUpgrade = null;
 
-      const linkPreviewGuests = require('../lib/link-preview-guests.cjs');
+      const linkPreviewGuests = require('./link-preview-guests.cjs');
       const recordGuestVisit = (url, title, soft) => {
         try {
           // Private windows never write history.

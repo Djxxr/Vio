@@ -7,8 +7,8 @@ const {
   parseFeatureSize,
   looksLikePopupFeatures,
   looksLikeOauthUrl,
-} = require('./lib/popup-policy.cjs');
-const { siteOf } = require('./lib/site.cjs');
+} = require('./popup-policy.cjs');
+const { siteOf } = require('../lib/site.cjs');
 
 const GESTURE_MS = 5000;
 const TOOLBAR_H = 36;
@@ -223,7 +223,7 @@ function pushChromeUpdate(win, pageWc) {
     win.setTitle(titleHost);
   } catch {}
   try {
-    const locale = require('./lib/locale.cjs');
+    const locale = require('../lib/locale.cjs');
     const strings = {};
     for (const k of ['barTitle', 'panelAria', 'connection', 'secure', 'https', 'insecure', 'issuedTo', 'issuer', 'validUntil', 'certNoDetails', 'noTls']) {
       strings[k] = locale.t(`main.popup.${k}`);
@@ -452,13 +452,13 @@ function attachDidCreateWindow(openerWc, onChild) {
     const startUrl = String(details?.url || '');
     if (!startUrl || startUrl === 'about:blank') closeIfStillBlank(childWin);
     try {
-      const uaChrome = require('./ua-chrome.cjs');
+      const uaChrome = require('../privacy/ua-chrome.cjs');
       void uaChrome.applyToWebContents(childWin.webContents, { tor: false });
     } catch (err) {
       console.warn('[popup] ua-chrome', err);
     }
     try {
-      const googleLogin = require('./google-login.cjs');
+      const googleLogin = require('../privacy/google-login.cjs');
       googleLogin.attachGoogleAccountsHardening(childWin.webContents, { torMode: false });
     } catch (err) {
       console.warn('[popup] google-login harden', err);

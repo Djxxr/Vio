@@ -111,8 +111,8 @@ function createCreateWindow(deps) {
     const bw = new BrowserWindow(opts);
     const windowId = bw.id;
     try {
-      require('../window-events.cjs').patchWindow(bw);
-      require('../webcontents-events.cjs').patchWebContents(bw.webContents);
+      require('./window-events.cjs').patchWindow(bw);
+      require('./webcontents-events.cjs').patchWebContents(bw.webContents);
     } catch (err) {
       console.warn('[window-events] patch', err && err.message);
     }

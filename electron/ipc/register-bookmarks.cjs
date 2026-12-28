@@ -5,7 +5,7 @@ const { t: tr } = require('../lib/locale.cjs');
 const path = require('node:path');
 const { app, dialog, BrowserWindow } = require('electron');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
-const browserImport = require('../browser-import.cjs');
+const browserImport = require('../data/browser-import.cjs');
 const C = require('./channels.cjs');
 
 function register(deps) {

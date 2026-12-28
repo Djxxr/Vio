@@ -32,7 +32,7 @@ desktop.ini
 *.p12
 *.pfx
 *.key
-!electron/tor-keys/*.asc
+!electron/tor/tor-keys/*.asc
 id_rsa*
 credentials.json
 **/passwords-store*

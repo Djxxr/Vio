@@ -23,8 +23,8 @@ const ipcBundle = [main]
       : [],
   )
   .join('\n');
-const tor = fs.readFileSync(path.join(root, 'electron', 'tor.cjs'), 'utf8');
-const sec = fs.readFileSync(path.join(root, 'electron', 'security.cjs'), 'utf8');
+const tor = fs.readFileSync(path.join(root, 'electron', 'tor', 'tor.cjs'), 'utf8');
+const sec = fs.readFileSync(path.join(root, 'electron', 'security', 'security.cjs'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'electron', 'preload.cjs'), 'utf8');
 function readTree(dir, exts = ['.ts', '.tsx']) {
   if (!fs.existsSync(dir)) return '';
@@ -58,7 +58,7 @@ check('WebRTC kill + UTC', tor.includes('RTCPeerConnection') && tor.includes('ti
 check('UA Firefox-like', tor.includes('Firefox/128.0'));
 check('Accept-Language en-US', tor.includes('en-US,en;q=0.5'));
 
-check('main wires tor IPC', ipcBundle.includes('shell:tor-start') && main.includes('./tor.cjs'));
+check('main wires tor IPC', ipcBundle.includes('shell:tor-start') && main.includes('./tor/tor.cjs'));
 check('legacy shell:set-proxy removed', !ipcBundle.includes('shell:set-proxy') && !preload.includes('setProxy:'));
 const wireGuest = fs.readFileSync(path.join(root, 'electron', 'windows', 'wire-guest.cjs'), 'utf8');
 check('tor guest harden on attach', wireGuest.includes('tor.hardenGuestWebContents(guestWc)'));
@@ -84,8 +84,8 @@ const catalogs = ['en', 'pl']
   .join('\n');
 check('Tor screen honest copy (EN + PL)', catalogs.includes('This is not Tor Browser') && catalogs.includes('To nie jest Tor Browser'));
 check('UI mentions Expert Bundle', catalogs.includes('Expert Bundle'));
-check('tor-daemon embedded module', fs.existsSync(path.join(root, 'electron', 'tor-daemon.cjs')));
-const daemon = fs.readFileSync(path.join(root, 'electron', 'tor-daemon.cjs'), 'utf8');
+check('tor-daemon embedded module', fs.existsSync(path.join(root, 'electron', 'tor', 'tor-daemon.cjs')));
+const daemon = fs.readFileSync(path.join(root, 'electron', 'tor', 'tor-daemon.cjs'), 'utf8');
 check('daemon downloads expert bundle', daemon.includes('tor-expert-bundle-windows') && daemon.includes('sha256'));
 check('daemon socks 19050', daemon.includes('19050'));
 check('tor.cjs uses embedded fallback', tor.includes('torDaemon.ensureRunning'));

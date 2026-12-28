@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const lp = require('../electron/lib/link-preview-guests.cjs');
+const lp = require('../electron/windows/link-preview-guests.cjs');
 
 lp.clear();
 

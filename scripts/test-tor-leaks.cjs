@@ -28,9 +28,9 @@ const appTsx = (() => {
   return readTree(path.join(root, 'src'));
 })();
 const home = fs.readFileSync(path.join(root, 'src', 'components', 'HomeSearch.tsx'), 'utf8');
-const tor = fs.readFileSync(path.join(root, 'electron', 'tor.cjs'), 'utf8');
-const daemon = fs.readFileSync(path.join(root, 'electron', 'tor-daemon.cjs'), 'utf8');
-const fav = fs.readFileSync(path.join(root, 'electron', 'favicon-cache.cjs'), 'utf8');
+const tor = fs.readFileSync(path.join(root, 'electron', 'tor', 'tor.cjs'), 'utf8');
+const daemon = fs.readFileSync(path.join(root, 'electron', 'tor', 'tor-daemon.cjs'), 'utf8');
+const fav = fs.readFileSync(path.join(root, 'electron', 'data', 'favicon-cache.cjs'), 'utf8');
 const main = fs.readFileSync(path.join(root, 'electron', 'main.cjs'), 'utf8');
 const ipcDir = path.join(root, 'electron', 'ipc');
 const ipcBundle = [main]
@@ -51,7 +51,7 @@ const settings = fs.readFileSync(
   path.join(root, 'src', 'components', 'settings', 'sections', 'SearchSection.tsx'),
   'utf8',
 );
-const adblockPlus = fs.readFileSync(path.join(root, 'electron', 'adblock-plus.cjs'), 'utf8');
+const adblockPlus = fs.readFileSync(path.join(root, 'electron', 'adblock', 'adblock-plus.cjs'), 'utf8');
 // UI copy lives in the i18n catalogs, not in the components.
 const catalogs = ['en', 'pl']
   .map((l) => fs.readFileSync(path.join(root, 'src', 'i18n', 'locales', `${l}.json`), 'utf8'))
@@ -68,10 +68,10 @@ check('navigateActive skips pushHistory for Tor', /const tor = isTorTab\(active\
 check('go() early-return for Tor without history', /if \(isTorTab\(active\)\) \{\s*\n\s*navigateActive\(url\);\s*\n\s*return;/.test(appTsx));
 check('HomeSearch only on non-Tor home', appTsx.includes('!activeIsTor') && appTsx.includes('<HomeSearch'));
 check('searchSuggest is main net.fetch (clearnet) — must not be used from Tor UI', ipcBundle.includes('shell:search-suggest') && ipcBundle.includes('duckduckgo.com/ac/'));
-check('history module exists', fs.existsSync(path.join(root, 'electron', 'history.cjs')));
+check('history module exists', fs.existsSync(path.join(root, 'electron', 'data', 'history.cjs')));
 check('history IPC wired', ipcBundle.includes('shell:history-record-visit') && preload.includes('historyRecordVisit'));
 check('recordVisit rejects tor', (() => {
-  const h = fs.readFileSync(path.join(root, 'electron', 'history.cjs'), 'utf8');
+  const h = fs.readFileSync(path.join(root, 'electron', 'data', 'history.cjs'), 'utf8');
   return h.includes("opts.tor") && h.includes("reason: 'tor'") && h.includes('.onion');
 })());
 check('App never records Tor visits', appTsx.includes('tab.mode !== \'tor\'') && appTsx.includes('recordVisitFromTab') && /if \(tab\.mode === 'tor'\) return;/.test(appTsx));
@@ -80,10 +80,10 @@ check('Ctrl+H blocked for Tor tabs', appTsx.includes('Ctrl') && appTsx.includes(
 check('historySuggest returns empty when tor', ipcBundle.includes("opts.tor) return { completion: null, groups: [] }") || ipcBundle.includes('if (opts && opts.tor) return { completion: null, groups: [] }'));
 
 console.log('\n=== 2c. Session restore (Tor never persisted) ===');
-check('session module exists', fs.existsSync(path.join(root, 'electron', 'session.cjs')));
+check('session module exists', fs.existsSync(path.join(root, 'electron', 'data', 'session.cjs')));
 check('session IPC wired', ipcBundle.includes('shell:session-save') && preload.includes('sessionSave'));
 check('session isTorLike rejects tor/onion', (() => {
-  const s = fs.readFileSync(path.join(root, 'electron', 'session.cjs'), 'utf8');
+  const s = fs.readFileSync(path.join(root, 'electron', 'data', 'session.cjs'), 'utf8');
   return s.includes('isTorLike') && s.includes("mode === 'tor'") && s.includes('.onion') && s.includes('about:tor');
 })());
 check('buildSessionSnapshot filters Tor', fs.existsSync(path.join(root, 'src', 'lib', 'sessionSnapshot.ts')) && fs.readFileSync(path.join(root, 'src', 'lib', 'sessionSnapshot.ts'), 'utf8').includes('isTorTab'));
@@ -98,7 +98,7 @@ check('Ctrl+Shift+T reopenClosedTab', (() => {
 })());
 
 (() => {
-  const sess = require(path.join(root, 'electron', 'session.cjs'));
+  const sess = require(path.join(root, 'electron', 'data', 'session.cjs'));
   check('sanitizeTab drops tor mode', sess.sanitizeTab({ id: '1', url: 'https://x.com', mode: 'tor' }) === null);
   check('sanitizeTab drops onion', sess.sanitizeTab({ id: '1', url: 'http://abc.onion/' }) === null);
   check('sanitizeTab keeps https', !!sess.sanitizeTab({ id: '1', url: 'https://example.com', title: 'Ex', mode: 'normal' }));
@@ -107,7 +107,7 @@ check('Ctrl+Shift+T reopenClosedTab', (() => {
 
 console.log('\n=== 2b. History runtime (Tor guards) ===');
 (() => {
-  const hist = require(path.join(root, 'electron', 'history.cjs'));
+  const hist = require(path.join(root, 'electron', 'data', 'history.cjs'));
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'djxxr-hist-'));
   hist._setRootForTests(tmp);
   hist.setConfig({ retention: 'always' });
@@ -145,7 +145,7 @@ console.log('\n=== 4. Bundle integrity (OpenPGP) ===');
 check('download host allowlist torproject.org', daemon.includes('www.torproject.org') && daemon.includes('ALLOWED_DOWNLOAD_HOSTS'));
 check('sha256sums-signed-build', daemon.includes('sha256sums-signed-build'));
 check('fingerprint Tor Browser Developers', daemon.includes('EF6E286DDA85EA2A4BA7DE684E2C6E8793298290'));
-check('bundled torbrowser.asc present', fs.existsSync(path.join(root, 'electron', 'tor-keys', 'torbrowser.asc')));
+check('bundled torbrowser.asc present', fs.existsSync(path.join(root, 'electron', 'tor', 'tor-keys', 'torbrowser.asc')));
 check('uses openpgp (not gpg CLI)', daemon.includes("require('openpgp')") && !daemon.includes('gpg --verify') && !daemon.includes('tryGpgVerify'));
 check('fail-closed: no pinned-hash fallback', !daemon.includes('using pinned sha256'));
 check('verifySha256SumsSignature exported', daemon.includes('verifySha256SumsSignature') && daemon.includes('loadBundledTorKey'));
@@ -170,8 +170,8 @@ check('permission request always false', tor.includes('callback(false)'));
 check('permission check always false', tor.includes('setPermissionCheckHandler(() => false)'));
 
 console.log('\n=== 9. Downloads ===');
-const downloadsSrc = fs.existsSync(path.join(root, 'electron', 'downloads.cjs'))
-  ? fs.readFileSync(path.join(root, 'electron', 'downloads.cjs'), 'utf8')
+const downloadsSrc = fs.existsSync(path.join(root, 'electron', 'data', 'downloads.cjs'))
+  ? fs.readFileSync(path.join(root, 'electron', 'data', 'downloads.cjs'), 'utf8')
   : '';
 check('downloads manager exists', !!downloadsSrc);
 check('will-download asks before save (Tor session)', downloadsSrc.includes('main.dl.saveViaTor') && catalogs.includes('Save via Tor'));
@@ -181,11 +181,11 @@ check('wipeTorEntries on tor stop', tor.includes('wipeTorEntries'));
 check('Zone.Identifier MOTW', downloadsSrc.includes('Zone.Identifier'));
 
 console.log('\n=== 9b. Bridges + ControlPort + NEWNYM ===');
-const controlMod = fs.existsSync(path.join(root, 'electron', 'tor-control.cjs'))
-  ? fs.readFileSync(path.join(root, 'electron', 'tor-control.cjs'), 'utf8')
+const controlMod = fs.existsSync(path.join(root, 'electron', 'tor', 'tor-control.cjs'))
+  ? fs.readFileSync(path.join(root, 'electron', 'tor', 'tor-control.cjs'), 'utf8')
   : '';
-const bridgesMod = fs.existsSync(path.join(root, 'electron', 'tor-bridges-builtin.cjs'))
-  ? fs.readFileSync(path.join(root, 'electron', 'tor-bridges-builtin.cjs'), 'utf8')
+const bridgesMod = fs.existsSync(path.join(root, 'electron', 'tor', 'tor-bridges-builtin.cjs'))
+  ? fs.readFileSync(path.join(root, 'electron', 'tor', 'tor-bridges-builtin.cjs'), 'utf8')
   : '';
 check('tor-control.cjs exists', !!controlMod);
 check('CookieAuthentication + AUTHENTICATE', controlMod.includes('AUTHENTICATE') && daemon.includes('CookieAuthentication 1'));
@@ -214,7 +214,7 @@ check('legacy adblock.cjs removed', !fs.existsSync(path.join(root, 'electron', '
 
 async function openpgpCases() {
   console.log('\n=== 4b. OpenPGP runtime ===');
-  const daemonMod = require(path.join(root, 'electron', 'tor-daemon.cjs'));
+  const daemonMod = require(path.join(root, 'electron', 'tor', 'tor-daemon.cjs'));
   const openpgp = require('openpgp');
 
   const key = await daemonMod.loadBundledTorKey();

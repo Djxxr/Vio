@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { readLaunchArgs } = require('../electron/lib/launch-args.cjs');
+const { readLaunchArgs } = require('../electron/system/launch-args.cjs');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-args-'));
 const page = path.join(dir, 'moja strona.html');

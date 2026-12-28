@@ -29,13 +29,13 @@ function register(deps) {
     guestWebContentsById,
   } = deps;
   const locale = require('../lib/locale.cjs');
-  const defaultBrowser = require('../default-browser.cjs');
+  const defaultBrowser = require('../system/default-browser.cjs');
 
   ipcMain.handle(C.DEFAULT_BROWSER_STATUS, wrapApp(() => defaultBrowser.status()));
   ipcMain.handle(C.DEFAULT_BROWSER_SET, wrapApp(() => defaultBrowser.makeDefault()));
   ipcMain.handle(
     C.SCREEN_RESPOND,
-    wrapApp((e, askId, choice) => require('../screen-share.cjs').respond(e.sender, askId, choice)),
+    wrapApp((e, askId, choice) => require('../security/screen-share.cjs').respond(e.sender, askId, choice)),
   );
   ipcMain.handle(C.LAUNCH_URL, wrapApp(() => takeLaunchUrl()));
 
@@ -384,7 +384,7 @@ function register(deps) {
   ipcMain.handle(C.PERF_CLEAR_CACHE, wrapApp(async () => perf.clearBrowsingCache()));
   ipcMain.handle(C.PERF_MEMORY, wrapApp(async () => perf.getMemoryInfo()));
 
-  const linkPreviewGuests = require('../lib/link-preview-guests.cjs');
+  const linkPreviewGuests = require('../windows/link-preview-guests.cjs');
   ipcMain.handle(
     C.LINK_PREVIEW_REGISTER,
     wrapApp((_e, webContentsId) => linkPreviewGuests.register(webContentsId)),

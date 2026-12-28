@@ -63,7 +63,7 @@ const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron' ? electron : load.call(this, id, ...rest);
 };
-const adblock = require('../electron/adblock-plus.cjs');
+const adblock = require('../electron/adblock/adblock-plus.cjs');
 
 function blocked(url, page, type = 'image') {
   if (!session.check) return false;

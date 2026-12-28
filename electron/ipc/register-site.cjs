@@ -1,8 +1,8 @@
 'use strict';
 
 const C = require('./channels.cjs');
-const popups = require('../popups.cjs');
-const contextMenu = require('../context-menu.cjs');
+const popups = require('../security/popups.cjs');
+const contextMenu = require('../windows/context-menu.cjs');
 
 function register(deps) {
   const { ipcMain, wrapApp, security, adblock, privacy, guestWebContentsById } = deps;

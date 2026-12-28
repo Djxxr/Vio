@@ -3,9 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, net } = require('electron');
-const { siteOf, pageUrlOf, isPublicSuffix } = require('./lib/site.cjs');
-const { applyConditions } = require('./lib/filter-conditions.cjs');
-const { writeAtomicSync } = require('./lib/atomic-write.cjs');
+const { siteOf, pageUrlOf, isPublicSuffix } = require('../lib/site.cjs');
+const { applyConditions } = require('./filter-conditions.cjs');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 
 const FILTER_LISTS = [
   {
@@ -751,8 +751,7 @@ function bundledEnginePaths() {
       out.push(path.join(process.resourcesPath, 'adblock-engine.bin'));
     }
   } catch {}
-  out.push(path.join(__dirname, 'resources', 'adblock-engine.bin'));
-  out.push(path.join(__dirname, '..', 'resources', 'adblock-engine.bin'));
+  out.push(path.join(__dirname, '..', '..', 'resources', 'adblock-engine.bin'));
   return out;
 }
 
@@ -1206,7 +1205,7 @@ function applyCustomRulesToBlocker() {
 }
 
 function ghosteryFacade(ses) {
-  return require('./lib/web-request-hub.cjs').sessionFacade(ses, 'ghostery');
+  return require('../lib/web-request-hub.cjs').sessionFacade(ses, 'ghostery');
 }
 
 function disableGhostery(ses) {
@@ -1246,7 +1245,7 @@ function enableGhostery(ses) {
     if (!ses.__djxxrFirstReqHook) {
       ses.__djxxrFirstReqHook = true;
       try {
-        require('./lib/web-request-hub.cjs').onCompleted(
+        require('../lib/web-request-hub.cjs').onCompleted(
           ses,
           'adblock-first-request',
           { urls: ['http://*/*', 'https://*/*'] },

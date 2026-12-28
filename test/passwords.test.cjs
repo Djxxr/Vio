@@ -29,11 +29,11 @@ const electronMock = {
 const load = Module._load;
 Module._load = (request, ...rest) => (request === 'electron' ? electronMock : load(request, ...rest));
 
-const pw = require('../electron/passwords.cjs');
-const generator = require('../electron/lib/password-generator.cjs');
-const totp = require('../electron/lib/totp.cjs');
-const csv = require('../electron/lib/password-csv.cjs');
-const breaches = require('../electron/lib/password-breaches.cjs');
+const pw = require('../electron/passwords/passwords.cjs');
+const generator = require('../electron/passwords/password-generator.cjs');
+const totp = require('../electron/passwords/totp.cjs');
+const csv = require('../electron/passwords/password-csv.cjs');
+const breaches = require('../electron/passwords/password-breaches.cjs');
 
 const MASTER = 'Zielony-Rower-88!';
 const NEW_MASTER = 'Czerwony.Tramwaj.41';

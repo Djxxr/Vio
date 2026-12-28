@@ -8,7 +8,7 @@ const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron' ? { desktopCapturer: {} } : load.call(this, id, ...rest);
 };
-const share = require('../electron/screen-share.cjs');
+const share = require('../electron/security/screen-share.cjs');
 
 const host = { isDestroyed: () => false };
 function page() {

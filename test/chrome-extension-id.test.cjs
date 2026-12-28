@@ -8,7 +8,7 @@ const {
   extractAllPublicKeysFromCrx,
   generateDevPublicKey,
   isChromeExtensionId,
-} = require('../electron/lib/chrome-extension-id.cjs');
+} = require('../electron/extensions/chrome-extension-id.cjs');
 
 const gen = generateDevPublicKey();
 assert.equal(isChromeExtensionId(gen.id), true);
@@ -31,7 +31,7 @@ assert.equal(extractAllPublicKeysFromCrx(crx2).length, 1);
 assert.equal(isChromeExtensionId('not-an-id'), false);
 assert.equal(isChromeExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), true);
 
-const { isChromeWebStoreUrl } = require('../electron/lib/chrome-extension-id.cjs');
+const { isChromeWebStoreUrl } = require('../electron/extensions/chrome-extension-id.cjs');
 assert.equal(isChromeWebStoreUrl('https://chromewebstore.google.com/detail/x/abc'), true);
 assert.equal(isChromeWebStoreUrl('https://chrome.google.com/webstore/detail/abc'), true);
 assert.equal(isChromeWebStoreUrl('https://chrome.google.com/other'), false);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const notes = await import('../electron/notes.cjs');
+const notes = await import('../electron/data/notes.cjs');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-test-'));
 notes._setRootForTests(tmp);

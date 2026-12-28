@@ -1,6 +1,6 @@
 'use strict';
 
-const { t: tr } = require('./lib/locale.cjs');
+const { t: tr } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -530,29 +530,20 @@ function showInFolder(id) {
   return { ok: true };
 }
 
-function startDrag(id) {
+async function startDrag(id) {
   const rec = records.get(String(id));
   if (!rec || rec.tor || rec.state !== 'completed') return { ok: false };
   if (!assertManagedPath(rec.savePath)) return { ok: false };
-  const win = getMainWindow();
-  if (!win || win.isDestroyed()) return { ok: false };
   try {
-    win.webContents.startDrag({
-      file: rec.savePath,
-      icon: path.join(__dirname, 'drag-file.png'),
-    });
+    // A drag needs a picture that is not empty, or it does not start at all.
+    let icon = await app.getFileIcon(rec.savePath).catch(() => null);
+    if (!icon || icon.isEmpty()) icon = path.join(__dirname, '..', '..', 'build', 'vio-256.png');
+    const win = getMainWindow();
+    if (!win || win.isDestroyed()) return { ok: false };
+    win.webContents.startDrag({ file: rec.savePath, icon });
     return { ok: true };
   } catch (err) {
-    try {
-      const { nativeImage } = require('electron');
-      win.webContents.startDrag({
-        file: rec.savePath,
-        icon: nativeImage.createEmpty(),
-      });
-      return { ok: true };
-    } catch (e2) {
-      return { ok: false, error: String(e2.message || e2) };
-    }
+    return { ok: false, error: String(err.message || err) };
   }
 }
 
