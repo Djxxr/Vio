@@ -54,6 +54,8 @@ function LazyFallback({ label }: { label?: string }) {
   );
 }
 
+const byId = (a: Tab, b: Tab) => (a.id < b.id ? -1 : 1);
+
 export type TabContentProps = {
   active: Tab | undefined;
   activeId: string;
@@ -314,7 +316,8 @@ export function TabContent({
           }}
         />
       )}
-      {tabs.map((t) => {
+      {/* In an order that never changes: a <webview> moved in the document starts its page anew. */}
+      {[...tabs].sort(byId).map((t) => {
         const isActive =
           t.id === activeId &&
           t.url !== HOME_URL &&
