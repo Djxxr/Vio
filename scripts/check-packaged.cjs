@@ -112,9 +112,9 @@ async function read(page) {
     ),
     notes: (await shell(page, 'notesList()')).notes?.map((n) => n.body),
     permissions: await shell(page, 'permissionsList()'),
-    settings: await page.ev(
-      'JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage[k]]))',
-    ),
+    settings: (await page.ev('JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage[k]]))'))
+      // The welcome screen is skipped by this script, at its own pace.
+      .replace(/"onboardingDone[^,]*,/, ''),
   };
 }
 
