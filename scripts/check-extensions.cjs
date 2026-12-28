@@ -190,10 +190,10 @@ async function runUserScript(name, port, app, targets) {
 async function test(name, id, lines) {
   fs.rmSync(userData, { recursive: true, force: true });
   const port = nextPort++;
-  const child = spawn(bin, [`--remote-debugging-port=${port}`, '--remote-allow-origins=*'], {
-    stdio: 'ignore',
-    detached: true,
-  });
+  const flags = [`--remote-debugging-port=${port}`, '--remote-allow-origins=*', '--enable-logging'];
+  const child = spawn(bin, flags, { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  let log = '';
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (log += d));
   const say = (...parts) => lines.push(parts.join(' '));
   try {
     const app = await cdp.attach(await cdp.find(port, /index\.html/, 40_000));
@@ -218,6 +218,8 @@ async function test(name, id, lines) {
     const dir = folderOf(id);
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
     say(manifest.version, `mv${manifest.manifest_version}`);
+    say('wants:', JSON.stringify({ ...manifest, icons: undefined, key: undefined }).slice(0, 4000));
+    say('uses:', mentioned(dir).join(' '));
     const worker = (await targets()).find(
       (t) => t.type === 'service_worker' || t.type === 'background_page',
     );
@@ -229,7 +231,14 @@ async function test(name, id, lines) {
       );
       say('needs, not there:', missing);
       w.close();
-    } else say(manifest.background ? 'BACKGROUND NOT RUNNING' : 'no background');
+    } else if (manifest.background) {
+      say('BACKGROUND NOT RUNNING');
+      for (const l of log
+        .split('\n')
+        .filter((x) => x.includes(id) || /worker/i.test(x))
+        .slice(0, 15))
+        say('  log', l.slice(0, 500));
+    } else say('no background');
 
     const action = manifest.action || manifest.browser_action;
     if (action?.default_popup) {
