@@ -3,6 +3,30 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.7
+
+### PL
+
+- Udostępnianie ekranu: strona prosi, a Ty za każdym razem wybierasz okno albo ekran
+- Mocniejsze zabezpieczenia: strony zapisane na dysku nie czytają innych plików, a dodatki pytają o nowe uprawnienia
+- Strony nie zaglądają już po cichu do programów na komputerze i urządzeń w domu, Vio pyta o zgodę
+- Tarcza pokazuje, co zablokowała na otwartej stronie
+- Poziom „Ścisła” lepiej utrudnia rozpoznanie przeglądarki, także w ramkach
+- Adblock działa od razu po aktualizacji Vio
+- „Wyczyść dane witryny” w karcie prywatnej czyści kartę prywatną
+- Nowy silnik: Electron 45
+
+### EN
+
+- Screen sharing: a site asks, and you choose the window or screen each time
+- Stronger security: pages saved on the disk cannot read other files, and extensions ask for new permissions
+- Sites can no longer quietly look into programs on your computer and devices at home, Vio asks first
+- The shield shows what it blocked on the open page
+- The "Strict" level makes the browser harder to recognise, in frames too
+- Ad blocking works right after a Vio update
+- "Clear site data" in a private tab clears the private tab
+- New engine: Electron 45
+
 ## 0.2.6
 
 ### PL
