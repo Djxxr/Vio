@@ -93,14 +93,10 @@ async function watch(target, errors, label) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const child = spawn(
-    bin,
-    [`--remote-debugging-port=${port}`, '--remote-allow-origins=*', '--no-sandbox'],
-    {
-      stdio: 'ignore',
-      detached: true,
-    },
-  );
+  const child = spawn(bin, [`--remote-debugging-port=${port}`, '--remote-allow-origins=*'], {
+    stdio: 'ignore',
+    detached: true,
+  });
   const app = await cdp.attach(await cdp.find(port, /index\.html/, 40_000));
   await cdp.sleep(4000);
   await app.ev("document.querySelector('.onb-skip')?.click()");
