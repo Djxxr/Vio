@@ -286,6 +286,24 @@ function createUserScripts({ ses, handle, router, store, folder, pathOf }) {
       kind === 'open' ? senderOf(id, event) : undefined,
     );
   });
+  ipcMain.on('vio:user-script-answer', (event, id, request, value) => {
+    const entry = waiting.get(request);
+    if (!mayTalk(id, event) || entry?.page !== event.sender.id) return;
+    waiting.delete(request);
+    entry.resolve({ value });
+  });
+  /** Null when no user script of the extension answered. */
+  handle('vio.tellUserScripts', ({ extension }, tabId, message) => {
+    const page = store.getTabById(tabId);
+    const running = page?.getType() === 'webview' && states.get(extension.id)?.scripts.size;
+    if (!running || !mayReach(extension, page.getURL())) return null;
+    const request = ++requests;
+    return new Promise((resolve) => {
+      waiting.set(request, { page: page.id, resolve });
+      page.send('vio:user-script-tell', extension.id, request, message);
+      setTimeout(() => waiting.delete(request) && resolve(null), 60_000).unref?.();
+    });
+  });
   handle('vio.userScriptReply', ({ extension }, request, value) => {
     const entry = waiting.get(request);
     if (entry?.id !== extension.id) return;

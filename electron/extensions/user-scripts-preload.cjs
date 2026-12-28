@@ -17,6 +17,14 @@
     port(kind, value);
   });
 
+  // What the extension sends to this tab with chrome.tabs.sendMessage.
+  const receivers = new Map();
+  ipcRenderer.on('vio:user-script-tell', (_event, extension, request, message) => {
+    for (const [world, receive] of receivers) {
+      if (world.extension === extension) receive(message, request);
+    }
+  });
+
   for (const world of worlds) {
     if (world.csp)
       webFrame.setIsolatedWorldInfo(world.number, {
@@ -26,6 +34,9 @@
     if (!world.messaging) continue;
     contextBridge.exposeInIsolatedWorld(world.number, '__vioBridge', {
       send: (message) => ipcRenderer.invoke('vio:user-script-message', world.extension, message),
+      receive: (fn) => void receivers.set(world, fn),
+      reply: (request, value) =>
+        ipcRenderer.send('vio:user-script-answer', world.extension, request, value),
       connect: (name, receive) => {
         const portId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
         ports.set(portId, receive);
@@ -52,7 +63,7 @@
     const makeEvent = () => {
       const listeners = new Set();
       return {
-        emit: (...args) => [...listeners].forEach((fn) => fn(...args)),
+        emit: (...args) => [...listeners].map((fn) => fn(...args)),
         api: {
           addListener: (fn) => void listeners.add(fn),
           removeListener: (fn) => void listeners.delete(fn),
@@ -61,8 +72,23 @@
         },
       };
     };
+    const incoming = makeEvent();
+    bridge.receive((message, request) => {
+      let answered = false;
+      const reply = (value) => {
+        if (answered) return;
+        answered = true;
+        bridge.reply(request, value);
+      };
+      for (const result of incoming.emit(message, { id }, reply)) {
+        if (typeof result?.then === 'function') result.then(reply, () => {});
+      }
+    });
     const runtime = {
       id,
+      getURL: (path) => `chrome-extension://${id}/${String(path).replace(/^\//, '')}`,
+      onMessage: incoming.api,
+      onConnect: makeEvent().api,
       sendMessage(...args) {
         const done = typeof args.at(-1) === 'function' ? args.pop() : null;
         const message = args.length > 1 && args[0] === id ? args[1] : args[0];

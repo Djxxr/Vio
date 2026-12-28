@@ -431,6 +431,24 @@
           execute: method('userScripts.execute'),
         });
         define(chrome.runtime, 'onUserScriptMessage', messagesFromScripts());
+        // A message to a tab reaches user scripts as well as content scripts; the first answer counts.
+        const toContent = chrome.tabs.sendMessage.bind(chrome.tabs);
+        define(chrome.tabs, 'sendMessage', (tabId, message, ...rest) => {
+          const done = typeof rest.at(-1) === 'function' ? rest.pop() : null;
+          const answer = new Promise((resolve, reject) => {
+            const native = toContent(tabId, message, ...rest);
+            native.then(
+              (value) => value !== undefined && resolve(value),
+              () => {},
+            );
+            call('vio.tellUserScripts', [tabId, message]).then(
+              (found) => (found ? resolve(found.value) : native.then(resolve, reject)),
+              () => native.then(resolve, reject),
+            );
+          });
+          if (!done) return answer;
+          answer.then(done, () => done());
+        });
         define(chrome.runtime, 'onUserScriptConnect', portsFromScripts());
       }
 
