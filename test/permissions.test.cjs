@@ -40,8 +40,8 @@ assert.equal(see(normal, 'notifications', ''), false);
 security.setSitePermission(temporary, 'https://secret.pl', 'camera', true);
 assert.equal(see(normal, 'video', 'https://secret.pl/'), false, 'stays in the private window');
 
-// Without a question: keeping the screen on is allowed, screen sharing is refused, and neither one is
-// taken for something else.
+// Without a question: keeping the screen on is allowed, and it is not taken for
+// screen sharing.
 const asked = [];
 security.setPermissionAskHandler((req) => asked.push(req));
 const request = (permission, details) =>
@@ -53,7 +53,6 @@ const request = (permission, details) =>
 (async () => {
   assert.equal(see(normal, 'screen-wake-lock', 'https://film.pl/'), true);
   assert.equal(await request('screen-wake-lock', {}), true);
-  assert.equal(await request('media', { mediaTypes: [] }), false);
   assert.equal(asked.length, 0);
   assert.equal(await request('media', { mediaTypes: ['audio'] }), 'asked');
   assert.equal(asked[0].permission, 'microphone');

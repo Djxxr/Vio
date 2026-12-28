@@ -703,6 +703,13 @@ declare global {
       onDownloadsChanged: (cb: (list: unknown[]) => void) => () => void;
       defaultBrowserStatus?: () => Promise<{ supported: boolean; isDefault: boolean }>;
       defaultBrowserSet?: () => Promise<{ ok: boolean; opened?: boolean }>;
+      onScreenAsk?: (
+        cb: (msg: { askId: string; cancel?: boolean } & Record<string, unknown>) => void,
+      ) => () => void;
+      screenRespond?: (
+        askId: string,
+        choice: { id: string; audio: boolean } | null,
+      ) => Promise<{ ok: boolean }>;
       launchUrl?: () => Promise<string | null>;
       browserImportList?: () => Promise<import('./lib/browserImport').BrowserProfile[]>;
       browserImportRun?: (
@@ -711,7 +718,6 @@ declare global {
       ) => Promise<import('./lib/browserImport').ImportAnswer>;
       bookmarksSaveExport: (
         html: string,
-        opts?: { forcePath?: string },
       ) => Promise<{ ok: boolean; filePath?: string; canceled?: boolean; error?: string }>;
       bookmarksGet: () => Promise<{
         ok: boolean;
@@ -982,11 +988,9 @@ declare global {
       ) => Promise<{ ok: boolean; result?: string; error?: string }>;
       savePage: (
         webContentsId: number,
-        opts?: { forcePath?: string },
       ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }>;
       printToPdf: (
         webContentsId: number,
-        opts?: { forcePath?: string },
       ) => Promise<{
         ok: boolean;
         canceled?: boolean;

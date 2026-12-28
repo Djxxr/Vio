@@ -44,3 +44,107 @@
   opacity: 0.85;
   padding: 0 4px;
 }
+
+.screen-back {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #000 45%, transparent);
+}
+.screen-pick {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 48px));
+  max-height: min(640px, calc(100vh - 96px));
+  padding: 20px;
+  border: 1px solid var(--menu-border);
+  border-radius: 12px;
+  outline: none;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: 13px;
+}
+.screen-pick h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.screen-pick p {
+  margin: 0 0 14px;
+  color: var(--fg-2);
+}
+.screen-pick h3 {
+  margin: 0 0 8px;
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.screen-list {
+  min-height: 0;
+  overflow: auto;
+}
+.screen-list section + section {
+  margin-top: 16px;
+}
+.screen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.screen-grid button {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.screen-grid button:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.screen-grid button.on {
+  border-color: var(--fg);
+  box-shadow: 0 0 0 1px var(--fg);
+}
+.screen-shot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg-3);
+}
+.screen-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.screen-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.screen-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-pick footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.screen-pick footer label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--fg-2);
+}

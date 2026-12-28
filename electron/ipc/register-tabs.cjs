@@ -308,24 +308,21 @@ function register(deps) {
 
   ipcMain.handle(
     C.SAVE_PAGE,
-    wrapApp(async (event, webContentsId, opts) => {
+    wrapApp(async (event, webContentsId) => {
       const wc = guestWebContentsById(webContentsId);
       if (!wc) return { ok: false, error: 'no-guest' };
       const parent = BrowserWindow.fromWebContents(event.sender);
       const suggested = suggestedSaveName(wc, 'html');
-      let filePath = opts && typeof opts.forcePath === 'string' ? opts.forcePath : null;
-      if (!filePath) {
-        const dlg = await dialog.showSaveDialog(parent || undefined, {
-          title: tr('main.savePage'),
-          defaultPath: suggested,
-          filters: [
-            { name: tr('menu.filterWebPage'), extensions: ['html', 'htm'] },
-            { name: tr('menu.filterAllFiles'), extensions: ['*'] },
-          ],
-        });
-        if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
-        filePath = dlg.filePath;
-      }
+            const dlg = await dialog.showSaveDialog(parent || undefined, {
+        title: tr('main.savePage'),
+        defaultPath: suggested,
+        filters: [
+          { name: tr('menu.filterWebPage'), extensions: ['html', 'htm'] },
+          { name: tr('menu.filterAllFiles'), extensions: ['*'] },
+        ],
+      });
+      if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
+      const { filePath } = dlg;
       try {
         await wc.savePage(filePath, 'HTMLComplete');
         return { ok: true, filePath };
@@ -337,21 +334,18 @@ function register(deps) {
 
   ipcMain.handle(
     C.PRINT_TO_PDF,
-    wrapApp(async (event, webContentsId, opts) => {
+    wrapApp(async (event, webContentsId) => {
       const wc = guestWebContentsById(webContentsId);
       if (!wc) return { ok: false, error: 'no-guest' };
       const parent = BrowserWindow.fromWebContents(event.sender);
       const suggested = suggestedSaveName(wc, 'pdf');
-      let filePath = opts && typeof opts.forcePath === 'string' ? opts.forcePath : null;
-      if (!filePath) {
-        const dlg = await dialog.showSaveDialog(parent || undefined, {
-          title: tr('main.savePdf'),
-          defaultPath: suggested,
-          filters: [{ name: 'PDF', extensions: ['pdf'] }],
-        });
-        if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
-        filePath = dlg.filePath;
-      }
+            const dlg = await dialog.showSaveDialog(parent || undefined, {
+        title: tr('main.savePdf'),
+        defaultPath: suggested,
+        filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      });
+      if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
+      const { filePath } = dlg;
       try {
         const data = await wc.printToPDF({ printBackground: true });
         const fs = require('node:fs');

@@ -37,10 +37,7 @@ function registerPrivilegedScheme() {
       privileges: {
         standard: true,
         secure: true,
-        supportFetchAPI: true,
-        bypassCSP: true,
         stream: true,
-        corsEnabled: true,
       },
     },
   ]);

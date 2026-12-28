@@ -359,7 +359,7 @@ function handleWindowOpen(openerWc, ctx) {
     return { action: 'deny' };
   }
   if (decision === 'block') {
-    console.log('[popup] blocked (no gesture)', { url: url.slice(0, 120), openerOrigin });
+    console.log('[popup] blocked (no gesture)');
     if (ctx.onPopupBlocked) {
       ctx.onPopupBlocked({ url, origin: openerOrigin, webContentsId: openerWc.id });
     }

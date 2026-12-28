@@ -78,7 +78,6 @@ function register(deps) {
         popups.attachPopupUrlChrome(child);
         wireGuestNavigation(child.webContents);
         child.loadURL(u).catch((e) => console.warn('[popup] load', e && e.message));
-        console.log('[popup] manual allow open', u.slice(0, 120));
         return { ok: true, via: 'window' };
       } catch (err) {
         console.warn('[popup] open-allowed', err);

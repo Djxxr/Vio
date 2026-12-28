@@ -127,7 +127,6 @@ let readyPromise = new Promise((resolve) => {
 });
 let engineReadyAt = 0;
 let firstGuestRequestAt = 0;
-let firstGuestRequestUrl = '';
 let bootGateInstalled = false;
 
 let appliedCustomNetwork = [];
@@ -331,7 +330,7 @@ function installRequestGate(b) {
           return;
         }
         if (cached.cancel) {
-          noteFirstGuestRequest(url);
+          noteFirstGuestRequest();
           pushBlocked(String(details.webContentsId ?? 'global'), url);
           callback({ cancel: true });
           return;
@@ -369,7 +368,7 @@ function installRequestGate(b) {
       }
       if (shouldCancelMatch(request, result)) {
         rememberMatchDecision(cacheKey, { cancel: true });
-        noteFirstGuestRequest(url);
+        noteFirstGuestRequest();
         pushBlocked(String(details.webContentsId ?? 'global'), url);
         callback({ cancel: true });
         return;
@@ -1047,7 +1046,7 @@ function installBootGate(ses) {
             return;
           }
         } catch {}
-        noteFirstGuestRequest(details.url);
+        noteFirstGuestRequest();
         callback({});
         return;
       }
@@ -1055,13 +1054,13 @@ function installBootGate(ses) {
         const t0 = Date.now();
         waitPromise = whenReady(1000).then((ok) => {
           console.log(
-            `[adblock+] boot-gate released after ${Date.now() - t0}ms ready=${ok} url=${String(details.url).slice(0, 100)}`,
+            `[adblock+] boot-gate released after ${Date.now() - t0}ms ready=${ok}`,
           );
           return ok;
         });
       }
       waitPromise.then((ok) => {
-        noteFirstGuestRequest(details.url);
+        noteFirstGuestRequest();
         try {
           if (ok && blocker) {
             clearBootGate(ses);
@@ -1087,13 +1086,12 @@ function installBootGate(ses) {
   }
 }
 
-function noteFirstGuestRequest(url) {
+function noteFirstGuestRequest() {
   if (firstGuestRequestAt) return;
   firstGuestRequestAt = Date.now();
-  firstGuestRequestUrl = String(url || '');
   console.log(
     `[adblock+] first guest request at t=${firstGuestRequestAt} readyAt=${engineReadyAt || 0}` +
-      ` deltaMs=${engineReadyAt ? firstGuestRequestAt - engineReadyAt : 'n/a'} url=${firstGuestRequestUrl.slice(0, 120)}`,
+      ` deltaMs=${engineReadyAt ? firstGuestRequestAt - engineReadyAt : 'n/a'}`,
   );
 }
 
@@ -1101,7 +1099,6 @@ function getBootTiming() {
   return {
     engineReadyAt,
     firstGuestRequestAt,
-    firstGuestRequestUrl,
     readyBeforeFirstRequest:
       engineReadyAt > 0 && firstGuestRequestAt > 0 ? engineReadyAt <= firstGuestRequestAt : null,
     deltaMs:
@@ -1254,7 +1251,7 @@ function enableGhostery(ses) {
           ses,
           'adblock-first-request',
           { urls: ['http://*/*', 'https://*/*'] },
-          (details) => noteFirstGuestRequest(details.url),
+          (details) => noteFirstGuestRequest(),
         );
       } catch {}
     }

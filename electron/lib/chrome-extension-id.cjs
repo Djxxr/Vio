@@ -114,6 +114,39 @@ function extractPublicKeyFromCrx(buf, preferredId) {
   return keys[0];
 }
 
+/**
+ * Is the package signed with the key that the extension's id is made of? Whoever does not have that key
+ * cannot change a package from the store, wherever it came through.
+ */
+function isCrxSignedFor(buf, extensionId) {
+  if (!Buffer.isBuffer(buf) || buf.length < 16 || buf.toString('latin1', 0, 4) !== 'Cr24') return false;
+  if (buf.readUInt32LE(4) !== 3) return false;
+  const headerEnd = 12 + buf.readUInt32LE(8);
+  if (headerEnd > buf.length) return false;
+  const top = parseProtobufBytesFields(buf.subarray(12, headerEnd));
+  const signedHeader = top.find((f) => f.fieldNum === 10000)?.data;
+  if (!signedHeader) return false;
+  const size = Buffer.alloc(4);
+  size.writeUInt32LE(signedHeader.length);
+  const parts = ['CRX3 SignedData\0', size, signedHeader, buf.subarray(headerEnd)];
+  return top.some((f) => {
+    if (f.fieldNum !== 2 && f.fieldNum !== 3) return false;
+    const proof = parseProtobufBytesFields(f.data);
+    const key = proof.find((p) => p.fieldNum === 1)?.data;
+    const signature = proof.find((p) => p.fieldNum === 2)?.data;
+    if (!key || !signature || publicKeyDerToExtensionId(key) !== String(extensionId).toLowerCase()) {
+      return false;
+    }
+    try {
+      const verify = crypto.createVerify('sha256');
+      for (const part of parts) verify.update(part);
+      return verify.verify({ key, format: 'der', type: 'spki' }, signature);
+    } catch {
+      return false;
+    }
+  });
+}
+
 function ensureManifestKey(dir, publicKeyDer) {
   const mfPath = path.join(dir, 'manifest.json');
   const raw = JSON.parse(fs.readFileSync(mfPath, 'utf8'));
@@ -156,6 +189,7 @@ module.exports = {
   publicKeyDerToExtensionId,
   decodeManifestKey,
   extractPublicKeyFromCrx,
+  isCrxSignedFor,
   extractAllPublicKeysFromCrx,
   ensureManifestKey,
   generateDevPublicKey,

@@ -6,6 +6,7 @@ import type { CertWarn, ExtInstallAsk, HttpsWarn, PermAsk } from '../../hooks/us
 import { useT } from '../../i18n';
 import { AnimatePresence } from 'motion/react';
 import { PermissionPrompt } from './PermissionPrompt';
+import { ScreenPicker } from './ScreenPicker';
 import type { SaveOffer } from '../tabs';
 import { SaveOfferBar } from '../passwords';
 import { DefaultBrowserBar } from '../default-browser';
@@ -286,6 +287,7 @@ export function StageOverlays({
           </div>
         </div>
       )}
+      <ScreenPicker />
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />
       {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />

@@ -88,10 +88,16 @@ contextBridge.exposeInMainWorld('shell', {
   },
   defaultBrowserStatus: () => ipcRenderer.invoke('shell:default-browser-status'),
   defaultBrowserSet: () => ipcRenderer.invoke('shell:default-browser-set'),
+  onScreenAsk: (cb) => {
+    const handler = (_e, msg) => cb(msg);
+    ipcRenderer.on('shell:screen-ask', handler);
+    return () => ipcRenderer.removeListener('shell:screen-ask', handler);
+  },
+  screenRespond: (askId, choice) => ipcRenderer.invoke('shell:screen-respond', askId, choice),
   launchUrl: () => ipcRenderer.invoke('shell:launch-url'),
   browserImportList: () => ipcRenderer.invoke('shell:browser-import-list'),
   browserImportRun: (id, what) => ipcRenderer.invoke('shell:browser-import-run', id, what),
-  bookmarksSaveExport: (html, opts) => ipcRenderer.invoke('shell:bookmarks-save-export', html, opts || {}),
+  bookmarksSaveExport: (html) => ipcRenderer.invoke('shell:bookmarks-save-export', html),
   bookmarksGet: () => ipcRenderer.invoke('shell:bookmarks-get'),
   bookmarksReplace: (payload) => ipcRenderer.invoke('shell:bookmarks-replace', payload),
   onBookmarksChanged: (cb) => {
@@ -280,8 +286,8 @@ contextBridge.exposeInMainWorld('shell', {
   },
   pictureInPicture: (webContentsId, opts) =>
     ipcRenderer.invoke('shell:picture-in-picture', webContentsId, opts || {}),
-  savePage: (webContentsId, opts) => ipcRenderer.invoke('shell:save-page', webContentsId, opts || {}),
-  printToPdf: (webContentsId, opts) => ipcRenderer.invoke('shell:print-to-pdf', webContentsId, opts || {}),
+  savePage: (webContentsId) => ipcRenderer.invoke('shell:save-page', webContentsId),
+  printToPdf: (webContentsId) => ipcRenderer.invoke('shell:print-to-pdf', webContentsId),
   printPage: (webContentsId, opts) => ipcRenderer.invoke('shell:print', webContentsId, opts || {}),
   // Small JPEG of a guest tab (hover preview / Ctrl+Tab); kept only in renderer memory.
   tabCapture: (webContentsId) => ipcRenderer.invoke('shell:tab-capture', webContentsId),

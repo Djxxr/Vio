@@ -23,6 +23,8 @@ module.exports = Object.freeze({
   CONTEXT_ACTION: 'shell:context-action',
   DEFAULT_BROWSER_STATUS: 'shell:default-browser-status',
   DEFAULT_BROWSER_SET: 'shell:default-browser-set',
+  SCREEN_ASK: 'shell:screen-ask',
+  SCREEN_RESPOND: 'shell:screen-respond',
   LAUNCH_URL: 'shell:launch-url',
   DOWNLOADS_CANCEL: 'shell:downloads-cancel',
   DOWNLOADS_CHANGED: 'shell:downloads-changed',

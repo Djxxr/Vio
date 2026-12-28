@@ -42,23 +42,20 @@ function register(deps) {
 
   ipcMain.handle(
     C.BOOKMARKS_SAVE_EXPORT,
-    wrapApp(async (event, html, opts) => {
+    wrapApp(async (event, html) => {
       const content = typeof html === 'string' ? html : '';
       if (!content) return { ok: false, error: 'empty' };
       const parent = BrowserWindow.fromWebContents(event.sender);
-      let filePath = opts && typeof opts.forcePath === 'string' ? opts.forcePath : null;
-      if (!filePath) {
-        const dlg = await dialog.showSaveDialog(parent || undefined, {
-          title: tr('main.exportBookmarks'),
-          defaultPath: path.join(app.getPath('downloads'), 'bookmarks.html'),
-          filters: [
-            { name: 'HTML', extensions: ['html', 'htm'] },
-            { name: tr('menu.filterAllFiles'), extensions: ['*'] },
-          ],
-        });
-        if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
-        filePath = dlg.filePath;
-      }
+            const dlg = await dialog.showSaveDialog(parent || undefined, {
+        title: tr('main.exportBookmarks'),
+        defaultPath: path.join(app.getPath('downloads'), 'bookmarks.html'),
+        filters: [
+          { name: 'HTML', extensions: ['html', 'htm'] },
+          { name: tr('menu.filterAllFiles'), extensions: ['*'] },
+        ],
+      });
+      if (dlg.canceled || !dlg.filePath) return { ok: false, canceled: true };
+      const { filePath } = dlg;
       try {
         writeAtomicSync(filePath, content, 'utf8');
         return { ok: true, filePath };

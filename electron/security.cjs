@@ -21,6 +21,8 @@ function isAllowedPartition(partition) {
   return false;
 }
 
+const screenShare = require('./screen-share.cjs');
+
 let permissionStore = new Map();
 const storePath = () => path.join(app.getPath('userData'), 'djxxr-permissions.json');
 
@@ -226,6 +228,7 @@ function attachWebAuthnAccountPicker(ses) {
 
 function attachPermissionHandlers(ses) {
   attachWebAuthnAccountPicker(ses);
+  screenShare.attachScreenShare(ses);
 
   ses.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
     try {
@@ -251,10 +254,9 @@ function attachPermissionHandlers(ses) {
         callback(true);
         return;
       }
-      // Screen sharing arrives as "media" without any type. Vio has no window picker yet, so it is refused:
-      // asking about the microphone instead gave the site the microphone for good.
+      // Any request for the screen arrives as "media" without a type. The user picks a window each time.
       if (permission === 'media' && Array.isArray(details?.mediaTypes) && !details.mediaTypes.length) {
-        callback(false);
+        callback(await screenShare.askForScreen(webContents, details));
         return;
       }
       const keys = permissionKeys(permission, details);

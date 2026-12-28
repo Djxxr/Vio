@@ -12,8 +12,16 @@ const onlyWoff2 = {
       : null,
 };
 
+/** The strict policy in index.html is for the built app. The dev server needs inline scripts and its address. */
+const devPolicy = {
+  name: 'dev-policy',
+  apply: 'serve' as const,
+  transformIndexHtml: (html: string) =>
+    html.replace(/\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, ''),
+};
+
 export default defineConfig({
-  plugins: [onlyWoff2, react()],
+  plugins: [onlyWoff2, devPolicy, react()],
   base: './',
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },

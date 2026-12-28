@@ -1281,6 +1281,9 @@
       "flatpakManual": "No program opened the file. In the Downloads folder, run: {{cmd}}"
     },
     "ext": {
+      "permAsk": "The extension “{{name}}” asks for more permissions",
+      "permAllow": "Allow",
+      "permDeny": "Deny",
       "menuOptions": "Options",
       "menuHide": "Hide icon from toolbar",
       "menuManage": "Manage extensions",
@@ -1718,6 +1721,14 @@
     "updateFor": "Update the password for",
     "unlockAndSave": "Unlock and save",
     "saved": "Password saved in the vault"
+  },
+  "screenShare": {
+    "title": "Share your screen",
+    "text": "{{host}} will see what you choose. Vio asks each time.",
+    "screens": "Screens",
+    "windows": "Windows",
+    "sound": "Share the sound of the computer too",
+    "share": "Share"
   },
   "defaultBrowser": {
     "title": "Default browser",

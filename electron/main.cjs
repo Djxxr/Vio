@@ -53,6 +53,8 @@ const { getLogger } = require('./lib/logger.cjs');
 const { createWireGuest } = require('./windows/wire-guest.cjs');
 const { createCreateWindow } = require('./windows/create-window.cjs');
 const webRequestHub = require('./lib/web-request-hub.cjs');
+const screenShare = require('./screen-share.cjs');
+const { guardLocalPages } = require('./lib/local-pages.cjs');
 const { readLaunchArgs } = require('./lib/launch-args.cjs');
 
 const log = getLogger('main');
@@ -223,6 +225,10 @@ function guestWebContentsById(id) {
   return wc;
 }
 
+app.on('session-created', (ses) => {
+  if (ses !== session.defaultSession) guardLocalPages(ses);
+});
+
 app.whenReady().then(async () => {
   try {
     windowMode.purgeLegacyPrivatePartitionSync();
@@ -275,6 +281,10 @@ app.whenReady().then(async () => {
   security.setPermissionAskHandler((req, host) => {
     const target = host && !host.isDestroyed() ? host : mainWindow?.webContents;
     target?.send('shell:permission-ask', req);
+  });
+  screenShare.setScreenAskHandler((msg, host) => {
+    const target = host && !host.isDestroyed() ? host : mainWindow?.webContents;
+    target?.send('shell:screen-ask', msg);
   });
   extensions.setChangedListener((added) => {
     for (const win of appWindows) {

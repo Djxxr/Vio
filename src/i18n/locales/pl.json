@@ -1281,6 +1281,9 @@
       "flatpakManual": "Żaden program nie otworzył pliku. W folderze Pobrane wpisz w terminalu: {{cmd}}"
     },
     "ext": {
+      "permAsk": "Dodatek „{{name}}” prosi o dodatkowe uprawnienia",
+      "permAllow": "Zezwól",
+      "permDeny": "Odmów",
       "menuOptions": "Opcje",
       "menuHide": "Ukryj ikonę z paska",
       "menuManage": "Zarządzaj rozszerzeniami",
@@ -1718,6 +1721,14 @@
     "updateFor": "Zaktualizować hasło dla",
     "unlockAndSave": "Odblokuj i zapisz",
     "saved": "Hasło zapisane w sejfie"
+  },
+  "screenShare": {
+    "title": "Udostępnij ekran",
+    "text": "{{host}} zobaczy to, co wybierzesz. Vio pyta za każdym razem.",
+    "screens": "Ekrany",
+    "windows": "Okna",
+    "sound": "Udostępnij też dźwięk komputera",
+    "share": "Udostępnij"
   },
   "defaultBrowser": {
     "title": "Domyślna przeglądarka",

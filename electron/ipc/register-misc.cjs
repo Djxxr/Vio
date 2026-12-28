@@ -32,6 +32,10 @@ function register(deps) {
 
   ipcMain.handle(C.DEFAULT_BROWSER_STATUS, wrapApp(() => defaultBrowser.status()));
   ipcMain.handle(C.DEFAULT_BROWSER_SET, wrapApp(() => defaultBrowser.makeDefault()));
+  ipcMain.handle(
+    C.SCREEN_RESPOND,
+    wrapApp((e, askId, choice) => require('../screen-share.cjs').respond(e.sender, askId, choice)),
+  );
   ipcMain.handle(C.LAUNCH_URL, wrapApp(() => takeLaunchUrl()));
 
   ipcMain.handle(

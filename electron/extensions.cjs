@@ -8,11 +8,13 @@ const {
   publicKeyDerToExtensionId,
   decodeManifestKey,
   extractPublicKeyFromCrx,
+  isCrxSignedFor,
   ensureManifestKey,
   generateDevPublicKey,
   isChromeExtensionId,
   isChromeWebStoreUrl,
 } = require('./lib/chrome-extension-id.cjs');
+const { extraPermissions } = require('./lib/extension-permissions.cjs');
 const {
   storeIdOf,
   compareVersions,
@@ -661,6 +663,10 @@ async function downloadCrx(extensionId) {
       const magic = buf.toString('utf8', 0, 4);
       if (magic !== 'Cr24') {
         lastErr = new Error(`Response is not a CRX file (magic=${JSON.stringify(magic)})`);
+        continue;
+      }
+      if (!isCrxSignedFor(buf, id)) {
+        lastErr = new Error('CRX signature does not match the extension id');
         continue;
       }
       const out = path.join(stagingRoot(), `${id}.crx`);
@@ -1511,7 +1517,7 @@ function initChromeApi(opts = {}) {
           if (bw && !bw.isDestroyed()) bw.close();
         } catch {}
       },
-      requestPermissions: async (_extension, _permissions) => true,
+      requestPermissions: askExtensionPermissions,
     });
     chromeExtApi.api.browserAction.activateContextMenu = showIconMenu;
     try {
@@ -1539,6 +1545,32 @@ function initChromeApi(opts = {}) {
     chromeExtApi = null;
   }
   return chromeExtApi;
+}
+
+// An extension asks for more than it was installed with. The answer is kept, so it asks once.
+async function askExtensionPermissions(extension, request) {
+  const rec = records.find((r) => [r.id, r.chromeId, loadedMain.get(r.id)?.id].includes(extension?.id));
+  const wanted = extraPermissions(extension?.manifest, rec?.granted, request);
+  if (!wanted.length) return true;
+  const { dialog, BrowserWindow } = require('electron');
+  const parent = BrowserWindow.getFocusedWindow() || getMainWindow?.();
+  const options = {
+    type: 'question',
+    buttons: [tr('main.ext.permAllow'), tr('main.ext.permDeny')],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+    title: 'Vio',
+    message: tr('main.ext.permAsk', { name: String(extension?.name || '').slice(0, 80) }),
+    detail: wanted.slice(0, 20).join('\n'),
+  };
+  const ask = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+  if ((await ask).response !== 0) return false;
+  if (rec) {
+    rec.granted = [...new Set([...(rec.granted || []), ...wanted])];
+    saveStore();
+  }
+  return true;
 }
 
 // Right click on an extension icon. Replaces the library's English menu, which could not hide the icon.
