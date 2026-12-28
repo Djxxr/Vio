@@ -151,7 +151,29 @@ async function runUserScript(name, port, app, targets) {
       const first = pages[0] && (await targets()).find((t) => t.id === pages[0].id);
       if (first)
         seen.push(await inPage(first, 'document.body.innerText.slice(0, 600)').catch(String));
-      await inPage(web, 'location.reload()').catch(String);
+      const view = await cdp.attach(web);
+      const worlds = [];
+      view.on((m) => {
+        if (m.method === 'Runtime.executionContextCreated') worlds.push(m.params.context);
+        if (/exceptionThrown|consoleAPICalled|entryAdded/.test(m.method)) {
+          seen.push(`page log: ${JSON.stringify(m.params).slice(0, 700)}`);
+        }
+      });
+      await view.send('Runtime.enable');
+      await view.send('Log.enable');
+      worlds.length = 0;
+      await view.ev('location.reload()').catch(String);
+      await cdp.sleep(4000);
+      for (const c of worlds) {
+        const asked = await view.send('Runtime.evaluate', {
+          contextId: c.id,
+          awaitPromise: true,
+          returnByValue: true,
+          expression: `(async () => typeof chrome === 'undefined' || !chrome.runtime?.sendMessage ? 'plain' :
+            JSON.stringify(await new Promise((r) => { chrome.runtime.sendMessage({ cmd: 'GetInjected', data: {}, url: location.href }, r); setTimeout(r, 3000, 'silent'); })).slice(0, 1500))()`,
+        });
+        seen.push(`world ${c.name}: ${JSON.stringify(asked.result?.result?.value ?? asked)}`);
+      }
       await cdp.sleep(5000);
       const again = (await cdp.targets(port)).find((t) => t.id === web.id);
       seen.push(`after reload: ${again?.title}`);

@@ -20,9 +20,9 @@
   // What the extension sends to this tab with chrome.tabs.sendMessage.
   const receivers = new Map();
   ipcRenderer.on('vio:user-script-tell', (_event, extension, request, message) => {
-    for (const [world, receive] of receivers) {
-      if (world.extension === extension) receive(message, request);
-    }
+    const own = [...receivers].filter(([world]) => world.extension === extension);
+    for (const [, receive] of own) receive(message, request);
+    if (!own.length) ipcRenderer.send('vio:user-script-answer', extension, request);
   });
 
   for (const world of worlds) {
@@ -80,9 +80,12 @@
         answered = true;
         bridge.reply(request, value);
       };
+      let waits = false;
       for (const result of incoming.emit(message, { id }, reply)) {
-        if (typeof result?.then === 'function') result.then(reply, () => {});
+        if (typeof result?.then === 'function') result.then(reply, () => reply());
+        waits ||= result === true || typeof result?.then === 'function';
       }
+      if (!waits) reply();
     });
     const runtime = {
       id,
