@@ -14,6 +14,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Poziom „Ścisła” lepiej utrudnia rozpoznanie przeglądarki, także w ramkach
 - Adblock działa od razu po aktualizacji Vio
 - „Wyczyść dane witryny” w karcie prywatnej czyści kartę prywatną
+- Naprawione: skrypty na zapisanych stronach HTML i przeciąganie pobranych plików z Vio
 - Nowy silnik: Electron 45
 
 ### EN
@@ -25,6 +26,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - The "Strict" level makes the browser harder to recognise, in frames too
 - Ad blocking works right after a Vio update
 - "Clear site data" in a private tab clears the private tab
+- Fixed: scripts on saved HTML pages, and dragging downloaded files out of Vio
 - New engine: Electron 45
 
 ## 0.2.6

@@ -4,12 +4,12 @@ const { net } = require('electron');
 
 /**
  * Pages opened from the disk. Electron lets a file:// page read every file of the user, so a saved or
- * downloaded page could send them away. Here such a page gets an origin of its own and cannot load
- * other files as data: its pictures, styles and scripts still work.
+ * downloaded page could send them away. Here such a page cannot load other files as data. Its pictures,
+ * styles and scripts from the disk still work, a saved page is made of them.
  */
 const LOCAL_PAGE_CSP = [
-  'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock',
-  "connect-src http: https: ws: wss: data: blob:",
+  // A file:// page is not held back by CORS either, so it could read the sites you are signed in to.
+  'connect-src data: blob:',
   'frame-src http: https: data: blob:',
   "object-src 'none'",
   'worker-src data: blob:',

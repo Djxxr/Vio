@@ -276,7 +276,6 @@ app.whenReady().then(async () => {
     uaChrome.applyToSession(session.defaultSession);
   } catch {}
   security.attachCsp(session.defaultSession, isDev);
-  security.attachCsp(webRequestHub.sessionFacade(ses, 'csp'), false);
   security.attachPermissionHandlers(ses);
 
   security.setPermissionAskHandler((req, host) => {

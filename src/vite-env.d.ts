@@ -974,9 +974,7 @@ declare global {
       savePage: (
         webContentsId: number,
       ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }>;
-      printToPdf: (
-        webContentsId: number,
-      ) => Promise<{
+      printToPdf: (webContentsId: number) => Promise<{
         ok: boolean;
         canceled?: boolean;
         filePath?: string;
