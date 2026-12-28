@@ -1,0 +1,64 @@
+name: packaged
+
+# The built app on both systems: an upgrade from the released version keeps the profile, and the main
+# features work. Run it by hand before a release.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Released version to upgrade from
+        default: '0.2.6'
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build && npx electron-builder --win nsis --publish never
+      - name: Install the released version and fill a profile
+        run: |
+          curl -sSfL -o old.exe "https://github.com/$GITHUB_REPOSITORY/releases/download/v$FROM/Vio-Setup-$FROM.exe"
+          MSYS_NO_PATHCONV=1 ./old.exe /S
+          VIO=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -name Vio.exe | head -1)
+          echo "VIO=$VIO" | tee -a "$GITHUB_ENV"
+          node scripts/check-packaged.cjs fill "$VIO" state.json
+        env:
+          FROM: ${{ inputs.from }}
+      - name: Upgrade and check
+        run: |
+          MSYS_NO_PATHCONV=1 ./release/Vio-Setup-*.exe /S
+          node scripts/check-packaged.cjs verify "$VIO" state.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: windows, path: state.json.*.png, retention-days: 3 }
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build && npx electron-builder --linux AppImage --publish never
+      - name: Fill a profile with the released version, then open it with the new one
+        run: |
+          curl -sSfL -o old.AppImage "https://github.com/$GITHUB_REPOSITORY/releases/download/v$FROM/Vio-$FROM.AppImage"
+          chmod +x old.AppImage release/*.AppImage
+          mkdir old new
+          (cd old && ../old.AppImage --appimage-extract >/dev/null)
+          (cd new && ../release/Vio-*.AppImage --appimage-extract >/dev/null)
+          xvfb-run -a -s "-screen 0 1400x950x24" node scripts/check-packaged.cjs fill old/squashfs-root/vio state.json
+          xvfb-run -a -s "-screen 0 1400x950x24" node scripts/check-packaged.cjs verify new/squashfs-root/vio state.json
+        env:
+          FROM: ${{ inputs.from }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: linux, path: state.json.*.png, retention-days: 3 }

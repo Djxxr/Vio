@@ -1,0 +1,234 @@
+'use strict';
+
+// Drives a packaged Vio like a user would. For throwaway profiles only: it writes into the real one.
+//   node scripts/check-packaged.cjs fill <vio> <state.json>     puts data into the profile (run with the old version)
+//   node scripts/check-packaged.cjs verify <vio> <state.json>   the new version has to find all of it, and work
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const cdp = require('./bench/cdp.cjs');
+
+const [stage, bin, stateFile] = process.argv.slice(2);
+const windows = process.platform === 'win32';
+const SITE = 'https://example.com/';
+const MASTER = 'Green-Cat-Drinks-92!';
+let port = 9500 + (process.pid % 300);
+let failed = 0;
+
+function check(name, ok, info = '') {
+  if (!ok) failed += 1;
+  console.log(ok ? 'ok  ' : 'FAIL', name, info);
+}
+
+async function start(...args) {
+  port += 1;
+  const flags = [`--remote-debugging-port=${port}`, '--remote-allow-origins=*', ...args];
+  if (!windows) flags.push('--no-sandbox');
+  let output = '';
+  const child = spawn(bin, flags, { stdio: ['ignore', 'pipe', 'pipe'], detached: !windows });
+  child.stdout.on('data', (d) => (output += d));
+  child.stderr.on('data', (d) => (output += d));
+  const target = await cdp.find(port, /index\.html/, 40_000);
+  if (!target) {
+    console.log(output.slice(-3000));
+    check('the app opens a window', false);
+    process.exit(1);
+  }
+  const page = await cdp.attach(target);
+  const errors = [];
+  page.on((m) => {
+    if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails;
+      errors.push((d.exception?.description || d.text).slice(0, 200));
+    }
+    if (m.method === 'Log.entryAdded' && /Content Security Policy/i.test(m.params.entry.text)) {
+      errors.push(m.params.entry.text.slice(0, 200));
+    }
+  });
+  await page.send('Runtime.enable');
+  await page.send('Log.enable');
+  for (let i = 0; i < 40; i++) {
+    await cdp.sleep(500);
+    await page.ev("document.querySelector('.onb-skip')?.click()");
+    if (await page.ev("!!document.querySelector('#omnibox-input')")) break;
+  }
+  await cdp.sleep(2500);
+  return { child, page, errors, output: () => output };
+}
+
+async function stop(app) {
+  await Promise.race([app.page.ev('window.shell.quitApp()'), cdp.sleep(500)]);
+  await cdp.sleep(4000);
+  try {
+    if (windows)
+      execFileSync('taskkill', ['/pid', String(app.child.pid), '/t', '/f'], { stdio: 'ignore' });
+    else process.kill(-app.child.pid, 'SIGKILL');
+  } catch {}
+  await cdp.sleep(1000);
+}
+
+const shell = async (page, call) => {
+  const text = await page.ev(`(async()=>JSON.stringify(await window.shell.${call}))()`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+
+async function visit(page, url) {
+  await page.ev("document.querySelector('#omnibox-input').focus()");
+  const key = (type, more) => page.send('Input.dispatchKeyEvent', { type, ...more });
+  await key('keyDown', {
+    key: 'a',
+    code: 'KeyA',
+    modifiers: 2,
+    windowsVirtualKeyCode: 65,
+    commands: ['selectAll'],
+  });
+  await key('keyUp', { key: 'a', code: 'KeyA', modifiers: 2, windowsVirtualKeyCode: 65 });
+  await page.send('Input.insertText', { text: url });
+  await cdp.sleep(300);
+  await key('keyDown', { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+  await key('keyUp', { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await cdp.sleep(3000);
+}
+
+async function tab(re) {
+  const target = await cdp.find(port, re, 15_000);
+  return target ? cdp.attach(target) : null;
+}
+
+async function read(page) {
+  return {
+    bookmarks: await shell(page, 'bookmarksGet()'),
+    history: (await shell(page, 'historyList({ limit: 200 })')).items?.map((i) => i.url).sort(),
+    passwords: await shell(
+      page,
+      `passwordsUnlock(${JSON.stringify(MASTER)}, false).then(() => window.shell.passwordsList(''))`,
+    ),
+    password: await shell(
+      page,
+      "passwordsList('').then((l) => window.shell.passwordsGet(l[0].id))",
+    ),
+    notes: (await shell(page, 'notesList()')).notes?.map((n) => n.body),
+    permissions: await shell(page, 'permissionsList()'),
+    settings: await page.ev(
+      'JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage[k]]))',
+    ),
+  };
+}
+
+async function shot(page, name) {
+  const r = await page.send('Page.captureScreenshot', { format: 'png' });
+  if (r.result?.data)
+    fs.writeFileSync(`${stateFile}.${name}.png`, Buffer.from(r.result.data, 'base64'));
+}
+
+async function fill() {
+  const app = await start();
+  const { page } = app;
+  await shell(
+    page,
+    "bookmarksReplace({bookmarks:[{id:'b1',url:'https://a.example/',title:'One',createdAt:1},{id:'b2',url:'https://b.example/',title:'Two',createdAt:2}],folders:[],bookmarksBar:true})",
+  );
+  await shell(page, `passwordsSetup(${JSON.stringify(MASTER)}, false)`);
+  await shell(
+    page,
+    "passwordsAdd({origin:'https://bank.example',username:'jan',password:'Some#1234567'})",
+  );
+  await shell(page, "notesCreate({title:'n',body:'text'})");
+  await visit(page, SITE);
+  const site = await tab(/example\.com/);
+  check('a page opens', Boolean(site));
+  await site.ev(
+    "document.cookie='login=yes; max-age=999999; secure; path=/'; localStorage.k='v'; 1",
+  );
+  await cdp.sleep(1500);
+  fs.writeFileSync(stateFile, JSON.stringify(await read(page)));
+  await stop(app);
+}
+
+async function shareScreen(page) {
+  const site = await tab(/example\.com/);
+  const ask = (call) =>
+    site.ev(
+      `Promise.race([${call}.then((s)=>{const n=s.getVideoTracks()[0].label;s.getTracks().forEach((t)=>t.stop());return 'stream '+n},(e)=>e.name),new Promise((r)=>setTimeout(r,15000,'timeout'))])`,
+    );
+  const answer = async (button) => {
+    for (let i = 0; i < 40; i++) {
+      await cdp.sleep(250);
+      const n = await page.ev("document.querySelectorAll('.screen-grid button').length");
+      if (!n) continue;
+      if (button === 'share') await shot(page, 'picker');
+      await page.ev(
+        button === 'share'
+          ? "document.querySelector('.screen-grid button').click(); setTimeout(() => document.querySelector('.screen-pick footer .primary').click(), 200)"
+          : "document.querySelector('.screen-pick footer .ghost').click()",
+      );
+      return n;
+    }
+    return 0;
+  };
+  const modern = 'navigator.mediaDevices.getDisplayMedia({video:true})';
+  let result = ask(modern);
+  const offered = await answer('cancel');
+  check('sharing: the picker lists something', offered > 0, offered);
+  if (!offered) return;
+  check('sharing: cancel shares nothing', /NotAllowed/.test(await result), await result);
+  result = ask(modern);
+  await answer('share');
+  check('sharing: the chosen screen arrives', /^stream/.test(await result), await result);
+}
+
+async function verify() {
+  const app = await start();
+  const { page } = app;
+  const before = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  const after = await read(page);
+  for (const [name, value] of Object.entries(before)) {
+    const same = JSON.stringify(value) === JSON.stringify(after[name]);
+    check(
+      `kept: ${name}`,
+      same,
+      same ? '' : `\n${JSON.stringify(value)}\n${JSON.stringify(after[name])}`,
+    );
+  }
+  await visit(page, SITE);
+  const site = await tab(/example\.com/);
+  const login = await site?.ev("document.cookie + ' ' + localStorage.k");
+  check('kept: login', login === 'login=yes v', login);
+  check('ad blocking ready', (await shell(page, 'adblockStatus()')).ready === true);
+  check('password strength works', (await shell(page, "passwordsStrength('abc')")).score === 0);
+  if (windows) await shareScreen(page);
+  await shot(page, 'window');
+  check('no errors in the interface', app.errors.length === 0, app.errors.join('\n'));
+  await stop(app);
+
+  // The program must not double as a plain Node: that would let malware act under its name.
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+  const node = spawn(
+    bin,
+    ['-e', "console.log('AS'+'NODE')", ...(windows ? [] : ['--no-sandbox'])],
+    { env },
+  );
+  let out = '';
+  node.stdout.on('data', (d) => (out += d));
+  await cdp.sleep(6000);
+  check('does not run as Node', !out.includes('ASNODE'));
+  if (windows) {
+    try {
+      execFileSync('taskkill', ['/pid', String(node.pid), '/t', '/f'], { stdio: 'ignore' });
+    } catch {}
+  } else node.kill('SIGKILL');
+}
+
+(stage === 'fill' ? fill() : verify()).then(
+  () => {
+    console.log(failed ? `${failed} failed` : 'all good');
+    process.exit(failed ? 1 : 0);
+  },
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);
