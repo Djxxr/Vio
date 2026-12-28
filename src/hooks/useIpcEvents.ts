@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { adblockPageExceptions } from '../lib/adblockExceptions';
 import { setWindowBoot } from '../lib/windowBoot';
 import { tabFromDetached } from '../lib/tabTearOff';
-import { HOME_URL, searchUrl, useStore } from '../store';
+import { HOME_URL, isTabGroupColor, searchUrl, useStore } from '../store';
 
 export type PermAsk = {
   askId: string;
@@ -131,9 +131,23 @@ export function useIpcEvents({
     .map((x) => guestWc[x.id])
     .filter((id) => typeof id === 'number')
     .join();
+  const tabGroups = useStore((s) => s.tabGroups);
+  const groupList = JSON.stringify(
+    tabGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      color: g.color,
+      collapsed: Boolean(g.collapsed),
+      tabs: tabs
+        .filter((x) => x.groupId === g.id)
+        .map((x) => guestWc[x.id])
+        .filter((id) => typeof id === 'number'),
+    })),
+  );
   useEffect(() => {
-    void window.shell?.extensionsTabOrder?.(tabOrder ? tabOrder.split(',').map(Number) : []);
-  }, [tabOrder]);
+    const order = tabOrder ? tabOrder.split(',').map(Number) : [];
+    void window.shell?.extensionsTabOrder?.(order, JSON.parse(groupList));
+  }, [tabOrder, groupList]);
 
   useEffect(
     () =>
@@ -145,6 +159,7 @@ export function useIpcEvents({
     () =>
       window.shell?.onExtensionsTabAction?.(({ webContentsId, action, value }) => {
         const s = useStore.getState();
+        if (action === 'debug') s.setDrivenPage(webContentsId, value as string[]);
         const id = Object.entries(guestWc).find(([, wc]) => wc === webContentsId)?.[0];
         if (action === 'reopen') s.reopenClosedTab();
         if (!id) return;
@@ -154,6 +169,19 @@ export function useIpcEvents({
           const at = Number(value);
           const over = loaded[at < 0 ? loaded.length - 1 : Math.min(at, loaded.length - 1)];
           if (over && over.id !== id) s.moveTab(id, over.id);
+        } else if (action === 'group') {
+          const { key, create } = value as { key: string; create: boolean };
+          if (s.tabGroups.some((g) => g.id === key)) s.addTabToGroup(id, key);
+          else if (create) s.createTabGroup(id, { id: key });
+        } else if (action === 'ungroup') {
+          s.removeTabFromGroup(id);
+        } else if (action === 'group-update') {
+          const { key, patch } = value as {
+            key: string;
+            patch: { name?: string; color?: string; collapsed?: boolean };
+          };
+          const { color, ...rest } = patch;
+          s.updateTabGroup(key, { ...rest, ...(isTabGroupColor(color) ? { color } : {}) });
         } else if (action === 'search') {
           const { text, newTab: beside } = value as { text: string; newTab: boolean };
           const url = searchUrl(s.settings, text);

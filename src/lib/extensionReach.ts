@@ -14,6 +14,7 @@ const TOLD: Record<string, string> = {
   privacy: 'privacy',
   proxy: 'privacy',
   debugger: 'debugger',
+  nativeMessaging: 'nativeApp',
 };
 
 export function extensionReach(reach: string[]) {

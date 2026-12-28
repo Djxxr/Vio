@@ -830,9 +830,11 @@
     "aboutPlatform": "Platform",
     "aboutProfile": "Profile",
     "aboutProfileLine": "Profile {{path}}",
+    "drivenTab": "{{name}} is driving this tab",
+    "drivenStop": "Stop",
+    "drivenHide": "Hide",
     "extNote": {
       "blocking": "This extension’s page blocking does not work in Vio — the built-in protection blocks ads.",
-      "nativeApp": "Connecting to a desktop app does not work.",
       "signIn": "Signing in through the browser account does not work.",
       "tabAudio": "Tab audio control works only as a volume slider.",
       "other": "Some features of this extension do not work in Vio."
@@ -897,7 +899,8 @@
       "notifications": "Show notifications",
       "location": "Know where you are",
       "privacy": "Ask to change privacy settings (Vio ignores it)",
-      "debugger": "Ask to control the browser (does not work in Vio)"
+      "debugger": "See and drive pages: read them, click and type on them",
+      "nativeApp": "Talk to an app on this computer"
     }
   },
   "dialogs": {

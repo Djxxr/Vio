@@ -4,7 +4,13 @@ import type { Tab } from './types';
 import { uid } from './uid';
 
 export const TAB_GROUP_COLORS = ['blue', 'green', 'yellow', 'red', 'purple', 'grey'] as const;
-export type TabGroupColor = (typeof TAB_GROUP_COLORS)[number];
+/** Colours of chrome.tabGroups that extensions may ask for besides these. */
+export const EXTENSION_GROUP_COLORS = ['pink', 'cyan', 'orange'] as const;
+export type TabGroupColor =
+  (typeof TAB_GROUP_COLORS)[number] | (typeof EXTENSION_GROUP_COLORS)[number];
+
+export const isTabGroupColor = (c: unknown): c is TabGroupColor =>
+  ([...TAB_GROUP_COLORS, ...EXTENSION_GROUP_COLORS] as unknown[]).includes(c);
 
 export type TabGroup = {
   id: string;
@@ -16,7 +22,10 @@ export type TabGroup = {
 export type TabGroupsSlice = {
   /** Tab groups of this window (saved with the session, never in the persisted store). */
   tabGroups: TabGroup[];
-  createTabGroup: (tabId: string, opts?: { name?: string; color?: TabGroupColor }) => string | null;
+  createTabGroup: (
+    tabId: string,
+    opts?: { id?: string; name?: string; color?: TabGroupColor },
+  ) => string | null;
   addTabToGroup: (tabId: string, groupId: string) => void;
   removeTabFromGroup: (tabId: string) => void;
   updateTabGroup: (groupId: string, patch: Partial<Omit<TabGroup, 'id'>>) => void;
@@ -73,7 +82,7 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
   createTabGroup: (tabId, opts) => {
     const tab = get().tabs.find((t) => t.id === tabId);
     if (!tab || tab.pinned) return null;
-    const id = uid();
+    const id = opts?.id ?? uid();
     set((s) => {
       const groups = [
         ...s.tabGroups,

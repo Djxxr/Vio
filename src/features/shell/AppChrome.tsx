@@ -686,6 +686,7 @@ export function AppChrome({
             setSaveOffer={setSaveOffer}
             activeIsTor={activeIsTor}
             activeId={active?.id ?? ''}
+            activeWcId={active ? guestWc[active.id] : undefined}
           />
           {children}
         </div>

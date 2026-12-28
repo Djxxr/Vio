@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildSessionSnapshot } from '../lib/sessionSnapshot';
-import { isTorTab, TAB_GROUP_COLORS, useStore, type Tab, type TabGroup } from '../store';
+import { isTabGroupColor, isTorTab, useStore, type Tab, type TabGroup } from '../store';
 
 type SavedSession = NonNullable<Awaited<ReturnType<NonNullable<Window['shell']>['sessionLoad']>>>;
 
@@ -31,9 +31,7 @@ function restoreGroups(saved: SavedSession) {
     .map((g) => ({
       id: g.id,
       name: String(g.name || ''),
-      color: (TAB_GROUP_COLORS as readonly string[]).includes(g.color)
-        ? (g.color as TabGroup['color'])
-        : 'grey',
+      color: isTabGroupColor(g.color) ? g.color : 'grey',
       collapsed: Boolean(g.collapsed),
     }));
   useStore.getState().setTabGroups(groups);

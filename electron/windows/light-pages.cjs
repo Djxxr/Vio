@@ -37,4 +37,10 @@ function setHosts(list) {
   for (const wc of guests) if (!wc.isDestroyed()) void apply(wc, wc.getURL());
 }
 
-module.exports = { attach, setHosts };
+/** The connection was closed by someone else, and the wish for the light look went with it. */
+function again(wc) {
+  if (!light.delete(wc)) return;
+  void apply(wc, wc.getURL());
+}
+
+module.exports = { attach, setHosts, again };

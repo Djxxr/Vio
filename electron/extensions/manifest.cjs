@@ -58,10 +58,9 @@ const UNSUPPORTED_NOTES = [
     code: 'blocking',
     perms: ['declarativenetrequest', 'declarativenetrequestwithhostaccess', 'webrequestblocking'],
   },
-  { code: 'nativeApp', perms: ['nativemessaging'] },
-  { code: 'signIn', perms: ['identity', 'enterprise.deviceattributes'] },
+  { code: 'signIn', perms: ['enterprise.deviceattributes'] },
   { code: 'tabAudio', perms: ['tabcapture', 'desktopcapture'] },
-  { code: 'other', perms: ['debugger', 'proxy', 'tabgroups', 'devtools'] },
+  { code: 'other', perms: ['proxy', 'devtools'] },
 ];
 
 function assessCompatibility(rec, _raw) {

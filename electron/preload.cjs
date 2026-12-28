@@ -308,7 +308,10 @@ contextBridge.exposeInMainWorld('shell', {
   extensionsSetSites: (id, sites) => ipcRenderer.invoke('shell:extensions-set-sites', id, sites),
   extensionsSetShortcut: (id, name, shortcut) =>
     ipcRenderer.invoke('shell:extensions-set-shortcut', id, name, shortcut),
-  extensionsTabOrder: (ids) => ipcRenderer.invoke('shell:extensions-tab-order', ids),
+  extensionsTabOrder: (ids, groups) =>
+    ipcRenderer.invoke('shell:extensions-tab-order', ids, groups),
+  extensionsStopDebug: (webContentsId) =>
+    ipcRenderer.invoke('shell:extensions-stop-debug', webContentsId),
   onExtensionsTabAction: (cb) => {
     const handler = (_e, payload) => cb(payload);
     ipcRenderer.on('shell:extensions-tab-action', handler);

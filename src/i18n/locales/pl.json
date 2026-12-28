@@ -830,9 +830,11 @@
     "aboutPlatform": "Platforma",
     "aboutProfile": "Profil",
     "aboutProfileLine": "Profil {{path}}",
+    "drivenTab": "{{name}} steruje tą kartą",
+    "drivenStop": "Zatrzymaj",
+    "drivenHide": "Ukryj",
     "extNote": {
       "blocking": "Blokowanie stron przez to rozszerzenie nie działa w Vio — reklamy blokuje wbudowana ochrona.",
-      "nativeApp": "Połączenie z aplikacją na komputerze nie działa.",
       "signIn": "Logowanie przez konto w przeglądarce nie działa.",
       "tabAudio": "Sterowanie dźwiękiem karty działa tylko jako suwak głośności.",
       "other": "Niektóre funkcje tego rozszerzenia nie działają w Vio."
@@ -897,7 +899,8 @@
       "notifications": "Pokazuje powiadomienia",
       "location": "Zna Twoje położenie",
       "privacy": "Chce zmieniać ustawienia prywatności (Vio to pomija)",
-      "debugger": "Chce sterować przeglądarką (nie działa w Vio)"
+      "debugger": "Widzieć strony i nimi sterować: czytać, klikać i pisać na nich",
+      "nativeApp": "Rozmawiać z programem na tym komputerze"
     }
   },
   "dialogs": {

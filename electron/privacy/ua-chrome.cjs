@@ -143,7 +143,8 @@ async function applyToWebContents(wc, opts = {}) {
     } catch {} finally {
       if (attachedHere && !persistDebugger) {
         try {
-          if (wc.debugger.isAttached()) wc.debugger.detach();
+          const { isHeld } = require('../extensions/tab-debugger.cjs');
+          if (wc.debugger.isAttached() && !isHeld(wc)) wc.debugger.detach();
         } catch {}
       }
     }

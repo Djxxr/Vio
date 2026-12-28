@@ -197,7 +197,7 @@ export function OmniboxSuggest({
       inputRef.current?.blur();
       try {
         const wv = document.querySelector(
-          'webview[data-tab-id]:not(.hidden)',
+          'webview[data-tab-id]:not(.hidden, .is-driven)',
         ) as HTMLElement | null;
         wv?.focus?.();
       } catch {}

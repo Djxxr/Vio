@@ -11,6 +11,9 @@ export type ExtPanel = { id: string; name: string; url: string; icon?: string | 
 export const EXT_PANEL = 'extension-panel';
 
 export type UiSlice = {
+  /** Pages (webContents ids) that extensions drive now, with the names of those extensions. */
+  drivenPages: Record<number, string[]>;
+  setDrivenPage: (webContentsId: number, names: string[]) => void;
   extPanel: ExtPanel | null;
   view: 'browser' | 'settings';
   settingsTab: SettingsTab;
@@ -32,7 +35,13 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   settingsTab: 'general',
   sideApps: [...DEFAULT_SIDE_APPS],
   extPanel: null,
+  drivenPages: {},
 
+  setDrivenPage: (webContentsId, names) =>
+    set((s) => {
+      const { [webContentsId]: _gone, ...rest } = s.drivenPages;
+      return { drivenPages: names.length ? { ...rest, [webContentsId]: names } : rest };
+    }),
   setView: (v) => set({ view: v }),
   /** Settings are a tab like History or Bookmarks, so opening them never unloads the page. */
   setSettingsTab: (tab) => {

@@ -435,7 +435,7 @@ function addChromeApis(deps) {
     needs('downloads'),
   );
 
-  return { handle, noteClick, clickedHere, visibleTab };
+  return { handle, each, noteClick, clickedHere, visibleTab };
 }
 
 const WORLD = 4000;

@@ -19,6 +19,10 @@ const { siteOf, isBroad, isSite, covers } = require('./match-patterns.cjs');
 const shortcuts = require('./shortcuts.cjs');
 const sidePanel = require('./side-panel.cjs');
 const { addChromeApis } = require('./chrome-apis.cjs');
+const tabDebugger = require('./tab-debugger.cjs');
+const tabGroups = require('./tab-groups.cjs');
+const nativeHost = require('./native-host.cjs');
+const webAuth = require('./web-auth.cjs');
 const { createUserScripts } = require('./user-scripts.cjs');
 const { createPageRules } = require('./page-rules.cjs');
 const {
@@ -262,6 +266,8 @@ async function unloadOneMain(rec) {
   sidePanel.forget(ext.id);
   userScripts?.unload();
   pageRules?.forget(ext.id);
+  debuggers?.forget(ext.id);
+  nativeHosts?.forget(ext.id);
 }
 
 async function loadAllEnabled() {
@@ -1204,11 +1210,17 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
   );
   ipcMain.handle(
     'shell:extensions-tab-order',
-    wrapApp((e, ids) => {
+    wrapApp((e, ids, list) => {
       const order = Array.isArray(ids) ? ids.map(Number) : [];
       for (const [tabId, place] of tabPlaces) if (place.host === e.sender.id) tabPlaces.delete(tabId);
       order.forEach((tabId, index) => tabPlaces.set(tabId, { host: e.sender.id, index }));
+      const known = Array.isArray(list) ? list.slice(0, 200) : [];
+      groups?.update(e.sender.id, windowOf(e)?.id ?? -1, known);
     }),
+  );
+  ipcMain.handle(
+    'shell:extensions-stop-debug',
+    wrapApp((_e, webContentsId) => debuggers?.stop(Number(webContentsId))),
   );
   ipcMain.handle(
     'shell:extensions-open-action',
@@ -1243,6 +1255,9 @@ let chromeApis = null;
 let userScripts = null;
 let pageRules = null;
 let panels = null;
+let groups = null;
+let debuggers = null;
+let nativeHosts = null;
 // Where each page stands on the tab bar, as its window told.
 const tabPlaces = new Map();
 let openUrlHandler = null;
@@ -1338,22 +1353,45 @@ function initChromeApi(opts = {}) {
       },
       assignTabDetails: (details, tab) => {
         details.index = tabPlaces.get(tab.id)?.index ?? details.index;
+        details.groupId = groups?.idOf(tab.id) ?? -1;
       },
     });
     const { router, store } = chromeExtApi.ctx;
+    const tellWindow = (tab, action, value) => {
+      const win = tab && store.tabToWindow.get(tab);
+      if (!win || win.isDestroyed()) return;
+      win.webContents.send('shell:extensions-tab-action', { webContentsId: tab.id, action, value });
+    };
     chromeApis = addChromeApis({
       ...opts.data,
       api: chromeExtApi,
       tabPlace: (id) => tabPlaces.get(id),
-      tellWindow: (tab, action, value) => {
-        const win = tab && store.tabToWindow.get(tab);
-        if (!win || win.isDestroyed()) return;
-        win.webContents.send('shell:extensions-tab-action', { webContentsId: tab.id, action, value });
-      },
+      tellWindow,
       requestPermissions: askExtensionPermissions,
       removePermissions: dropExtensionPermissions,
     });
-    const { handle, visibleTab } = chromeApis;
+    const { handle, visibleTab, each } = chromeApis;
+    groups = tabGroups.register({
+      handle,
+      store,
+      tellWindow,
+      each: (event, argsFor) =>
+        each(event, (ext) => argsFor(ext, (name) => access.hasPermission(ext, name))),
+    });
+    debuggers = tabDebugger.register({
+      handle,
+      ses,
+      store,
+      mayReach: access.mayReach,
+      hasPermission: access.hasPermission,
+      sendEvent: router.sendEvent.bind(router),
+      tell: (tab, users) =>
+        tellWindow(tab, 'debug', users.map((u) => String(recordOf(u.id)?.name || u.name).slice(0, 60))),
+      released: (tab) => require('../windows/light-pages.cjs').again(tab),
+    });
+    nativeHosts = nativeHost.register({ handle });
+    app.once('will-quit', () => nativeHosts.closeAll());
+    webAuth.register({ handle, ses, parentWindow: () => tabWindow(0) });
     handle('commands.getAll', ({ extension }) =>
       allCommands()
         .filter((c) => c.id === recordOf(extension.id)?.id)
@@ -1531,6 +1569,8 @@ function dropExtensionPermissions(extension, request) {
 const SENTENCES = {
   bookmarks: 'bookmarks',
   clipboardRead: 'clipboard',
+  debugger: 'debugger',
+  nativeMessaging: 'nativeApp',
   downloads: 'downloads',
   geolocation: 'location',
   history: 'history',

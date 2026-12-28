@@ -19,11 +19,13 @@
       'commands',
       'contextMenus',
       'cookies',
+      'debugger',
       'downloads',
       'extension',
       'fontSettings',
       'history',
       'i18n',
+      'identity',
       'notifications',
       'permissions',
       'privacy',
@@ -33,6 +35,7 @@
       'sidePanel',
       'storage',
       'tabCapture',
+      'tabGroups',
       'tabs',
       'topSites',
       'userScripts',
@@ -194,6 +197,8 @@
         duplicate: method('tabs.duplicate'),
         highlight: method('tabs.highlight'),
         move: method('tabs.move'),
+        group: method('tabs.group'),
+        ungroup: method('tabs.ungroup'),
         onHighlighted: unused(),
         onMoved: unused(),
         onAttached: unused(),
@@ -416,6 +421,51 @@
           getPanelBehavior: method('sidePanel.getPanelBehavior'),
           onOpened: unused(),
           onClosed: unused(),
+        });
+      }
+      if (may.includes('tabGroups')) {
+        const names = [
+          'grey',
+          'blue',
+          'red',
+          'yellow',
+          'green',
+          'pink',
+          'purple',
+          'cyan',
+          'orange',
+        ];
+        fill('tabGroups', {
+          TAB_GROUP_ID_NONE: -1,
+          Color: Object.fromEntries(names.map((c) => [c.toUpperCase(), c])),
+          get: method('tabGroups.get'),
+          query: method('tabGroups.query'),
+          update: method('tabGroups.update'),
+          onCreated: eventNamed('tabGroups.onCreated'),
+          onUpdated: eventNamed('tabGroups.onUpdated'),
+          onRemoved: eventNamed('tabGroups.onRemoved'),
+          onMoved: unused(),
+        });
+      }
+      if (may.includes('debugger')) {
+        fill('debugger', {
+          DetachReason: {
+            CANCELED_BY_USER: 'canceled_by_user',
+            TARGET_CLOSED: 'target_closed',
+          },
+          attach: method('debugger.attach'),
+          detach: method('debugger.detach'),
+          sendCommand: method('debugger.sendCommand'),
+          getTargets: method('debugger.getTargets'),
+          onEvent: eventNamed('debugger.onEvent'),
+          onDetach: eventNamed('debugger.onDetach'),
+        });
+      }
+      if (may.includes('identity')) {
+        fill('identity', {
+          getRedirectURL: (path = '') =>
+            `https://${id}.chromiumapp.org/${String(path).replace(/^\//, '')}`,
+          launchWebAuthFlow: method('identity.launchWebAuthFlow'),
         });
       }
       if (may.includes('userScripts')) {

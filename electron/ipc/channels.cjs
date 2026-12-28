@@ -54,6 +54,7 @@ module.exports = Object.freeze({
   EXTENSIONS_SET_PINNED: 'shell:extensions-set-pinned',
   EXTENSIONS_SET_SHORTCUT: 'shell:extensions-set-shortcut',
   EXTENSIONS_SET_SITES: 'shell:extensions-set-sites',
+  EXTENSIONS_STOP_DEBUG: 'shell:extensions-stop-debug',
   EXTENSIONS_TAB_ACTION: 'shell:extensions-tab-action',
   EXTENSIONS_TAB_ORDER: 'shell:extensions-tab-order',
   EXTENSIONS_UPDATE: 'shell:extensions-update',

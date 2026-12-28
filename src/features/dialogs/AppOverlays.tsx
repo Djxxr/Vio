@@ -11,6 +11,7 @@ import type { SaveOffer } from '../tabs';
 import { SaveOfferBar } from '../passwords';
 import { DefaultBrowserBar } from '../default-browser';
 import { UpdateBar } from '../update';
+import { DrivenPageBar } from './DrivenPageBar';
 import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
 
 export type AboutInfo = {
@@ -240,6 +241,7 @@ export type StageOverlaysProps = {
   setSaveOffer: Dispatch<SetStateAction<SaveOffer | null>>;
   activeId: string;
   activeIsTor: boolean;
+  activeWcId?: number;
 };
 
 export function StageOverlays({
@@ -251,6 +253,7 @@ export function StageOverlays({
   setSaveOffer,
   activeId,
   activeIsTor,
+  activeWcId,
 }: StageOverlaysProps) {
   const t = useT();
   return (
@@ -288,6 +291,7 @@ export function StageOverlays({
         </div>
       )}
       <ScreenPicker />
+      <DrivenPageBar webContentsId={activeWcId} />
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />
       {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />

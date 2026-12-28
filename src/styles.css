@@ -40,6 +40,9 @@
   --group-yellow: #d6b25e;
   --group-red: #e07a72;
   --group-purple: #a58bea;
+  --group-pink: #dd82b4;
+  --group-cyan: #5cb8c4;
+  --group-orange: #dd9560;
   --menu-hover: color-mix(in srgb, var(--fg) 8%, transparent);
   font-family: 'Instrument Sans', system-ui, sans-serif;
   color: var(--fg);
@@ -852,6 +855,12 @@ html.side-panel-resizing .app {
   visibility: hidden;
   pointer-events: none;
 }
+/* Painted, but not seen. */
+.stage webview.is-driven {
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
 
 .icon-btn.sm {
   width: 28px;
@@ -1392,6 +1401,9 @@ html.side-panel-resizing .app {
   --group-yellow: #a87f1f;
   --group-red: #c4524a;
   --group-purple: #7c5fd6;
+  --group-pink: #b84c86;
+  --group-cyan: #2a8794;
+  --group-orange: #b8662a;
   --menu-bg: rgba(255, 255, 255, 0.86);
   --menu-border: rgba(15, 15, 25, 0.08);
   --menu-shadow: 0 12px 32px -10px rgba(15, 15, 25, 0.16), 0 2px 8px -2px rgba(15, 15, 25, 0.06);

@@ -970,7 +970,12 @@ declare global {
         shortcut: string,
       ) => Promise<{ ok: boolean; error?: string }>;
       /** The pages of this window (webContents ids) in the order of its tabs. */
-      extensionsTabOrder: (ids: number[]) => Promise<void>;
+      extensionsTabOrder: (
+        ids: number[],
+        groups: { id: string; name: string; color: string; collapsed: boolean; tabs: number[] }[],
+      ) => Promise<void>;
+      /** Takes a page back from the extensions that drive it. */
+      extensionsStopDebug: (webContentsId: number) => Promise<void>;
       onExtensionsTabAction: (
         cb: (payload: { webContentsId: number; action: string; value?: unknown }) => void,
       ) => () => void;

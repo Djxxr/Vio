@@ -221,7 +221,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 export type { StoreState };
 export type { TabGroup, TabGroupColor } from './tabGroupsSlice';
-export { TAB_GROUP_COLORS } from './tabGroupsSlice';
+export { isTabGroupColor, TAB_GROUP_COLORS } from './tabGroupsSlice';
 
 export type {
   PasswordGeneratorOptions,

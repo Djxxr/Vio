@@ -620,6 +620,15 @@ function TabWebviewInner({
     } catch {}
   }, [tab.id, tab.muted, alive]);
 
+  // An extension that drives a page in the background needs it painted: hidden pages give no pictures.
+  const driven = useStore((s) => {
+    try {
+      return Boolean(ref.current && s.drivenPages[ref.current.getWebContentsId?.() ?? -1]);
+    } catch {
+      return false;
+    }
+  });
+
   if (
     tab.url === HOME_URL ||
     tab.url === TOR_HOME_URL ||
@@ -636,7 +645,7 @@ function TabWebviewInner({
   return (
     <webview
       ref={bindWebviewRef as unknown as React.Ref<HTMLElement>}
-      className={active ? '' : 'hidden'}
+      className={active ? '' : driven ? 'is-driven' : 'hidden'}
       data-tab-id={tab.id}
       partition={partition}
       allowpopups={'true' as unknown as boolean}
