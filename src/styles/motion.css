@@ -181,26 +181,14 @@ a:focus-visible,
     140% 140%,
     140% 140%,
     100% 100%;
-  animation: home-soft-drift 30s var(--ease-in-out) infinite alternate;
+  /* --drift goes from 0 to 1 and back, set by HomeSearch. */
+  background-position:
+    calc(30% * var(--drift, 0)) calc(20% - 20% * var(--drift, 0)),
+    calc(100% - 30% * var(--drift, 0)) calc(80% + 20% * var(--drift, 0)),
+    0 0;
 }
 .home.home-bg-soft.home-drift {
   background: transparent !important;
-  animation: none !important;
-}
-
-@keyframes home-soft-drift {
-  from {
-    background-position:
-      0% 20%,
-      100% 80%,
-      0 0;
-  }
-  to {
-    background-position:
-      30% 0%,
-      70% 100%,
-      0 0;
-  }
 }
 
 .tab {

@@ -113,6 +113,11 @@ function getSitePermissions(ses, origin, keys) {
   return Object.fromEntries(keys.map((k) => [k, savedDecision(ses, origin, k)]));
 }
 
+/** Harmless ones that Chrome allows without a question: the small player, and a film keeping the screen on. */
+function isSilentPermission(perm) {
+  return /^(picture-in-picture|screen-wake-lock)$/i.test(String(perm || ''));
+}
+
 function isWebAuthnPermission(perm) {
   return /^publickey-credentials-(get|create)$/i.test(String(perm || ''));
 }
@@ -126,7 +131,7 @@ function mapPermission(perm) {
   if (/^geolocation$/i.test(p)) return 'geolocation';
   if (/^notifications$/i.test(p)) return 'notifications';
   if (/^clipboard/i.test(p)) return 'clipboard';
-  if (/^(display-capture|desktopCapture)$/i.test(p) || /screen/i.test(p)) return 'display-capture';
+  if (/^(display-capture|desktopCapture)$/i.test(p)) return 'display-capture';
   if (/^midi/i.test(p)) return 'midi';
   return p || 'unknown';
 }
@@ -242,8 +247,14 @@ function attachPermissionHandlers(ses) {
         callback(true);
         return;
       }
-      if (/^picture-in-picture$/i.test(String(permission || ''))) {
+      if (isSilentPermission(permission)) {
         callback(true);
+        return;
+      }
+      // Screen sharing arrives as "media" without any type. Vio has no window picker yet, so it is refused:
+      // asking about the microphone instead gave the site the microphone for good.
+      if (permission === 'media' && Array.isArray(details?.mediaTypes) && !details.mediaTypes.length) {
+        callback(false);
         return;
       }
       const keys = permissionKeys(permission, details);
@@ -283,7 +294,7 @@ function attachPermissionHandlers(ses) {
       if (!/^https:/i.test(origin)) return false;
       // Must allow check, Chromium denies WebAuthn before Request if check is false
       if (isWebAuthnPermission(permission)) return true;
-      if (/^picture-in-picture$/i.test(String(permission || ''))) return true;
+      if (isSilentPermission(permission)) return true;
       const key = details?.mediaType === 'video' ? 'camera' : mapPermission(permission);
       const saved = savedDecision(ses, origin, key);
       if (saved === 'allow') return true;

@@ -174,6 +174,8 @@ function TabWebviewInner({
   const docGenRef = useRef(0);
   const scrollbarsGenRef = useRef(-1);
   const pageScriptsGenRef = useRef(-1);
+  /** The page itself is loading. Frames inside it (ads, embeds) also send start and stop events. */
+  const pageLoadingRef = useRef(false);
   const updateTab = useStore((s) => s.updateTab);
 
   /** Set src only once per webview element. */
@@ -305,6 +307,8 @@ function TabWebviewInner({
       const ev = raw as { isMainFrame?: boolean; isInPlace?: boolean };
       if (ev.isMainFrame === false || ev.isInPlace) return;
       docGenRef.current += 1;
+      pageLoadingRef.current = true;
+      noteTabLoading(tab.id, true);
       scrollbarsGenRef.current = -1;
       pageScriptsGenRef.current = -1;
     };
@@ -514,7 +518,6 @@ function TabWebviewInner({
     el.addEventListener('did-navigate', onNavigateZoom);
     el.addEventListener('did-navigate-in-page', sync);
     el.addEventListener('page-title-updated', sync);
-    el.addEventListener('did-stop-loading', sync);
     el.addEventListener('did-start-navigation', onStartNavigation);
     el.addEventListener('dom-ready', onReady);
     el.addEventListener('did-finish-load', onFinish);
@@ -531,9 +534,12 @@ function TabWebviewInner({
     const onMediaPause = () => noteTabMedia(tab.id, false);
     el.addEventListener('media-started-playing', onMediaStart);
     el.addEventListener('media-paused', onMediaPause);
-    const onLoadStart = () => noteTabLoading(tab.id, true);
-    const onLoadStop = () => noteTabLoading(tab.id, false);
-    el.addEventListener('did-start-loading', onLoadStart);
+    const onLoadStop = () => {
+      if (!pageLoadingRef.current) return;
+      pageLoadingRef.current = false;
+      noteTabLoading(tab.id, false);
+      sync();
+    };
     el.addEventListener('did-stop-loading', onLoadStop);
     el.addEventListener('ipc-message', onIpc);
 
@@ -550,7 +556,6 @@ function TabWebviewInner({
       el.removeEventListener('did-navigate', onNavigateZoom);
       el.removeEventListener('did-navigate-in-page', sync);
       el.removeEventListener('page-title-updated', sync);
-      el.removeEventListener('did-stop-loading', sync);
       el.removeEventListener('did-start-navigation', onStartNavigation);
       el.removeEventListener('dom-ready', onReady);
       el.removeEventListener('did-finish-load', onFinish);
@@ -565,7 +570,6 @@ function TabWebviewInner({
       el.removeEventListener('page-favicon-updated', onFavicon);
       el.removeEventListener('media-started-playing', onMediaStart);
       el.removeEventListener('media-paused', onMediaPause);
-      el.removeEventListener('did-start-loading', onLoadStart);
       el.removeEventListener('did-stop-loading', onLoadStop);
       el.removeEventListener('ipc-message', onIpc);
     };

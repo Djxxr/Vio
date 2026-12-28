@@ -1,0 +1,29 @@
+const DIR=process.env.BENCH_DIR||require('os').tmpdir()+'/vio-bench';
+// node app.cjs <label> <binary> : startup, memory, idle CPU, tabs, 5000 bookmarks and history entries
+const {spawn,execSync}=require('child_process'),fs=require('fs');const C=require('./cdp.cjs');const [,,label,bin]=process.argv;const ud=DIR+'/profile-app-'+label;const out={};const med=a=>[...a].sort((x,y)=>x-y)[a.length>>1];
+const flags=['--no-sandbox','--disable-gpu','--ignore-certificate-errors','--host-resolver-rules=MAP *:443 127.0.0.1:18555'];const env={...process.env,XDG_CONFIG_HOME:ud};
+const run=(port,...a)=>spawn(bin,[...flags,...(port?[`--remote-debugging-port=${port}`]:[]),...a],{env,stdio:'ignore',detached:true});
+const pids=()=>execSync(`pgrep -f "${bin}" || true`).toString().trim().split('\n').filter(p=>{try{return fs.readFileSync(`/proc/${p}/cmdline`,'utf8').startsWith(bin)}catch{}});
+const mem=()=>{let s=0;for(const p of pids())try{s+=+/^Pss:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${p}/smaps_rollup`,'utf8'))[1]}catch{}return Math.round(s/1024)};
+const cpu=()=>pids().reduce((s,p)=>{try{const f=fs.readFileSync(`/proc/${p}/stat`,'utf8').split(') ')[1].split(' ');return s+ +f[11]+ +f[12]}catch{return s}},0);
+const cpuOver=async ms=>{const a=cpu();await C.sleep(ms);return +(((cpu()-a)*10/ms)*100).toFixed(1)};
+const quit=async c=>{await Promise.race([c.ev('window.close()').catch(()=>{}),C.sleep(400)]);for(let i=0;i<50&&pids().length;i++)await C.sleep(100);for(const p of pids())try{process.kill(+p,9)}catch{}await C.sleep(300)};
+(async()=>{fs.rmSync(ud,{recursive:true,force:true});fs.cpSync(DIR+'/template',ud,{recursive:true});
+ const T=[];for(let i=0;i<9;i++){const t0=Date.now();const p=run(9500+i);let c;for(;;){const t=(await C.targets(9500+i)).find(x=>/dist\/index\.html/.test(x.url));if(t){c=await C.attach(t);break}await C.sleep(15)}
+  let r;for(;;){const v=await c.ev(`(async()=>{while(!document.querySelector('#omnibox-input')||!document.querySelector('.tab'))await new Promise(r=>setTimeout(r,5));const ui=performance.timeOrigin+performance.now();let f;while(!(f=performance.getEntriesByName('first-contentful-paint')[0]))await new Promise(r=>setTimeout(r,5));return JSON.stringify({o:performance.timeOrigin,ui,f:performance.timeOrigin+f.startTime})})()`);if(v&&v[0]==='{'){r=JSON.parse(v);break}await C.sleep(20)}await C.sleep(600);T.push([r.o-t0,r.f-t0]);await C.sleep(800);await quit(c)}
+ const W=T.slice(2);out.startLoad=Math.round(med(W.map(x=>x[0])));out.startPaint=Math.round(med(W.map(x=>x[1])));out.allPaint=T.map(x=>Math.round(x[1])).join(' ');
+ let p=run(9600);let c=await C.attach(await C.find(9600,/index\.html/));await C.sleep(6000);out.mem0=mem();out.cpuHome=await cpuOver(6000);
+ const open=async(a,b)=>{for(let i=a;i<=b;i++){run(0,`https://site${i}.example.com/plain/${i}`);await C.sleep(900)}await C.sleep(5000)};
+ await open(1,1);out.mem1=mem();out.cpuPage=await cpuOver(6000);await open(2,10);out.mem10=mem();out.cpu10=await cpuOver(6000);
+ const clk=`const w=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0))));const m=a=>a.sort((x,y)=>x-y)[a.length>>1];`;
+ out.switch=await c.ev(`(async()=>{${clk}const a=[];for(let i=0;i<20;i++){const t=[...document.querySelectorAll('.tab')];const e=t[(i*3)%t.length];const s=performance.now();for(const y of ['pointerdown','mousedown','pointerup','mouseup','click'])e.dispatchEvent(new (y[0]=='p'?PointerEvent:MouseEvent)(y,{bubbles:true,button:0}));await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,120))}return +m(a).toFixed(1)})()`);
+ out.newTab=await c.ev(`(async()=>{${clk}const a=[];for(let i=0;i<9;i++){const s=performance.now();document.querySelector('.tab-add').click();await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,250))}return +m(a).toFixed(1)})()`);
+ await c.ev(`(async()=>{const o={passive:true};return 1})()`);await open(11,30);out.mem30=mem();
+ await quit(c);
+ // 5000 bookmarks + 5000 history pages
+ p=run(9601);c=await C.attach(await C.find(9601,/index\.html/));await C.sleep(3500);
+ await c.ev(`window.shell.bookmarksReplace({folders:[{id:'folder-bar',title:'Bar'},{id:'folder-other',title:'Other'},...Array.from({length:40},(_,i)=>({id:'f'+i,title:'Folder '+i,parentId:'folder-other'}))],bookmarks:Array.from({length:5000},(_,i)=>({id:'b'+i,title:'Bookmark number '+i,url:'https://b'+i+'.example.com/',folderId:i<60?'folder-bar':'f'+(i%40),createdAt:1}))}).then(()=>1)`);
+ await c.ev(`(async()=>{for(let i=0;i<5000;i++){const p=window.shell.historyRecordVisit({url:'https://h'+(i%700)+'.example.com/page/'+i,title:'History page '+i,tor:false});if(i%200==0)await p}return 1})()`);await C.sleep(4000);await c.ev('location.reload()');await C.sleep(4500);await c.send('Runtime.enable');
+ const page=n=>c.ev(`(async()=>{${clk}document.querySelector('[title="Settings"],[aria-label="Settings"],[title="Ustawienia"]').click();await new Promise(r=>setTimeout(r,900));const b=[...document.querySelectorAll('.pg-nav-item')];const a=[];for(let i=0;i<4;i++){b[4].click();await new Promise(r=>setTimeout(r,500));const s=performance.now();b[${n}].click();await w();while(!document.querySelector('${n==0?'.bmk-row':'.pg-hover'}'))await new Promise(r=>setTimeout(r,3));await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,600))}return +m(a).toFixed(0)+' nodes '+document.querySelectorAll('*').length})()`);
+ out.bookmarksPage=await page(0);out.historyPage=await page(1);out.settings=await c.ev(`(async()=>{${clk}const b=[...document.querySelectorAll('.pg-nav-item')];const a=[];for(let i=5;i<12;i++){const s=performance.now();b[i].click();await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,350))}return +m(a).toFixed(0)})()`);
+ await quit(c);console.log(label,JSON.stringify(out,null,1));fs.appendFileSync('app-results.txt',label+' '+JSON.stringify(out)+'\n');process.exit()})().catch(e=>{console.log(label,'ERR',e,out);process.exit(1)});

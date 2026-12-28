@@ -1,6 +1,6 @@
 {
   "name": "moja-przegladarka",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "Vio — a private desktop web browser.",
   "homepage": "https://github.com/Djxxr/Vio",
@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node scripts/test-tor-wiring.cjs && node scripts/test-tor-leaks.cjs && node test/home-widgets.test.mjs && npx tsx test/widget-wall.test.mjs && npx tsx test/widget-migration.test.mjs && node test/notes.test.mjs && npx tsx test/url-display.test.mjs && npx tsx test/qr.test.mjs && node --experimental-strip-types test/bangs.test.mjs && node --experimental-strip-types test/omnibox-ghost.test.mjs && node --experimental-strip-types test/color.test.mjs && npx tsx test/search-lang.test.mjs && node test/i18n-keys.test.mjs && npx tsx test/store.test.mjs && npx tsx test/store-persist-hydrate.test.mjs && npx tsx test/shortcuts-registry.test.mjs && node test/popup-policy.test.cjs && npx tsx test/themes.test.mjs && node test/favicon-cache.test.cjs && node test/partitions.test.cjs && node test/private-traces.test.cjs && npx tsx test/private-tabs.test.mjs && npx tsx test/save-offer.test.mjs && node test/passwords.test.cjs && node test/autofill.test.cjs && node test/downloads.test.cjs && node test/privacy.test.cjs && node test/filter-conditions.test.cjs && node test/adblock.test.cjs && node test/extensions.test.cjs && node test/permissions.test.cjs && node test/ua-chrome.test.cjs && npx tsx test/history-view.test.mjs && npx tsx test/settings-tab.test.mjs && npx tsx test/tab-navigate.test.mjs && npx tsx test/tab-session-history.test.mjs && npx tsx test/tab-discard.test.mjs && npx tsx test/suggest-model.test.mjs && node test/tab-archive.test.cjs && npx tsx test/tab-archive-logic.test.mjs && node test/chrome-extension-id.test.cjs && node test/extension-store.test.cjs && node test/google-auth.test.cjs && node test/session-crash-restore.test.mjs && node test/session-clean-exit.test.cjs && node test/link-preview-guests.test.cjs && node test/web-request-hub.test.cjs && node test/ipc-channels.test.cjs && node test/bookmarks.test.cjs && node test/flatpak-update.test.cjs && node test/appimage-menu.test.cjs && node test/browser-import.test.cjs && npx tsx test/bookmark-tree.test.mjs",
+    "test": "node scripts/test-tor-wiring.cjs && node scripts/test-tor-leaks.cjs && node test/home-widgets.test.mjs && npx tsx test/widget-wall.test.mjs && npx tsx test/widget-migration.test.mjs && node test/notes.test.mjs && npx tsx test/url-display.test.mjs && npx tsx test/qr.test.mjs && node --experimental-strip-types test/bangs.test.mjs && node --experimental-strip-types test/omnibox-ghost.test.mjs && node --experimental-strip-types test/color.test.mjs && npx tsx test/search-lang.test.mjs && node test/i18n-keys.test.mjs && npx tsx test/store.test.mjs && npx tsx test/store-persist-hydrate.test.mjs && npx tsx test/shortcuts-registry.test.mjs && node test/popup-policy.test.cjs && npx tsx test/themes.test.mjs && node test/favicon-cache.test.cjs && node test/partitions.test.cjs && node test/private-traces.test.cjs && npx tsx test/private-tabs.test.mjs && npx tsx test/save-offer.test.mjs && node test/passwords.test.cjs && node test/autofill.test.cjs && node test/downloads.test.cjs && node test/privacy.test.cjs && node test/filter-conditions.test.cjs && node test/adblock.test.cjs && node test/extensions.test.cjs && node test/permissions.test.cjs && node test/ua-chrome.test.cjs && npx tsx test/history-view.test.mjs && npx tsx test/settings-tab.test.mjs && npx tsx test/tab-navigate.test.mjs && npx tsx test/tab-session-history.test.mjs && npx tsx test/tab-discard.test.mjs && npx tsx test/suggest-model.test.mjs && node test/tab-archive.test.cjs && npx tsx test/tab-archive-logic.test.mjs && node test/chrome-extension-id.test.cjs && node test/extension-store.test.cjs && node test/google-auth.test.cjs && node test/session-crash-restore.test.mjs && node test/session-clean-exit.test.cjs && node test/link-preview-guests.test.cjs && node test/web-request-hub.test.cjs && node test/ipc-channels.test.cjs && node test/bookmarks.test.cjs && node test/flatpak-update.test.cjs && node test/appimage-menu.test.cjs && node test/browser-import.test.cjs && node test/history-store.test.cjs && npx tsx test/bookmark-tree.test.mjs",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.md\" \"docs/**/*.md\"",
@@ -30,12 +30,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
-    "@fontsource/instrument-sans": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
-    "@fontsource/manrope": "^5.3.0",
     "@ghostery/adblocker": "^2.18.2",
     "@ghostery/adblocker-electron": "^2.18.2",
     "@zxcvbn-ts/core": "^4.3.0",
@@ -44,17 +38,17 @@
     "@zxcvbn-ts/language-pl": "^4.1.2",
     "electron-chrome-extensions": "^4.9.0",
     "electron-updater": "^6.8.9",
-    "lucide-react": "^0.475.0",
-    "motion": "^13.4.6",
     "openpgp": "^6.3.2",
-    "qrcode-generator": "2.0.4",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "tldts-experimental": "^7.4.16",
-    "zustand": "^5.0.3"
+    "tldts-experimental": "^7.4.16"
   },
   "devDependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@eslint/js": "^10.0.1",
+    "@fontsource/instrument-sans": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/manrope": "^5.3.0",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
@@ -67,12 +61,18 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "jsqr": "1.4.0",
+    "lucide-react": "^0.475.0",
+    "motion": "^13.4.6",
     "prettier": "^3.9.9",
+    "qrcode-generator": "2.0.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.71.0",
     "vite": "^6.2.0",
-    "wait-on": "^8.0.2"
+    "wait-on": "^8.0.2",
+    "zustand": "^5.0.3"
   },
   "build": {
     "appId": "local.djxxr.przegladarka",
@@ -89,7 +89,10 @@
       "build/vio-512.png",
       "src/i18n/locales/*.json",
       "package.json",
-      "!node_modules/@zxcvbn-ts/*/{src,dist/zxcvbn-ts.js,dist/**/*.mjs,dist/**/*.map}"
+      "!node_modules/@zxcvbn-ts/*/{src,dist/zxcvbn-ts.js,dist/**/*.mjs,dist/**/*.map}",
+      "!**/*.{map,d.ts,d.cts,d.mts,md,markdown}",
+      "!node_modules/openpgp/dist/{*.js,*.mjs,lightweight,node/*.mjs,node/openpgp.cjs}",
+      "!node_modules/@ghostery/*/dist/{esm,types,*.umd.min.js}"
     ],
     "extraResources": [
       {
@@ -161,6 +164,10 @@
       "createStartMenuShortcut": true,
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "electronLanguages": [
+      "en-US",
+      "pl"
+    ]
   }
 }

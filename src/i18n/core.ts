@@ -37,7 +37,8 @@ export function getUiLocale(): UiLocale {
 
 export function setUiLocale(locale: UiLocale): void {
   runtimeLocale = locale === 'pl' ? 'pl' : 'en';
-  if (typeof document !== 'undefined') {
+  // Each component calls this. Setting even the same value makes the browser style the window again.
+  if (typeof document !== 'undefined' && document.documentElement.lang !== runtimeLocale) {
     document.documentElement.lang = runtimeLocale;
   }
 }

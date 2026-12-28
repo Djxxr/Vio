@@ -19,7 +19,7 @@ function fakeSession(persistent) {
   const ses = {
     on() {},
     isPersistent: () => persistent,
-    setPermissionRequestHandler() {},
+    setPermissionRequestHandler: (fn) => (ses.request = fn),
     setPermissionCheckHandler: (fn) => (ses.check = fn),
   };
   security.attachPermissionHandlers(ses);
@@ -40,6 +40,25 @@ assert.equal(see(normal, 'notifications', ''), false);
 security.setSitePermission(temporary, 'https://secret.pl', 'camera', true);
 assert.equal(see(normal, 'video', 'https://secret.pl/'), false, 'stays in the private window');
 
-fs.rmSync(userData, { recursive: true, force: true });
-console.log('permissions.test.cjs OK');
-process.exit(0);
+// Without a question: keeping the screen on is allowed, screen sharing is refused, and neither one is
+// taken for something else.
+const asked = [];
+security.setPermissionAskHandler((req) => asked.push(req));
+const request = (permission, details) =>
+  new Promise((resolve) => {
+    const page = { getURL: () => 'https://film.pl/', on() {}, once() {}, removeListener() {} };
+    normal.request(page, permission, resolve, details);
+    setTimeout(() => resolve('asked'), 50);
+  });
+(async () => {
+  assert.equal(see(normal, 'screen-wake-lock', 'https://film.pl/'), true);
+  assert.equal(await request('screen-wake-lock', {}), true);
+  assert.equal(await request('media', { mediaTypes: [] }), false);
+  assert.equal(asked.length, 0);
+  assert.equal(await request('media', { mediaTypes: ['audio'] }), 'asked');
+  assert.equal(asked[0].permission, 'microphone');
+
+  fs.rmSync(userData, { recursive: true, force: true });
+  console.log('permissions.test.cjs OK');
+  process.exit(0);
+})();

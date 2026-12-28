@@ -355,6 +355,9 @@
   min-width: 0;
   padding-bottom: 6px;
   border-radius: 10px;
+  /* Folders below the screen are not laid out until they come near it. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 380px;
 }
 #root .bmk-folder.over {
   background: var(--pg-hover);

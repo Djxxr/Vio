@@ -14,6 +14,9 @@ const AddWidgetGallery = lazy(() =>
   import('../widgets/AddWidgetGallery').then((m) => ({ default: m.AddWidgetGallery })),
 );
 
+/** 30 seconds one way, at four steps a second. */
+const DRIFT_STEPS = 120;
+
 export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => void }) {
   const t = useT();
   const settings = useStore((s) => s.settings);
@@ -64,7 +67,23 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
     const app = document.querySelector('.app');
     if (!app) return;
     app.classList.toggle('home-drift', drift);
-    return () => app.classList.remove('home-drift');
+    if (!drift || !(app instanceof HTMLElement)) return () => app.classList.remove('home-drift');
+    // The background moves about 5 px a second. Four small steps look the same as a CSS animation,
+    // which paints the whole window 60 times a second. It rests while Vio is in the background.
+    let turn = 0;
+    const move = () => {
+      if (turn && (document.hidden || !document.hasFocus())) return;
+      const at = (1 - Math.cos((Math.PI * turn) / DRIFT_STEPS)) / 2;
+      turn += 1;
+      app.style.setProperty('--drift', at.toFixed(4));
+    };
+    move();
+    const timer = window.setInterval(move, 250);
+    return () => {
+      window.clearInterval(timer);
+      app.classList.remove('home-drift');
+      app.style.removeProperty('--drift');
+    };
   }, [drift]);
 
   const bgFile = homeBgCssUrl(settings.homeBgImage);

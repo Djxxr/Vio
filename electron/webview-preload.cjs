@@ -313,14 +313,6 @@ function startChromeWebStoreCompanion() {
   setInterval(tick, 1500);
 }
 
-// Poll: preload often starts on about:blank before navigating to the store.
-setInterval(() => {
-  try {
-    startChromeWebStoreCompanion();
-  } catch (err) {
-    console.warn('[webview-preload] cws companion', err && err.message);
-  }
-}, 800);
 try {
   startChromeWebStoreCompanion();
 } catch (err) {
@@ -348,38 +340,36 @@ function reportMedia() {
     const key = `${hasVideo ? 1 : 0}:${playing ? 1 : 0}`;
     if (key === lastMediaSent) return;
     lastMediaSent = key;
+    watchVideos();
     ipcRenderer.sendToHost('djxxr-media', { hasVideo, playing });
   } catch {}
 }
 
-function wireVideo(v) {
-  if (!v || v.__djxxrMediaWired) return;
-  v.__djxxrMediaWired = true;
-  for (const ev of ['play', 'playing', 'pause', 'ended', 'emptied', 'loadeddata', 'durationchange']) {
-    v.addEventListener(ev, reportMedia, { passive: true });
+// Media events do not bubble, but the capture phase passes the window: no need to look through the
+// page after each change of it.
+for (const ev of ['loadstart', 'loadeddata', 'play', 'playing', 'pause', 'ended', 'emptied']) {
+  window.addEventListener(
+    ev,
+    (e) => {
+      if (e.target instanceof HTMLVideoElement) reportMedia();
+    },
+    { capture: true, passive: true },
+  );
+}
+// A removed player sends no event to the window, so a page that had a video is checked now and then.
+let mediaTimer = null;
+function watchVideos() {
+  if (lastMediaSent.startsWith('1:') && !mediaTimer) mediaTimer = setInterval(reportMedia, 2000);
+  if (!lastMediaSent.startsWith('1:') && mediaTimer) {
+    clearInterval(mediaTimer);
+    mediaTimer = null;
   }
 }
 
-function scanAndWire() {
-  try {
-    document.querySelectorAll('video').forEach(wireVideo);
-  } catch {}
-  reportMedia();
-}
-
-function bootMediaWatch() {
-  scanAndWire();
-  try {
-    const mo = new MutationObserver(() => scanAndWire());
-    mo.observe(document.documentElement || document.body, { childList: true, subtree: true });
-  } catch {}
-  setInterval(reportMedia, 2000);
-}
-
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootMediaWatch, { once: true });
+  document.addEventListener('DOMContentLoaded', reportMedia, { once: true });
 } else {
-  bootMediaWatch();
+  reportMedia();
 }
 
 function isEditableTarget(el) {

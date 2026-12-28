@@ -3,6 +3,26 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.5
+
+### PL
+
+- Strony działają szybciej: okno Vio nie przerysowuje się już przy każdej reklamie i wstawce
+- Strona startowa zużywa kilka razy mniej procesora, a wygląda tak samo
+- Mniejszy instalator i mniej miejsca na dysku
+- Szybsze podpowiedzi w pasku adresu i lista zakładek
+- Filmy i przepisy nie wywołują już pytania o udostępnianie ekranu
+- Prośba strony o udostępnianie ekranu nie daje jej już zgody na mikrofon
+
+### EN
+
+- Pages run faster: the Vio window no longer redraws for every ad and embed
+- The start page uses several times less CPU and looks the same
+- A smaller installer and less disk space
+- Faster address bar suggestions and bookmark list
+- Films and recipes no longer trigger a question about screen sharing
+- A site that asks to share the screen no longer gets the microphone
+
 ## 0.2.4
 
 ### PL

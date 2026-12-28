@@ -2,8 +2,18 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
+/** Fontsource lists every font twice. Chromium reads only the first, smaller one (woff2). */
+const onlyWoff2 = {
+  name: 'only-woff2',
+  enforce: 'pre' as const,
+  transform: (code: string, id: string) =>
+    /@fontsource[\\/].*\.css$/.test(id)
+      ? { code: code.replace(/,\s*url\([^)]*\.woff\)\s*format\('woff'\)/g, ''), map: null }
+      : null,
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [onlyWoff2, react()],
   base: './',
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },

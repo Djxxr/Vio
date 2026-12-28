@@ -33,6 +33,7 @@ function _setRootForTests(dir) {
   visits.clear();
   queries = [];
   dirty = false;
+  savedQueries = '';
 }
 
 let retention = '90';
@@ -151,9 +152,17 @@ function ensureLoaded() {
   pruneExpired(false);
 }
 
-function scheduleFlush() {
+/** Visits can wait: a page changes its title many times, and the whole file is written each time. */
+const VISIT_FLUSH_MS = 2000;
+const FLUSH_MS = 50;
+let flushAt = 0;
+
+function scheduleFlush(ms = FLUSH_MS) {
   dirty = true;
-  if (flushTimer) return;
+  const at = Date.now() + ms;
+  if (flushTimer && flushAt <= at) return;
+  clearTimeout(flushTimer);
+  flushAt = at;
   flushTimer = setTimeout(() => {
     flushTimer = null;
     try {
@@ -161,21 +170,26 @@ function scheduleFlush() {
     } catch (err) {
       console.error('[history] flush', err);
     }
-  }, 50);
+  }, ms);
 }
 
+let savedQueries = '';
+
 function flushSync() {
-  if (!dirty && loaded) {
-  }
+  if (!dirty && loaded) return;
   ensureLoaded();
-  dirty = false;
   fs.mkdirSync(historyDir(), { recursive: true });
   const lines = [];
   for (const v of visits.values()) {
     lines.push(JSON.stringify(v));
   }
   writeAtomicSync(visitsPath(), lines.length ? `${lines.join('\n')}\n` : '', 'utf8');
-  writeAtomicSync(queriesPath(), JSON.stringify(queries, null, 0), 'utf8');
+  const text = JSON.stringify(queries);
+  if (text !== savedQueries) {
+    writeAtomicSync(queriesPath(), text, 'utf8');
+    savedQueries = text;
+  }
+  dirty = false;
 }
 
 function pruneExpired(persist = true) {
@@ -252,15 +266,16 @@ function recordVisit(opts) {
         visitCount: 1,
         typedCount: 0,
       });
-      scheduleFlush();
+      scheduleFlush(VISIT_FLUSH_MS);
       return { ok: true, soft: true, created: true };
     }
     if (opts.title && String(opts.title).trim()) {
       const t = String(opts.title).trim();
-      if (t !== '…' && t.length < 500) existing.title = t;
+      if (t !== '…' && t.length < 500 && t !== existing.title) {
+        existing.title = t;
+        scheduleFlush(VISIT_FLUSH_MS);
+      }
     }
-    visits.set(url, existing);
-    scheduleFlush();
     return { ok: true, soft: true };
   }
   if (existing) {
@@ -283,7 +298,7 @@ function recordVisit(opts) {
       typedCount: opts.typed ? 1 : 0,
     });
   }
-  scheduleFlush();
+  scheduleFlush(VISIT_FLUSH_MS);
   return { ok: true };
 }
 
@@ -354,6 +369,24 @@ function matchText(hay, needle) {
     .includes(String(needle || '').toLowerCase());
 }
 
+/** What typing in the address bar is compared with. Kept per visit, or each key would read every address again. */
+const searchable = new WeakMap();
+
+function searchTextOf(v) {
+  let hit = searchable.get(v);
+  if (!hit || hit.title !== v.title) {
+    const host = hostnameOf(v.url);
+    hit = {
+      title: v.title,
+      host,
+      shortHost: host.replace(/^www\./i, '').toLowerCase(),
+      text: `${v.url}\n${v.title}`.toLowerCase(),
+    };
+    searchable.set(v, hit);
+  }
+  return hit;
+}
+
 function suggest(q, opts = {}) {
   ensureLoaded();
   if (opts.tor) return { completion: null, groups: [] };
@@ -378,12 +411,8 @@ function suggest(q, opts = {}) {
       candidates.push({ fill: host, score: scoreBase });
     };
     for (const v of visits.values()) {
-      let host = '';
-      try {
-        host = new URL(v.url).hostname;
-      } catch {
-        continue;
-      }
+      const host = searchTextOf(v).shortHost;
+      if (!host.startsWith(t)) continue;
       const score =
         frecencyScore(v.visitCount, v.typedCount, v.lastVisit, now) + 50 + v.typedCount * 20;
       considerHost(host, score);
@@ -443,23 +472,8 @@ function suggest(q, opts = {}) {
     }
   } else if (t && opts.suggestHistory !== false) {
     for (const v of visits.values()) {
-      let host = '';
-      let pathPart = '';
-      try {
-        const u = new URL(v.url);
-        host = u.hostname;
-        pathPart = u.pathname + u.search;
-      } catch {
-        continue;
-      }
-      if (
-        !matchText(host, t) &&
-        !matchText(pathPart, t) &&
-        !matchText(v.title, t) &&
-        !matchText(v.url, t)
-      ) {
-        continue;
-      }
+      const { host, text } = searchTextOf(v);
+      if (!host || !text.includes(t)) continue;
       items.push({
         kind: 'history',
         id: v.id,
@@ -583,7 +597,7 @@ function list(opts = {}) {
   let rows = [...visits.values()];
   if (q) {
     rows = rows.filter(
-      (v) => matchText(v.url, q) || matchText(v.title, q) || matchText(hostnameOf(v.url), q),
+      (v) => searchTextOf(v).text.includes(q),
     );
   }
   rows.sort((a, b) => b.lastVisit - a.lastVisit);

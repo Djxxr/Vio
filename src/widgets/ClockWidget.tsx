@@ -47,7 +47,9 @@ export function ClockWidget({ size = 'L', reduced }: { size?: 'S' | 'M' | 'L'; r
     if (!settings.homeShowClock && !settings.homeShowDate) return;
     const tick = () => {
       if (document.hidden && settings.perfLowPowerClock) return;
-      setNow(new Date());
+      const next = new Date();
+      // Nothing on the screen changes within a minute when seconds are off.
+      setNow((prev) => (showSeconds || prev.getMinutes() !== next.getMinutes() ? next : prev));
     };
     tick();
     const ms = settings.perfLowPowerClock ? 30_000 : showSeconds ? 1000 : 1000;
