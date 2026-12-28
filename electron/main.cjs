@@ -2,8 +2,8 @@ const { app, BrowserWindow, ipcMain, shell, session, dialog, nativeTheme } = req
 const path = require('path');
 const fs = require('fs');
 
-// Keep profile at moja-przegladarka even when productName is Vio (before any userData use).
-app.setPath('userData', path.join(app.getPath('appData'), 'moja-przegladarka'));
+// Before anything reads or writes the profile.
+app.setPath('userData', require('./lib/profile-folder.cjs').profileFolder(app.getPath('appData')));
 // Dev-only throwaway profile for measurements (fresh-install timings without touching the real
 // profile).
 if (!app.isPackaged && process.env.VIO_USER_DATA_DIR) {

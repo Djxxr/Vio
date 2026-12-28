@@ -116,6 +116,12 @@ function loadStore() {
     let dirty = false;
     for (const rec of records) {
       try {
+        // The folder of the profile may have moved.
+        const here = rec.path && path.join(unpackedRoot(), String(rec.path).split(/[\\/]/).pop());
+        if (here && !fs.existsSync(rec.path) && fs.existsSync(here)) {
+          rec.path = here;
+          dirty = true;
+        }
         if (!rec.path || !fs.existsSync(rec.path)) continue;
         const meta = readManifest(rec.path);
         if (meta.name && !meta.name.startsWith('__MSG_') && rec.name !== meta.name) {

@@ -610,9 +610,13 @@ namespace VioSetup
         {
             try
             {
-                var data = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "moja-przegladarka");
-                if (Directory.Exists(data)) Directory.Delete(data, true);
+                // The second one is of versions up to 0.3.3.
+                foreach (var name in new[] { "vio-browser", "moja-przegladarka" })
+                {
+                    var data = System.IO.Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), name);
+                    if (Directory.Exists(data)) Directory.Delete(data, true);
+                }
                 return true;
             }
             catch { return false; }

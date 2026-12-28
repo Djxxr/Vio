@@ -18,7 +18,8 @@ const DEFAULT_DIR = path.join(DATA, 'vio');
 const DESKTOP_FILE = path.join(DATA, 'applications', 'vio.desktop');
 const ICON = path.join(DATA, 'icons', 'hicolor', '512x512', 'apps', 'vio.png');
 const STATE = path.join(DATA, 'vio-setup.json');
-const USER_DATA = path.join(CONFIG, 'moja-przegladarka');
+// The second one is of versions up to 0.3.3.
+const USER_DATA = ['vio-browser', 'moja-przegladarka'].map((name) => path.join(CONFIG, name));
 const FEEDBACK = path.join(DATA, 'vio-feedback', 'uninstall.txt');
 const asset = (name) => path.join(__dirname, 'assets', name);
 
@@ -379,7 +380,7 @@ async function uninstall({ keepData, reason }) {
   let dataGone = false;
   if (!keepData) {
     try {
-      await fsp.rm(USER_DATA, { recursive: true, force: true });
+      for (const dir of USER_DATA) await fsp.rm(dir, { recursive: true, force: true });
       dataGone = true;
     } catch {
       dataGone = false;

@@ -5,6 +5,7 @@
 //   node scripts/check-packaged.cjs verify <vio> <state.json>   the new version has to find all of it, and work
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
+const path = require('node:path');
 const cdp = require('./bench/cdp.cjs');
 
 const [stage, bin, stateFile] = process.argv.slice(2);
@@ -207,6 +208,13 @@ async function verify() {
   const site = await tab(/example\.com/);
   const login = await site?.ev("document.cookie + ' ' + localStorage.k");
   check('kept: login', login === 'login=yes v', login);
+  const { userData } = await shell(page, 'appInfo()');
+  const old = path.join(path.dirname(userData), 'moja-przegladarka', 'Local State');
+  check(
+    'one profile, in its folder',
+    /vio-browser$/.test(userData) && !fs.existsSync(old),
+    userData,
+  );
   check('ad blocking ready', (await shell(page, 'adblockStatus()')).ready === true);
   check('password strength works', (await shell(page, "passwordsStrength('abc')")).score === 0);
   if (windows) await shareScreen(page);

@@ -38,7 +38,7 @@ const chosen = Object.entries(POPULAR).filter(([, id]) => !ids.length || ids.inc
 let nextPort = 9600 + (process.pid % 200);
 const userData = path.join(
   process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, '.config'),
-  'moja-przegladarka',
+  'vio-browser',
 );
 
 function* files(dir) {
