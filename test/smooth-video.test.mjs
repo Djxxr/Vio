@@ -1,0 +1,19 @@
+// What made films stutter must not come back: CSS effects over the page and a page squeezed on its way
+// to full screen.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+const glow = read('src/lib/cinemaGlow.ts');
+for (const slow of [/mixBlendMode/, /maskImage/, /clipPath/, /filter:/])
+  assert.ok(!slow.test(glow), `the glow composes the whole page anew: ${slow}`);
+assert.match(glow, /failIfMajorPerformanceCaveat: true/);
+
+assert.match(
+  read('src/styles.css'),
+  /\.app\.html-fullscreen \.main \{\s*grid-template-rows: minmax\(0, 1fr\);/,
+  'in full screen the page needs a row of its own',
+);
+
+console.log('smooth-video: ok');

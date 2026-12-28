@@ -2309,6 +2309,13 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
 .app.html-fullscreen .stage {
   inset: 0;
 }
+/* One row for the page alone: in the row of the tab bar it was laid out 44 px high first. */
+.app.html-fullscreen .main {
+  grid-template-rows: minmax(0, 1fr);
+}
+.app.html-fullscreen .bookmarks-bar-slot {
+  display: none;
+}
 
 .cert-warn-overlay {
   position: fixed;
