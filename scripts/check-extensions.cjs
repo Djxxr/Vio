@@ -139,6 +139,23 @@ async function runUserScript(name, port, app, targets) {
     await goTo(app, 'https://example.com/');
     await cdp.sleep(5000);
     const web = (await cdp.targets(port)).find((t) => /^https:\/\/example\.com/.test(t.url));
+    if (!/ran 42/.test(web?.title)) {
+      const sw = (await targets()).find((t) => t.type === 'service_worker');
+      seen.push(
+        await inPage(
+          sw,
+          `Promise.all([chrome.userScripts.getScripts(), chrome.userScripts.getWorldConfigurations()]).then(([s, w]) =>
+            JSON.stringify([s.map((x) => ({ ...x, js: x.js.map((j) => (j.code || j.file).length) })), w]).slice(0, 1500))`,
+        ),
+      );
+      const first = pages[0] && (await targets()).find((t) => t.id === pages[0].id);
+      if (first)
+        seen.push(await inPage(first, 'document.body.innerText.slice(0, 600)').catch(String));
+      await inPage(web, 'location.reload()').catch(String);
+      await cdp.sleep(5000);
+      const again = (await cdp.targets(port)).find((t) => t.id === web.id);
+      seen.push(`after reload: ${again?.title}`);
+    }
     return `${web?.title} [${seen.join(' | ') || `no install page: ${where}`}]`;
   } finally {
     server.close();
