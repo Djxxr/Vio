@@ -2541,16 +2541,12 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
 .ext-browser-actions-wrap {
   display: inline-flex;
   align-items: center;
-  max-width: 220px;
-  overflow: hidden;
   margin-right: 4px;
   vertical-align: middle;
 }
 .ext-browser-actions {
   display: inline-flex;
   align-items: center;
-  max-width: 220px;
-  overflow: hidden;
   vertical-align: middle;
 }
 .ext-browser-actions::part(action) {
@@ -2951,6 +2947,14 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   background: var(--bg-elev);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
 }
+.bookmark-popover.name-dialog {
+  position: fixed;
+  right: auto;
+  width: 280px;
+}
+.name-dialog .bookmark-pop-actions-right {
+  justify-content: flex-end;
+}
 .bookmark-popover h2 {
   margin: 0 0 12px;
   font-size: 14px;
@@ -3007,12 +3011,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   height: 30px;
   scrollbar-width: none;
 }
-.bookmarks-bar-dnd {
-  display: flex;
-  align-items: stretch;
-  flex: 1;
-  min-width: 0;
-}
 .bookmarks-bar-grid {
   flex-shrink: 0;
   display: inline-flex;
@@ -3066,7 +3064,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   text-overflow: ellipsis;
 }
 .bookmarks-bar-item:hover,
-.bookmarks-bar-folder.drop-target > .bookmarks-bar-item {
+.bookmarks-bar-item.open {
   background: color-mix(in srgb, var(--fg) 7%, transparent);
   color: var(--fg);
 }
@@ -3074,8 +3072,53 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   background: color-mix(in srgb, var(--fg) 11%, transparent);
 }
 .bookmarks-bar-item.dragging {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  opacity: 0.45;
+}
+/* Where a dragged entry will land: a line beside the entry, or the folder lit up. */
+.bookmarks-bar-item.drop-before {
+  box-shadow: -2px 0 0 0 var(--fg);
+}
+.bookmarks-bar-item.drop-after {
+  box-shadow: 2px 0 0 0 var(--fg);
+}
+.bookmarks-bar-item.drop-before,
+.bookmarks-bar-item.drop-after {
+  border-radius: 0;
+}
+#root .bookmarks-bar-subitem.drop-before,
+#root .bookmarks-bar-subitem.drop-after {
+  border-radius: 0;
+}
+.bookmarks-bar-subitem.drop-before {
+  box-shadow: 0 -2px 0 0 var(--fg);
+}
+.bookmarks-bar-subitem.drop-after {
+  box-shadow: 0 2px 0 0 var(--fg);
+}
+#root :is(.bookmarks-bar-item, .bookmarks-bar-subitem, .bookmarks-bar-overflow-btn).drop-into {
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
   color: var(--fg);
+}
+html.bookmark-dragging,
+html.bookmark-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.bookmarks-bar-ghost {
+  position: fixed;
+  z-index: 95;
+  max-width: 220px;
+  margin: 10px 0 0 12px;
+  padding: 5px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: var(--menu-bg);
+  border: 1px solid var(--menu-border);
+  color: var(--fg);
+  font-size: 12.5px;
+  pointer-events: none;
 }
 .bookmarks-bar-item:focus-visible {
   outline: none;
@@ -3103,15 +3146,12 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   font-weight: 650;
   line-height: 1;
 }
-.bookmarks-bar-folder {
-  position: relative;
-}
-.bookmarks-bar-folder .bookmarks-bar-item svg {
+.bookmarks-bar-item svg,
+.bookmarks-bar-subitem svg {
   color: var(--fg-3);
   flex-shrink: 0;
 }
 .bookmarks-bar-submenu,
-.bookmarks-bar-overflow-menu,
 .bookmarks-ctx {
   position: absolute;
   z-index: 55;
@@ -3129,8 +3169,27 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   -webkit-backdrop-filter: blur(18px);
 }
 .bookmarks-bar-submenu {
-  top: calc(100% + 4px);
-  left: 0;
+  position: fixed;
+  max-width: 320px;
+  max-height: min(70vh, 560px);
+}
+.bookmarks-bar-submenu > p {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--fg-3);
+  font-size: 12.5px;
+}
+.bookmarks-bar-submenu > hr {
+  margin: 5px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.bookmarks-bar-subitem > span:not(.bookmarks-bar-fav-letter) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bookmarks-bar-subitem {
   display: flex;
@@ -3145,13 +3204,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   border-radius: 8px;
   font-size: 12.5px;
   cursor: pointer;
-}
-.bookmarks-bar-open-all {
-  color: var(--fg-2);
-  font-weight: 500;
-  margin-bottom: 2px;
-  border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
-  border-radius: 8px 8px 0 0;
 }
 .bookmarks-bar-subitem:hover,
 .bookmarks-bar-subitem:focus-visible {
@@ -3280,13 +3332,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   min-width: 0;
   border-bottom: 0;
 }
-.bookmarks-bar-overflow {
-  flex-shrink: 0;
-  position: relative;
-  display: flex;
-  align-items: center;
-  padding: 0 6px 0 2px;
-}
 .bookmarks-bar-overflow-btn {
   border: 0;
   background: transparent;
@@ -3297,17 +3342,14 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   font-size: 14px;
   font-weight: 600;
   height: 24px;
+  margin-right: 6px;
+  flex-shrink: 0;
   line-height: 1;
 }
+.bookmarks-bar-overflow-btn.open,
 .bookmarks-bar-overflow-btn:hover {
   background: color-mix(in srgb, var(--fg) 7%, transparent);
   color: var(--fg);
-}
-.bookmarks-bar-overflow-menu {
-  top: calc(100% + 4px);
-  right: 0;
-  left: auto;
-  max-height: 280px;
 }
 .bookmark-pop-hint {
   font-size: 11px;

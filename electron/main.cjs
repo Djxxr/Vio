@@ -39,7 +39,6 @@ const windowMode = require('./window-mode.cjs');
 const certificate = require('./certificate.cjs');
 const shortcutsGuest = require('./shortcuts-guest.cjs');
 const pip = require('./pip.cjs');
-const bookmarksImport = require('./bookmarks-import.cjs');
 const bookmarks = require('./bookmarks.cjs');
 const extensions = require('./extensions.cjs');
 const uaChrome = require('./ua-chrome.cjs');
@@ -594,7 +593,6 @@ const ipcDeps = {
   notes,
   tabArchive,
   downloads,
-  bookmarksImport,
   bookmarks,
   passwords,
   extensions,

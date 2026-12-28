@@ -165,6 +165,7 @@ async function testFavicons() {
     session: electron.session,
     homeBg: { register: nop },
     faviconCache: require('../electron/favicon-cache.cjs'),
+    bookmarks: { getAll: () => ({ bookmarks: [] }) },
     windowMode: {
       isPrivatePartition,
       getMetaForWebContents: (wc) =>

@@ -700,10 +700,11 @@ declare global {
       downloadsShow: (id: string) => Promise<{ ok: boolean; error?: string }>;
       downloadsDrag: (id: string) => Promise<{ ok: boolean; error?: string }>;
       onDownloadsChanged: (cb: (list: unknown[]) => void) => () => void;
-      bookmarksDiscoverProfiles: () => Promise<
-        { browser: string; path: string; exists: boolean }[]
-      >;
-      bookmarksReadProfile: (profilePath: string) => Promise<string>;
+      browserImportList?: () => Promise<import('./lib/browserImport').BrowserProfile[]>;
+      browserImportRun?: (
+        id: string,
+        what: import('./lib/browserImport').ImportChoice,
+      ) => Promise<import('./lib/browserImport').ImportAnswer>;
       bookmarksSaveExport: (
         html: string,
         opts?: { forcePath?: string },

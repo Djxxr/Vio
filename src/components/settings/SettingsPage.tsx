@@ -16,6 +16,7 @@ import { AdvancedSection } from './sections/AdvancedSection';
 import { AppearanceSection } from './sections/AppearanceSection';
 import { GeneralSection } from './sections/GeneralSection';
 import { HomeSection } from './sections/HomeSection';
+import { ImportSection } from './sections/ImportSection';
 import { PerformanceSection } from './sections/PerformanceSection';
 import { PrivacySection } from './sections/PrivacySection';
 import { SearchSection } from './sections/SearchSection';
@@ -102,6 +103,7 @@ export function SettingsPage() {
         ),
       },
       adblock: { render: () => <AdblockSection /> },
+      import: { render: () => <ImportSection /> },
       advanced: {
         render: () => (
           <>

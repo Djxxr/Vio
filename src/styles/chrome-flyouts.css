@@ -228,6 +228,11 @@
   width: min(360px, 92vw);
 }
 
+.ext-menu-panel .chrome-flyout-foot {
+  display: flex;
+  gap: 6px;
+}
+
 .ext-menu-list {
   list-style: none;
   margin: 0;

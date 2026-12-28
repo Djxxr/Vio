@@ -20,6 +20,7 @@ export type SettingsId =
   | 'downloads-settings'
   | 'privacy'
   | 'adblock'
+  | 'import'
   | 'advanced'
   | 'about';
 export type PageId = LibraryId | SettingsId;
@@ -41,6 +42,7 @@ export const SETTINGS: { id: SettingsId; label: string }[] = [
   { id: 'downloads-settings', label: 'settings.nav.downloads' },
   { id: 'privacy', label: 'settings.nav.privacy' },
   { id: 'adblock', label: 'settings.nav.adblock' },
+  { id: 'import', label: 'settings.nav.import' },
   { id: 'advanced', label: 'settings.nav.advanced' },
   { id: 'about', label: 'settings.nav.about' },
 ];

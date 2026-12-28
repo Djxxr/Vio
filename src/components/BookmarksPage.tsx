@@ -24,7 +24,10 @@ import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { formatUrlPlain, suggestDomainLabel } from '../lib/url-display';
 import { exportNetscapeBookmarksHtml, parseNetscapeBookmarksHtml } from '../lib/bookmarksHtml';
-import { countChromeImportPreview, parseChromeBookmarksJson } from '../lib/bookmarksChrome';
+import { parseChromeBookmarksJson } from '../lib/bookmarksChrome';
+import { childFolders, folderIdOf, isInside, parentIdOf } from '../lib/bookmarkTree';
+import { addImportedBookmarks } from '../lib/browserImport';
+import { forgetSiteIcons } from '../lib/siteIcons';
 import { copyLinkWithToast } from '../lib/copyLink';
 import { fold } from '../lib/fold';
 import { toast } from '../lib/toast';
@@ -37,6 +40,7 @@ import {
 } from '../store';
 import { useT } from '../i18n';
 import { Page, PageEmpty, PageSearch } from './pages/PageParts';
+import { openPage } from './pages/nav';
 import { MenuButton, PointMenu } from './pages/PopMenu';
 import { SiteIcon } from './pages/SiteIcon';
 
@@ -45,13 +49,10 @@ type Props = {
   onEditBookmark: (b: Bm) => void;
 };
 
-type ProfileRow = { browser: string; path: string; exists: boolean };
-type FolderView = { id: string; title: string; fixed: boolean; items: Bm[] };
+type FolderView = { id: string; title: string; path: string; fixed: boolean; items: Bm[] };
 
 /** Rows a folder shows before "N more". One extra row is shown rather than "1 more". */
 const PREVIEW = 8;
-
-const folderIdOf = (b: Bm) => b.folderId ?? BOOKMARKS_OTHER_FOLDER_ID;
 
 function folderViews(
   folders: BookmarkFolder[],
@@ -66,15 +67,33 @@ function folderViews(
     if (list) list.push(b);
     else byFolder.set(id, [b]);
   }
-  const own = folders
-    .filter((f) => f.id !== BOOKMARKS_BAR_FOLDER_ID && f.id !== BOOKMARKS_OTHER_FOLDER_ID)
-    .sort((a, b) => a.title.localeCompare(b.title, 'pl'))
-    .map((f) => ({ id: f.id, title: f.title, fixed: false }));
-  return [
-    { id: BOOKMARKS_BAR_FOLDER_ID, title: t('folders.bookmarksBar'), fixed: true },
-    ...own,
-    { id: BOOKMARKS_OTHER_FOLDER_ID, title: t('folders.otherBookmarks'), fixed: true },
-  ].map((f) => ({ ...f, items: byFolder.get(f.id) ?? [] }));
+  const out: Omit<FolderView, 'items'>[] = [];
+  const seen = new Set<string>();
+  const add = (parentId: string, path: string) => {
+    for (const f of childFolders(folders, parentId)) {
+      if (seen.has(f.id)) continue;
+      seen.add(f.id);
+      out.push({ id: f.id, title: f.title, path, fixed: false });
+      add(f.id, path ? `${path} / ${f.title}` : f.title);
+    }
+  };
+  out.push({
+    id: BOOKMARKS_BAR_FOLDER_ID,
+    title: t('folders.bookmarksBar'),
+    path: '',
+    fixed: true,
+  });
+  add(BOOKMARKS_BAR_FOLDER_ID, '');
+  add(BOOKMARKS_OTHER_FOLDER_ID, '');
+  for (const f of folders)
+    if (!seen.has(f.id) && !known.has(f.parentId ?? '')) add(f.parentId ?? '', '');
+  out.push({
+    id: BOOKMARKS_OTHER_FOLDER_ID,
+    title: t('folders.otherBookmarks'),
+    path: '',
+    fixed: true,
+  });
+  return out.map((f) => ({ ...f, items: byFolder.get(f.id) ?? [] }));
 }
 
 function NameField({
@@ -213,9 +232,9 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
   const removeFolder = useStore((s) => s.removeBookmarkFolder);
   const removeBookmark = useStore((s) => s.removeBookmark);
   const updateBookmark = useStore((s) => s.updateBookmark);
-  const mergeImported = useStore((s) => s.mergeImportedBookmarks);
   const reorder = useStore((s) => s.reorderBookmarks);
   const move = useStore((s) => s.moveBookmark);
+  const placeEntry = useStore((s) => s.placeBookmarkEntry);
 
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -223,14 +242,7 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; b: Bm } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    void window.shell?.bookmarksDiscoverProfiles?.().then((list) => {
-      if (Array.isArray(list)) setProfiles((list as ProfileRow[]).filter((p) => p.exists));
-    });
-  }, []);
 
   const needle = fold(q.trim());
   const views = useMemo(() => {
@@ -245,6 +257,15 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
       }))
       .filter((f) => f.items.length);
   }, [folders, bookmarks, needle, t]);
+
+  /** Folders that the folder `id` can go into: not itself, its own content or where it is now. */
+  const targetsFor = (id: string) => {
+    const self = folders.find((f) => f.id === id);
+    if (!self) return [];
+    return folderViews(folders, [], t).filter(
+      (f) => f.id !== parentIdOf(self) && !isInside(folders, f.id, id),
+    );
+  };
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const dragged = dragId ? bookmarks.find((b) => b.id === dragId) : null;
@@ -267,28 +288,20 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
   };
 
   const importText = (text: string, json: boolean) => {
-    try {
-      const n = json ? countChromeImportPreview(text) : 0;
-      const parsed = json ? null : parseNetscapeBookmarksHtml(text);
-      const count = parsed ? parsed.bookmarks.length : n;
-      if (!count) {
-        toast(t('internal.bookmarksImportNone'));
-        return;
-      }
-      if (!window.confirm(t('internal.bookmarksImportConfirm', { n: count }))) return;
-      mergeImported(parsed ?? parseChromeBookmarksJson(text));
-    } catch (err) {
-      toast(err instanceof Error ? err.message : t('internal.bookmarksImportFailed'));
+    const html = json ? null : parseNetscapeBookmarksHtml(text);
+    const data = html ?? parseChromeBookmarksJson(text);
+    if (!data.bookmarks.length) {
+      toast(t('internal.bookmarksImportNone'));
+      return;
     }
-  };
-
-  const importProfile = async (path: string) => {
-    try {
-      const text = await window.shell?.bookmarksReadProfile?.(path);
-      if (text) importText(text, true);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : t('internal.bookmarksImportFailed'));
-    }
+    toast(t('import.bookmarksAdded', { n: addImportedBookmarks(data) }));
+    const icons = html?.icons;
+    if (!icons?.size) return;
+    // The icons are saved per bookmark, so the list has to reach the disk first.
+    window.setTimeout(async () => {
+      for (const [url, icon] of icons) await window.shell?.faviconCachePut?.(url, icon);
+      forgetSiteIcons();
+    }, 800);
   };
 
   const onExport = async () => {
@@ -311,23 +324,20 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
         type="button"
         onClick={() => {
           close();
+          openPage('import');
+        }}
+      >
+        {t('import.fromBrowser')}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          close();
           fileRef.current?.click();
         }}
       >
         {t('internal.bookmarksImportHtml')}
       </button>
-      {profiles.map((p) => (
-        <button
-          key={p.path}
-          type="button"
-          onClick={() => {
-            close();
-            void importProfile(p.path);
-          }}
-        >
-          {t('internal.bookmarksImportFrom', { browser: p.browser })}
-        </button>
-      ))}
     </>
   );
 
@@ -442,6 +452,8 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
                   )
                     removeFolder(f.id);
                 }}
+                targets={targetsFor(f.id)}
+                onMove={(id) => placeEntry(f.id, id, null)}
                 onOpenAll={() => f.items.forEach((b) => onOpen(b.url, { newTab: true }))}
                 row={(b) => (
                   <BookmarkRow
@@ -505,6 +517,8 @@ function Folder({
   onRename,
   onRenamed,
   onRemove,
+  targets,
+  onMove,
   onOpenAll,
   row,
 }: {
@@ -516,6 +530,8 @@ function Folder({
   onRename: () => void;
   onRenamed: (title: string | null) => void;
   onRemove: () => void;
+  targets: FolderView[];
+  onMove: (folderId: string) => void;
   onOpenAll: () => void;
   row: (b: Bm) => React.ReactNode;
 }) {
@@ -535,7 +551,10 @@ function Folder({
           />
         ) : (
           <>
-            <h2 className="pg-ellipsis">{folder.title}</h2>
+            <h2 className="pg-ellipsis" title={folder.path || undefined}>
+              {folder.path ? <span className="bmk-path">{folder.path} / </span> : null}
+              {folder.title}
+            </h2>
             <span className="pg-count">{items.length}</span>
             {items.length || !folder.fixed ? (
               <MenuButton
@@ -543,30 +562,17 @@ function Folder({
                 title={t('internal.bookmarksFolderOptions', { title: folder.title })}
                 label={<MoreHorizontal size={16} strokeWidth={1.75} />}
               >
-                {(close) => {
-                  const run = (fn: () => void) => () => {
-                    close();
-                    fn();
-                  };
-                  return (
-                    <>
-                      <button type="button" disabled={!items.length} onClick={run(onOpenAll)}>
-                        {t('internal.bookmarksOpenAll')}
-                      </button>
-                      {folder.fixed ? null : (
-                        <>
-                          <button type="button" onClick={run(onRename)}>
-                            {t('internal.bookmarksRename')}
-                          </button>
-                          <hr />
-                          <button type="button" className="danger-text" onClick={run(onRemove)}>
-                            {t('internal.bookmarksRemoveFolder')}
-                          </button>
-                        </>
-                      )}
-                    </>
-                  );
-                }}
+                {(close) => (
+                  <FolderOptions
+                    folder={folder}
+                    targets={targets}
+                    close={close}
+                    onOpenAll={onOpenAll}
+                    onRename={onRename}
+                    onMove={onMove}
+                    onRemove={onRemove}
+                  />
+                )}
               </MenuButton>
             ) : null}
           </>
@@ -584,6 +590,71 @@ function Folder({
         </button>
       ) : null}
     </section>
+  );
+}
+
+function FolderOptions({
+  folder,
+  targets,
+  close,
+  onOpenAll,
+  onRename,
+  onMove,
+  onRemove,
+}: {
+  folder: FolderView;
+  targets: FolderView[];
+  close: () => void;
+  onOpenAll: () => void;
+  onRename: () => void;
+  onMove: (folderId: string) => void;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  const [moving, setMoving] = useState(false);
+  const run = (fn: () => void) => () => {
+    close();
+    fn();
+  };
+  if (moving) return <FolderChoice folders={targets} onPick={(id) => run(() => onMove(id))()} />;
+  return (
+    <>
+      <button type="button" disabled={!folder.items.length} onClick={run(onOpenAll)}>
+        {t('internal.bookmarksOpenAll')}
+      </button>
+      {folder.fixed ? null : (
+        <>
+          <button type="button" onClick={run(onRename)}>
+            {t('internal.bookmarksRename')}
+          </button>
+          <button type="button" onClick={() => setMoving(true)}>
+            {t('internal.bookmarksMoveToFolder')}
+          </button>
+          <hr />
+          <button type="button" className="danger-text" onClick={run(onRemove)}>
+            {t('internal.bookmarksRemoveFolder')}
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
+function FolderChoice({
+  folders,
+  onPick,
+}: {
+  folders: FolderView[];
+  onPick: (id: string) => void;
+}) {
+  return (
+    <>
+      {folders.map((f) => (
+        <button key={f.id} type="button" onClick={() => onPick(f.id)}>
+          {f.path ? `${f.path} / ${f.title}` : f.title}
+        </button>
+      ))}
+    </>
   );
 }
 
@@ -614,15 +685,10 @@ function BookmarkMenu({
   };
   if (moving) {
     return (
-      <>
-        {folders
-          .filter((f) => f.id !== folderIdOf(bookmark))
-          .map((f) => (
-            <button key={f.id} type="button" onClick={run(() => onMove(f.id))}>
-              {f.title}
-            </button>
-          ))}
-      </>
+      <FolderChoice
+        folders={folders.filter((f) => f.id !== folderIdOf(bookmark))}
+        onPick={(id) => run(() => onMove(id))()}
+      />
     );
   }
   return (

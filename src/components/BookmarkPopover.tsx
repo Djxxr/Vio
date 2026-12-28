@@ -10,18 +10,28 @@ type Props = {
   onClose: () => void;
   url: string;
   title: string;
+  /** One given bookmark: the same page may be saved in many folders. */
+  id?: string;
   anchorRef?: React.RefObject<HTMLElement | null>;
   /** Tor / private window, confirm before writing to disk */
   sensitiveSession?: boolean;
 };
 
-export function BookmarkPopover({ open, onClose, url, title, anchorRef, sensitiveSession }: Props) {
+export function BookmarkPopover({
+  open,
+  onClose,
+  url,
+  title,
+  id,
+  anchorRef,
+  sensitiveSession,
+}: Props) {
   const t = useT();
   const popId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const folders = useStore((s) => s.bookmarkFolders);
   const bookmarks = useStore((s) => s.bookmarks);
-  const existing = useStore((s) => s.bookmarks.find((b) => b.url === url));
+  const existing = useStore((s) => s.bookmarks.find((b) => (id ? b.id === id : b.url === url)));
   const updateBookmark = useStore((s) => s.updateBookmark);
   const removeBookmark = useStore((s) => s.removeBookmark);
 

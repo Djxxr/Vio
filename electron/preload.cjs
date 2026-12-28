@@ -86,8 +86,8 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.on('shell:downloads-changed', handler);
     return () => ipcRenderer.removeListener('shell:downloads-changed', handler);
   },
-  bookmarksDiscoverProfiles: () => ipcRenderer.invoke('shell:bookmarks-discover-profiles'),
-  bookmarksReadProfile: (profilePath) => ipcRenderer.invoke('shell:bookmarks-read-profile', profilePath),
+  browserImportList: () => ipcRenderer.invoke('shell:browser-import-list'),
+  browserImportRun: (id, what) => ipcRenderer.invoke('shell:browser-import-run', id, what),
   bookmarksSaveExport: (html, opts) => ipcRenderer.invoke('shell:bookmarks-save-export', html, opts || {}),
   bookmarksGet: () => ipcRenderer.invoke('shell:bookmarks-get'),
   bookmarksReplace: (payload) => ipcRenderer.invoke('shell:bookmarks-replace', payload),

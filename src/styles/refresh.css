@@ -171,7 +171,6 @@
     .tab-ctx-menu,
     .bookmarks-ctx,
     .bookmarks-bar-submenu,
-    .bookmarks-bar-overflow-menu,
     .ui-select-menu
   ),
 :is(.app-menu-submenu, .ui-select-menu) {
@@ -215,7 +214,8 @@
 #root
   :is(.tab-ctx-menu button, .bookmarks-ctx button, .bookmarks-bar-subitem):is(
     :hover,
-    :focus-visible
+    :focus-visible,
+    .open
   ):not(:disabled),
 #root :is(.app-menu-item:hover:not(:disabled), .app-menu-item.focused, .app-menu-item.active),
 .app-menu-submenu :is(.app-menu-item:hover:not(:disabled), .app-menu-item.focused) {
@@ -256,20 +256,8 @@
   background: var(--menu-hover);
 }
 
-#root .bookmarks-bar-open-all {
-  border-bottom: 0;
-  border-radius: var(--menu-row-radius);
-}
-
-#root
-  .motion-on
-  :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu, .bookmarks-bar-overflow-menu) {
+#root .motion-on :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu) {
   animation: vio-menu-in var(--dur-panel) var(--ease-spring) both;
-}
-
-#root .bookmarks-bar-submenu,
-#root .bookmarks-bar-overflow-menu {
-  transform-origin: top right;
 }
 
 #root .bookmarks-bar-submenu {
@@ -287,9 +275,7 @@
   }
 }
 
-[data-reduce-motion='on']
-  #root
-  :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu, .bookmarks-bar-overflow-menu) {
+[data-reduce-motion='on'] #root :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu) {
   animation: none !important;
 }
 

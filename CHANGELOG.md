@@ -3,6 +3,26 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.3
+
+### PL
+
+- Import z innych przeglądarek w ustawieniach: zakładki, historia i rozszerzenia
+- Zaimportowane zakładki zachowują foldery, nazwy, kolejność i ikony
+- Foldery na pasku zakładek otwierają się kliknięciem, a zakładki i foldery można przeciągać
+- Ikony rozszerzeń można ukryć z paska, prawym przyciskiem lub w menu rozszerzeń
+- Zakładkom i folderom na pasku można zmienić nazwę
+- Ponowny import naprawia zakładki źle przeniesione przez starsze wersje
+
+### EN
+
+- Import from other browsers in Settings: bookmarks, history and extensions
+- Imported bookmarks keep their folders, names, order and icons
+- Folders on the bookmarks bar open with a click, and bookmarks and folders can be dragged
+- Extension icons can be hidden from the toolbar, with a right click or in the extensions menu
+- Bookmarks and folders on the bar can be renamed
+- Importing again repairs bookmarks that older versions put in the wrong place
+
 ## 0.2.2
 
 ### PL

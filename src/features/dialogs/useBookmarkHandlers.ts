@@ -23,10 +23,10 @@ export type UseBookmarkHandlersArgs = {
 };
 
 export type UseBookmarkHandlersResult = {
-  bookmarkPop: { url: string; title: string } | null;
-  setBookmarkPop: Dispatch<SetStateAction<{ url: string; title: string } | null>>;
+  bookmarkPop: { url: string; title: string; id?: string } | null;
+  setBookmarkPop: Dispatch<SetStateAction<{ url: string; title: string; id?: string } | null>>;
   bookmarkStarRef: RefObject<HTMLButtonElement | null>;
-  openBookmarkDialog: (url?: string, title?: string) => void;
+  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
   openBookmarkUrl: (url: string, opts?: OpenBookmarkOpts) => void;
 };
 
@@ -40,15 +40,19 @@ export function useBookmarkHandlers({
   const newTorTab = useStore((s) => s.newTorTab);
   const newPrivateTab = useStore((s) => s.newPrivateTab);
 
-  const [bookmarkPop, setBookmarkPop] = useState<{ url: string; title: string } | null>(null);
+  const [bookmarkPop, setBookmarkPop] = useState<{
+    url: string;
+    title: string;
+    id?: string;
+  } | null>(null);
   const bookmarkStarRef = useRef<HTMLButtonElement>(null);
 
   const openBookmarkDialog = useCallback(
-    (url?: string, title?: string) => {
+    (url?: string, title?: string, id?: string) => {
       const u = url ?? active?.url ?? '';
       const titleText = title ?? active?.title ?? u;
       if (!isBookmarkableUrl(u)) return;
-      setBookmarkPop({ url: u, title: titleText });
+      setBookmarkPop({ url: u, title: titleText, id });
     },
     [active?.url, active?.title],
   );

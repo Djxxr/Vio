@@ -323,6 +323,31 @@ function importQueries(items) {
   return { ok: true, imported };
 }
 
+/** Visits from another browser. Importing the same ones again changes nothing. */
+function importVisits(rows) {
+  ensureLoaded();
+  if (retention === 'off') return 0;
+  const cut = retentionCutoffMs();
+  let added = 0;
+  for (const r of rows) {
+    const url = normalizeUrl(r.url);
+    if (!url || isExcludedUrl(url) || !(r.lastVisit > cut) || r.lastVisit > Date.now()) continue;
+    const old = visits.get(url);
+    if (!old) added += 1;
+    visits.set(url, {
+      id: old?.id || uid(),
+      url,
+      title: old?.title || String(r.title || '').trim().slice(0, 500),
+      faviconKey: faviconKeyFor(url),
+      lastVisit: Math.max(old?.lastVisit || 0, r.lastVisit),
+      visitCount: Math.max(old?.visitCount || 0, Number(r.visitCount) || 1),
+      typedCount: Math.max(old?.typedCount || 0, Number(r.typedCount) || 0),
+    });
+  }
+  if (rows.length) scheduleFlush();
+  return added;
+}
+
 function matchText(hay, needle) {
   return String(hay || '')
     .toLowerCase()
@@ -681,6 +706,8 @@ module.exports = {
   recordVisit,
   recordQuery,
   importQueries,
+  importVisits,
+  retentionCutoffMs,
   suggest,
   list,
   deleteById,

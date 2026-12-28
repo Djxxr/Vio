@@ -1558,3 +1558,19 @@
     columns: 1;
   }
 }
+
+#root .bmk-path {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+#root .import-run {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+#root .import-run p {
+  margin: 0;
+  color: var(--fg-2);
+}

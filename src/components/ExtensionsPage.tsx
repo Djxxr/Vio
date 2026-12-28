@@ -222,7 +222,7 @@ export function ExtensionsPage() {
                         .then(() => reload());
                     }}
                   >
-                    <Pin size={16} strokeWidth={1.6} />
+                    <Pin size={16} strokeWidth={1.6} fill={ext.pinned ? 'currentColor' : 'none'} />
                   </button>
                   <MenuButton
                     className="pg-icon"

@@ -60,7 +60,13 @@ export type Bookmark = {
 };
 
 export type BookmarksBarMode = 'always' | 'newtab' | 'never';
-export type BookmarkFolder = { id: string; title: string; parentId?: string };
+export type BookmarkFolder = {
+  id: string;
+  title: string;
+  parentId?: string;
+  /** How many bookmarks of the parent stand before it; without it the folder comes last. */
+  at?: number;
+};
 export type HistoryItem = { q: string; at: number };
 export type SideApp = {
   id: string;
@@ -310,4 +316,5 @@ export type SettingsTab =
   | 'tabs'
   | 'downloads'
   | 'extensions'
+  | 'import'
   | 'about';

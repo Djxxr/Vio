@@ -77,7 +77,7 @@ export type TabContentProps = {
   requestNewIdentity: () => void | Promise<void>;
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   openBookmarkUrl: (url: string, opts?: { newTab?: boolean }) => void;
-  openBookmarkDialog: (url?: string, title?: string) => void;
+  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
   currentView: () => WebviewEl | null;
   bumpZoom: (delta: number, pageUrl?: string) => void;
   doBrowserNav: (dir: 'back' | 'forward', source?: string) => void;
@@ -222,7 +222,7 @@ export function TabContent({
                   <Suspense fallback={<LazyFallback />}>
                     <BookmarksPage
                       onOpen={openBookmarkUrl}
-                      onEditBookmark={(b) => openBookmarkDialog(b.url, b.title)}
+                      onEditBookmark={(b) => openBookmarkDialog(b.url, b.title, b.id)}
                     />
                   </Suspense>
                 </ErrorBoundary>

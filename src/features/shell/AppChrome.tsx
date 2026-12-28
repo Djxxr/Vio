@@ -64,7 +64,7 @@ export type AppChromeProps = {
   setSidebarMenu: Dispatch<SetStateAction<{ x: number; y: number } | null>>;
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   openBookmarkUrl: (url: string, opts?: { newTab?: boolean }) => void;
-  openBookmarkDialog: (url?: string, title?: string) => void;
+  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
   hotTabs: Record<string, number>;
   torBusy: boolean;
   openTorTab: (url?: string) => void | Promise<void>;
@@ -97,7 +97,7 @@ export type AppChromeProps = {
   pageHasVideo: boolean;
   togglePictureInPicture: () => void;
   mediaFlags: { mic: boolean; cam: boolean };
-  bookmarkPop: { url: string; title: string } | null;
+  bookmarkPop: { url: string; title: string; id?: string } | null;
   setBookmarkPop: Dispatch<SetStateAction<{ url: string; title: string } | null>>;
   bookmarkStarRef: RefObject<HTMLButtonElement | null>;
   shieldOpen: boolean;
@@ -519,7 +519,7 @@ export function AppChrome({
           <BookmarksBar
             activeUrl={active?.url}
             onOpen={openBookmarkUrl}
-            onEdit={(b) => openBookmarkDialog(b.url, b.title)}
+            onEdit={(b) => openBookmarkDialog(b.url, b.title, b.id)}
           />
         </div>
 

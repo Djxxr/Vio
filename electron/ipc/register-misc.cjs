@@ -19,6 +19,7 @@ function register(deps) {
     privacy,
     adblock,
     faviconCache,
+    bookmarks,
     homeBg,
     perf,
     spellcheck,
@@ -195,7 +196,9 @@ function register(deps) {
         );
       }
       if (meta.mode !== 'normal') return null;
-      return faviconCache.storeFromUrl(String(pageUrl || ''), String(faviconUrl || ''));
+      const page = String(pageUrl || '');
+      const own = Boolean(faviconUrl) && bookmarks.getAll().bookmarks.some((b) => b.url === page);
+      return faviconCache.storeFromUrl(page, String(faviconUrl || ''), own);
     }),
   );
 

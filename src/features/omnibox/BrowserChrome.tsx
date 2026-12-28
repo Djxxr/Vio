@@ -81,8 +81,8 @@ export type BrowserChromeProps = {
   togglePictureInPicture: () => void;
   mediaFlags: { mic: boolean; cam: boolean };
   pageBookmarked: boolean;
-  openBookmarkDialog: (url?: string, title?: string) => void;
-  bookmarkPop: { url: string; title: string } | null;
+  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
+  bookmarkPop: { url: string; title: string; id?: string } | null;
   setBookmarkPop: Dispatch<SetStateAction<{ url: string; title: string } | null>>;
   bookmarkStarRef: MutableRefObject<HTMLButtonElement | null>;
   shieldOpen: boolean;
@@ -342,6 +342,7 @@ export function BrowserChrome({
                   onClose={() => setBookmarkPop(null)}
                   url={bookmarkPop.url}
                   title={bookmarkPop.title}
+                  id={bookmarkPop.id}
                   anchorRef={bookmarkStarRef}
                   sensitiveSession={windowMode === 'private' || windowMode === 'tor'}
                 />

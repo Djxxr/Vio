@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useT } from '../i18n';
-import { countChromeImportPreview, parseChromeBookmarksJson } from '../lib/bookmarksChrome';
+import {
+  importFrom as importProfile,
+  profileName,
+  type BrowserProfile,
+} from '../lib/browserImport';
 import { EASE_SPRING } from '../lib/motionPresets';
 import { SEARCH_ENGINES, THEMES, useStore, type SearchEngine, type ThemeId } from '../store';
 
-type Profile = { browser: string; path: string; exists: boolean };
 type ImportState = {
-  browser: string;
+  id: string;
   status: 'busy' | 'done' | 'none' | 'error';
   count?: number;
 } | null;
@@ -24,20 +27,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const t = useT();
   const settings = useStore((s) => s.settings);
   const patchSettings = useStore((s) => s.patchSettings);
-  const mergeImportedBookmarks = useStore((s) => s.mergeImportedBookmarks);
   const motionOff = Boolean(settings.perfReduceMotion || !settings.uiMotion);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profiles, setProfiles] = useState<BrowserProfile[]>([]);
   const [imp, setImp] = useState<ImportState>(null);
 
   useEffect(() => {
-    void window.shell
-      ?.bookmarksDiscoverProfiles?.()
-      .then((list) => {
-        if (Array.isArray(list)) setProfiles((list as Profile[]).filter((p) => p.exists));
-      })
-      .catch(() => {});
+    void window.shell?.browserImportList?.().then(setProfiles, () => {});
   }, []);
 
   useEffect(() => {
@@ -56,21 +53,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     setStep(next);
   };
 
-  const importFrom = async (p: Profile) => {
-    setImp({ browser: p.browser, status: 'busy' });
-    try {
-      // Main only reads the Bookmarks file of known browser profiles (read-only).
-      const text = await window.shell?.bookmarksReadProfile?.(p.path);
-      const count = text ? countChromeImportPreview(text) : 0;
-      if (!text || !count) {
-        setImp({ browser: p.browser, status: 'none' });
-        return;
-      }
-      mergeImportedBookmarks(parseChromeBookmarksJson(text));
-      setImp({ browser: p.browser, status: 'done', count });
-    } catch {
-      setImp({ browser: p.browser, status: 'error' });
-    }
+  const importFrom = async (p: BrowserProfile) => {
+    setImp({ id: p.id, status: 'busy' });
+    const res = await importProfile(p.id, { bookmarks: true, history: true });
+    if (!res.ok) setImp({ id: p.id, status: 'error' });
+    else if (!res.added && !res.history) setImp({ id: p.id, status: 'none' });
+    else setImp({ id: p.id, status: 'done', count: res.added });
   };
 
   const slide = motionOff
@@ -191,17 +179,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   {profiles.length ? (
                     <div className="onb-list">
                       {profiles.map((p) => {
-                        const mine = imp?.browser === p.browser ? imp : null;
+                        const mine = imp?.id === p.id ? imp : null;
                         return (
                           <button
-                            key={p.browser}
+                            key={p.id}
                             type="button"
                             className={`onb-option ${mine?.status === 'done' ? 'is-on' : ''}`}
                             disabled={imp?.status === 'busy' || mine?.status === 'done'}
                             onClick={() => void importFrom(p)}
                           >
                             <span className="onb-option-main">
-                              {t('onboarding.importFrom', { browser: p.browser })}
+                              {t('onboarding.importFrom', { browser: profileName(p) })}
                             </span>
                             <span className="onb-option-side">
                               {mine?.status === 'busy'

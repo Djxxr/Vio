@@ -2,6 +2,12 @@ import type { StateCreator } from 'zustand';
 import { type Bang } from '../lib/bangs';
 import { localizedDefaultBangs } from '../lib/bangsLocalized';
 import { getDefaultBookmarkFolders } from '../lib/getDefaultBookmarkFolders';
+import {
+  foldersWithout,
+  mergeBookmarks,
+  placeEntry,
+  type ImportedBookmarks,
+} from '../lib/bookmarkTree';
 import { isLightChromeTheme } from '../lib/page-scrollbars';
 import {
   BOOKMARKS_BAR_FOLDER_ID,
@@ -39,10 +45,10 @@ export type SettingsSlice = {
   addBookmarkFolder: (f: Omit<BookmarkFolder, 'id'> & { id?: string }) => string;
   updateBookmarkFolder: (id: string, patch: Partial<Omit<BookmarkFolder, 'id'>>) => void;
   removeBookmarkFolder: (id: string) => void;
-  mergeImportedBookmarks: (payload: {
-    folders: BookmarkFolder[];
-    bookmarks: Omit<Bookmark, 'id'>[];
-  }) => void;
+  /** Returns how many bookmarks were new. */
+  mergeImportedBookmarks: (payload: ImportedBookmarks) => number;
+  /** Moves a bookmark or folder into `parentId`, in front of `before` (null = last). */
+  placeBookmarkEntry: (id: string, parentId: string, before: string | null) => void;
   reorderBookmarks: (activeId: string, overId: string) => void;
   moveBookmark: (id: string, folderId: string | undefined) => void;
   resetSettings: () => void;
@@ -157,7 +163,11 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
     set((s) => ({
       bookmarks: s.bookmarks.map((x) => (x.id === id ? { ...x, ...patch } : x)),
     })),
-  removeBookmark: (id) => set((s) => ({ bookmarks: s.bookmarks.filter((x) => x.id !== id) })),
+  removeBookmark: (id) =>
+    set((s) => ({
+      bookmarkFolders: foldersWithout(s.bookmarkFolders, s.bookmarks, id),
+      bookmarks: s.bookmarks.filter((x) => x.id !== id),
+    })),
   findBookmarkByUrl: (url) => get().bookmarks.find((b) => b.url === url),
   addBookmarkFolder: (f) => {
     const id = f.id ?? uid();
@@ -176,48 +186,37 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
   removeBookmarkFolder: (id) => {
     if (id === BOOKMARKS_BAR_FOLDER_ID || id === BOOKMARKS_OTHER_FOLDER_ID) return;
     set((s) => ({
-      bookmarkFolders: s.bookmarkFolders.filter((x) => x.id !== id),
+      bookmarkFolders: s.bookmarkFolders
+        .filter((x) => x.id !== id)
+        .map((x) =>
+          x.parentId === id ? { ...x, parentId: BOOKMARKS_OTHER_FOLDER_ID, at: undefined } : x,
+        ),
       bookmarks: s.bookmarks.map((b) =>
         b.folderId === id ? { ...b, folderId: BOOKMARKS_OTHER_FOLDER_ID } : b,
       ),
     }));
   },
   mergeImportedBookmarks: (payload) => {
-    set((s) => {
-      const known = new Set(s.bookmarkFolders.map((f) => f.id));
-      const idRemap = new Map<string, string>();
-      for (const f of payload.folders) {
-        if (known.has(f.id)) idRemap.set(f.id, f.id);
-        else {
-          const nid = uid();
-          idRemap.set(f.id, nid);
-          known.add(nid);
-        }
-      }
-      const newFolders: BookmarkFolder[] = payload.folders
-        .filter((f) => !s.bookmarkFolders.some((x) => x.id === f.id))
-        .map((f) => ({
-          id: idRemap.get(f.id)!,
-          title: f.title,
-          parentId: f.parentId ? idRemap.get(f.parentId) : undefined,
-        }));
-      const existingUrls = new Set(s.bookmarks.map((b) => b.url));
-      const added: Bookmark[] = [];
-      for (const b of payload.bookmarks) {
-        if (existingUrls.has(b.url)) continue;
-        existingUrls.add(b.url);
-        added.push({
-          ...b,
-          id: uid(),
-          folderId: b.folderId ? idRemap.get(b.folderId) : b.folderId,
-        });
-      }
-      return {
-        bookmarkFolders: [...s.bookmarkFolders, ...newFolders],
-        bookmarks: [...s.bookmarks, ...added],
-      };
-    });
+    const { bookmarks, bookmarkFolders } = get();
+    const res = mergeBookmarks(
+      { bookmarks, folders: bookmarkFolders },
+      payload,
+      [BOOKMARKS_BAR_FOLDER_ID, BOOKMARKS_OTHER_FOLDER_ID],
+      uid,
+    );
+    set({ bookmarks: res.bookmarks, bookmarkFolders: res.folders });
+    return res.added;
   },
+  placeBookmarkEntry: (id, parentId, before) =>
+    set((s) => {
+      const res = placeEntry(
+        { folders: s.bookmarkFolders, bookmarks: s.bookmarks },
+        id,
+        parentId,
+        before,
+      );
+      return res ? { bookmarks: res.bookmarks, bookmarkFolders: res.folders } : s;
+    }),
   reorderBookmarks: (activeId, overId) =>
     set((s) => {
       if (activeId === overId) return s;
@@ -253,9 +252,7 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
       return { bookmarks };
     }),
   moveBookmark: (id, folderId) =>
-    set((s) => ({
-      bookmarks: s.bookmarks.map((b) => (b.id === id ? { ...b, folderId } : b)),
-    })),
+    get().placeBookmarkEntry(id, folderId ?? BOOKMARKS_OTHER_FOLDER_ID, null),
   resetSettings: () =>
     set({
       settings: { ...DEFAULT_SETTINGS },

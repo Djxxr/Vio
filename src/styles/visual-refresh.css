@@ -23,7 +23,6 @@ html:not([data-theme='paper']) {
 [data-theme='paper'].glass-on .home-glass .home-search-inner,
 [data-theme='paper'].glass-on .home-glass .home-suggest,
 [data-theme='paper'] .bookmarks-bar-submenu,
-[data-theme='paper'] .bookmarks-bar-overflow-menu,
 [data-theme='paper'] .bookmarks-ctx,
 [data-theme='paper'] .bookmarks-bar-tip,
 [data-theme='paper'] .chrome-flyout,
@@ -242,7 +241,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 }
 
 .motion-on .bookmarks-bar-submenu,
-.motion-on .bookmarks-bar-overflow-menu,
 .motion-on .bookmarks-ctx,
 .motion-on .bookmark-popover,
 .motion-on .cmdk-panel,
@@ -281,7 +279,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 }
 
 [data-reduce-motion='on'] .motion-on .bookmarks-bar-submenu,
-[data-reduce-motion='on'] .motion-on .bookmarks-bar-overflow-menu,
 [data-reduce-motion='on'] .motion-on .bookmarks-ctx,
 [data-reduce-motion='on'] .motion-on .bookmark-popover,
 [data-reduce-motion='on'] .motion-on .chrome-flyout,

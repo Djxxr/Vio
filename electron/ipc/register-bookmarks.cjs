@@ -5,15 +5,19 @@ const { t: tr } = require('../lib/locale.cjs');
 const path = require('node:path');
 const { app, dialog, BrowserWindow } = require('electron');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
+const browserImport = require('../browser-import.cjs');
 const C = require('./channels.cjs');
 
 function register(deps) {
-  const { ipcMain, wrapApp, bookmarksImport, bookmarks, appWindows } = deps;
+  const { ipcMain, wrapApp, bookmarks, appWindows, windowMode } = deps;
 
-  ipcMain.handle(C.BOOKMARKS_DISCOVER_PROFILES, wrapApp(() => bookmarksImport.discoverProfiles()));
+  ipcMain.handle(C.BROWSER_IMPORT_LIST, wrapApp(() => browserImport.list()));
   ipcMain.handle(
-    C.BOOKMARKS_READ_PROFILE,
-    wrapApp((_e, profilePath) => bookmarksImport.readProfileBookmarks(profilePath)),
+    C.BROWSER_IMPORT_RUN,
+    wrapApp((e, id, what) => {
+      if (windowMode.getMetaForWebContents(e.sender).mode !== 'normal') return { ok: false, code: 'gone' };
+      return browserImport.run(String(id || ''), what);
+    }),
   );
 
   ipcMain.handle(C.BOOKMARKS_GET, wrapApp(() => bookmarks.getAll()));

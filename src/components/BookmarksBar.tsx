@@ -1,27 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MENU_MOTION } from '../lib/motionPresets';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragOverEvent,
-} from '@dnd-kit/core';
-import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { createPortal } from 'react-dom';
 import { Folder, LayoutGrid } from 'lucide-react';
 import { useT } from '../i18n';
+import { folderEntries, folderIdOf, type BookmarkEntry } from '../lib/bookmarkTree';
 import { hostnameOf } from '../lib/favicon';
+import { BookmarkFavicon } from './bookmarks/BookmarkFavicon';
+import { FolderPanel, type EntryEvents } from './bookmarks/FolderPanel';
+import { useEntryDrag } from './bookmarks/useEntryDrag';
+import { NameDialog, type NameAsk } from './NameDialog';
 import { useLinkPreview } from '../hooks/useLinkPreview';
 import { LinkPreviewPopover } from '../features/tabs/LinkPreviewPopover';
 import { fitMenu } from '../lib/fitMenu';
 import {
   BOOKMARKS_BAR_FOLDER_ID,
-  BOOKMARKS_OTHER_FOLDER_ID,
   BOOKMARKS_URL,
   HOME_URL,
   TOR_HOME_URL,
@@ -50,20 +43,8 @@ type CtxTarget =
   | { kind: 'bar'; x: number; y: number }
   | null;
 
-type BarEntry =
-  { kind: 'bookmark'; bookmark: Bookmark } | { kind: 'folder'; folder: BookmarkFolder };
-
-function folderChildren(folders: BookmarkFolder[], parentId: string): BookmarkFolder[] {
-  return folders
-    .filter((f) => f.parentId === parentId)
-    .sort((a, b) => a.title.localeCompare(b.title, 'pl'));
-}
-
-function barBookmarks(bookmarks: Bookmark[]): Bookmark[] {
-  return bookmarks.filter(
-    (b) => (b.folderId ?? BOOKMARKS_OTHER_FOLDER_ID) === BOOKMARKS_BAR_FOLDER_ID,
-  );
-}
+const barBookmarks = (bookmarks: Bookmark[]) =>
+  bookmarks.filter((b) => folderIdOf(b) === BOOKMARKS_BAR_FOLDER_ID);
 
 export function hasBookmarksBarContent(bookmarks: Bookmark[], folders: BookmarkFolder[]): boolean {
   return (
@@ -72,20 +53,14 @@ export function hasBookmarksBarContent(bookmarks: Bookmark[], folders: BookmarkF
   );
 }
 
-function bookmarksInFolder(bookmarks: Bookmark[], folderId: string): Bookmark[] {
-  return bookmarks.filter((b) => (b.folderId ?? BOOKMARKS_OTHER_FOLDER_ID) === folderId);
-}
-
 function collectFolderUrls(
   bookmarks: Bookmark[],
   folders: BookmarkFolder[],
   folderId: string,
 ): string[] {
-  const urls = bookmarksInFolder(bookmarks, folderId).map((b) => b.url);
-  for (const sf of folderChildren(folders, folderId)) {
-    urls.push(...collectFolderUrls(bookmarks, folders, sf.id));
-  }
-  return urls;
+  return folderEntries(folders, bookmarks, folderId).flatMap((e) =>
+    e.kind === 'bookmark' ? [e.bookmark.url] : collectFolderUrls(bookmarks, folders, e.folder.id),
+  );
 }
 
 export function shouldShowBookmarksBar(mode: BookmarksBarMode, activeUrl?: string): boolean {
@@ -95,34 +70,12 @@ export function shouldShowBookmarksBar(mode: BookmarksBarMode, activeUrl?: strin
   return u === HOME_URL || u === TOR_HOME_URL || u === '' || u.startsWith('about:home');
 }
 
-function BookmarkFavicon({
-  url,
-  cached,
-  size = 16,
-}: {
-  url: string;
-  cached?: string;
-  size?: number;
-}) {
-  if (cached) {
-    return (
-      <img
-        className="bookmarks-bar-fav"
-        src={cached}
-        alt=""
-        width={size}
-        height={size}
-        draggable={false}
-      />
-    );
-  }
-  const letter = (hostnameOf(url).charAt(0) || '?').toUpperCase();
-  return (
-    <span className="bookmarks-bar-fav-letter" style={{ width: size, height: size }} aria-hidden>
-      {letter}
-    </span>
-  );
-}
+const entryId = (e: BookmarkEntry) => (e.kind === 'folder' ? e.folder.id : e.bookmark.id);
+const entryTitle = (e: BookmarkEntry) => (e.kind === 'folder' ? e.folder.title : e.bookmark.title);
+
+/** Clicks here leave the open folders alone. */
+const KEEP_OPEN =
+  '.bookmarks-bar-item, .bookmarks-bar-overflow-btn, .bookmarks-bar-submenu, .bookmarks-ctx, .name-dialog';
 
 function parseDropUrl(dt: DataTransfer): string | null {
   const uri = dt
@@ -150,9 +103,10 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     hasBookmarksBarContent(bookmarks, bookmarkFolders) && shouldShowBookmarksBar(mode, activeUrl);
   const removeBookmark = useStore((s) => s.removeBookmark);
   const updateBookmark = useStore((s) => s.updateBookmark);
-  const reorderBookmarks = useStore((s) => s.reorderBookmarks);
-  const moveBookmark = useStore((s) => s.moveBookmark);
+  const placeEntry = useStore((s) => s.placeBookmarkEntry);
+  const removeFolder = useStore((s) => s.removeBookmarkFolder);
   const addBookmarkFolder = useStore((s) => s.addBookmarkFolder);
+  const updateBookmarkFolder = useStore((s) => s.updateBookmarkFolder);
   const updateTab = useStore((s) => s.updateTab);
   const activeId = useStore((s) => s.activeId);
   const setView = useStore((s) => s.setView);
@@ -171,19 +125,20 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
   );
 
   const [ctx, setCtx] = useState<CtxTarget>(null);
-  const [favicons, setFavicons] = useState<Record<string, string>>({});
+  const [naming, setNaming] = useState<NameAsk | null>(null);
+  const closeNaming = useCallback(() => setNaming(null), []);
   const [visibleCount, setVisibleCount] = useState<number | null>(null);
-  const [overflowOpen, setOverflowOpen] = useState(false);
+  /** Open lists, each one opened from the one before. The bar's own id stands for the » list. */
+  const [open, setOpen] = useState<{ id: string; anchor: DOMRect }[]>([]);
   const [dropOver, setDropOver] = useState(false);
-  const [folderDropId, setFolderDropId] = useState<string | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; title: string; domain: string } | null>(
     null,
   );
 
   const wrapRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const tipTimer = useRef<number | null>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
 
   const clearTipTimer = useCallback(() => {
     if (tipTimer.current != null) {
@@ -210,126 +165,150 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     [clearTipTimer],
   );
 
-  useEffect(() => () => clearTipTimer(), [clearTipTimer]);
-
-  const barItems = useMemo(() => barBookmarks(bookmarks), [bookmarks]);
-  const subfolders = useMemo(
-    () => folderChildren(bookmarkFolders, BOOKMARKS_BAR_FOLDER_ID),
-    [bookmarkFolders],
+  useEffect(
+    () => () => {
+      clearTipTimer();
+      window.clearTimeout(hoverTimer.current);
+    },
+    [clearTipTimer],
   );
 
-  const entries = useMemo((): BarEntry[] => {
-    const out: BarEntry[] = barItems.map((bookmark) => ({ kind: 'bookmark', bookmark }));
-    for (const folder of subfolders) out.push({ kind: 'folder', folder });
-    return out;
-  }, [barItems, subfolders]);
-
-  const sortableIds = useMemo(
-    () => entries.filter((e) => e.kind === 'bookmark').map((e) => e.bookmark.id),
-    [entries],
+  const entries = useMemo(
+    () => folderEntries(bookmarkFolders, bookmarks, BOOKMARKS_BAR_FOLDER_ID),
+    [bookmarks, bookmarkFolders],
   );
 
   const visibleEntries = visibleCount == null ? entries : entries.slice(0, visibleCount);
   const overflowEntries = visibleCount == null ? [] : entries.slice(visibleCount);
-
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   useLayoutEffect(() => {
     if (!show) return;
     const wrap = wrapRef.current;
     const measure = measureRef.current;
     if (!wrap || !measure) return;
-    const gridW = 34;
-    const overflowBtnW = 36;
-    const maxW = wrap.clientWidth - overflowBtnW - gridW;
-    const nodes = [...measure.querySelectorAll<HTMLElement>('[data-bar-entry]')];
-    if (!nodes.length) {
-      setVisibleCount(entries.length);
-      return;
-    }
-    let used = 0;
-    let count = 0;
-    for (const node of nodes) {
-      const w = node.offsetWidth + 2;
-      if (used + w > maxW && count > 0) break;
-      used += w;
-      count += 1;
-    }
-    setVisibleCount(count >= entries.length ? entries.length : Math.max(0, count));
+    const fit = () => {
+      const room = wrap.clientWidth - 70;
+      let used = 0;
+      let count = 0;
+      for (const node of measure.querySelectorAll<HTMLElement>('[data-bar-entry]')) {
+        used += node.offsetWidth + 1;
+        if (used > room && count > 0) break;
+        count += 1;
+      }
+      setVisibleCount(count);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(wrap);
+    return () => watch.disconnect();
   }, [show, entries]);
 
-  useEffect(() => {
-    if (!show) return;
-    const onResize = () => setVisibleCount(null);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [show]);
+  const closeFolders = useCallback(() => {
+    window.clearTimeout(hoverTimer.current);
+    setOpen((v) => (v.length ? [] : v));
+  }, []);
 
+  const openFolder = useCallback((id: string, el: HTMLElement) => {
+    const panel = el.closest<HTMLElement>('[data-level]');
+    const level = panel ? Number(panel.dataset.level) + 1 : 0;
+    const anchor = el.getBoundingClientRect();
+    setOpen((v) => (v[level]?.id === id ? v : [...v.slice(0, level), { id, anchor }]));
+  }, []);
+
+  const drag = useEntryDrag({
+    onDrop: placeEntry,
+    onRest: (el) => openFolder(el.dataset.id!, el),
+  });
+  const dragging = drag.item !== null;
   useEffect(() => {
-    if (!show) return;
-    let cancelled = false;
-    const load = async () => {
-      const urls = [...new Set(barItems.slice(0, 40).map((b) => b.url))];
-      const next: Record<string, string> = {};
-      await Promise.all(
-        urls.map(async (url) => {
-          try {
-            const data = await window.shell?.faviconCacheGet?.(url);
-            if (typeof data === 'string' && data.startsWith('data:')) next[url] = data;
-          } catch {}
-        }),
-      );
-      if (!cancelled) setFavicons((p) => ({ ...p, ...next }));
+    if (dragging) hideTip();
+  }, [dragging, hideTip]);
+
+  const menuOpen = ctx !== null || open.length > 0;
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeAll = () => {
+      setCtx(null);
+      closeFolders();
     };
-    void load();
+    const down = (e: MouseEvent) => {
+      const el = e.target as Element;
+      if (!el.closest('.bookmarks-ctx')) setCtx(null);
+      if (!el.closest(KEEP_OPEN)) closeFolders();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.name-dialog')) closeAll();
+    };
+    window.addEventListener('mousedown', down);
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', closeAll);
+    // A click into a web page takes the focus away without any mouse event here.
+    window.addEventListener('blur', closeAll);
     return () => {
-      cancelled = true;
+      window.removeEventListener('mousedown', down);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('resize', closeAll);
+      window.removeEventListener('blur', closeAll);
     };
-  }, [show, barItems]);
-
-  useEffect(() => {
-    if (!ctx) return;
-    const close = () => setCtx(null);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('scroll', close, true);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('scroll', close, true);
-    };
-  }, [ctx]);
-
-  useEffect(() => {
-    if (!overflowOpen) return;
-    const close = () => setOverflowOpen(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [overflowOpen]);
+  }, [menuOpen, closeFolders]);
 
   const openAllBookmarks = useCallback(() => {
     updateTab(activeId, { url: BOOKMARKS_URL, title: t('pages.bookmarks') });
     setView('browser');
   }, [activeId, setView, t, updateTab]);
 
-  const onItemClick = useCallback(
-    (e: React.MouseEvent, url: string) => {
-      if (e.button === 1 || e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        onOpen(url, { newTab: true, background: true });
+  const events: EntryEvents = {
+    markOf: drag.markOf,
+    onDragEntry: (e, item) => {
+      hideTip();
+      drag.start(e, item);
+    },
+    onOpenEntry: (e, entry, el) => {
+      if (drag.justDragged.current) return;
+      hideTip();
+      window.clearTimeout(hoverTimer.current);
+      if (entry.kind === 'folder') {
+        if (e.button !== 0) return;
+        if (open.length === 1 && open[0].id === entry.folder.id) closeFolders();
+        else openFolder(entry.folder.id, el);
         return;
       }
-      if (e.button === 0) onOpen(url);
+      const { url } = entry.bookmark;
+      if (e.button === 1 || e.ctrlKey || e.metaKey) {
+        onOpen(url, { newTab: true, background: true });
+      } else {
+        onOpen(url);
+        closeFolders();
+      }
     },
-    [onOpen],
-  );
-
-  const onBookmarkHover = useCallback(
-    (e: React.MouseEvent, url: string) => {
-      if (!onLinkPreview) return;
-      if (e.shiftKey) onLinkPreview({ url, x: e.clientX, y: e.clientY });
-      else onLinkPreview(null);
+    onEnterEntry: (e, entry, el) => {
+      if (dragging) return;
+      window.clearTimeout(hoverTimer.current);
+      const level = Number(el.closest<HTMLElement>('[data-level]')?.dataset.level ?? -1);
+      const folder = entry.kind === 'folder' ? entry.folder.id : null;
+      if (level < 0) {
+        if (folder && open.length) openFolder(folder, el);
+      } else {
+        hoverTimer.current = window.setTimeout(() => {
+          if (folder) openFolder(folder, el);
+          else setOpen((v) => (v.length > level + 1 ? v.slice(0, level + 1) : v));
+        }, 180);
+      }
+      if (entry.kind === 'folder') return;
+      if (e.shiftKey) onLinkPreview({ url: entry.bookmark.url, x: e.clientX, y: e.clientY });
+      else scheduleTip(e, entry.bookmark.title, entry.bookmark.url);
     },
-    [onLinkPreview],
-  );
+    onLeaveEntry: () => {
+      hideTip();
+      onLinkPreview(null);
+    },
+    onMenuEntry: (e, entry) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hideTip();
+      setCtx({ ...entry, x: e.clientX, y: e.clientY });
+    },
+  };
 
   const addDroppedUrl = useCallback((url: string, folderId = BOOKMARKS_BAR_FOLDER_ID) => {
     let title = url;
@@ -355,91 +334,43 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     e.preventDefault();
     setDropOver(false);
     const url = parseDropUrl(e.dataTransfer);
-    if (url) addDroppedUrl(url);
+    const folder = (e.target as Element).closest<HTMLElement>('[data-entry="folder"]');
+    if (url) addDroppedUrl(url, folder?.dataset.id);
   };
 
-  const onDragEnd = (ev: DragEndEvent) => {
-    setFolderDropId(null);
-    const { active, over } = ev;
-    if (!over) return;
-    const activeIdStr = String(active.id);
-    const overId = String(over.id);
-    if (overId.startsWith('folder:')) {
-      moveBookmark(activeIdStr, overId.slice(7));
-      return;
+  const askNewFolder = (parentId: string) => {
+    if (ctx) {
+      setNaming({
+        x: ctx.x,
+        y: ctx.y,
+        label: t('internal.bookmarksFolderNamePrompt'),
+        onSave: (title) => addBookmarkFolder({ title, parentId }),
+      });
     }
-    if (activeIdStr !== overId) reorderBookmarks(activeIdStr, overId);
-  };
-
-  const onDragOver = (ev: DragOverEvent) => {
-    const overId = ev.over ? String(ev.over.id) : null;
-    if (overId?.startsWith('folder:')) setFolderDropId(overId.slice(7));
-    else setFolderDropId(null);
+    setCtx(null);
   };
 
   if (!show) return null;
 
-  const renderBookmarkBtn = (b: Bookmark, opts?: { sortable?: boolean; measure?: boolean }) => {
-    const inner = (
-      <>
-        <BookmarkFavicon url={b.url} cached={favicons[b.url]} />
-        {!b.iconOnly ? <span>{b.title}</span> : null}
-      </>
-    );
-    const onEnter = (e: React.MouseEvent) => {
-      scheduleTip(e, b.title, b.url);
-      onBookmarkHover(e, b.url);
-    };
-    const onLeave = () => {
-      hideTip();
-      onLinkPreview?.(null);
-    };
-    const onMove = (e: React.MouseEvent) => {
-      if (tip) setTip((p) => (p ? { ...p, x: e.clientX, y: e.clientY + 14 } : p));
-      onBookmarkHover(e, b.url);
-    };
-    if (opts?.sortable) {
-      return (
-        <SortableBarItem
-          key={b.id}
-          id={b.id}
-          onClick={(e) => onItemClick(e, b.url)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            hideTip();
-            setCtx({ kind: 'bookmark', bookmark: b, x: e.clientX, y: e.clientY });
-          }}
-          onMouseEnter={onEnter}
-          onMouseLeave={onLeave}
-          onMouseMove={onMove}
-        >
-          {inner}
-        </SortableBarItem>
-      );
-    }
-    return (
-      <button
-        key={b.id}
-        type="button"
-        data-bar-entry={opts?.measure ? true : undefined}
-        className="bookmarks-bar-item"
-        onClick={(e) => onItemClick(e, b.url)}
-        onMouseDown={(e) => {
-          if (e.button === 1) e.preventDefault();
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          hideTip();
-          setCtx({ kind: 'bookmark', bookmark: b, x: e.clientX, y: e.clientY });
-        }}
-        onMouseEnter={onEnter}
-        onMouseLeave={onLeave}
-        onMouseMove={onMove}
-      >
-        {inner}
-      </button>
-    );
+  const openMany = (list: BookmarkEntry[]) => {
+    list
+      .flatMap((e) => (e.kind === 'bookmark' ? [e.bookmark.url] : []))
+      .forEach((url, i) => onOpen(url, { newTab: true, background: i > 0 }));
   };
+
+  const barItem = (entry: BookmarkEntry) => (
+    <>
+      {entry.kind === 'folder' ? (
+        <Folder size={16} strokeWidth={1.75} />
+      ) : (
+        <BookmarkFavicon url={entry.bookmark.url} />
+      )}
+      {entry.kind === 'folder' || !entry.bookmark.iconOnly ? (
+        <span>{entryTitle(entry)}</span>
+      ) : null}
+    </>
+  );
+  const moreOpen = open[0]?.id === BOOKMARKS_BAR_FOLDER_ID;
 
   return (
     <>
@@ -450,8 +381,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
         onDragLeave={() => setDropOver(false)}
         onDrop={onNativeDrop}
         onContextMenu={(e) => {
-          if ((e.target as HTMLElement).closest('.bookmarks-bar-item, .bookmarks-bar-folder'))
-            return;
+          if ((e.target as HTMLElement).closest('.bookmarks-bar-item')) return;
           e.preventDefault();
           setCtx({ kind: 'bar', x: e.clientX, y: e.clientY });
         }}
@@ -468,133 +398,110 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
         </button>
         <span className="bookmarks-bar-sep" aria-hidden />
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          onDragOver={onDragOver}
+        <div
+          className="bookmarks-bar"
+          role="toolbar"
+          aria-label={t('bookmarks.barAria')}
+          data-entries={BOOKMARKS_BAR_FOLDER_ID}
         >
-          <div className="bookmarks-bar-dnd">
-            <SortableContext items={sortableIds} strategy={horizontalListSortingStrategy}>
-              <div
-                className="bookmarks-bar"
-                role="toolbar"
-                aria-label={t('bookmarks.barAria')}
-                ref={barRef}
+          {visibleEntries.map((entry, i) => {
+            const id = entryId(entry);
+            const isOpen = open[0]?.id === id;
+            const next = overflowEntries[0];
+            return (
+              <button
+                key={id}
+                type="button"
+                data-entry={entry.kind}
+                data-id={id}
+                data-parent={BOOKMARKS_BAR_FOLDER_ID}
+                data-next={next && i === visibleEntries.length - 1 ? entryId(next) : undefined}
+                aria-label={entryTitle(entry)}
+                aria-haspopup={entry.kind === 'folder' ? 'menu' : undefined}
+                aria-expanded={entry.kind === 'folder' ? isOpen : undefined}
+                className={`bookmarks-bar-item${isOpen ? ' open' : ''}${
+                  drag.item?.id === id ? ' dragging' : ''
+                }${drag.markOf(id)}`}
+                onPointerDown={(e) => events.onDragEntry(e, { id, title: entryTitle(entry) })}
+                onMouseDown={(e) => {
+                  if (e.button === 1) e.preventDefault();
+                }}
+                onClick={(e) => events.onOpenEntry(e, entry, e.currentTarget)}
+                onAuxClick={(e) => {
+                  if (e.button === 1) events.onOpenEntry(e, entry, e.currentTarget);
+                }}
+                onMouseEnter={(e) => events.onEnterEntry(e, entry, e.currentTarget)}
+                onMouseLeave={events.onLeaveEntry}
+                onContextMenu={(e) => events.onMenuEntry(e, entry)}
               >
-                {visibleEntries.map((entry) =>
-                  entry.kind === 'bookmark' ? (
-                    renderBookmarkBtn(entry.bookmark, { sortable: true })
-                  ) : (
-                    <div key={entry.folder.id} data-bar-entry>
-                      <FolderMenu
-                        folder={entry.folder}
-                        bookmarks={bookmarks}
-                        folders={bookmarkFolders}
-                        favicons={favicons}
-                        dropHighlight={folderDropId === entry.folder.id}
-                        onOpen={onOpen}
-                        onCtxFolder={(f, x, y) => setCtx({ kind: 'folder', folder: f, x, y })}
-                        onCtxBookmark={(b, x, y) => setCtx({ kind: 'bookmark', bookmark: b, x, y })}
-                        onLinkPreview={onLinkPreview}
-                      />
-                    </div>
-                  ),
-                )}
+                {barItem(entry)}
+              </button>
+            );
+          })}
+        </div>
 
-                {!entries.length ? (
-                  <button
-                    type="button"
-                    className="bookmarks-bar-empty-add"
-                    onClick={() => {
-                      if (activeUrl && !activeUrl.startsWith('about:')) {
-                        addDroppedUrl(activeUrl);
-                      }
-                    }}
-                    title={t('bookmarks.barAddPage')}
-                  >
-                    {t('bookmarks.barAddPage')}
-                  </button>
-                ) : null}
-              </div>
-            </SortableContext>
-
-            {overflowEntries.length > 0 && (
-              <div className="bookmarks-bar-overflow">
-                <button
-                  type="button"
-                  className="bookmarks-bar-overflow-btn"
-                  title={t('bookmarks.barMore')}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={() => setOverflowOpen((v) => !v)}
-                >
-                  »
-                </button>
-                {overflowOpen && (
-                  <div
-                    className="bookmarks-bar-overflow-menu"
-                    onMouseDown={(e) => e.stopPropagation()}
-                  >
-                    {overflowEntries.map((entry) =>
-                      entry.kind === 'bookmark' ? (
-                        <button
-                          key={entry.bookmark.id}
-                          type="button"
-                          className="bookmarks-bar-subitem"
-                          onClick={(e) => {
-                            onItemClick(e, entry.bookmark.url);
-                            setOverflowOpen(false);
-                          }}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            setCtx({
-                              kind: 'bookmark',
-                              bookmark: entry.bookmark,
-                              x: e.clientX,
-                              y: e.clientY,
-                            });
-                          }}
-                        >
-                          {entry.bookmark.title}
-                        </button>
-                      ) : (
-                        <FolderMenu
-                          key={entry.folder.id}
-                          folder={entry.folder}
-                          bookmarks={bookmarks}
-                          folders={bookmarkFolders}
-                          favicons={favicons}
-                          onOpen={onOpen}
-                          onCtxFolder={(f, x, y) => setCtx({ kind: 'folder', folder: f, x, y })}
-                          onCtxBookmark={(b, x, y) =>
-                            setCtx({ kind: 'bookmark', bookmark: b, x, y })
-                          }
-                          onLinkPreview={onLinkPreview}
-                        />
-                      ),
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </DndContext>
+        {overflowEntries.length ? (
+          <button
+            type="button"
+            data-entry="folder"
+            data-id={BOOKMARKS_BAR_FOLDER_ID}
+            data-parent={BOOKMARKS_BAR_FOLDER_ID}
+            className={`bookmarks-bar-overflow-btn${moreOpen ? ' open' : ''}`}
+            title={t('bookmarks.barMore')}
+            aria-label={t('bookmarks.barMore')}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            onClick={(e) => {
+              if (moreOpen) closeFolders();
+              else openFolder(BOOKMARKS_BAR_FOLDER_ID, e.currentTarget);
+            }}
+          >
+            »
+          </button>
+        ) : null}
 
         <div className="bookmarks-bar bookmarks-bar-measure" ref={measureRef} aria-hidden>
-          {entries.map((entry) =>
-            entry.kind === 'bookmark' ? (
-              renderBookmarkBtn(entry.bookmark, { measure: true })
-            ) : (
-              <div key={entry.folder.id} data-bar-entry>
-                <button type="button" className="bookmarks-bar-item">
-                  <Folder size={16} strokeWidth={1.75} />
-                  <span>{entry.folder.title}</span>
-                </button>
-              </div>
-            ),
-          )}
+          {entries.map((entry) => (
+            <span key={entryId(entry)} data-bar-entry className="bookmarks-bar-item">
+              {barItem(entry)}
+            </span>
+          ))}
         </div>
       </div>
+
+      {createPortal(
+        <>
+          {open.map((panel, level) => (
+            <FolderPanel
+              key={panel.id}
+              id={panel.id}
+              level={level}
+              entries={
+                panel.id === BOOKMARKS_BAR_FOLDER_ID
+                  ? overflowEntries
+                  : folderEntries(bookmarkFolders, bookmarks, panel.id)
+              }
+              anchor={panel.anchor}
+              openId={open[level + 1]?.id}
+              onOpenAll={() => {
+                closeFolders();
+                openMany(
+                  panel.id === BOOKMARKS_BAR_FOLDER_ID
+                    ? overflowEntries
+                    : folderEntries(bookmarkFolders, bookmarks, panel.id),
+                );
+              }}
+              events={events}
+            />
+          ))}
+          {drag.item ? (
+            <div className="bookmarks-bar-ghost" style={{ left: drag.at.x, top: drag.at.y }}>
+              {drag.item.title}
+            </div>
+          ) : null}
+        </>,
+        document.querySelector('.app') ?? document.body,
+      )}
 
       <AnimatePresence>
         {ctx ? (
@@ -637,6 +544,23 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
                   }}
                 >
                   {t('bookmarks.ctxOpenPrivate')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const { bookmark, x, y } = ctx;
+                    setNaming({
+                      x,
+                      y,
+                      label: t('internal.bookmarksName'),
+                      initial: bookmark.title,
+                      onSave: (title) => updateBookmark(bookmark.id, { title, iconOnly: false }),
+                    });
+                    setCtx(null);
+                  }}
+                >
+                  {t('internal.bookmarksRename')}
                 </button>
                 <button
                   type="button"
@@ -689,13 +613,35 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    const name = window.prompt(t('internal.bookmarksFolderNamePrompt'));
-                    if (!name?.trim()) return;
-                    addBookmarkFolder({ title: name.trim(), parentId: ctx.folder.id });
+                    const { folder, x, y } = ctx;
+                    setNaming({
+                      x,
+                      y,
+                      label: t('bookmarks.folderName'),
+                      initial: folder.title,
+                      onSave: (title) => updateBookmarkFolder(folder.id, { title }),
+                    });
                     setCtx(null);
                   }}
                 >
+                  {t('internal.bookmarksRename')}
+                </button>
+                <button type="button" role="menuitem" onClick={() => askNewFolder(ctx.folder.id)}>
                   {t('bookmarks.ctxNewFolder')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="danger-text"
+                  onClick={() => {
+                    const { id, title } = ctx.folder;
+                    setCtx(null);
+                    closeFolders();
+                    if (window.confirm(t('internal.bookmarksRemoveFolderConfirm', { title })))
+                      removeFolder(id);
+                  }}
+                >
+                  {t('bookmarks.ctxDelete')}
                 </button>
               </>
             ) : null}
@@ -704,12 +650,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  const name = window.prompt(t('internal.bookmarksFolderNamePrompt'));
-                  if (!name?.trim()) return;
-                  addBookmarkFolder({ title: name.trim(), parentId: BOOKMARKS_BAR_FOLDER_ID });
-                  setCtx(null);
-                }}
+                onClick={() => askNewFolder(BOOKMARKS_BAR_FOLDER_ID)}
               >
                 {t('bookmarks.ctxNewFolder')}
               </button>
@@ -717,6 +658,8 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      {naming ? <NameDialog ask={naming} onClose={closeNaming} /> : null}
 
       {tip ? (
         <div className="bookmarks-bar-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">
@@ -732,155 +675,5 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
         onOpenTab={(url) => newTab(url)}
       />
     </>
-  );
-}
-
-function SortableBarItem({
-  id,
-  children,
-  onClick,
-  onContextMenu,
-  onMouseEnter,
-  onMouseLeave,
-  onMouseMove,
-}: {
-  id: string;
-  children: React.ReactNode;
-  onClick: (e: React.MouseEvent) => void;
-  onContextMenu: (e: React.MouseEvent) => void;
-  onMouseEnter?: (e: React.MouseEvent) => void;
-  onMouseLeave?: () => void;
-  onMouseMove?: (e: React.MouseEvent) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id,
-  });
-  return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      data-bar-entry
-      className={`bookmarks-bar-item${isDragging ? ' dragging' : ''}`}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.55 : 1,
-        zIndex: isDragging ? 20 : undefined,
-      }}
-      onClick={onClick}
-      onMouseDown={(e) => {
-        if (e.button === 1) e.preventDefault();
-      }}
-      onContextMenu={onContextMenu}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-      onMouseMove={onMouseMove}
-      {...attributes}
-      {...listeners}
-    >
-      {children}
-    </button>
-  );
-}
-
-function FolderMenu({
-  folder,
-  bookmarks,
-  folders,
-  favicons,
-  dropHighlight,
-  onOpen,
-  onCtxFolder,
-  onCtxBookmark,
-  onLinkPreview,
-}: {
-  folder: BookmarkFolder;
-  bookmarks: Bookmark[];
-  folders: BookmarkFolder[];
-  favicons: Record<string, string>;
-  dropHighlight?: boolean;
-  onOpen: (url: string, opts?: OpenBookmarkOpts) => void;
-  onCtxFolder: (f: BookmarkFolder, x: number, y: number) => void;
-  onCtxBookmark: (b: Bookmark, x: number, y: number) => void;
-  onLinkPreview?: (opts: { url: string; x: number; y: number } | null) => void;
-}) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const items = bookmarksInFolder(bookmarks, folder.id);
-  const subs = folderChildren(folders, folder.id);
-
-  const { setNodeRef, isOver } = useDroppable({ id: `folder:${folder.id}` });
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`bookmarks-bar-folder${dropHighlight || isOver ? ' drop-target' : ''}`}
-      data-folder-id={folder.id}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onCtxFolder(folder, e.clientX, e.clientY);
-      }}
-    >
-      <button type="button" className="bookmarks-bar-item">
-        <Folder size={16} strokeWidth={1.75} />
-        <span>{folder.title}</span>
-      </button>
-
-      {open && (items.length || subs.length) ? (
-        <div className="bookmarks-bar-submenu">
-          {items.length > 1 ? (
-            <button
-              type="button"
-              className="bookmarks-bar-subitem bookmarks-bar-open-all"
-              onClick={() => {
-                items.forEach((b, i) => onOpen(b.url, { newTab: true, background: i > 0 }));
-              }}
-            >
-              {t('bookmarks.ctxOpenAll')}
-            </button>
-          ) : null}
-          {items.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              className="bookmarks-bar-subitem"
-              onClick={(e) => {
-                if (e.button === 1 || e.ctrlKey || e.metaKey) {
-                  onOpen(b.url, { newTab: true, background: true });
-                } else onOpen(b.url);
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onCtxBookmark(b, e.clientX, e.clientY);
-              }}
-              onMouseEnter={(e) => {
-                if (e.shiftKey) onLinkPreview?.({ url: b.url, x: e.clientX, y: e.clientY });
-              }}
-              onMouseLeave={() => onLinkPreview?.(null)}
-            >
-              <BookmarkFavicon url={b.url} cached={favicons[b.url]} size={14} />
-              <span>{b.title}</span>
-            </button>
-          ))}
-          {subs.map((sf) => (
-            <FolderMenu
-              key={sf.id}
-              folder={sf}
-              bookmarks={bookmarks}
-              folders={folders}
-              favicons={favicons}
-              onOpen={onOpen}
-              onCtxFolder={onCtxFolder}
-              onCtxBookmark={onCtxBookmark}
-              onLinkPreview={onLinkPreview}
-            />
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }

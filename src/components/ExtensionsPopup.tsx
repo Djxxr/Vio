@@ -89,6 +89,8 @@ export function ExtensionsPopup({ open, onClose, onManage, tabId }: Props) {
     }
   };
 
+  const pinned = rows.filter((ext) => ext.enabled && ext.pinned);
+
   const displayName = (ext: ExtRow) => {
     if (!ext.name || ext.name.startsWith('__MSG_')) return ext.chromeId || ext.id;
     return ext.name;
@@ -151,7 +153,7 @@ export function ExtensionsPopup({ open, onClose, onManage, tabId }: Props) {
                         .then(() => reload());
                     }}
                   >
-                    <Pin size={13} strokeWidth={1.75} />
+                    <Pin size={13} strokeWidth={1.75} fill={ext.pinned ? 'currentColor' : 'none'} />
                   </button>
                   <Switch
                     on={ext.enabled}
@@ -181,6 +183,20 @@ export function ExtensionsPopup({ open, onClose, onManage, tabId }: Props) {
               <Settings2 size={14} strokeWidth={1.75} />
               {t('chrome.manage')}
             </button>
+            {pinned.length > 1 ? (
+              <button
+                type="button"
+                className="sbtn ghost"
+                onClick={async () => {
+                  for (const ext of pinned) {
+                    await window.shell?.extensionsSetPinned?.(ext.id, false);
+                  }
+                  await reload();
+                }}
+              >
+                {t('chrome.hideAllIcons')}
+              </button>
+            ) : null}
           </footer>
         </motion.div>
       )}

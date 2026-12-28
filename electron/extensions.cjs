@@ -533,7 +533,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       version: pinnedMeta.version || meta.version,
       path: dest,
       enabled: true,
-      pinned: previous ? Boolean(previous.pinned) : true,
+      pinned: previous ? Boolean(previous.pinned) : roomOnToolbar(),
       permissions: pinnedMeta.permissions,
       manifestVersion: pinnedMeta.manifestVersion,
       source: sourceLabel || 'folder',
@@ -749,6 +749,11 @@ function scheduleUpdateChecks() {
   if (typeof updateTimer.unref === 'function') updateTimer.unref();
 }
 
+// New extensions show their icon next to the address bar only while there are few of them. The rest wait
+// in the extensions menu until the user pins them.
+const TOOLBAR_ICONS = 4;
+const roomOnToolbar = () => records.filter((r) => r.enabled && r.pinned).length < TOOLBAR_ICONS;
+
 async function updateFromStore(id) {
   const rec = records.find((r) => r.id === id);
   if (!rec) return { ok: false, error: 'not_found' };
@@ -804,8 +809,6 @@ async function setEnabled(id, enabled) {
   const rec = records.find((r) => r.id === id);
   if (!rec) return { ok: false, error: 'not_found' };
   rec.enabled = Boolean(enabled);
-  // Turning on -> pin to toolbar so the user has a visible icon to click
-  if (rec.enabled && !rec.pinned) rec.pinned = true;
   saveStore();
   if (rec.enabled) {
     await loadOneMain(rec);
@@ -1178,10 +1181,6 @@ async function openAction(id, opts = {}, fromWin = null) {
   } else if (!loadedMain.has(rec.id)) {
     await loadOneMain(rec);
   }
-  if (!rec.pinned) {
-    rec.pinned = true;
-    saveStore();
-  }
 
   let popupRel = '';
   try {
@@ -1514,6 +1513,7 @@ function initChromeApi(opts = {}) {
       },
       requestPermissions: async (_extension, _permissions) => true,
     });
+    chromeExtApi.api.browserAction.activateContextMenu = showIconMenu;
     try {
       chromeExtApi.on('browser-action-popup-created', (popup) => {
         try {
@@ -1539,6 +1539,26 @@ function initChromeApi(opts = {}) {
     chromeExtApi = null;
   }
   return chromeExtApi;
+}
+
+// Right click on an extension icon. Replaces the library's English menu, which could not hide the icon.
+function showIconMenu({ extensionId, anchorRect }) {
+  const { Menu } = require('electron');
+  const rec = records.find((r) => [r.id, r.chromeId, loadedMain.get(r.id)?.id].includes(extensionId));
+  if (!rec) return;
+  const row = list().find((x) => x.id === rec.id);
+  const own = chromeExtApi.ctx.store.buildMenuItems(extensionId, 'browser_action');
+  const menu = Menu.buildFromTemplate([
+    { label: row.name.replace(/&/g, '&&'), enabled: false },
+    { type: 'separator' },
+    ...own,
+    ...(own.length ? [{ type: 'separator' }] : []),
+    { label: tr('main.ext.menuOptions'), enabled: Boolean(row.hasOptions), click: () => void openOptions(rec.id) },
+    { label: tr('main.ext.menuHide'), click: () => void setPinned(rec.id, false) },
+    { type: 'separator' },
+    { label: tr('main.ext.menuManage'), click: () => openUrlHandler?.('about:extensions', {}) },
+  ]);
+  menu.popup({ x: Math.floor(anchorRect.x), y: Math.floor(anchorRect.y + anchorRect.height) });
 }
 
 // Register a guest webContents as a chrome.tabs tab (never Tor).

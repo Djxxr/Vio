@@ -39,19 +39,42 @@ function toDataUrl(file, ext) {
   return `data:${mimeForExt(ext)};base64,${buf.toString('base64')}`;
 }
 
-function getCached(pageUrl) {
+const pageKeyFor = (pageUrl) =>
+  crypto.createHash('sha1').update(`page ${String(pageUrl)}`).digest('hex');
+
+function readIcon(key) {
   try {
-    const key = keyFor(pageUrl);
     const meta = JSON.parse(fs.readFileSync(metaPath(key), 'utf8'));
     if (!meta.file) return null;
-    if (Date.now() - (meta.at || 0) > 30 * 24 * 60 * 60 * 1000) return null;
     if (String(meta.file).startsWith('data:')) return meta.file;
     if (!fs.existsSync(meta.file)) return null;
-    const ext = path.extname(meta.file).toLowerCase() || '.ico';
-    return toDataUrl(meta.file, ext);
+    return toDataUrl(meta.file, path.extname(meta.file).toLowerCase() || '.ico');
   } catch {
     return null;
   }
+}
+
+/** The icon of this very page (Google Docs and Sheets share a host), else the one of the site. */
+function getCached(pageUrl) {
+  return readIcon(pageKeyFor(pageUrl)) || readIcon(keyFor(pageUrl));
+}
+
+/** Icons read from another browser. An icon Vio already has stays: it is newer. */
+function importIcons(icons) {
+  let count = 0;
+  fs.mkdirSync(dir(), { recursive: true });
+  for (const { url, host, data } of icons) {
+    const buf = Buffer.from(data);
+    if (/\.onion\b/i.test(url) || buf.length < 12 || buf.length > MAX_BYTES) continue;
+    const ext = imageExt(buf);
+    const key = host ? keyFor(url) : pageKeyFor(url);
+    if (!ext || readIcon(key)) continue;
+    const file = filePath(key, ext);
+    fs.writeFileSync(file, buf);
+    fs.writeFileSync(metaPath(key), JSON.stringify({ at: Date.now(), file, src: 'import' }));
+    count += 1;
+  }
+  return count;
 }
 
 const MAX_BYTES = 512 * 1024;
@@ -185,29 +208,31 @@ async function fetchWithoutStoring(ses, pageUrl, faviconUrl) {
   return image && dataUrl(image);
 }
 
-async function storeFromUrl(pageUrl, faviconUrl) {
+/** `own`: a bookmarked page, which keeps its icon when another page of the site has a new one. */
+async function storeFromUrl(pageUrl, faviconUrl, own = false) {
   // Never persist favicons for onion / Tor destinations
   if (/\.onion\b/i.test(String(pageUrl || '')) || /\.onion\b/i.test(String(faviconUrl || ''))) {
     return null;
   }
-  const key = keyFor(pageUrl);
+  const keys = own ? [keyFor(pageUrl), pageKeyFor(pageUrl)] : [keyFor(pageUrl)];
   const write = (meta) => {
     fs.mkdirSync(dir(), { recursive: true });
-    fs.writeFileSync(metaPath(key), JSON.stringify({ at: Date.now(), ...meta }));
+    for (const key of keys) {
+      fs.writeFileSync(metaPath(key), JSON.stringify({ at: Date.now(), ...meta(key) }));
+    }
   };
   if (faviconUrl.startsWith('data:')) {
-    write({ file: faviconUrl, src: 'data' });
+    write(() => ({ file: faviconUrl, src: 'data' }));
     return faviconUrl;
   }
   const image = await loadIcon(null, pageUrl, faviconUrl);
   if (!image) return null;
   try {
-    const dest = filePath(key, image.ext);
     fs.mkdirSync(dir(), { recursive: true });
-    fs.writeFileSync(dest, image.buf);
-    write({ file: dest, src: image.src });
+    for (const key of keys) fs.writeFileSync(filePath(key, image.ext), image.buf);
+    write((key) => ({ file: filePath(key, image.ext), src: image.src }));
   } catch {}
   return dataUrl(image);
 }
 
-module.exports = { getCached, storeFromUrl, fetchWithoutStoring, iconLinks, imageExt, dir };
+module.exports = { importIcons, getCached, storeFromUrl, fetchWithoutStoring, iconLinks, imageExt, dir };
