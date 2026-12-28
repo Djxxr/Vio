@@ -220,6 +220,17 @@ async function test(name, id, lines) {
     say(manifest.version, `mv${manifest.manifest_version}`);
     say('wants:', JSON.stringify({ ...manifest, icons: undefined, key: undefined }).slice(0, 4000));
     say('uses:', mentioned(dir).join(' '));
+    // To see how an extension came to what it says: FIND="text|another" prints its code around them.
+    for (const text of (process.env.FIND || '').split('|').filter(Boolean)) {
+      for (const f of files(dir)) {
+        const code = fs.readFileSync(f, 'utf8');
+        for (let i = code.indexOf(text), n = 0; i >= 0 && n < 6; i = code.indexOf(text, i + 1), n++)
+          say(
+            `  ${path.basename(f)}:`,
+            code.slice(Math.max(0, i - 700), i + 500).replace(/\s+/g, ' '),
+          );
+      }
+    }
     const worker = (await targets()).find(
       (t) => t.type === 'service_worker' || t.type === 'background_page',
     );
