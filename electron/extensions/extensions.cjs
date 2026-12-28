@@ -15,7 +15,7 @@ const {
 } = require('./chrome-extension-id.cjs');
 const { extraPermissions, newInUpdate } = require('./extension-permissions.cjs');
 const access = require('./site-access.cjs');
-const { siteOf, isSite, covers } = require('./match-patterns.cjs');
+const { siteOf, isBroad, isSite, covers } = require('./match-patterns.cjs');
 const shortcuts = require('./shortcuts.cjs');
 const sidePanel = require('./side-panel.cjs');
 const { addChromeApis } = require('./chrome-apis.cjs');
@@ -1343,6 +1343,7 @@ function initChromeApi(opts = {}) {
         .filter((c) => c.id === recordOf(extension.id)?.id)
         .map(({ name, description, shortcut }) => ({ name, description, shortcut })),
     );
+    handle('vio.askSite', ({ extension }, tabId) => askSite(extension, tabId));
     panels = sidePanel.register({
       handle,
       store,
@@ -1400,26 +1401,27 @@ function wrapClick(button) {
       if (!extension || !tab) return click(details);
       chromeApis.noteClick(extensionId, tab);
       if (panels.opensOnClick(extensionId)) return panels.open(extension, { tabId: tab.id });
-      await offerSite(extension, tab);
+      lastClick = { ...details, tabId: tab.id };
       return click(details);
     })().catch((err) => console.warn('[ext] click', err && err.message));
   };
 }
 
-// Chrome lets a clicked extension ("activeTab") into the page for a moment. Electron cannot, so the
-// user decides once, and it stays.
+let lastClick = null;
 const refusedSites = new Set();
-async function offerSite(extension, tab) {
-  const url = tab.getURL();
-  const site = siteOf(url);
-  const manifest = extension.manifest;
-  const enters = manifest.manifest_version === 2 || access.hasPermission(extension, 'scripting');
-  if (!site || !enters || !access.hasPermission(extension, 'activeTab')) return;
-  if (access.mayReach(extension, url) || refusedSites.has(`${extension.id} ${site}`)) return;
+/** A clicked extension wants into the page it was clicked on. True: allowed, and it starts again. */
+async function askSite(extension, tabId) {
+  const { store, router } = chromeExtApi.ctx;
+  const tab = tabId == null ? store.getActiveTabOfCurrentWindow() : store.getTabById(tabId);
   const rec = recordOf(extension.id);
-  if (!rec) return;
+  const url = tab?.getURL();
+  const site = siteOf(url);
+  if (!rec || !site || !chromeApis.clickedHere(extension, tab)) return false;
+  const key = `${extension.id} ${site}`;
+  if (access.mayReach(extension, url) || refusedSites.has(key)) return false;
+  refusedSites.add(key);
   const { dialog: ask } = require('electron');
-  const { response } = await ask.showMessageBox(chromeExtApi.ctx.store.tabToWindow.get(tab), {
+  const { response } = await ask.showMessageBox(store.tabToWindow.get(tab), {
     type: 'question',
     title: 'Vio',
     message: tr('main.ext.siteAsk', { name: String(rec.name).slice(0, 80), site }),
@@ -1429,17 +1431,27 @@ async function offerSite(extension, tab) {
     cancelId: 2,
     noLink: true,
   });
-  if (response === 2) {
-    refusedSites.add(`${extension.id} ${site}`);
-    return;
-  }
-  rec.granted = [...new Set([...(rec.granted || []), response === 1 ? '<all_urls>' : `*://*.${site}/*`])];
+  if (response === 2) return false;
+  refusedSites.delete(key);
+  rec.granted = [
+    ...new Set([...(rec.granted || []), response === 1 ? '<all_urls>' : `*://*.${site}/*`]),
+  ];
   saveStore();
-  await reloadOne(rec);
-  // Without a popup the click is an event, and the fresh worker has yet to ask for it.
-  const { listeners } = chromeExtApi.ctx.router;
-  const ready = () => listeners.get('browserAction.onClicked')?.some((l) => l.extensionId === extension.id);
-  for (let i = 0; i < 20 && !ready(); i++) await new Promise((r) => setTimeout(r, 100));
+  const again = lastClick?.extensionId === extension.id ? lastClick : null;
+  setTimeout(() => {
+    void (async () => {
+      const button = chromeExtApi.api.browserAction;
+      button.popup?.destroy();
+      button.popup = undefined;
+      await reloadOne(rec);
+      // Without a popup the click is an event, and the fresh worker has yet to ask for it.
+      const ready = () =>
+        router.listeners.get('browserAction.onClicked')?.some((l) => l.extensionId === extension.id);
+      for (let i = 0; i < 20 && !ready(); i++) await new Promise((r) => setTimeout(r, 100));
+      if (again && !tab.isDestroyed()) button.activateClick(again);
+    })().catch((err) => console.warn('[ext] site access', err && err.message));
+  }, 50);
+  return true;
 }
 
 // Shortcuts of the extensions. The caller has checked that Vio does not need this key itself.
@@ -1489,6 +1501,29 @@ function dropExtensionPermissions(extension, request) {
   return true;
 }
 
+const SENTENCES = {
+  bookmarks: 'bookmarks',
+  clipboardRead: 'clipboard',
+  downloads: 'downloads',
+  geolocation: 'location',
+  history: 'history',
+  management: 'management',
+  notifications: 'notifications',
+  tabs: 'tabs',
+  topSites: 'history',
+  userScripts: 'scripts',
+  webNavigation: 'tabs',
+};
+function describe(permissions) {
+  const lines = permissions.map((p) => {
+    if (SENTENCES[p]) return tr(`internal.extPerm.${SENTENCES[p]}`);
+    if (!isSite(p)) return p;
+    if (isBroad(p)) return tr('internal.extPerm.allSites');
+    return tr('internal.extPerm.sites', { sites: p.split('/')[2].replace(/^\*\./, '') });
+  });
+  return [...new Set(lines)].slice(0, 20).join('\n');
+}
+
 // An extension asks for more than it was installed with. The answer is kept, so it asks once.
 async function askExtensionPermissions(extension, request) {
   const rec = recordOf(extension?.id);
@@ -1513,7 +1548,7 @@ async function askExtensionPermissions(extension, request) {
     noLink: true,
     title: 'Vio',
     message: tr('main.ext.permAsk', { name: String(extension?.name || '').slice(0, 80) }),
-    detail: wanted.slice(0, 20).join('\n'),
+    detail: describe(wanted),
   };
   const ask = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
   if ((await ask).response !== 0) return false;

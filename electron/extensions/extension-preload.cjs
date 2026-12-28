@@ -32,6 +32,7 @@
       'sessions',
       'sidePanel',
       'storage',
+      'tabCapture',
       'tabs',
       'topSites',
       'userScripts',
@@ -198,6 +199,36 @@
         onAttached: unused(),
         onDetached: unused(),
       });
+
+      // "activeTab" lets a clicked extension into the page, which Electron cannot do. So the user is
+      // asked when it really tries, and a yes starts the extension again with that access.
+      const entering = chrome.scripting ? ['scripting', chrome.scripting] : ['tabs', chrome.tabs];
+      if (may.includes('activeTab')) {
+        for (const name of ['executeScript', 'insertCSS']) {
+          const native = entering[1]?.[name];
+          if (!native) continue;
+          define(entering[1], name, (...args) => {
+            const done = typeof args.at(-1) === 'function' ? args.pop() : null;
+            const answer = Promise.resolve(native.apply(entering[1], args)).catch(async (err) => {
+              if (!/cannot access/i.test(String(err?.message))) throw err;
+              const tabId =
+                args[0]?.target?.tabId ?? (typeof args[0] === 'number' ? args[0] : null);
+              if (await call('vio.askSite', [tabId]).catch(() => false))
+                return new Promise(() => {});
+              throw err;
+            });
+            if (!done) return answer;
+            answer.then(done, () => done());
+          });
+        }
+      }
+      if (may.includes('tabCapture')) {
+        fill('tabCapture', {
+          getMediaStreamId: method('tabCapture.getMediaStreamId'),
+          getCapturedTabs: async () => [],
+          onStatusChanged: unused(),
+        });
+      }
 
       const button = chrome.action || chrome.browserAction;
       if (button?.setIcon) {

@@ -1,5 +1,7 @@
 'use strict';
 
+const { webContents } = require('electron');
+const tabCapture = require('./tab-capture.cjs');
 const { covers } = require('./match-patterns.cjs');
 const { allowedHosts, hasPermission, mayReach, permissionsOf } = require('./site-access.cjs');
 
@@ -184,6 +186,8 @@ function addChromeApis(deps) {
 
   // --- tabs ---
 
+  const needs = (permission) => ({ permission });
+
   handle('tabs.captureVisibleTab', async ({ extension }, windowId, options) => {
     const tab = visibleTab(windowId);
     if (!tab || tab.getType() !== 'webview') throw new Error('No active web contents to capture');
@@ -196,6 +200,32 @@ function addChromeApis(deps) {
     const quality = Math.min(100, Math.max(0, Number(options?.quality ?? 92)));
     return `data:image/jpeg;base64,${image.toJPEG(quality).toString('base64')}`;
   });
+  handle(
+    'tabCapture.getMediaStreamId',
+    ({ extension, sender }, { targetTabId, consumerTabId } = {}) => {
+      const tab = tabOf(targetTabId);
+      if (!clickedHere({ ...extension, manifest: { permissions: ['activeTab'] } }, tab)) {
+        throw new Error('Extension has not been invoked for the current page.');
+      }
+      // The sound goes to one page only: the given tab, the caller, or the offscreen page of a worker.
+      const consumer =
+        consumerTabId != null
+          ? tabOf(consumerTabId)
+          : typeof sender?.getURL === 'function'
+            ? sender
+            : webContents
+                .getAllWebContents()
+                .find(
+                  (wc) =>
+                    wc.getType() === 'remote' &&
+                    wc.getURL().startsWith(`chrome-extension://${extension.id}/`),
+                );
+      if (!consumer) throw new Error('Nothing to receive the stream.');
+      tabCapture.allow(tab, extension.id);
+      return tab.getMediaSourceId(consumer);
+    },
+    needs('tabCapture'),
+  );
   handle('tabs.detectLanguage', async ({ extension }, tabId) => {
     const tab = tabOf(tabId);
     if (!mayRead(extension, tab) || tab.getType() !== 'webview') return 'und';
@@ -245,7 +275,6 @@ function addChromeApis(deps) {
 
   // --- the user's own data, each with its permission ---
 
-  const needs = (permission) => ({ permission });
   const visit = (v) => ({
     id: String(v.id),
     url: v.url,
@@ -406,7 +435,7 @@ function addChromeApis(deps) {
     needs('downloads'),
   );
 
-  return { handle, noteClick, visibleTab };
+  return { handle, noteClick, clickedHere, visibleTab };
 }
 
 const WORLD = 4000;

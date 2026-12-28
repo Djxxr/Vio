@@ -273,6 +273,13 @@ function attachPermissionHandlers(ses) {
 
   ses.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
     try {
+      if (
+        permission === 'display-capture' &&
+        require('../extensions/tab-capture.cjs').take(webContents, details?.securityOrigin)
+      ) {
+        callback(true);
+        return;
+      }
       let origin = '';
       try {
         origin = siteOrigin(webContents.getURL());

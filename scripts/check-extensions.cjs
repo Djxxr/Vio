@@ -128,7 +128,9 @@ async function test(name, id, lines) {
     const dir = folderOf(id);
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
     say(manifest.version, `mv${manifest.manifest_version}`);
-    const worker = (await targets()).find((t) => /worker|background/.test(t.type + t.url));
+    const worker = (await targets()).find(
+      (t) => t.type === 'service_worker' || t.type === 'background_page',
+    );
     if (worker) {
       const w = await watch(worker, errors, 'background');
       await cdp.sleep(500);
@@ -154,8 +156,33 @@ async function test(name, id, lines) {
             "innerWidth+'x'+innerHeight+' '+document.body.innerText.trim().replace(/\\s+/g,' ').slice(0,120)",
           ),
         );
+        if (name === 'Volume Master') {
+          say(
+            'page:',
+            await p.ev("innerWidth+' '+document.documentElement.outerHTML.slice(0,900)"),
+          );
+          say(
+            'slider:',
+            await p.ev(`(async () => {
+              const s = document.querySelector('input[type=range]');
+              if (!s) return 'none';
+              s.value = 200;
+              s.dispatchEvent(new Event('input', { bubbles: true }));
+              s.dispatchEvent(new Event('change', { bubbles: true }));
+              await new Promise((r) => setTimeout(r, 4000));
+              return document.body.innerText.trim().slice(0, 200);
+            })()`),
+          );
+          say(
+            'targets:',
+            (await cdp.targets(port)).map((x) => `${x.type} ${x.url.slice(0, 80)}`).join(' | '),
+          );
+        }
         // A popup may take a page picture, which needs a moment.
-        const shot = await p.send('Page.captureScreenshot', { format: 'png' });
+        const shot = await Promise.race([
+          p.send('Page.captureScreenshot', { format: 'png' }),
+          cdp.sleep(5000).then(() => ({})),
+        ]);
         if (shot.result?.data) {
           fs.writeFileSync(path.join(out, `${id}.png`), Buffer.from(shot.result.data, 'base64'));
         }
