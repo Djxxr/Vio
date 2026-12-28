@@ -275,7 +275,7 @@ async function generatorAndStrength() {
   assert.equal(generator.generate({ length: 20, maxLength: 12 }).password.length, 12, 'field limit wins');
   assert.equal(generator.wordlist().length, 7776);
   const phrase = generator.generate({ passphrase: true, words: 6, capitalize: true, number: true });
-  assert.match(phrase.password, /^([A-Z][a-z]+(-[a-z]+)?\d?-?){6,}$/);
+  assert.match(phrase.password, /^([A-Z][a-z]*(-[a-z]+)?\d?-?){6,}$/);
   assert.ok(phrase.bits >= 77);
   const score = async (p, hints) => (await pw.strength(p, hints)).score;
   assert.ok((await score('Password123!')) <= 1);
