@@ -107,33 +107,34 @@ async function runUserScript(name, port, app, targets) {
       res.setHeader('content-type', 'text/javascript');
       res.end(script);
     })
-    .listen(8099);
+    .listen(0);
   try {
     // Tampermonkey takes scripts only from the sites it knows.
     const from = /Tamper/.test(name)
       ? 'https://raw.githubusercontent.com/Djxxr/Vio/main/scripts/fixtures/test.user.js'
-      : 'http://localhost:8099/test.user.js';
+      : `http://localhost:${server.address().port}/test.user.js`;
     await goTo(app, from);
     await cdp.sleep(6000);
     const pages = (await targets()).filter((t) => /ask|confirm|install/.test(t.url));
     const seen = [];
     const where = (await cdp.targets(port)).map((t) => t.url.slice(0, 110)).join(' ');
-    for (const t of pages) {
+    const inPage = async (t, code) => {
       const page = await cdp.attach(t);
-      seen.push(
-        `${t.url.split('/').slice(3).join('/').slice(0, 60)}: ` +
-          (await page
-            .ev(
-              `(async () => {
-            const buttons = [...document.querySelectorAll('button, input[type=button], .button')];
-            const go = buttons.find((b) => /^\\W*(install|confirm)/i.test(b.innerText || b.value || ''));
-            go?.click();
-            await new Promise((r) => setTimeout(r, 2500));
-            return go ? 'install clicked' : 'no button: ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 400);
-          })()`,
-            )
-            .catch(String)),
-      );
+      return page.ev(code);
+    };
+    for (const t of pages) {
+      const click = `(async () => {
+        const buttons = [...document.querySelectorAll('button, input[type=button], .button')];
+        const go = buttons.find((b) => /^\\W*(install|confirm)/i.test(b.innerText || b.value || ''));
+        setTimeout(() => go?.click(), 100);
+        return go ? 'install clicked' : 'no button: ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 400);
+      })()`;
+      const found = await Promise.race([
+        inPage(t, click).catch(String),
+        cdp.sleep(8000).then(() => 'no answer'),
+      ]);
+      seen.push(`${t.url.split('/').slice(3).join('/').slice(0, 60)}: ${found}`);
+      await cdp.sleep(3000);
     }
     await goTo(app, 'https://example.com/');
     await cdp.sleep(5000);
@@ -263,7 +264,7 @@ async function test(name, id, lines) {
   fs.mkdirSync(out, { recursive: true });
   for (const [name, id] of chosen) {
     const lines = [];
-    const limit = cdp.sleep(90_000).then(() => lines.push('TOOK TOO LONG'));
+    const limit = cdp.sleep(150_000).then(() => lines.push('TOOK TOO LONG'));
     await Promise.race([
       limit,
       test(name, id, lines).catch((err) => lines.push(`TEST FAILED ${err.message}`)),

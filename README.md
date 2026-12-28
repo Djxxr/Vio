@@ -62,7 +62,7 @@ Also inside:
 - **Private windows:** cookies, cache and history live only in memory and disappear with the window
 - **Tor windows:** a separate session through the Tor network, with bridges
 - **Import:** bookmarks, history and extensions from Chrome, Edge, Brave, Opera, Vivaldi, Firefox and more
-- **Chrome extensions:** install them from the Chrome Web Store, pin or hide their icons
+- **Chrome extensions:** install them from the Chrome Web Store, choose the sites each one works on, use their side panels and shortcuts
 - **Tabs:** groups, a switcher with thumbnails, sleeping and archiving of tabs you don't use
 - **Side panel:** messengers, mail and other sites next to the page
 
