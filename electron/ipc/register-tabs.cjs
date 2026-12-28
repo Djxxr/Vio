@@ -2,6 +2,7 @@
 
 const { t: tr } = require('../lib/locale.cjs');
 
+const movedPage = require('../windows/moved-page.cjs');
 const C = require('./channels.cjs');
 
 function register(deps) {
@@ -222,7 +223,7 @@ function register(deps) {
 
   ipcMain.handle(
     C.TAB_DETACH,
-    wrapApp((event, payload) => {
+    wrapApp(async (event, payload) => {
       const src = BrowserWindow.fromWebContents(event.sender);
       if (!src || src.isDestroyed() || !payload || typeof payload !== 'object') return { ok: false };
       const tab = cleanDetachedTab(payload.tab);
@@ -236,22 +237,37 @@ function register(deps) {
       const y = Number(payload.screenY);
       const hasPoint = Number.isFinite(x) && Number.isFinite(y);
 
+      const id = kind === 'tor' ? NaN : Number(payload.webContentsId);
+      const guest = Number.isInteger(id) ? guestWebContentsById(id) : null;
+      const place = guest?.hostWebContents === event.sender ? guest : null;
+
       if (hasPoint && kind !== 'tor') {
-        const target = BrowserWindow.getAllWindows().find((w) => {
+        const candidates = BrowserWindow.getAllWindows().filter((w) => {
           if (w === src || w.isDestroyed() || !w.isVisible() || w.isMinimized()) return false;
-          const b = w.getBounds();
-          if (x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height) return false;
           const m = windowMode.getWindowMeta(w);
           return m.mode === kind && (kind !== 'private' || m.partition === srcMeta.partition);
         });
-        if (target) {
-          const b = target.getContentBounds();
-          armNavRestore(target, tab);
-          target.webContents.send(C.TAB_RECEIVE, { tab, x: x - b.x, y: y - b.y });
-          target.focus();
+        let found = null;
+        if (movedPage.windowsHavePlaces()) {
+          const win = candidates.find((w) => {
+            const b = w.getBounds();
+            return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
+          });
+          if (win) found = { win, x: x - win.getContentBounds().x };
+        } else found = await movedPage.windowUnderPointer(candidates);
+        if (found && !found.win.isDestroyed()) {
+          const { win } = found;
+          const state = await movedPage.read(place);
+          armNavRestore(win, tab);
+          movedPage.restoreIn(win, state);
+          win.webContents.send(C.TAB_RECEIVE, { tab, x: found.x, y: 0 });
+          win.focus();
           return { ok: true, moved: true };
         }
       }
+      // The only tab of its window: a new window would be the same one again.
+      if (payload.last === true) return { ok: false };
+      const state = await movedPage.read(place);
 
       const sb = src.getBounds();
       const win = createWindow({
@@ -262,6 +278,7 @@ function register(deps) {
         bounds: hasPoint ? { x: x - 120, y: y - 16, width: sb.width, height: sb.height } : undefined,
       });
       armNavRestore(win, tab);
+      movedPage.restoreIn(win, state);
       return { ok: true, moved: false };
     }),
   );

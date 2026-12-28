@@ -1012,6 +1012,10 @@ declare global {
       /** Tear a tab off: main moves it to a same-type window under the cursor or opens a new one. */
       tabDetach?: (payload: {
         tab: DetachedTab & { mode?: 'normal' | 'tor' | 'private' };
+        /** The page, to continue where the person was in it. */
+        webContentsId?: number;
+        /** The only tab of its window: it may go to another window, not to a new one. */
+        last?: boolean;
         screenX: number;
         screenY: number;
       }) => Promise<{ ok: boolean; moved?: boolean }>;

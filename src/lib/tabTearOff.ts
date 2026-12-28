@@ -20,10 +20,11 @@ function wcIdOf(tabId: string): number | null {
   }
 }
 
-/** True when the tab may be torn off (never the last tab of the window). */
+/** The last tab of a window may only go to another window. */
 export function canTearOff(tabId: string): boolean {
   const st = useStore.getState();
-  return st.tabs.length > 1 && st.tabs.some((t) => t.id === tabId);
+  const tab = st.tabs.find((t) => t.id === tabId);
+  return Boolean(tab && (st.tabs.length > 1 || /^https?:/i.test(tab.url)));
 }
 
 /** Hand the tab to main; on success it leaves this window (not added to the closed stack). */
@@ -31,6 +32,7 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
   if (!canTearOff(tabId)) return;
   const tab = useStore.getState().tabs.find((t) => t.id === tabId);
   if (!tab || !window.shell?.tabDetach) return;
+  const last = useStore.getState().tabs.length === 1;
   let navHistory: NavChain | null = null;
   if (!isTorTab(tab) && !tab.discarded) {
     const id = wcIdOf(tab.id);
@@ -51,12 +53,14 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
       navHistory,
       mode: tab.mode ?? 'normal',
     },
+    webContentsId: wcIdOf(tab.id) ?? undefined,
+    last,
     screenX,
     screenY,
   });
-  if (res?.ok && canTearOff(tabId)) {
-    useStore.getState().closeTab(tabId, { skipClosedStack: true });
-  }
+  if (!res?.ok) return;
+  useStore.getState().closeTab(tabId, { skipClosedStack: true });
+  if (last) window.close();
 }
 
 export function tabFromDetached(d: DetachedTab): Tab {
