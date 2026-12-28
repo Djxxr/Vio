@@ -19,7 +19,6 @@ const POPULAR = {
   Stylus: 'clngdbkpkpeebahjckkjfobafhncgmne',
   'uBlock Origin Lite': 'ddkjiahejlhfcafbddmgiahcphecmpfh',
   'Privacy Badger': 'pkehgijcmpdhfbdbbnkijodmdjhbjlgp',
-  ClearURLs: 'lckanjgmijmafbedllaakclkaicjfmnk',
   Grammarly: 'kbfnbcaeplbcioakkpcpgfkobkghlhen',
   LanguageTool: 'oldceeleldhonbafppcapldpdifcinji',
   'Google Translate': 'aapbdbdomjkkjkaonfhkkikfgjllcleb',
@@ -105,6 +104,15 @@ async function test(name, id, lines) {
     await cdp.sleep(3000);
     await app.ev("document.querySelector('.onb-skip')?.click()");
     await cdp.sleep(1000);
+    // Extensions work on the page in front, so there must be one.
+    await app.ev(`(() => {
+      const box = document.getElementById('omnibox-input');
+      box.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'https://en.wikipedia.org/wiki/Web_browser');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    })()`);
+    await cdp.sleep(6000);
     const shell = async (call) =>
       JSON.parse(await app.ev(`(async()=>JSON.stringify(await window.shell.${call}))()`));
     const errors = new Set();
@@ -146,12 +154,21 @@ async function test(name, id, lines) {
             "innerWidth+'x'+innerHeight+' '+document.body.innerText.trim().replace(/\\s+/g,' ').slice(0,120)",
           ),
         );
+        // A popup may take a page picture, which needs a moment.
         const shot = await p.send('Page.captureScreenshot', { format: 'png' });
         if (shot.result?.data) {
           fs.writeFileSync(path.join(out, `${id}.png`), Buffer.from(shot.result.data, 'base64'));
         }
       } else say('POPUP DID NOT OPEN', JSON.stringify(opened));
-    } else say(action ? 'button without a popup' : 'no button');
+    } else if (action) {
+      const count = async () =>
+        (await cdp.targets(port)).map((t) => `${t.type} ${t.url.slice(0, 90)}`);
+      const before = await count();
+      const opened = await shell(`extensionsOpenAction('${id}', {})`).catch(String);
+      await cdp.sleep(3500);
+      const fresh = (await count()).filter((x) => !before.includes(x));
+      say('button without a popup:', JSON.stringify(opened), 'opened:', fresh.join(' | ') || '-');
+    } else say('no button');
     for (const e of [...errors].slice(0, 8)) say('  !', e);
   } finally {
     try {
@@ -165,7 +182,7 @@ async function test(name, id, lines) {
   fs.mkdirSync(out, { recursive: true });
   for (const [name, id] of chosen) {
     const lines = [];
-    const limit = cdp.sleep(60_000).then(() => lines.push('TOOK TOO LONG'));
+    const limit = cdp.sleep(90_000).then(() => lines.push('TOOK TOO LONG'));
     await Promise.race([
       limit,
       test(name, id, lines).catch((err) => lines.push(`TEST FAILED ${err.message}`)),

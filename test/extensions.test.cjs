@@ -10,10 +10,12 @@ const zlib = require('node:zlib');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-ext-'));
 const loaded = new Map();
+let refuse = '';
 const ses = {
   extensions: {
     loadExtension: async (dir) => {
-      const { key } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+      const { key, version } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+      if (version === refuse) throw new Error('Chromium refused it');
       const { decodeManifestKey, publicKeyDerToExtensionId } = require('../electron/extensions/chrome-extension-id.cjs');
       const ext = { id: publicKeyDerToExtensionId(decodeManifestKey(key)) };
       loaded.set(ext.id, dir);
@@ -79,10 +81,10 @@ const stored = () =>
 function extensionPage(manifestVersion, event) {
   const native = { runtime: { id: 'x' }, alarms: { native: true } };
   const page = vm.createContext({ console, queueMicrotask, location: { href: 'chrome-extension://abc/bg.html' } });
-  page.chrome = { alarms: { native: true }, runtime: { getManifest: () => ({ manifest_version: manifestVersion }) } };
+  page.chrome = { alarms: { native: true }, runtime: { id: 'abc', getManifest: () => ({ manifest_version: manifestVersion }) } };
   page.browser = native;
   page.process = { contextIsolated: false, type: 'renderer' };
-  page.require = () => ({ ipcRenderer: { invoke: async () => event }, contextBridge: {} });
+  page.require = () => ({ ipcRenderer: { invoke: async () => event, on() {}, send() {} }, contextBridge: {} });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'extensions', 'extension-preload.cjs'), 'utf8'), page);
   vm.runInContext(
     `chrome.permissions = { from: 'library' }; chrome.runtime = { ...chrome.runtime }; Object.freeze(chrome);`,
@@ -120,6 +122,32 @@ function extensionPage(manifestVersion, event) {
   const adblock = require('../electron/adblock/adblock-plus.cjs');
   assert.equal(adblock.setExtensionWebRequestPriority, undefined);
   assert.equal(adblock.getStatus().enabled, true);
+
+  // An update that wants more waits for the user; without his consent the old version stays.
+  const greedy = pack('v4.zip', { 'manifest.json': manifest('4.0', { ...blocker, host_permissions: ['<all_urls>'] }) });
+  const waits = await extensions.installFromArchive(greedy, { update: true });
+  assert.equal(waits.waiting, true);
+  assert.equal(extensions.list()[0].version, '2.0');
+  assert.deepEqual(extensions.list()[0].waiting, { version: '4.0', permissions: ['<all_urls>'] });
+  assert.equal((await extensions.installFromArchive(greedy, { update: true, accept: true })).extension.version, '4.0');
+  assert.equal(extensions.list()[0].waiting, undefined);
+
+  // Chosen sites end up in the manifest Chromium reads, and come back out of it.
+  const inUse = () =>
+    JSON.parse(fs.readFileSync(path.join(extensions.unpackedRoot(), one.extension.id, 'manifest.json'), 'utf8'));
+  await extensions.setSites(one.extension.id, ['https://www.a.pl/x', 'not a site', 'b.pl']);
+  assert.deepEqual(inUse().host_permissions, ['*://*.a.pl/*', '*://*.b.pl/*']);
+  assert.equal(extensions.list()[0].allSites, true);
+  await extensions.setSites(one.extension.id, null);
+  assert.deepEqual(inUse().host_permissions, ['<all_urls>']);
+
+  // A version that Chromium refuses must not cost the user the one that worked.
+  refuse = '5.0';
+  const refused = await extensions.installFromArchive(pack('v5.zip', { 'manifest.json': manifest('5.0', blocker) }));
+  assert.equal(refused.ok, false);
+  assert.equal(extensions.list()[0].version, '4.0');
+  assert.equal(inUse().version, '4.0');
+  assert.equal(loaded.size, 1);
 
   await extensions.remove(one.extension.id);
   assert.equal(loaded.size, 0);
