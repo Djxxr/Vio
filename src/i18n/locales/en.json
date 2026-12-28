@@ -1234,6 +1234,8 @@
     "notResponding": "The page is not responding."
   },
   "main": {
+    "taskNewWindow": "New window",
+    "taskPrivateWindow": "New private window",
     "passkeyTitle": "Sign in with a passkey",
     "passkeyMessage": "Which account do you want to use?",
     "savePage": "Save page",

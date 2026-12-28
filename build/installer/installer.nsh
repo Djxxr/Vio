@@ -96,6 +96,11 @@ LangString vioFinishDefault 1045 "Ustaw Vio jako domyślną przeglądarkę (otwo
   WriteRegStr HKCU "Software\Clients\StartMenuInternet\Vio\Capabilities" "ApplicationIcon" "$INSTDIR\uninstallerIcon.ico"
   WriteRegStr HKCU "Software\Clients\StartMenuInternet\Vio\Capabilities\URLAssociations" "http" "VioHTML"
   WriteRegStr HKCU "Software\Clients\StartMenuInternet\Vio\Capabilities\URLAssociations" "https" "VioHTML"
+  ; "Open with" for saved pages. Does not take the files over from another browser.
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Vio\Capabilities\FileAssociations" ".html" "VioHTML"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Vio\Capabilities\FileAssociations" ".htm" "VioHTML"
+  WriteRegStr HKCU "Software\Classes\.html\OpenWithProgids" "VioHTML" ""
+  WriteRegStr HKCU "Software\Classes\.htm\OpenWithProgids" "VioHTML" ""
   WriteRegStr HKCU "Software\RegisteredApplications" "Vio" "Software\Clients\StartMenuInternet\Vio\Capabilities"
 !macroend
 
@@ -103,6 +108,8 @@ LangString vioFinishDefault 1045 "Ustaw Vio jako domyślną przeglądarkę (otwo
   ${IfNot} ${isUpdated}
     DeleteRegValue HKCU "Software\RegisteredApplications" "Vio"
     DeleteRegKey HKCU "Software\Clients\StartMenuInternet\Vio"
+    DeleteRegValue HKCU "Software\Classes\.html\OpenWithProgids" "VioHTML"
+    DeleteRegValue HKCU "Software\Classes\.htm\OpenWithProgids" "VioHTML"
     DeleteRegKey HKCU "Software\Classes\VioHTML"
     DeleteRegKey HKCU "Software\Vio"
   ${EndIf}

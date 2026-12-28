@@ -3,6 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.6
+
+### PL
+
+- Szybszy start: okno pojawia się od razu we właściwych kolorach, bez mignięcia
+- Nowe okno (Ctrl+N) jest puste, a nie jest kopią wszystkich kart
+- Prawy przycisk na ikonie Vio na pasku zadań: nowe okno i nowe okno prywatne
+- Zapisane strony (HTML) można otwierać w Vio z menu „Otwórz za pomocą”
+
+### EN
+
+- Faster start: the window appears at once in the right colours, without a flash
+- A new window (Ctrl+N) is empty instead of a copy of all tabs
+- Right click on the Vio taskbar icon: new window and new private window
+- Saved pages (HTML) can be opened in Vio with "Open with"
+
 ## 0.2.5
 
 ### PL

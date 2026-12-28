@@ -1234,6 +1234,8 @@
     "notResponding": "Strona nie odpowiada."
   },
   "main": {
+    "taskNewWindow": "Nowe okno",
+    "taskPrivateWindow": "Nowe okno prywatne",
     "passkeyTitle": "Logowanie kluczem dostępu",
     "passkeyMessage": "Którego konta chcesz użyć?",
     "savePage": "Zapisz stronę",

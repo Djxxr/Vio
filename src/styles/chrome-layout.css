@@ -5,6 +5,31 @@
   --bar-icon-gap: 2px;
 }
 
+/* The empty window shown for a moment at startup (src/lib/bootFrame.ts). */
+#boot {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+}
+#boot i {
+  position: absolute;
+  display: block;
+}
+#boot i:first-child {
+  inset: 0 0 auto;
+  height: calc(var(--tabs-h) + var(--bar-h));
+  background: linear-gradient(
+    color-mix(in srgb, var(--bg) 55%, var(--chrome)) var(--tabs-h),
+    var(--chrome) 0
+  );
+}
+#boot i:last-child {
+  inset: calc(var(--tabs-h) + 6px) 140px auto 104px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
 .tabs {
   height: var(--tabs-h);
   align-items: flex-end;

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -20,6 +20,7 @@ import { usePictureInPicture } from './hooks/usePictureInPicture';
 import { useShellEffects } from './hooks/useShellEffects';
 import { usePageActions } from './hooks/usePageActions';
 import { useUiSounds } from './hooks/useUiSounds';
+import { removeBootFrame } from './lib/bootFrame';
 import { useT } from './i18n';
 import { ToastHost } from './components/ui/ToastHost';
 import { PageContextMenu } from './components/PageContextMenu';
@@ -41,6 +42,7 @@ function LazyFallback({ label }: { label?: string }) {
 }
 
 export function App() {
+  useLayoutEffect(removeBootFrame, []);
   const t = useT();
   const tabs = useStore((s) => s.tabs);
   const activeId = useStore((s) => s.activeId);

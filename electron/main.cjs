@@ -10,6 +10,10 @@ if (!app.isPackaged && process.env.VIO_USER_DATA_DIR) {
   app.setPath('userData', path.resolve(process.env.VIO_USER_DATA_DIR));
 }
 
+// The same name as in the Start menu shortcut. Without it Windows shows no notifications from Vio and may
+// put the window beside the pinned icon.
+if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId('local.djxxr.przegladarka');
+
 const allowMultiInstance = !app.isPackaged && process.env.VIO_ALLOW_MULTI_INSTANCE === '1';
 if (!allowMultiInstance && !app.requestSingleInstanceLock()) {
   app.quit();
@@ -49,6 +53,7 @@ const { getLogger } = require('./lib/logger.cjs');
 const { createWireGuest } = require('./windows/wire-guest.cjs');
 const { createCreateWindow } = require('./windows/create-window.cjs');
 const webRequestHub = require('./lib/web-request-hub.cjs');
+const { readLaunchArgs } = require('./lib/launch-args.cjs');
 
 const log = getLogger('main');
 
@@ -320,6 +325,23 @@ app.whenReady().then(async () => {
     }
   }
 
+  if (launch.window === 'private') createWindow({ secondary: true, boot: 'private' });
+
+  if (process.platform === 'win32' && app.isPackaged) {
+    const task = (args, title) => ({
+      program: process.execPath,
+      arguments: args,
+      iconPath: process.execPath,
+      iconIndex: 0,
+      title,
+      description: title,
+    });
+    app.setUserTasks([
+      task('--new-window', t('main.taskNewWindow')),
+      task('--private-window', t('main.taskPrivateWindow')),
+    ]);
+  }
+
   setImmediate(() => {
     const cacheLoad = adblock.loadCachedEngineSync();
     console.log('[adblock+] cache load', cacheLoad);
@@ -443,23 +465,25 @@ function markSessionCleanExit(reason) {
   }
 }
 
-function urlFromArgv(argv) {
-  for (const a of Array.isArray(argv) ? argv.slice(1) : []) {
-    const s = String(a || '');
-    if (/^https?:\/\//i.test(s)) return s;
-  }
-  return '';
-}
-
 // The link that started Vio, for example clicked in a mail program. Taken once, by the first window.
-let launchUrl = urlFromArgv(process.argv);
+const launch = readLaunchArgs(process.argv);
+let launchUrl = launch.url;
 function takeLaunchUrl() {
   const url = launchUrl;
   launchUrl = null;
   return url || null;
 }
 
-app.on('second-instance', (_e, argv) => {
+app.on('second-instance', (_e, argv, cwd) => {
+  const { url, window: kind } = readLaunchArgs(argv, cwd);
+  if (kind && app.isReady()) {
+    createWindow({
+      secondary: true,
+      boot: kind === 'private' ? 'private' : undefined,
+      restoreTabs: url ? [{ url, title: '' }] : null,
+    });
+    return;
+  }
   const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
   if (!win) {
     if (app.isReady()) createWindow();
@@ -470,7 +494,6 @@ app.on('second-instance', (_e, argv) => {
     win.show();
     win.focus();
   } catch {}
-  const url = urlFromArgv(argv);
   if (url) {
     try {
       win.webContents.send('shell:open-url', { url, background: false });

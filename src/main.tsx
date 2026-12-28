@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { afterBootFrame } from './lib/bootFrame';
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/500.css';
 import '@fontsource/instrument-sans/600.css';
@@ -21,11 +22,11 @@ import './styles/search.css';
 import './styles/tabstrip.css';
 import './styles/refresh.css';
 import './styles/pages.css';
+import './styles/passwords.css';
 
 function loadDeferredStyles() {
   void import('@fontsource/jetbrains-mono/400.css');
   void import('@fontsource/jetbrains-mono/500.css');
-  void import('./styles/passwords.css');
   void import('./styles/resources.css');
   void import('./styles/permissions.css');
   void import('./styles/extensions-menu.css');
@@ -35,8 +36,6 @@ function loadDeferredStyles() {
   void import('./styles/chrome-pages.css');
   void import('./styles/settings.css');
 }
-requestAnimationFrame(() => {
-  requestAnimationFrame(loadDeferredStyles);
-});
 
-createRoot(document.getElementById('root')!).render(<App />);
+afterBootFrame(() => createRoot(document.getElementById('root')!).render(<App />));
+window.setTimeout(loadDeferredStyles, 400);

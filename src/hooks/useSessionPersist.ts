@@ -84,6 +84,11 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
           setSessionReady(true);
           return;
         }
+        // The saved tabs belong to the first window. Another one starts empty, not as its copy.
+        if (boot?.secondary) {
+          setSessionReady(true);
+          return;
+        }
         const status = await window.shell?.sessionStatus?.();
         const saved = await window.shell?.sessionLoad?.();
         if (cancelled) return;

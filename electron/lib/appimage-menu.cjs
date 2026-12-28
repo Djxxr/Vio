@@ -28,7 +28,7 @@ function addToMenu({ appImage, icon, comment, dataDir }) {
   } catch {}
   const target = entryTarget(current);
   if (target && target !== appImage && fs.existsSync(target)) return false;
-  if (target === appImage && fs.existsSync(iconFile)) return false;
+  if (target === appImage && fs.existsSync(iconFile) && current.includes('[Desktop Action ')) return false;
 
   fs.mkdirSync(path.dirname(iconFile), { recursive: true });
   fs.writeFileSync(iconFile, fs.readFileSync(icon));
@@ -44,6 +44,17 @@ function addToMenu({ appImage, icon, comment, dataDir }) {
     'MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;',
     'StartupWMClass=vio',
     'StartupNotify=true',
+    'Actions=new-window;private-window;',
+    '',
+    '[Desktop Action new-window]',
+    'Name=New window',
+    'Name[pl]=Nowe okno',
+    `Exec=${quoteExec(appImage)} --new-window`,
+    '',
+    '[Desktop Action private-window]',
+    'Name=New private window',
+    'Name[pl]=Nowe okno prywatne',
+    `Exec=${quoteExec(appImage)} --private-window`,
     '',
   ].join('\n');
   fs.mkdirSync(path.dirname(file), { recursive: true });

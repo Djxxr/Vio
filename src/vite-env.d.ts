@@ -127,6 +127,7 @@ declare global {
       }) => Promise<{ ok: boolean }>;
       getWindowBoot: () => Promise<{
         mode: string;
+        secondary?: boolean;
         partition?: string | null;
         restoreTabs?:
           | {
