@@ -802,7 +802,9 @@ function loadCachedEngineSync() {
   }
   const file = engineCachePath();
   if (fs.existsSync(file) && readRulesSidecar(file)) {
-    return deserializeEngineFile(file, 'engine.bin');
+    const own = deserializeEngineFile(file, 'engine.bin');
+    // Saved by a Vio with another version of the library: the bundled one protects until the rebuild.
+    if (own.ok) return own;
   }
   for (const bundled of bundledEnginePaths()) {
     if (!fs.existsSync(bundled) || !readRulesSidecar(bundled)) continue;

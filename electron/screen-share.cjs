@@ -41,7 +41,7 @@ async function listSources() {
  * which takes any screen without asking. So the choice is made here, and a page that does not come for it
  * straight away is reloaded, which ends its recording.
  */
-async function askForScreen(wc, details, sources = listSources) {
+async function askForScreen(wc, details, site, sources = listSources) {
   if (!send || !wc || wc.isDestroyed() || details?.isMainFrame === false) return false;
   if (chosen.has(wc) || [...asks.values()].some((a) => a.wc === wc)) return false;
   const askId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -69,7 +69,7 @@ async function askForScreen(wc, details, sources = listSources) {
         list = found;
         if (!asks.has(askId)) return;
         if (!found.length) settle(null);
-        else send({ askId, origin: originOf(wc), sources: found.map((s) => s.shown) }, host);
+        else send({ askId, origin: site, sources: found.map((s) => s.shown) }, host);
       },
       () => settle(null),
     );
@@ -84,19 +84,15 @@ async function askForScreen(wc, details, sources = listSources) {
   return true;
 }
 
-function originOf(wc) {
-  try {
-    return new URL(wc.getURL()).origin;
-  } catch {
-    return '';
-  }
-}
-
 /** Only the window that shows the question may answer it. */
 function respond(sender, askId, choice) {
   const ask = asks.get(String(askId || ''));
   if (!ask || (ask.host && ask.host !== sender)) return { ok: false };
-  ask.settle(choice && typeof choice.id === 'string' ? { id: choice.id, audio: choice.audio === true } : null);
+  ask.settle(
+    choice && typeof choice.id === 'string'
+      ? { id: choice.id, audio: choice.audio === true }
+      : null,
+  );
   return { ok: true };
 }
 
@@ -114,7 +110,7 @@ function attachScreenShare(ses) {
     const { webContents } = require('electron');
     const hit = takeChoice(request.frame ? webContents.fromFrame(request.frame) : null);
     if (!hit) {
-      callback({});
+      callback(null);
       return;
     }
     // Only Windows can share the sound of the computer.

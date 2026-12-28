@@ -10,7 +10,13 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-perm-'));
 const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron'
-    ? { app: { getPath: () => userData, on() {} }, dialog: {}, session: {}, webContents: {}, ipcMain: {} }
+    ? {
+        app: { getPath: () => userData, on() {} },
+        dialog: {},
+        session: {},
+        webContents: {},
+        ipcMain: {},
+      }
     : load.call(this, id, ...rest);
 };
 const security = require('../electron/security.cjs');
@@ -44,9 +50,9 @@ assert.equal(see(normal, 'video', 'https://secret.pl/'), false, 'stays in the pr
 // screen sharing.
 const asked = [];
 security.setPermissionAskHandler((req) => asked.push(req));
-const request = (permission, details) =>
+const request = (permission, details, url = 'https://film.pl/') =>
   new Promise((resolve) => {
-    const page = { getURL: () => 'https://film.pl/', on() {}, once() {}, removeListener() {} };
+    const page = { getURL: () => url, on() {}, once() {}, removeListener() {} };
     normal.request(page, permission, resolve, details);
     setTimeout(() => resolve('asked'), 50);
   });
@@ -56,6 +62,18 @@ const request = (permission, details) =>
   assert.equal(asked.length, 0);
   assert.equal(await request('media', { mediaTypes: ['audio'] }), 'asked');
   assert.equal(asked[0].permission, 'microphone');
+
+  // The screen never goes through a stored "yes", whichever way the engine reports it.
+  security.setSitePermission(normal, 'https://film.pl', 'display-capture', true);
+  assert.equal(await request('display-capture', { mediaTypes: ['video'] }), false);
+  assert.equal(await request('media', { mediaTypes: [] }), false);
+  assert.equal(see(normal, 'display-capture', 'https://film.pl/'), false);
+
+  // An extension gets its own things without a question, the microphone and the screen only with one.
+  const extension = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html';
+  assert.equal(await request('storage-access', {}, extension), true);
+  assert.equal(await request('media', { mediaTypes: ['audio'] }, extension), 'asked');
+  assert.equal(await request('display-capture', { mediaTypes: ['video'] }, extension), false);
 
   fs.rmSync(userData, { recursive: true, force: true });
   console.log('permissions.test.cjs OK');

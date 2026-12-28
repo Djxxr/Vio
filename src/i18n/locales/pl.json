@@ -1607,7 +1607,6 @@
     "notifications": "{{host}} chce wysyłać powiadomienia",
     "clipboard": "{{host}} chce korzystać ze schowka",
     "midi": "{{host}} chce korzystać z urządzeń MIDI",
-    "display-capture": "{{host}} chce udostępnić Twój ekran",
     "other": "{{host}} prosi o dodatkowy dostęp",
     "remember": "Zapamiętaj dla tej strony",
     "allow": "Zezwól",

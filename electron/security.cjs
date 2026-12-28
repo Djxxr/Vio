@@ -133,9 +133,33 @@ function mapPermission(perm) {
   if (/^geolocation$/i.test(p)) return 'geolocation';
   if (/^notifications$/i.test(p)) return 'notifications';
   if (/^clipboard/i.test(p)) return 'clipboard';
-  if (/^(display-capture|desktopCapture)$/i.test(p)) return 'display-capture';
   if (/^midi/i.test(p)) return 'midi';
   return p || 'unknown';
+}
+
+/** What an extension has to ask for like any page. */
+function asksForDevices(perm) {
+  return /^(media|microphone|camera|audioCapture|videoCapture|display-capture|geolocation)/i.test(
+    String(perm || ''),
+  );
+}
+
+/** Older engines report the screen as "media" without a type. */
+function isScreenRequest(permission, details) {
+  if (/^(display-capture|desktopCapture)$/i.test(permission)) return true;
+  return permission === 'media' && Array.isArray(details?.mediaTypes) && !details.mediaTypes.length;
+}
+
+/** The origin of extension pages is "null" for Node's URL. */
+function siteOrigin(url) {
+  const u = new URL(url);
+  return u.protocol === 'chrome-extension:' ? `chrome-extension://${u.host}` : u.origin;
+}
+
+/** An extension is named in the question, its id would tell nothing. */
+function siteName(ses, origin) {
+  const id = /^chrome-extension:\/\/([a-p]{32})/.exec(origin)?.[1];
+  return (id && ses?.extensions?.getExtension?.(id)?.name) || origin;
 }
 
 function permissionKeys(permission, details) {
@@ -174,7 +198,7 @@ function askUser(ses, wc, origin, keys) {
     pendingAsks.set(askId, { settle, origin, keys, ses });
     wc?.on('did-start-navigation', onNavigate);
     wc?.once('destroyed', onDestroyed);
-    onPermissionAsk({ askId, origin, permission: keys.join('+') }, host);
+    onPermissionAsk({ askId, origin: siteName(ses, origin), permission: keys.join('+') }, host);
   });
 }
 
@@ -234,15 +258,16 @@ function attachPermissionHandlers(ses) {
     try {
       let origin = '';
       try {
-        origin = new URL(webContents.getURL()).origin;
+        origin = siteOrigin(webContents.getURL());
       } catch {
-        origin = details?.requestingUrl ? new URL(details.requestingUrl).origin : '';
+        origin = details?.requestingUrl ? siteOrigin(details.requestingUrl) : '';
       }
-      if (/^chrome-extension:/i.test(origin)) {
+      const extension = /^chrome-extension:/i.test(origin);
+      if (extension && !asksForDevices(permission)) {
         callback(true);
         return;
       }
-      if (!/^https:/i.test(origin)) {
+      if (!extension && !/^https:/i.test(origin)) {
         callback(false);
         return;
       }
@@ -254,9 +279,8 @@ function attachPermissionHandlers(ses) {
         callback(true);
         return;
       }
-      // Any request for the screen arrives as "media" without a type. The user picks a window each time.
-      if (permission === 'media' && Array.isArray(details?.mediaTypes) && !details.mediaTypes.length) {
-        callback(await screenShare.askForScreen(webContents, details));
+      if (isScreenRequest(permission, details)) {
+        callback(await screenShare.askForScreen(webContents, details, siteName(ses, origin)));
         return;
       }
       const keys = permissionKeys(permission, details);
@@ -275,7 +299,6 @@ function attachPermissionHandlers(ses) {
         'geolocation',
         'notifications',
         'clipboard',
-        'display-capture',
         'midi',
         'webauthn',
       ]);
@@ -291,12 +314,14 @@ function attachPermissionHandlers(ses) {
 
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     try {
-      if (/^chrome-extension:/i.test(requestingOrigin || '')) return true;
-      const origin = new URL(requestingOrigin).origin;
-      if (!/^https:/i.test(origin)) return false;
+      const extension = /^chrome-extension:/i.test(requestingOrigin || '');
+      if (extension && !asksForDevices(permission)) return true;
+      const origin = extension ? siteOrigin(requestingOrigin) : new URL(requestingOrigin).origin;
+      if (!extension && !/^https:/i.test(origin)) return false;
       // Must allow check, Chromium denies WebAuthn before Request if check is false
       if (isWebAuthnPermission(permission)) return true;
       if (isSilentPermission(permission)) return true;
+      if (isScreenRequest(permission, details)) return false;
       const key = details?.mediaType === 'video' ? 'camera' : mapPermission(permission);
       const saved = savedDecision(ses, origin, key);
       if (saved === 'allow') return true;

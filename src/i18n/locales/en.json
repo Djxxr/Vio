@@ -1607,7 +1607,6 @@
     "notifications": "{{host}} wants to send notifications",
     "clipboard": "{{host}} wants to use your clipboard",
     "midi": "{{host}} wants to use your MIDI devices",
-    "display-capture": "{{host}} wants to share your screen",
     "other": "{{host}} is asking for extra access",
     "remember": "Remember for this site",
     "allow": "Allow",
