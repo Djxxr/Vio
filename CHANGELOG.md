@@ -3,6 +3,24 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.2
+
+### PL
+
+- Podpowiedzi: najechanie myszką już niczego nie zmienia, otwiera się to, w co klikniesz
+- Uzupełnianie adresów jak w Chrome: dalsza część jest zaznaczona, piszesz dalej albo kasujesz ją jednym Backspace
+- Nowa karta nie otwiera sama ostatnich wyszukiwań
+- Nowa karta zawsze zaczyna z pustym paskiem adresu
+- Pasek adresu używa tej samej czcionki co reszta Vio
+
+### EN
+
+- Suggestions: moving the mouse no longer changes anything, what you click is what opens
+- Addresses complete as in Chrome: the rest is selected, keep typing or remove it with one Backspace
+- A new tab no longer opens recent searches by itself
+- A new tab always starts with an empty address bar
+- The address bar uses the same font as the rest of Vio
+
 ## 0.3.1
 
 ### PL
