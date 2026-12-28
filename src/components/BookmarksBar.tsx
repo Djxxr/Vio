@@ -671,7 +671,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
 
       {tip ? (
         <div className="bookmarks-bar-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">
-          {tip.title !== namelessTitle(tip.url) && <strong>{tip.title}</strong>}
+          {tip.title !== tip.domain && <strong>{tip.title}</strong>}
           {tip.domain ? <span>{tip.domain}</span> : null}
         </div>
       ) : null}
