@@ -206,7 +206,6 @@ function migrateLegacy(text) {
 
 function register(ipcMain, wrapApp) {
   ipcMain.handle('shell:notes-list', wrapApp((_e, opts) => list(opts && typeof opts === 'object' ? opts : {})));
-  ipcMain.handle('shell:notes-get', wrapApp((_e, id) => get(id)));
   ipcMain.handle('shell:notes-create', wrapApp((_e, opts) => create(opts && typeof opts === 'object' ? opts : {})));
   ipcMain.handle('shell:notes-update', wrapApp((_e, id, patch) => update(id, patch && typeof patch === 'object' ? patch : {})));
   ipcMain.handle('shell:notes-delete', wrapApp((_e, id) => remove(id)));

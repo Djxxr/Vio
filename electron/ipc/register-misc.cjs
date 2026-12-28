@@ -12,7 +12,6 @@ function register(deps) {
     shell,
     session,
     security,
-    askExternalProtocol,
     getMainWindow,
     tor,
     torDaemon,
@@ -38,16 +37,6 @@ function register(deps) {
     wrapApp((e, askId, choice) => require('../security/screen-share.cjs').respond(e.sender, askId, choice)),
   );
   ipcMain.handle(C.LAUNCH_URL, wrapApp(() => takeLaunchUrl()));
-
-  ipcMain.handle(
-    C.OPEN_EXTERNAL,
-    wrapApp(async (_e, url) => {
-      if (typeof url !== 'string') return;
-      const r = security.isAllowedNavigation(url);
-      if (r.ok === true && /^https?:/i.test(url)) await shell.openExternal(url);
-      else if (r.ok === 'prompt') await askExternalProtocol(url);
-    }),
-  );
 
   ipcMain.handle(C.PLATFORM, wrapApp(() => process.platform));
   ipcMain.handle(
@@ -171,10 +160,6 @@ function register(deps) {
     }),
   );
 
-  ipcMain.handle(
-    C.PRIVACY_STATUS,
-    wrapApp(() => ({ ...privacy.getConfig(), adblock: adblock.getStatus() })),
-  );
   ipcMain.handle(
     C.PRIVACY_EXCEPTION_ADD,
     wrapApp((_e, host) => privacy.addException(String(host || ''))),

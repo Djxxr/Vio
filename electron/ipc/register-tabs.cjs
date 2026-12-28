@@ -20,7 +20,6 @@ function register(deps) {
     pip,
     certificate,
     suggestedSaveName,
-    wvPreloadPath,
   } = deps;
 
   ipcMain.handle(
@@ -148,11 +147,6 @@ function register(deps) {
         return { ok: false, error: String(err) };
       }
     }),
-  );
-
-  ipcMain.handle(
-    C.WEBVIEW_PRELOAD,
-    wrapApp(() => wvPreloadPath),
   );
 
   ipcMain.handle(

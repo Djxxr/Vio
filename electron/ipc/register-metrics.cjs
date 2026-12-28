@@ -19,10 +19,6 @@ function register(deps) {
     }),
   );
   ipcMain.handle(
-    C.METRICS_SET_INTERVAL,
-    wrapApp((_e, ms) => ({ ok: true, intervalMs: metrics.setIntervalMs(ms) })),
-  );
-  ipcMain.handle(
     C.METRICS_LOW_POWER,
     wrapApp((_e, on) => ({ ok: true, intervalMs: metrics.setLowPower(Boolean(on)) })),
   );

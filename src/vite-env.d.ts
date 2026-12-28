@@ -146,7 +146,6 @@ declare global {
       ) => () => void;
       quitApp: () => Promise<{ ok: boolean }>;
       windowToggleFullscreen: () => Promise<{ ok: boolean; fullScreen?: boolean }>;
-      openExternal: (url: string) => Promise<void>;
       torStart: (opts?: { proxyUrl?: string }) => Promise<{
         ok: boolean;
         active?: boolean;
@@ -400,7 +399,6 @@ declare global {
         skipped?: number;
         error?: string;
       }>;
-      webviewPreload: () => Promise<string>;
       metricsSubscribe: () => Promise<{ ok: boolean; subscribers: number; intervalMs: number }>;
       metricsUnsubscribe: () => Promise<{ ok: boolean; subscribers: number }>;
       metricsSubscribeLive: () => Promise<{
@@ -427,7 +425,6 @@ declare global {
           webContentsId?: number | null;
         }[],
       ) => Promise<{ ok: boolean }>;
-      metricsSetInterval: (ms: number) => Promise<{ ok: boolean; intervalMs: number }>;
       metricsLowPower: (on: boolean) => Promise<{ ok: boolean; intervalMs: number }>;
       metricsSnapshot: () => Promise<Record<string, unknown>>;
       permissionsList: () => Promise<Record<string, Record<string, string>>>;
@@ -503,7 +500,6 @@ declare global {
       siteClearData: (webContentsId: number) => Promise<{ ok: boolean }>;
       onPermissionAsk: (cb: (req: Record<string, unknown>) => void) => () => void;
       privacyConfig: (next?: Record<string, unknown>) => Promise<Record<string, unknown>>;
-      privacyStatus: () => Promise<Record<string, unknown>>;
       privacyExceptionAdd: (host: string) => Promise<Record<string, unknown>>;
       privacyExceptionRemove: (host: string) => Promise<Record<string, unknown>>;
       privacyBlocked: (
@@ -578,7 +574,6 @@ declare global {
         retention: string;
       }>;
       historyDelete: (id: string) => Promise<{ ok: boolean }>;
-      historyDeleteUrl: (url: string) => Promise<{ ok: boolean }>;
       historyDeleteDomain: (host: string) => Promise<{ ok: boolean; removed?: number }>;
       historyClear: (opts?: {
         range?: 'hour' | 'day' | 'week' | 'all' | number;
@@ -798,17 +793,6 @@ declare global {
           createdAt: number;
           updatedAt: number;
         }[];
-        error?: string;
-      }>;
-      notesGet: (id: string) => Promise<{
-        ok: boolean;
-        note?: {
-          id: string;
-          title: string;
-          body: string;
-          createdAt: number;
-          updatedAt: number;
-        };
         error?: string;
       }>;
       notesCreate: (opts?: { body?: string; title?: string }) => Promise<{

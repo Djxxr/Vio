@@ -59,11 +59,6 @@ function register(deps) {
   );
 
   ipcMain.handle(
-    C.HISTORY_DELETE_URL,
-    wrapApp((_e, url) => history.deleteByUrl(String(url || ''))),
-  );
-
-  ipcMain.handle(
     C.HISTORY_DELETE_DOMAIN,
     wrapApp((_e, host) => history.deleteDomain(String(host || ''))),
   );

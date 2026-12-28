@@ -54,6 +54,10 @@ The web version checks the file against `latest-linux.yml` (SHA-512) or a file w
 
 ## Releases
 
+Before a release run the `packaged` workflow (Actions → packaged → Run workflow). It installs the last released version on Windows and Linux, fills a profile, upgrades and checks that nothing got lost.
+
+After updating `@ghostery/adblocker`, rebuild `resources/adblock-engine.bin`: start Vio with a fresh profile, update the lists in Settings → Adblock, close it and copy `adblock-lists/engine.bin` and `engine.rules.json` from the profile. `test/adblock-engine.test.cjs` fails until that is done.
+
 Push a tag `vX.Y.Z` that matches the version in `package.json`. GitHub Actions builds the Windows and Linux files, takes the notes from `CHANGELOG.md` and publishes the release. Installed copies find it through `latest.yml` and `latest-linux.yml`.
 
 ## Translations
