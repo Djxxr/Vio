@@ -112,12 +112,8 @@ function isGoogleAccountsPage(url: string) {
   }
 }
 
-async function injectPageScripts(el: WebviewEl) {
+async function injectPageScripts(el: WebviewEl, pageUrl: string) {
   try {
-    let pageUrl = '';
-    try {
-      pageUrl = el.getURL();
-    } catch {}
     if (isGoogleAccountsPage(pageUrl)) return;
     const js = (await window.shell?.adblockPageScript?.(pageUrl)) ?? '';
     if (js) await el.executeJavaScript(js);
@@ -262,11 +258,18 @@ function TabWebviewInner({
     const el = ref.current;
     if (!el) return;
 
-    const sync = () => {
+    // Every question to the webview stops the whole window until the main process answers, so what the
+    // events already told is kept here.
+    const page = { url: '', title: '' };
+    const pageUrl = () => {
+      if (!page.url) page.url = el.getURL();
+      return page.url;
+    };
+    const show = (navigated: boolean) => {
       try {
-        const url = el.getURL();
+        const url = pageUrl();
         const untitled = t('tabs.untitled');
-        const title = el.getTitle() || untitled;
+        const title = page.title || untitled;
         const cur = useStore.getState().tabs.find((x) => x.id === tab.id);
         const patch: Partial<Tab> = {};
         if (!cur || cur.url !== url) patch.url = url;
@@ -274,7 +277,7 @@ function TabWebviewInner({
         // Do not bump lastActiveAt here, that forced store updates on every did-stop-loading / title
         // event and re-rendered the whole chrome.
         if (Object.keys(patch).length) updateTab(tab.id, patch);
-        if (active) onNavRef.current(el.canGoBack(), el.canGoForward(), url, title);
+        if (active && navigated) onNavRef.current(el.canGoBack(), el.canGoForward(), url, title);
         if (
           tab.mode !== 'tor' &&
           title &&
@@ -286,21 +289,30 @@ function TabWebviewInner({
         }
       } catch {}
     };
+    const sync = () => {
+      try {
+        page.url = el.getURL();
+        page.title = el.getTitle();
+      } catch {
+        return;
+      }
+      show(true);
+    };
+    const onTitle = (raw: unknown) => {
+      page.title = String((raw as { title?: string }).title || '');
+      show(false);
+    };
 
     const onCommitted = () => {
       sync();
-      try {
-        if (tab.mode !== 'tor') {
-          recordVisitFromTab(tab, el.getURL(), el.getTitle() || '');
-        }
-      } catch {}
+      if (tab.mode !== 'tor') recordVisitFromTab(tab, page.url, page.title);
     };
 
     const onFinish = () => {
       try {
         if (tab.mode !== 'tor') {
           // Catches navigations that finished before did-navigate listener was attached
-          recordVisitFromTab(tab, el.getURL(), el.getTitle() || '');
+          recordVisitFromTab(tab, pageUrl(), page.title || el.getTitle() || '');
         }
       } catch {}
       // Restore scroll after wake from discard (one-shot).
@@ -332,11 +344,14 @@ function TabWebviewInner({
       }
     };
 
+    let zoomed = '';
     const applyStoredZoom = () => {
       try {
-        const url = el.getURL();
-        const factor = zoomFactorForHost(zoomFactors, hostFromPageUrl(url));
+        const factor = zoomFactorForHost(zoomFactors, hostFromPageUrl(pageUrl()));
+        const now = `${docGenRef.current} ${factor}`;
+        if (zoomed === now) return;
         el.setZoomFactor?.(factor);
+        zoomed = now;
       } catch {}
     };
 
@@ -347,7 +362,9 @@ function TabWebviewInner({
       const gen = docGenRef.current;
       if (pageScriptsGenRef.current !== gen) {
         pageScriptsGenRef.current = gen;
-        void injectPageScripts(el);
+        try {
+          void injectPageScripts(el, pageUrl());
+        } catch {}
       }
       if (scrollbarsGenRef.current !== gen) {
         scrollbarsGenRef.current = gen;
@@ -445,7 +462,7 @@ function TabWebviewInner({
         // Only accept data: from the page itself (loaded via Tor). Never clearnet CDN.
         const favs = (raw as { favicons?: string[] }).favicons;
         const src = favs?.find((f) => typeof f === 'string' && f.startsWith('data:'));
-        const next = src || letterFavicon(el.getURL?.() || 'tor');
+        const next = src || letterFavicon(pageUrl() || 'tor');
         const cur = useStore.getState().tabs.find((t) => t.id === tab.id);
         if (cur?.favicon !== next) updateTab(tab.id, { favicon: next });
         return;
@@ -454,20 +471,20 @@ function TabWebviewInner({
       const src = favs?.find((f) => typeof f === 'string' && f.length > 0);
       if (!src) return;
       try {
-        const page = el.getURL();
+        const from = pageUrl();
         const cur = useStore.getState().tabs.find((t) => t.id === tab.id);
         if (src.startsWith('data:')) {
           if (cur?.favicon !== src) updateTab(tab.id, { favicon: src });
-          void window.shell?.faviconCachePut?.(page, src);
+          void window.shell?.faviconCachePut?.(from, src);
           return;
         }
         if (tab.mode !== 'private' && cur?.favicon !== src) updateTab(tab.id, { favicon: src });
-        void window.shell?.faviconCachePut?.(page, src).then((local) => {
+        void window.shell?.faviconCachePut?.(from, src).then((local) => {
           if (typeof local === 'string' && local.startsWith('data:')) {
             const latest = useStore.getState().tabs.find((t) => t.id === tab.id);
             if (latest?.favicon !== local) updateTab(tab.id, { favicon: local });
           } else if (tab.mode === 'private') {
-            updateTab(tab.id, { favicon: letterFavicon(page) });
+            updateTab(tab.id, { favicon: letterFavicon(from) });
           }
         });
       } catch {}
@@ -528,7 +545,7 @@ function TabWebviewInner({
     el.addEventListener('did-navigate', onCommitted);
     el.addEventListener('did-navigate', onNavigateZoom);
     el.addEventListener('did-navigate-in-page', sync);
-    el.addEventListener('page-title-updated', sync);
+    el.addEventListener('page-title-updated', onTitle);
     el.addEventListener('did-start-navigation', onStartNavigation);
     el.addEventListener('dom-ready', onReady);
     el.addEventListener('did-finish-load', onFinish);
@@ -574,7 +591,7 @@ function TabWebviewInner({
       el.removeEventListener('did-navigate', onCommitted);
       el.removeEventListener('did-navigate', onNavigateZoom);
       el.removeEventListener('did-navigate-in-page', sync);
-      el.removeEventListener('page-title-updated', sync);
+      el.removeEventListener('page-title-updated', onTitle);
       el.removeEventListener('did-start-navigation', onStartNavigation);
       el.removeEventListener('dom-ready', onReady);
       el.removeEventListener('did-finish-load', onFinish);
@@ -627,9 +644,14 @@ function TabWebviewInner({
     const el = ref.current;
     if (!el || !active) return;
     try {
-      onNav(el.canGoBack(), el.canGoForward(), el.getURL(), el.getTitle() || t('tabs.untitled'));
+      onNavRef.current(
+        el.canGoBack(),
+        el.canGoForward(),
+        el.getURL(),
+        el.getTitle() || t('tabs.untitled'),
+      );
     } catch {}
-  }, [active, onNav]);
+  }, [active]);
 
   useEffect(() => {
     const el = ref.current;
