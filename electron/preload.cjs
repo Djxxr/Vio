@@ -149,6 +149,7 @@ contextBridge.exposeInMainWorld('shell', {
   perfBoot: (next) => ipcRenderer.invoke('shell:perf-boot', next),
   perfApplySession: (opts) => ipcRenderer.invoke('shell:perf-apply-session', opts),
   perfClearCache: () => ipcRenderer.invoke('shell:perf-clear-cache'),
+  perfGraphics: () => ipcRenderer.invoke('shell:perf-graphics'),
   perfMemory: () => ipcRenderer.invoke('shell:perf-memory'),
   setTitleBar: (opts) => ipcRenderer.invoke('shell:set-titlebar', opts),
   setLightSites: (hosts) => ipcRenderer.invoke('shell:set-light-sites', hosts),

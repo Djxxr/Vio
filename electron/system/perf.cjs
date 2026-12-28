@@ -6,6 +6,7 @@ const { app, session } = require('electron');
 
 const DEFAULT_BOOT = {
   hardwareAcceleration: true,
+  linuxVideoDecode: false,
   smoothScrolling: true,
   backgroundThrottling: true,
   cacheMb: 256,
@@ -44,6 +45,21 @@ function applyBootSwitches() {
     try {
       app.disableHardwareAcceleration();
     } catch {}
+  }
+
+  // Chromium trusts only some cards and drivers on Linux with films. A person who asks for it gets it on
+  // the others too; without that the processor does the work, and jumps in a 4K film take a second.
+  if (process.platform === 'linux' && boot.hardwareAcceleration && boot.linuxVideoDecode) {
+    app.commandLine.appendSwitch('ignore-gpu-blocklist');
+    app.commandLine.appendSwitch(
+      'enable-features',
+      [
+        'AcceleratedVideoDecodeLinuxGL',
+        'AcceleratedVideoDecodeLinuxZeroCopyGL',
+        'VaapiIgnoreDriverChecks',
+        'VaapiOnNvidiaGPUs',
+      ].join(','),
+    );
   }
 
   if (!boot.smoothScrolling) {
@@ -87,6 +103,15 @@ async function clearBrowsingCache() {
   return { ok: true };
 }
 
+/** Name of the graphics card. */
+async function graphics() {
+  const info = await Promise.race([
+    app.getGPUInfo('complete').catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, 3000, null)),
+  ]);
+  return { card: String(info?.auxAttributes?.glRenderer || '').slice(0, 160) };
+}
+
 async function getMemoryInfo() {
   try {
     const metrics = app.getAppMetrics();
@@ -118,5 +143,6 @@ module.exports = {
   applySessionPerf,
   clearBrowsingCache,
   getMemoryInfo,
+  graphics,
   DEFAULT_BOOT,
 };

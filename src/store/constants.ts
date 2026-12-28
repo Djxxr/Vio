@@ -308,6 +308,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clock24h: true,
   perfMode: 'balanced',
   perfHardwareAcceleration: true,
+  perfLinuxVideoDecode: false,
   perfBackgroundThrottling: true,
   perfLazyTabs: true,
   perfDiscardTabs: true,

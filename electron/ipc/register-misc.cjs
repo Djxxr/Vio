@@ -417,6 +417,7 @@ function register(deps) {
     C.PERF_CLEAR_CACHE,
     wrapApp(async () => perf.clearBrowsingCache()),
   );
+  ipcMain.handle(C.PERF_GRAPHICS, wrapApp(() => perf.graphics()));
   ipcMain.handle(
     C.PERF_MEMORY,
     wrapApp(async () => perf.getMemoryInfo()),

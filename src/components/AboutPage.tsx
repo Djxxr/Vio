@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import { Page } from './pages/PageParts';
 import { CHROME_SHORTCUTS } from '../lib/shortcutsRegistry';
+import { cardDecodes } from '../lib/videoDecoding';
 import { toast } from '../lib/toast';
 
 type AppInfo = {
@@ -23,12 +24,22 @@ export function AboutDetails() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
 
+  const [graphics, setGraphics] = useState<{ card: string; films: string[] } | null>(null);
+
   useEffect(() => {
+    void Promise.all([window.shell?.perfGraphics?.(), cardDecodes()]).then(([g, films]) =>
+      setGraphics({ card: g?.card || '', films }),
+    );
     void window.shell?.appInfo?.().then((r) => {
       if (r && typeof r === 'object') setInfo(r as AppInfo);
     });
   }, []);
 
+  const video = graphics
+    ? graphics.films.length
+      ? t('internal.aboutByCard', { kinds: graphics.films.join(', ') })
+      : t('internal.aboutByCpu')
+    : undefined;
   const lines = info
     ? [
         `Vio ${info.appVersion}`,
@@ -37,6 +48,8 @@ export function AboutDetails() {
         `Node ${info.node}`,
         info.v8 ? `V8 ${info.v8}` : null,
         `Platform ${platformOf(info)}`,
+        graphics?.card ? `${t('internal.aboutCard')}: ${graphics.card}` : null,
+        video ? `${t('internal.aboutVideo')}: ${video}` : null,
         info.userData ? t('internal.aboutProfileLine', { path: info.userData }) : null,
       ].filter(Boolean)
     : [];
@@ -53,6 +66,8 @@ export function AboutDetails() {
     ['Node', info?.node],
     ['V8', info?.v8],
     [t('internal.aboutPlatform'), info ? platformOf(info) : undefined],
+    [t('internal.aboutCard'), graphics?.card],
+    [t('internal.aboutVideo'), video],
     [t('internal.aboutProfile'), info?.userData],
   ];
 

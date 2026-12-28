@@ -266,6 +266,8 @@ export type Settings = {
   clock24h: boolean;
   perfMode: PerfMode;
   perfHardwareAcceleration: boolean;
+  /** Linux: films on the graphics card even where Chromium does not trust it. */
+  perfLinuxVideoDecode: boolean;
   perfBackgroundThrottling: boolean;
   perfLazyTabs: boolean;
   perfDiscardTabs: boolean;

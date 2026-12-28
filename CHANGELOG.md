@@ -11,6 +11,8 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Panel dodatku należy do karty, przy której go otworzysz: na innej się chowa i wraca razem z kartą
 - Drugie kliknięcie ikony zamyka panel, a grupa kart zrobiona przez dodatek znika razem z nim
 - Naprawione: po kliknięciu dodatku Vio potrafiło przeskakiwać między kartami
+- Linux: próbny przełącznik „Filmy na karcie graficznej” (Ustawienia, Zaawansowane)
+- O Vio pokazuje kartę graficzną i to, co dekoduje filmy
 
 ### EN
 
@@ -18,6 +20,8 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - The panel of an extension belongs to the tab you opened it on: it hides on others and comes back with the tab
 - A second click on the icon closes the panel, and the tab group the extension had made goes with it
 - Fixed: after a click on an extension Vio could keep jumping between tabs
+- Linux: an experimental switch "Films on the graphics card" (Settings, Advanced)
+- About Vio shows the graphics card and what decodes films
 
 ## 0.3.4
 

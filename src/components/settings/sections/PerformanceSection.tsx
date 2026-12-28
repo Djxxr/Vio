@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { applyPerfPreset, useStore, type PerfMode } from '../../../store';
 import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
-import { useIsDevBuild } from '../../../hooks/useAppInfo';
+import { useAppInfo, useIsDevBuild } from '../../../hooks/useAppInfo';
 import { Row, SettingsGroup, SliderRow, Toggle } from '../SettingsControls';
 import { toast } from '../../../lib/toast';
 
 export function PerformanceSection({ part = 'advanced' }: { part?: 'tabs' | 'advanced' } = {}) {
   const t = useT();
   const devBuild = useIsDevBuild();
+  const linux = useAppInfo()?.platform === 'linux';
   const settings = useStore((s) => s.settings);
   const patchSettings = useStore((s) => s.patchSettings);
   const [mem, setMem] = useState<{ workingSetMb: number; processes: number } | null>(null);
@@ -135,6 +136,18 @@ export function PerformanceSection({ part = 'advanced' }: { part?: 'tabs' | 'adv
               setRestartHint(true);
             }}
           />
+          {linux && settings.perfHardwareAcceleration && (
+            <Toggle
+              label={t('settings.perf.linuxVideo')}
+              hint={t('settings.perf.linuxVideoHint')}
+              on={!!settings.perfLinuxVideoDecode}
+              onChange={(v) => {
+                patchSettings({ perfLinuxVideoDecode: v });
+                void window.shell?.perfBoot?.({ linuxVideoDecode: v });
+                setRestartHint(true);
+              }}
+            />
+          )}
           <Toggle
             label={t('settings.perf.bgThrottle')}
             on={settings.perfBackgroundThrottling}

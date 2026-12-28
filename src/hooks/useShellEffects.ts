@@ -81,6 +81,7 @@ export function useShellEffects({
   useEffect(() => {
     void window.shell?.perfBoot?.({
       hardwareAcceleration: settings.perfHardwareAcceleration,
+      linuxVideoDecode: Boolean(settings.perfLinuxVideoDecode),
       smoothScrolling: settings.perfSmoothScrolling,
       backgroundThrottling: settings.perfBackgroundThrottling,
       cacheMb: settings.perfCacheMb,
@@ -96,6 +97,7 @@ export function useShellEffects({
     void window.shell?.spellcheckConfig?.({ enabled: settings.perfSpellcheck !== false });
   }, [
     settings.perfHardwareAcceleration,
+    settings.perfLinuxVideoDecode,
     settings.perfSmoothScrolling,
     settings.perfBackgroundThrottling,
     settings.perfCacheMb,

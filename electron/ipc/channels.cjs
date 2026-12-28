@@ -141,6 +141,7 @@ module.exports = Object.freeze({
   PERF_APPLY_SESSION: 'shell:perf-apply-session',
   PERF_BOOT: 'shell:perf-boot',
   PERF_CLEAR_CACHE: 'shell:perf-clear-cache',
+  PERF_GRAPHICS: 'shell:perf-graphics',
   PERF_MEMORY: 'shell:perf-memory',
   PERMISSION_ASK: 'shell:permission-ask',
   SITE_INFO: 'shell:site-info',
