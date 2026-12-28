@@ -3,6 +3,30 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.0
+
+### PL
+
+- Dodatki: Tampermonkey i Violentmonkey uruchamiają skrypty, a wiele innych działa pełniej niż dotąd
+- Ty decydujesz, na których stronach działa dodatek: na wszystkich albo tylko na wybranych
+- Panel boczny dodatków i ich skróty klawiszowe (zmienisz je w Rozszerzeniach)
+- Nowa wersja dodatku, która chce więcej niż poprzednia, czeka na Twoją zgodę
+- Zrzuty całej strony i regulacja głośności karty z dodatków
+- Rozszerzenia pokazują prostym językiem, co dodatek może, i jego ostatnie błędy
+- Gdy nowa wersja dodatku nie działa, zostaje poprzednia
+- Dodatki widzą karty i ciasteczka tylko tych stron, do których mają dostęp
+
+### EN
+
+- Extensions: Tampermonkey and Violentmonkey run scripts, and many others work more fully than before
+- You decide where an extension works: on all sites or only on the ones you choose
+- Side panel of extensions and their keyboard shortcuts (change them in Extensions)
+- A new version of an extension that wants more than the last one waits for your consent
+- Full page pictures and tab volume from extensions
+- Extensions show in plain words what each one can do, and its recent errors
+- When a new version of an extension does not work, the previous one stays
+- Extensions see tabs and cookies only of the sites they have access to
+
 ## 0.2.8
 
 ### PL

@@ -446,7 +446,8 @@
 
     const finish = (chrome) => {
       try {
-        if (chrome.runtime?.id) complete(chrome);
+        // Offscreen pages have only the messages of chrome.runtime.
+        if (chrome.runtime?.id && chrome.runtime.getManifest) complete(chrome);
       } catch (err) {
         console.error(err);
       }

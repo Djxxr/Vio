@@ -119,4 +119,4 @@ function iconDataUrl(dir, iconRel) {
   }
 }
 
-module.exports = { readManifest, assessCompatibility, iconDataUrl };
+module.exports = { resolveManifestString, readManifest, assessCompatibility, iconDataUrl };

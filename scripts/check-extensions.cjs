@@ -90,6 +90,63 @@ async function watch(target, errors, label) {
   return page;
 }
 
+const goTo = (app, url) =>
+  app.ev(`(() => {
+    const box = document.getElementById('omnibox-input');
+    box.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, ${JSON.stringify(url)});
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  })()`);
+
+/** Installs a user script the way a person does, and looks whether it ran. */
+async function runUserScript(port, app, targets) {
+  const script = `// ==UserScript==
+// @name Vio test
+// @namespace vio
+// @version 1
+// @match *://example.com/*
+// @grant GM_setValue
+// @grant GM_getValue
+// ==/UserScript==
+GM_setValue('n', 41); document.title = 'user script ran ' + (GM_getValue('n') + 1);`;
+  const server = require('node:http')
+    .createServer((_req, res) => {
+      res.setHeader('content-type', 'text/javascript');
+      res.end(script);
+    })
+    .listen(8099);
+  try {
+    await goTo(app, 'http://localhost:8099/test.user.js');
+    await cdp.sleep(6000);
+    const pages = (await targets()).filter((t) => t.type !== 'service_worker');
+    const seen = [];
+    for (const t of pages) {
+      const page = await cdp.attach(t);
+      seen.push(
+        `${t.url.split('/').slice(3).join('/').slice(0, 60)}: ` +
+          (await page
+            .ev(
+              `(async () => {
+            const buttons = [...document.querySelectorAll('button, input[type=button], .button')];
+            const go = buttons.find((b) => /^\\W*(install|confirm)/i.test(b.innerText || b.value || ''));
+            go?.click();
+            await new Promise((r) => setTimeout(r, 2500));
+            return go ? 'install clicked' : 'no button: ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160);
+          })()`,
+            )
+            .catch(String)),
+      );
+    }
+    await goTo(app, 'https://example.com/');
+    await cdp.sleep(5000);
+    const web = (await cdp.targets(port)).find((t) => /^https:\/\/example\.com/.test(t.url));
+    return `${web?.title} [${seen.join(' | ') || 'no install page'}]`;
+  } finally {
+    server.close();
+  }
+}
+
 /** One extension in a fresh Vio, so that none can spoil the test of the next. */
 async function test(name, id, lines) {
   fs.rmSync(userData, { recursive: true, force: true });
@@ -105,13 +162,7 @@ async function test(name, id, lines) {
     await app.ev("document.querySelector('.onb-skip')?.click()");
     await cdp.sleep(1000);
     // Extensions work on the page in front, so there must be one.
-    await app.ev(`(() => {
-      const box = document.getElementById('omnibox-input');
-      box.focus();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'https://en.wikipedia.org/wiki/Web_browser');
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    })()`);
+    await goTo(app, 'https://en.wikipedia.org/wiki/Web_browser');
     await cdp.sleep(6000);
     const shell = async (call) =>
       JSON.parse(await app.ev(`(async()=>JSON.stringify(await window.shell.${call}))()`));
@@ -146,7 +197,9 @@ async function test(name, id, lines) {
       const before = new Set((await cdp.targets(port)).map((t) => t.id));
       const opened = await shell(`extensionsOpenAction('${id}', {})`).catch(String);
       await cdp.sleep(3500);
-      const t = (await targets()).find((x) => !before.has(x.id));
+      const now = (await targets()).filter((x) => !before.has(x.id));
+      const t =
+        now.find((x) => x.url.includes(action.default_popup.replace(/^[./]+/, ''))) || now[0];
       if (t) {
         const p = await watch(t, errors, 'popup');
         await cdp.sleep(500);
@@ -186,7 +239,10 @@ async function test(name, id, lines) {
         if (shot.result?.data) {
           fs.writeFileSync(path.join(out, `${id}.png`), Buffer.from(shot.result.data, 'base64'));
         }
-      } else say('POPUP DID NOT OPEN', JSON.stringify(opened));
+      } else {
+        const all = (await cdp.targets(port)).filter((x) => !before.has(x.id));
+        say('POPUP DID NOT OPEN', JSON.stringify(opened), all.map((x) => x.url).join(' | '));
+      }
     } else if (action) {
       const count = async () =>
         (await cdp.targets(port)).map((t) => `${t.type} ${t.url.slice(0, 90)}`);
@@ -196,6 +252,7 @@ async function test(name, id, lines) {
       const fresh = (await count()).filter((x) => !before.includes(x));
       say('button without a popup:', JSON.stringify(opened), 'opened:', fresh.join(' | ') || '-');
     } else say('no button');
+    if (/monkey/.test(name)) say('user script:', await runUserScript(port, app, targets));
     for (const e of [...errors].slice(0, 8)) say('  !', e);
   } finally {
     try {

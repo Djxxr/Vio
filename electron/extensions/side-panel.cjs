@@ -5,7 +5,8 @@
 const options = new Map();
 const openOnClick = new Set();
 const guests = new WeakSet();
-let expected = 0;
+const EXPECT_MS = 3000;
+let expected = [];
 
 const pathOf = (extension, tabId) => {
   const own = options.get(extension.id);
@@ -86,14 +87,19 @@ function register({ handle, store, visibleTab, show }) {
 }
 
 /** The app window is about to attach a <webview> with a panel. */
-const expectGuest = () => void (expected += 1);
+const expectGuest = () => void expected.push(Date.now() + EXPECT_MS);
 
 /** True when this new guest is a panel. Panels are not tabs: no web page protections, no history. */
 function claimGuest(contents, openUrl) {
-  if (!expected) return false;
-  expected -= 1;
+  expected = expected.filter((until) => until > Date.now());
+  if (!expected.length) return false;
+  expected.shift();
   guests.add(contents);
   const own = (url) => url.startsWith('chrome-extension://') && URL.canParse(url);
+  // Without the protections of a tab it must never show a web page, however it got one.
+  contents.on('did-start-navigation', ({ url, isMainFrame }) => {
+    if (isMainFrame && url !== 'about:blank' && !own(url)) contents.close();
+  });
   contents.on('will-navigate', (event) => {
     const now = contents.getURL();
     if (own(event.url) && (!now || new URL(event.url).host === new URL(now).host)) return;

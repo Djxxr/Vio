@@ -26,7 +26,7 @@ const {
   friendlyInstallError,
 } = require('./extension-store.cjs');
 const { unzip } = require('./unzip.cjs');
-const { readManifest, assessCompatibility, iconDataUrl } = require('./manifest.cjs');
+const { resolveManifestString, readManifest, assessCompatibility, iconDataUrl } = require('./manifest.cjs');
 const { parseChromeStoreId, downloadCrx, latestStoreVersion } = require('./store-client.cjs');
 const { wireTabCaptureVolumeBridge, resolveGuestForVolume } = require('./volume-bridge.cjs');
 
@@ -130,6 +130,7 @@ function loadStore() {
 }
 
 function saveStore() {
+  commandsNow = null;
   try {
     fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
     fs.writeFileSync(storeFile(), JSON.stringify({ extensions: records }, null, 2), { mode: 0o600 });
@@ -451,8 +452,14 @@ function noteError(id, text) {
   errorsOf.set(id, rows.slice(0, 10));
 }
 
+let commandsNow = null;
 function allCommands() {
-  return shortcuts.assign(
+  commandsNow ||= readCommands();
+  return commandsNow;
+}
+
+function readCommands() {
+  const rows = shortcuts.assign(
     records
       .filter((r) => r.enabled)
       .flatMap((r) => {
@@ -463,6 +470,10 @@ function allCommands() {
         }
       }),
   );
+  return rows.map((c) => ({
+    ...c,
+    description: resolveManifestString(records.find((r) => r.id === c.id).path, c.description),
+  }));
 }
 
 async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
