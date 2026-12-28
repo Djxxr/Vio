@@ -101,7 +101,6 @@ export function SuggestList({
   active,
   query,
   completionSuffix,
-  onHover,
   onPick,
   onRemove,
   className,
@@ -111,7 +110,6 @@ export function SuggestList({
   active: number;
   query: string;
   completionSuffix?: string;
-  onHover: (index: number) => void;
   onPick: (item: SuggestItem) => void;
   onRemove?: (item: SuggestItem) => void;
   className?: string;
@@ -148,7 +146,6 @@ export function SuggestList({
             aria-selected={isActive}
             className={`vsuggest-row${isActive ? ' active' : ''}${row.divider ? ' divided' : ''}`}
             onMouseDown={(e) => e.preventDefault()}
-            onMouseEnter={() => onHover(i)}
             onClick={() => onPick(item)}
           >
             <span className="vsuggest-ico">{icon}</span>

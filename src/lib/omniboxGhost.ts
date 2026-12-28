@@ -1,5 +1,4 @@
-// Pure omnibox ghost-text matching (no DOM). Ghost = host/URL suffix after what the user typed; never
-// mutates typed value.
+// Pure address completion (no DOM): the rest of a host after what the user typed.
 
 /** Normalize candidate to host-like string without scheme / leading www. */
 export function normalizeGhostFill(fill: string): string {
@@ -32,24 +31,33 @@ export function matchOmniboxGhost(typed: string, fill: string | null | undefined
   return fillNorm.slice(typed.length);
 }
 
-export type GhostShowOpts = {
-  typed: string;
-  fill: string | null | undefined;
-  focused: boolean;
-  composing: boolean;
-  dismissed: boolean;
-  /** List selection index; ghost only when < 0 */
-  listActive: number;
-  caretStart: number;
-  caretEnd: number;
-};
+/** Only text typed at the end is completed; after deleting, pasting or editing in the middle it stays as is. */
+export function completesAfterInput(
+  inputType: string | undefined,
+  caret: number,
+  length: number,
+): boolean {
+  return caret === length && /^insert(Composition)?Text$/.test(inputType || '');
+}
 
-export function shouldShowOmniboxGhost(opts: GhostShowOpts): boolean {
-  if (!opts.focused || opts.composing || opts.dismissed) return false;
-  if (opts.listActive >= 0) return false;
-  if (opts.caretStart !== opts.caretEnd) return false;
-  if (opts.caretStart !== opts.typed.length) return false;
-  return matchOmniboxGhost(opts.typed, opts.fill).length > 0;
+const TOP_SITE_HOSTS = [
+  'youtube.com',
+  'google.com',
+  'github.com',
+  'wikipedia.org',
+  'reddit.com',
+  'facebook.com',
+  'twitter.com',
+  'x.com',
+  'amazon.com',
+  'netflix.com',
+  'discord.com',
+  'stackoverflow.com',
+];
+
+export function topSiteFill(typed: string): string | null {
+  const t = typed.toLowerCase();
+  return (t && TOP_SITE_HOSTS.find((h) => h.startsWith(t) && h.length > t.length)) || null;
 }
 
 export function ghostNavigateUrl(typed: string, fill: string): string {

@@ -31,6 +31,9 @@
   background: var(--line);
 }
 
+.vsuggest-row:hover {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
 .vsuggest-row.active {
   background: color-mix(in srgb, var(--fg) 7%, transparent);
 }

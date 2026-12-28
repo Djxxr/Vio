@@ -793,12 +793,11 @@ html.side-panel-resizing .app {
   border: 0;
   outline: none;
   background: transparent;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Instrument Sans', system-ui, sans-serif;
 }
 
 .omnibox input::placeholder {
   color: var(--fg-3);
-  font-family: 'Instrument Sans', sans-serif;
 }
 
 .stage {
@@ -1481,33 +1480,6 @@ html.side-panel-resizing .app {
   position: relative;
   z-index: 1;
   background: transparent;
-}
-.omnibox-ghost {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-  z-index: 0;
-  font: inherit;
-  letter-spacing: inherit;
-  white-space: pre;
-  overflow: hidden;
-  color: var(--text-tertiary, var(--fg-3));
-}
-.omnibox-ghost-inner {
-  display: flex;
-  align-items: center;
-  white-space: pre;
-  will-change: transform;
-}
-.omnibox-ghost-pad {
-  visibility: hidden;
-  white-space: pre;
-}
-.omnibox-ghost-rest {
-  color: var(--text-tertiary, var(--fg-3));
-  opacity: 0.85;
 }
 .omnibox-suggest {
   position: absolute;

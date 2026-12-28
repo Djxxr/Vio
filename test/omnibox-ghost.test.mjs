@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {
+  completesAfterInput,
   ghostNavigateUrl,
   matchOmniboxGhost,
   normalizeGhostFill,
-  shouldShowOmniboxGhost,
+  topSiteFill,
 } from '../src/lib/omniboxGhost.ts';
 
 assert.equal(normalizeGhostFill('https://www.youtube.com/'), 'youtube.com');
@@ -22,61 +23,15 @@ assert.equal(matchOmniboxGhost('you tube', 'youtube.com'), '');
 assert.equal(matchOmniboxGhost('!g', 'youtube.com'), '');
 assert.equal(matchOmniboxGhost('https://you', 'youtube.com'), '');
 
-assert.equal(
-  shouldShowOmniboxGhost({
-    typed: 'you',
-    fill: 'youtube.com',
-    focused: true,
-    composing: false,
-    dismissed: false,
-    listActive: -1,
-    caretStart: 3,
-    caretEnd: 3,
-  }),
-  true,
-);
-assert.equal(
-  shouldShowOmniboxGhost({
-    typed: 'you',
-    fill: 'youtube.com',
-    focused: true,
-    composing: false,
-    dismissed: false,
-    listActive: -1,
-    caretStart: 1,
-    caretEnd: 1,
-  }),
-  false,
-  'cursor mid-text → no ghost',
-);
-assert.equal(
-  shouldShowOmniboxGhost({
-    typed: 'you',
-    fill: 'youtube.com',
-    focused: true,
-    composing: true,
-    dismissed: false,
-    listActive: -1,
-    caretStart: 3,
-    caretEnd: 3,
-  }),
-  false,
-  'IME composing → no ghost',
-);
-assert.equal(
-  shouldShowOmniboxGhost({
-    typed: 'you',
-    fill: 'youtube.com',
-    focused: true,
-    composing: false,
-    dismissed: false,
-    listActive: 0,
-    caretStart: 3,
-    caretEnd: 3,
-  }),
-  false,
-  'list selection → no ghost',
-);
+assert.equal(completesAfterInput('insertText', 3, 3), true);
+assert.equal(completesAfterInput('insertText', 1, 3), false, 'typing in the middle');
+assert.equal(completesAfterInput('deleteContentBackward', 3, 3), false, 'Backspace');
+assert.equal(completesAfterInput('insertFromPaste', 3, 3), false, 'paste');
+assert.equal(completesAfterInput(undefined, 3, 3), false);
+
+assert.equal(topSiteFill('YOU'), 'youtube.com');
+assert.equal(topSiteFill(''), null);
+assert.equal(topSiteFill('youtube.com'), null);
 
 assert.equal(ghostNavigateUrl('you', 'youtube.com'), 'https://youtube.com');
 assert.equal(ghostNavigateUrl('youtube.com', 'youtube.com'), 'https://youtube.com');

@@ -192,6 +192,7 @@ export function WidgetStrip({
   const t = useT();
   const settings = useStore((s) => s.settings);
   const patchSettings = useStore((s) => s.patchSettings);
+  const activeTabId = useStore((s) => s.activeId);
   const chrome = normalizeHomeChrome(settings.homeChrome);
 
   const chromeLabel = (id: HomeChromeId) =>
@@ -738,7 +739,12 @@ export function WidgetStrip({
                 <WidgetFrame title={label} icon={Icon} bare editMode={false} locked={locked}>
                   {c.id === 'clock' && <ClockWidget reduced={reduced} />}
                   {c.id === 'search' && (
-                    <SearchWidget onGo={onGo} reduced={reduced} inert={preview || editMode} />
+                    <SearchWidget
+                      key={activeTabId}
+                      onGo={onGo}
+                      reduced={reduced}
+                      inert={preview || editMode}
+                    />
                   )}
                   {c.id === 'shortcuts' && <ShortcutsWidget onGo={onGo} />}
                 </WidgetFrame>

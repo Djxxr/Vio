@@ -9,17 +9,11 @@ import {
   useStore,
   type SearchEngine,
 } from '../store';
-import { isSkippableSuggestUrl } from '../lib/url-display';
 import { Select, type SelectGroup } from '../components/ui/Select';
 import { useT } from '../i18n';
 import { SuggestFavicon, SuggestList } from '../features/suggest/SuggestList';
-import {
-  buildSuggestRows,
-  itemDisplay,
-  type SuggestItem,
-  type SuggestRow,
-} from '../features/suggest/suggestModel';
-import { useSuggestions } from '../features/suggest/useSuggestions';
+import { type SuggestItem, type SuggestRow } from '../features/suggest/suggestModel';
+import { useSuggestField } from '../features/suggest/useSuggestField';
 
 const ENGINE_GROUP_IDS: { labelKey: string; ids: SearchEngine[] }[] = [
   {
@@ -89,8 +83,8 @@ function SuggestCard({
   rows,
   active,
   query,
+  completionSuffix,
   reduced,
-  onHover,
   onPick,
   onRemove,
 }: {
@@ -98,8 +92,8 @@ function SuggestCard({
   rows: SuggestRow[];
   active: number;
   query: string;
+  completionSuffix: string;
   reduced: boolean;
-  onHover: (i: number) => void;
   onPick: (item: SuggestItem) => void;
   onRemove: (item: SuggestItem) => void;
 }) {
@@ -148,7 +142,7 @@ function SuggestCard({
             rows={rows}
             active={active}
             query={query}
-            onHover={onHover}
+            completionSuffix={completionSuffix}
             onPick={onPick}
             onRemove={onRemove}
           />
@@ -176,10 +170,9 @@ export function SearchWidget({
   const patchSettings = useStore((s) => s.patchSettings);
 
   const [q, setQ] = useState('');
-  /** Text typed before arrowing through the list (restored on Esc / ArrowUp past top). */
-  const typedRef = useRef('');
-  const [active, setActive] = useState(-1);
   const [focused, setFocused] = useState(false);
+  /** The field has focus on every new tab, so the list waits for typing, a click or an arrow key. */
+  const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [inPreviewDom, setInPreviewDom] = useState(false);
@@ -189,28 +182,15 @@ export function SearchWidget({
   }, []);
 
   const inPreview = inert || inPreviewDom;
-  const typed = active >= 0 ? typedRef.current : q;
-  const { completion, items, remote, remove } = useSuggestions(typed, {
-    enabled: !inPreview && focused,
+  const field = useSuggestField({
+    typed: q,
+    onTyped: setQ,
+    enabled: !inPreview && focused && open,
+    max: MAX_HOME_SUGGEST,
   });
+  const { rows, active, suffix } = field;
 
-  const rows = useMemo(() => {
-    if (inPreview) return [];
-    const fill = completion?.fill;
-    const best: SuggestItem | null =
-      fill && typed.trim() && !/\s/.test(typed.trim())
-        ? { kind: 'completion', title: fill, fill, url: `https://${fill}` }
-        : null;
-    return buildSuggestRows({
-      best,
-      items,
-      remote,
-      max: MAX_HOME_SUGGEST,
-      skip: isSkippableSuggestUrl,
-    });
-  }, [inPreview, completion, items, remote, typed]);
-
-  const showSuggest = !inPreview && focused && rows.length > 0;
+  const showSuggest = !inPreview && focused && open && rows.length > 0;
   const placeholder = t('home.searchPlaceholder');
 
   const run = (raw: string) => {
@@ -221,7 +201,8 @@ export function SearchWidget({
   };
 
   const pick = (item: SuggestItem) => {
-    setActive(-1);
+    setOpen(false);
+    field.reset();
     if (item.kind === 'tab' && item.tabId) {
       const st = useStore.getState();
       st.setActive(item.tabId);
@@ -230,7 +211,6 @@ export function SearchWidget({
     }
     if (item.kind === 'bang' && item.fill) {
       setQ(item.fill);
-      typedRef.current = item.fill;
       return;
     }
     if (item.url) {
@@ -238,16 +218,6 @@ export function SearchWidget({
       return;
     }
     run(item.fill || item.title);
-  };
-
-  const moveTo = (next: number) => {
-    if (active < 0) typedRef.current = q;
-    setActive(next);
-    if (next < 0) setQ(typedRef.current);
-    else {
-      const item = rows[next]?.item;
-      if (item) setQ(itemDisplay(item));
-    }
   };
 
   return (
@@ -264,6 +234,7 @@ export function SearchWidget({
         e.preventDefault();
         const item = active >= 0 ? rows[active]?.item : null;
         if (item) pick(item);
+        else if (field.completedUrl) onGo(field.completedUrl);
         else run(q);
       }}
     >
@@ -279,45 +250,39 @@ export function SearchWidget({
           autoFocus={!inPreview}
           tabIndex={inPreview ? -1 : undefined}
           readOnly={inPreview}
-          value={q}
+          {...field.inputProps}
           onChange={(e) => {
             if (inPreview) return;
-            setQ(e.target.value);
-            typedRef.current = e.target.value;
-            setActive(-1);
+            field.onInput(e);
+            setOpen(true);
           }}
           onFocus={() => {
             if (!inPreview) setFocused(true);
           }}
-          onBlur={() => setTimeout(() => setFocused(false), 120)}
+          onMouseDown={(e) => {
+            if (!inPreview && e.button === 0) setOpen(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            setOpen(false);
+            field.reset();
+          }}
           onKeyDown={(e) => {
             if (inPreview) return;
-            if (e.key === 'ArrowDown' && rows.length) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
-              moveTo(Math.min(rows.length - 1, active + 1));
-            } else if (e.key === 'ArrowUp' && rows.length) {
+              if (!open) setOpen(true);
+              else if (rows.length) field.move(e.key === 'ArrowDown' ? 1 : -1);
+            } else if (e.key === 'Tab' && !e.shiftKey && (suffix || active >= 0)) {
               e.preventDefault();
-              moveTo(Math.max(-1, active - 1));
-            } else if (e.key === 'Tab' && !e.shiftKey && rows.length) {
-              const item = rows[Math.max(0, active)]?.item;
-              const text = item ? itemDisplay(item) : '';
-              if (text && text !== q) {
-                e.preventDefault();
-                setQ(text);
-                typedRef.current = text;
-                setActive(-1);
-              }
+              field.accept();
+              e.currentTarget.setSelectionRange(field.display.length, field.display.length);
             } else if (e.key === 'Escape') {
               e.preventDefault();
-              if (active >= 0) {
-                setActive(-1);
-                setQ(typedRef.current);
-              } else if (q) {
-                setQ('');
-                typedRef.current = '';
-              } else {
-                (e.target as HTMLInputElement).blur();
-              }
+              if (suffix || active >= 0) field.reset();
+              else if (showSuggest) setOpen(false);
+              else if (q) setQ('');
+              else e.currentTarget.blur();
             }
           }}
           role="combobox"
@@ -332,12 +297,12 @@ export function SearchWidget({
         <SuggestCard
           anchorEl={innerRef.current}
           rows={showSuggest ? rows : []}
-          active={active}
-          query={typed}
+          active={field.highlighted}
+          query={q}
+          completionSuffix={field.match}
           reduced={reduced}
-          onHover={(i) => setActive(i)}
           onPick={pick}
-          onRemove={(item) => void remove(item)}
+          onRemove={field.remove}
         />
       )}
     </form>
