@@ -32,6 +32,10 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
+    // The app always runs on its own Chromium (Electron 45), so nothing is translated for older ones.
+    target: 'chrome150',
+    // Lightning CSS drops backdrop-filter when the -webkit- one stands next to it.
+    cssMinify: 'esbuild',
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
