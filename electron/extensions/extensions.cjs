@@ -20,6 +20,7 @@ const shortcuts = require('./shortcuts.cjs');
 const sidePanel = require('./side-panel.cjs');
 const { addChromeApis } = require('./chrome-apis.cjs');
 const { createUserScripts } = require('./user-scripts.cjs');
+const { createPageRules } = require('./page-rules.cjs');
 const {
   storeIdOf,
   compareVersions,
@@ -260,6 +261,7 @@ async function unloadOneMain(rec) {
   loadedMain.delete(rec.id);
   sidePanel.forget(ext.id);
   userScripts?.unload();
+  pageRules?.forget(ext.id);
 }
 
 async function loadAllEnabled() {
@@ -964,6 +966,8 @@ function rescanGuestTabs() {
   }
 }
 
+const isOldKind = (rec) => (rec?.manifestVersion || 2) === 2;
+
 async function openAction(id, opts = {}, fromWin = null) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
@@ -1099,7 +1103,7 @@ async function openAction(id, opts = {}, fromWin = null) {
   });
 
   wireExtensionWindow(win);
-  wireTabCaptureVolumeBridge(win.webContents, Number.isFinite(guestHint) ? guestHint : actionTabId, mainSession(), activeGuestTab);
+  if (isOldKind(rec)) wireTabCaptureVolumeBridge(win.webContents, Number.isFinite(guestHint) ? guestHint : actionTabId, mainSession(), activeGuestTab);
   try {
     try {
       await win.loadURL(url);
@@ -1237,6 +1241,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
 let chromeExtApi = null;
 let chromeApis = null;
 let userScripts = null;
+let pageRules = null;
 let panels = null;
 // Where each page stands on the tab bar, as its window told.
 const tabPlaces = new Map();
@@ -1372,6 +1377,14 @@ function initChromeApi(opts = {}) {
       folder: path.join(app.getPath('userData'), 'extensions-user-scripts'),
       pathOf: (id) => recordOf(id)?.path || null,
     });
+    pageRules = createPageRules({
+      ses,
+      router,
+      handle,
+      openPage: (url) => {
+        if (isExtensionPage(url)) void openPageWindow(url, getMainWindow?.()).catch(() => {});
+      },
+    });
     wrapClick(chromeExtApi.api.browserAction);
     chromeExtApi.api.browserAction.activateContextMenu = showIconMenu;
     try {
@@ -1385,7 +1398,10 @@ function initChromeApi(opts = {}) {
               const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
               if (active && !active.isDestroyed()) guestId = active.id;
             } catch {}
-            wireTabCaptureVolumeBridge(popup.browserWindow.webContents, guestId, mainSession(), activeGuestTab);
+            // Newer ones take the sound of the tab themselves.
+            if (popup.extensionId && isOldKind(recordOf(popup.extensionId))) {
+              wireTabCaptureVolumeBridge(popup.browserWindow.webContents, guestId, mainSession(), activeGuestTab);
+            }
           }
         } catch {}
       });
@@ -1690,6 +1706,10 @@ module.exports = {
   remove,
   openAction,
   runShortcut,
+  // From the start: the first address of a tab counts too. Only pages extensions may see.
+  watchPage: (guestWc) => {
+    if (pageRules && guestWc.session === mainSession()) pageRules.watch(guestWc);
+  },
   isExtensionPage,
   openFromPanel: (url) => (isExtensionPage(url) ? void openPageWindow(url, getMainWindow?.()) : openUrlHandler?.(url, {})),
   register,

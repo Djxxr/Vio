@@ -100,16 +100,8 @@ const goTo = (app, url) =>
   })()`);
 
 /** Installs a user script the way a person does, and looks whether it ran. */
-async function runUserScript(port, app, targets) {
-  const script = `// ==UserScript==
-// @name Vio test
-// @namespace vio
-// @version 1
-// @match *://example.com/*
-// @grant GM_setValue
-// @grant GM_getValue
-// ==/UserScript==
-GM_setValue('n', 41); document.title = 'user script ran ' + (GM_getValue('n') + 1);`;
+async function runUserScript(name, port, app, targets) {
+  const script = fs.readFileSync(path.join(__dirname, 'fixtures', 'test.user.js'));
   const server = require('node:http')
     .createServer((_req, res) => {
       res.setHeader('content-type', 'text/javascript');
@@ -117,10 +109,15 @@ GM_setValue('n', 41); document.title = 'user script ran ' + (GM_getValue('n') + 
     })
     .listen(8099);
   try {
-    await goTo(app, 'http://localhost:8099/test.user.js');
+    // Tampermonkey takes scripts only from the sites it knows.
+    const from = /Tamper/.test(name)
+      ? 'https://raw.githubusercontent.com/Djxxr/Vio/main/scripts/fixtures/test.user.js'
+      : 'http://localhost:8099/test.user.js';
+    await goTo(app, from);
     await cdp.sleep(6000);
-    const pages = (await targets()).filter((t) => t.type !== 'service_worker');
+    const pages = (await targets()).filter((t) => /ask|confirm|install/.test(t.url));
     const seen = [];
+    const where = (await cdp.targets(port)).map((t) => t.url.slice(0, 110)).join(' ');
     for (const t of pages) {
       const page = await cdp.attach(t);
       seen.push(
@@ -132,7 +129,7 @@ GM_setValue('n', 41); document.title = 'user script ran ' + (GM_getValue('n') + 
             const go = buttons.find((b) => /^\\W*(install|confirm)/i.test(b.innerText || b.value || ''));
             go?.click();
             await new Promise((r) => setTimeout(r, 2500));
-            return go ? 'install clicked' : 'no button: ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160);
+            return go ? 'install clicked' : 'no button: ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 400);
           })()`,
             )
             .catch(String)),
@@ -141,7 +138,7 @@ GM_setValue('n', 41); document.title = 'user script ran ' + (GM_getValue('n') + 
     await goTo(app, 'https://example.com/');
     await cdp.sleep(5000);
     const web = (await cdp.targets(port)).find((t) => /^https:\/\/example\.com/.test(t.url));
-    return `${web?.title} [${seen.join(' | ') || 'no install page'}]`;
+    return `${web?.title} [${seen.join(' | ') || `no install page: ${where}`}]`;
   } finally {
     server.close();
   }
@@ -252,7 +249,7 @@ async function test(name, id, lines) {
       const fresh = (await count()).filter((x) => !before.includes(x));
       say('button without a popup:', JSON.stringify(opened), 'opened:', fresh.join(' | ') || '-');
     } else say('no button');
-    if (/monkey/.test(name)) say('user script:', await runUserScript(port, app, targets));
+    if (/monkey/.test(name)) say('user script:', await runUserScript(name, port, app, targets));
     for (const e of [...errors].slice(0, 8)) say('  !', e);
   } finally {
     try {

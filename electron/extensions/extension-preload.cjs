@@ -267,6 +267,72 @@
       replace('commands', { onCommand: eventNamed('commands.onCommand') });
       if (chrome.contextMenus) replace('contextMenus', { update: method('contextMenus.update') });
 
+      // What page-rules.cjs passes on: the opening of a page. The rest of webRequest stays as it is.
+      if (may.includes('webRequest') && chrome.webRequest) {
+        const toRegExp = (pattern) => {
+          if (pattern === '<all_urls>') return /^(https?|file):/;
+          const plain = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+          return new RegExp(
+            `^${plain.replace(/^\.\*:/, 'https?:').replace('://.*\\.', '://(.*\\.)?')}$`,
+          );
+        };
+        for (const name of ['onBeforeRequest', 'onSendHeaders']) {
+          const native = chrome.webRequest[name];
+          if (!native?.addListener) continue;
+          const passed = new Map();
+          define(chrome.webRequest, name, {
+            addListener(fn, filter, ...rest) {
+              const urls = (filter?.urls || ['<all_urls>']).map(toRegExp);
+              const wants = !filter?.types || filter.types.includes('main_frame');
+              if (wants && !passed.has(fn)) {
+                const relay = (details) => {
+                  if (urls.some((r) => r.test(details.url))) fn(details);
+                };
+                passed.set(fn, relay);
+                eventNamed(`vio.webRequest.${name}`).addListener(relay);
+              }
+              try {
+                native.addListener(fn, filter, ...rest);
+              } catch (err) {
+                // "blocking" is not for these extensions, and Chromium throws for it.
+                if (!wants) throw err;
+              }
+            },
+            removeListener(fn) {
+              if (passed.has(fn))
+                eventNamed(`vio.webRequest.${name}`).removeListener(passed.get(fn));
+              passed.delete(fn);
+              native.removeListener(fn);
+            },
+            hasListener: (fn) => passed.has(fn) || native.hasListener(fn),
+            hasListeners: () => passed.size > 0 || native.hasListeners(),
+          });
+        }
+      }
+      if (globalThis.registration && chrome.declarativeNetRequest) {
+        const dnr = chrome.declarativeNetRequest;
+        const tell = async () => {
+          const all = [...(await dnr.getDynamicRules()), ...(await dnr.getSessionRules())];
+          const redirects = all.filter(
+            (r) =>
+              r.action?.type === 'redirect' && r.condition?.resourceTypes?.includes('main_frame'),
+          );
+          await call('vio.pageRules', [redirects]);
+        };
+        for (const name of ['updateDynamicRules', 'updateSessionRules']) {
+          const native = dnr[name];
+          define(dnr, name, (options, done) => {
+            const answer = Promise.resolve(native.call(dnr, options)).then((value) => {
+              tell().catch(() => {});
+              return value;
+            });
+            if (!done) return answer;
+            answer.then(done, () => done());
+          });
+        }
+        tell().catch(() => {});
+      }
+
       if (may.includes('downloads')) {
         // Only this process can read a blob: address, so its content goes along.
         const readBlob = async (options) => {

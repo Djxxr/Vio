@@ -68,6 +68,7 @@ function assessCompatibility(rec, _raw) {
   const perms = new Set(
     (rec.permissions || []).map((p) => String(p).toLowerCase().split('.')[0]),
   );
+  if (rec.manifestVersion === 3) perms.delete('tabcapture');
   const codes = [];
   for (const note of UNSUPPORTED_NOTES) {
     if (note.perms.some((p) => perms.has(p.split('.')[0]))) codes.push(note.code);

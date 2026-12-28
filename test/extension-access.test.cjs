@@ -89,5 +89,23 @@ assert.equal(
 assert.equal(runsOn({ includeGlobs: ['*a.pl/?'] }, 'https://a.pl/x'), true);
 assert.equal(runsOn({ matches: ['*://*/*'], excludeGlobs: ['*x*'] }, 'https://a.pl/x'), false);
 
+const { redirectOf } = require('../electron/extensions/page-rules.cjs');
+const rule = {
+  action: { type: 'redirect', redirect: { regexSubstitution: 'https://x.net/i#url=\\0' } },
+  condition: {
+    regexFilter: '^https?://greasyfork\\.org/.*\\.user\\.js(?:$|\\?)',
+    requestDomains: ['greasyfork.org'],
+    resourceTypes: ['main_frame'],
+  },
+};
+const script = 'https://update.greasyfork.org/x';
+assert.equal(redirectOf(rule, script, 'id'), null);
+assert.equal(
+  redirectOf(rule, 'https://greasyfork.org/a.user.js', 'id'),
+  'https://x.net/i#url=https://greasyfork.org/a.user.js',
+);
+const bad = { ...rule, action: { type: 'redirect', redirect: { url: 'file:///etc/passwd' } } };
+assert.equal(redirectOf(bad, 'https://greasyfork.org/a.user.js', 'id'), null);
+
 console.log('extension-access.test.cjs OK');
 process.exit(0);

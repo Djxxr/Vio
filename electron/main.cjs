@@ -264,6 +264,7 @@ app.whenReady().then(async () => {
         } catch {}
         console.log('[ctx-menu] web-contents-created webview', contents.id);
         wireGuestNavigation(contents);
+        extensions.watchPage(contents);
         adblock.protectEmbeds(contents);
         privacy.protectFrames(contents);
       }
