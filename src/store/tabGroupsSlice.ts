@@ -17,6 +17,8 @@ export type TabGroup = {
   name: string;
   color: TabGroupColor;
   collapsed?: boolean;
+  /** Made by an extension for its work: not kept with the session. */
+  byExtension?: boolean;
 };
 
 export type TabGroupsSlice = {
@@ -24,7 +26,7 @@ export type TabGroupsSlice = {
   tabGroups: TabGroup[];
   createTabGroup: (
     tabId: string,
-    opts?: { id?: string; name?: string; color?: TabGroupColor },
+    opts?: { id?: string; name?: string; color?: TabGroupColor; byExtension?: boolean },
   ) => string | null;
   addTabToGroup: (tabId: string, groupId: string) => void;
   removeTabFromGroup: (tabId: string) => void;
@@ -86,7 +88,12 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
     set((s) => {
       const groups = [
         ...s.tabGroups,
-        { id, name: opts?.name ?? '', color: opts?.color ?? nextColor(s.tabGroups) },
+        {
+          id,
+          name: opts?.name ?? '',
+          color: opts?.color ?? nextColor(s.tabGroups),
+          ...(opts?.byExtension ? { byExtension: true } : {}),
+        },
       ];
       const tabs = keepGroupsContiguous(
         s.tabs.map((t) => (t.id === tabId ? { ...t, groupId: id } : t)),

@@ -19,6 +19,8 @@ function register({ handle, store, tellWindow, each }) {
   // number -> { id, key, host, title, color, collapsed, windowId, tabs }
   const groups = new Map();
   const changed = new Set();
+  // key -> the extension that made the group
+  const owners = new Map();
 
   const shown = ({ id, title, color, collapsed, windowId }) => ({
     id,
@@ -107,11 +109,12 @@ function register({ handle, store, tellWindow, each }) {
       return tab;
     });
 
-  handle('tabs.group', (_event, { tabIds, groupId } = {}) => {
+  handle('tabs.group', ({ extension }, { tabIds, groupId } = {}) => {
     const tabs = tabsOf(tabIds);
     if (!tabs.length) throw new Error('At least one tab is required.');
     const known = groupId == null ? null : need(groupId);
     const key = known?.key || randomUUID();
+    if (!known) owners.set(key, extension.id);
     return until(
       () => tabs.forEach((tab) => tellWindow(tab, 'group', { key, create: !known })),
       () => {
@@ -167,7 +170,14 @@ function register({ handle, store, tellWindow, each }) {
     permission,
   );
 
-  return { update, idOf: (tabId) => groupOf(tabId)?.id ?? NONE };
+  /** The panel of an extension beside this tab was closed: a group it had made just for it goes too. */
+  function release(extensionId, tabId) {
+    const g = groupOf(tabId);
+    if (g?.tabs.length === 1 && owners.get(g.key) === extensionId)
+      tellWindow(store.getTabById(tabId), 'ungroup');
+  }
+
+  return { update, release, idOf: (tabId) => groupOf(tabId)?.id ?? NONE };
 }
 
 module.exports = { register, COLORS };

@@ -8,6 +8,7 @@ export function buildSessionSnapshot(
   groups: TabGroup[] = [],
 ) {
   const normal = tabs.filter((t) => !isTorTab(t));
+  const kept = groups.filter((g) => !g.byExtension);
   const active = normal.some((t) => t.id === activeId)
     ? activeId
     : normal.find((t) => t.pinned)?.id || normal[0]?.id || null;
@@ -20,11 +21,13 @@ export function buildSessionSnapshot(
       title: t.title,
       favicon: t.favicon,
       pinned: Boolean(t.pinned),
-      ...(t.groupId && !t.pinned ? { groupId: t.groupId } : {}),
+      ...(t.groupId && !t.pinned && !groups.some((g) => g.byExtension && g.id === t.groupId)
+        ? { groupId: t.groupId }
+        : {}),
       index,
       navHistory: navByTabId[t.id] || t.navHistory || null,
     })),
-    groups: groups
+    groups: kept
       .filter((g) => normal.some((t) => t.groupId === g.id))
       .map((g) => ({ id: g.id, name: g.name, color: g.color, collapsed: Boolean(g.collapsed) })),
     closedTabs: closedTabs

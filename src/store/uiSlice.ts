@@ -6,15 +6,35 @@ import { isTorTab } from './tabHelpers';
 import type { SettingsTab, SideApp } from './types';
 import { uid } from './uid';
 
-/** Side panel page of an extension (chrome.sidePanel). */
-export type ExtPanel = { id: string; name: string; url: string; icon?: string | null };
+/** Side panel page of an extension (chrome.sidePanel). With `tabId` it belongs to that page alone. */
+export type ExtPanel = {
+  id: string;
+  name: string;
+  url: string;
+  icon?: string | null;
+  /** webContents id of the page. */
+  tabId?: number;
+};
+export const extPanelKey = (p: { id: string; tabId?: number }) => `${p.id}:${p.tabId ?? ''}`;
+/** The panel for the page in front. */
+export function panelForPage(panels: ExtPanel[], pageId: number | null): ExtPanel | null {
+  const newest = [...panels].reverse();
+  return (
+    newest.find((p) => p.tabId !== undefined && p.tabId === pageId) ??
+    newest.find((p) => p.tabId === undefined) ??
+    null
+  );
+}
 export const EXT_PANEL = 'extension-panel';
 
 export type UiSlice = {
   /** Pages (webContents ids) that extensions drive now, with the names of those extensions. */
   drivenPages: Record<number, string[]>;
   setDrivenPage: (webContentsId: number, names: string[]) => void;
-  extPanel: ExtPanel | null;
+  /** All open ones: a panel beside a tab in the background goes on working. */
+  extPanels: ExtPanel[];
+  /** webContents id of the page in front. */
+  frontPageId: number | null;
   view: 'browser' | 'settings';
   settingsTab: SettingsTab;
   sideApps: SideApp[];
@@ -26,15 +46,36 @@ export type UiSlice = {
   reorderSideApps: (orderedIds: string[]) => void;
   setSideAppMuted: (id: string, muted: boolean) => void;
   openSideApp: (id: string) => void;
-  openExtPanel: (panel: ExtPanel | null) => void;
+  openExtPanel: (panel: ExtPanel) => void;
+  closeExtPanels: (gone: (panel: ExtPanel) => boolean) => void;
+  setFrontPage: (webContentsId: number | null) => void;
   closeSidePanel: () => void;
 };
+
+const isInFront = (panel: ExtPanel, pageId: number | null) =>
+  panel.tabId === undefined || panel.tabId === pageId;
+
+const showExt = ({ settings }: StoreState) => ({
+  ...settings,
+  // Without the sidebar there is no place for the panel.
+  sidebarMode: settings.sidebarMode === 'off' ? ('auto' as const) : settings.sidebarMode,
+  showSidebar: true,
+  sidePanelOpen: true,
+  activeSideAppId: EXT_PANEL,
+});
+
+/** The side panel does not stay open empty. */
+const settleExt = ({ settings }: StoreState, panels: ExtPanel[], pageId: number | null) =>
+  settings.activeSideAppId === EXT_PANEL && !panelForPage(panels, pageId)
+    ? { ...settings, sidePanelOpen: false, activeSideAppId: null }
+    : settings;
 
 export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, get) => ({
   view: 'browser',
   settingsTab: 'general',
   sideApps: [...DEFAULT_SIDE_APPS],
-  extPanel: null,
+  extPanels: [],
+  frontPageId: null,
   drivenPages: {},
 
   setDrivenPage: (webContentsId, names) =>
@@ -116,30 +157,29 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   },
   openExtPanel: (panel) =>
     set((s) => {
-      const { settings } = s;
-      if (!panel) {
-        return settings.activeSideAppId === EXT_PANEL
-          ? {
-              extPanel: null,
-              settings: { ...settings, sidePanelOpen: false, activeSideAppId: null },
-            }
-          : { extPanel: null };
-      }
-      return {
-        extPanel: panel,
-        settings: {
-          ...settings,
-          // Without the sidebar there is no place for the panel.
-          sidebarMode: settings.sidebarMode === 'off' ? 'auto' : settings.sidebarMode,
-          showSidebar: true,
-          sidePanelOpen: true,
-          activeSideAppId: EXT_PANEL,
-        },
-      };
+      const key = extPanelKey(panel);
+      const extPanels = [...s.extPanels.filter((p) => extPanelKey(p) !== key), panel];
+      return { extPanels, ...(isInFront(panel, s.frontPageId) ? { settings: showExt(s) } : {}) };
     }),
-  closeSidePanel: () =>
-    set((s) => ({
-      extPanel: s.settings.activeSideAppId === EXT_PANEL ? null : s.extPanel,
-      settings: { ...s.settings, sidePanelOpen: false },
-    })),
+  closeExtPanels: (gone) =>
+    set((s) => {
+      const extPanels = s.extPanels.filter((p) => !gone(p));
+      if (extPanels.length === s.extPanels.length) return {};
+      return { extPanels, settings: settleExt(s, extPanels, s.frontPageId) };
+    }),
+  setFrontPage: (frontPageId) =>
+    set((s) => {
+      if (s.frontPageId === frontPageId) return {};
+      const own = s.extPanels.some((p) => p.tabId !== undefined && p.tabId === frontPageId);
+      // A panel of this very page comes back with it, unless another side app is open.
+      if (own && !s.settings.sidePanelOpen) return { frontPageId, settings: showExt(s) };
+      return { frontPageId, settings: settleExt(s, s.extPanels, frontPageId) };
+    }),
+  closeSidePanel: () => {
+    const { settings, extPanels, frontPageId, closeExtPanels } = get();
+    const shown =
+      settings.activeSideAppId === EXT_PANEL ? panelForPage(extPanels, frontPageId) : null;
+    if (shown) closeExtPanels((p) => p === shown);
+    else set({ settings: { ...settings, sidePanelOpen: false } });
+  },
 });

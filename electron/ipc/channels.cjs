@@ -50,6 +50,8 @@ module.exports = Object.freeze({
   EXTENSIONS_LOADED: 'shell:extensions-loaded',
   EXTENSIONS_LIST: 'shell:extensions-list',
   EXTENSIONS_PANEL: 'shell:extensions-panel',
+  EXTENSIONS_PANEL_CLOSED: 'shell:extensions-panel-closed',
+  EXTENSIONS_PANEL_SHOWN: 'shell:extensions-panel-shown',
   EXTENSIONS_REMOVE: 'shell:extensions-remove',
   EXTENSIONS_SELECT_TAB: 'shell:extensions-select-tab',
   EXTENSIONS_SET_ENABLED: 'shell:extensions-set-enabled',

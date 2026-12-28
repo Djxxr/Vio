@@ -411,6 +411,37 @@
       if (may.includes('fontSettings')) {
         fill('fontSettings', { getFontList: method('fontSettings.getFontList') });
       }
+      if (may.includes('sidePanel') && chrome.runtime.getContexts) {
+        // Chromium takes a panel of Vio for something else, and extensions look for their panels here.
+        const native = chrome.runtime.getContexts.bind(chrome.runtime);
+        define(chrome.runtime, 'getContexts', (filter, done) => {
+          const { contextTypes, ...rest } = filter || {};
+          const answer = Promise.all([native(rest), call('vio.panels', [])]).then(
+            ([all, panels]) => {
+              const rows = all.filter((c) => !panels.includes(c.documentUrl));
+              for (const documentUrl of new Set(panels)) {
+                const known = all.find((c) => c.documentUrl === documentUrl);
+                if (!known && rest.documentUrls && !rest.documentUrls.includes(documentUrl))
+                  continue;
+                rows.push({
+                  contextId: globalThis.crypto.randomUUID(),
+                  documentOrigin: `chrome-extension://${id}`,
+                  frameId: 0,
+                  incognito: false,
+                  windowId: -1,
+                  ...known,
+                  documentUrl,
+                  contextType: 'SIDE_PANEL',
+                  tabId: -1,
+                });
+              }
+              return contextTypes ? rows.filter((c) => contextTypes.includes(c.contextType)) : rows;
+            },
+          );
+          if (!done) return answer;
+          answer.then(done, () => done());
+        });
+      }
       if (may.includes('sidePanel')) {
         fill('sidePanel', {
           open: method('sidePanel.open'),

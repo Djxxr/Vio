@@ -40,7 +40,7 @@ import {
 import { useT } from '../i18n';
 import { MediaMiniPlayer } from '../features/media';
 import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type SideApp } from '../store';
-import { EXT_PANEL } from '../store/uiSlice';
+import { EXT_PANEL, extPanelKey, panelForPage, type ExtPanel } from '../store/uiSlice';
 import { SiteGlyph } from './SiteGlyph';
 
 const PANEL_W_MIN = 280;
@@ -241,6 +241,41 @@ function placeSideAppCtx(anchor: DOMRect, menuW: number, menuH: number) {
   return { left, top };
 }
 
+// A <webview> moved in the document starts anew, so their order never changes.
+const byPanelKey = (a: ExtPanel, b: ExtPanel) => (extPanelKey(a) < extPanelKey(b) ? -1 : 1);
+
+function ExtPanelView({
+  url,
+  viewRef,
+  onClose,
+}: {
+  url: string;
+  viewRef: (el: WebviewEl | null) => void;
+  /** The page of the panel closed itself. */
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const el = ref.current;
+    const gone = () => closeRef.current();
+    el?.addEventListener('close', gone);
+    return () => el?.removeEventListener('close', gone);
+  }, []);
+  return (
+    <webview
+      ref={(node) => {
+        ref.current = node as unknown as HTMLElement | null;
+        viewRef(node as unknown as WebviewEl | null);
+      }}
+      className="side-webview ext"
+      src={url}
+      partition="persist:main"
+    />
+  );
+}
+
 export function AppSidebar({
   onHome,
   onOpenTab,
@@ -272,9 +307,12 @@ export function AppSidebar({
   const ctxMenuRef = useRef<HTMLDivElement | null>(null);
   const resizeRef = useRef<{ startX: number; startW: number } | null>(null);
 
-  const extPanel = useStore((s) => s.extPanel);
+  const extPanels = useStore((s) => s.extPanels);
+  const frontPageId = useStore((s) => s.frontPageId);
+  const closeExtPanels = useStore((s) => s.closeExtPanels);
   const active = sideApps.find((a) => a.id === settings.activeSideAppId) ?? null;
-  const shownExt = settings.activeSideAppId === EXT_PANEL ? extPanel : null;
+  const shownExt =
+    settings.activeSideAppId === EXT_PANEL ? panelForPage(extPanels, frontPageId) : null;
   const panelOpen = settings.sidePanelOpen && !!(active || shownExt);
   const motionOff =
     settings.perfReduceMotion ||
@@ -509,7 +547,7 @@ export function AppSidebar({
       </aside>
 
       <section className={`side-panel ${panelOpen ? 'open' : ''}`} aria-hidden={!panelOpen}>
-        {(active || shownExt) && (
+        {(active || extPanels.length > 0) && (
           <>
             <header className="side-panel-bar">
               <div className="side-panel-title">
@@ -529,7 +567,9 @@ export function AppSidebar({
                   title={t('common.refresh')}
                   onClick={() => {
                     try {
-                      views.current[active ? active.id : EXT_PANEL]?.reload();
+                      views.current[
+                        active ? active.id : shownExt ? extPanelKey(shownExt) : ''
+                      ]?.reload();
                     } catch {}
                   }}
                 >
@@ -557,18 +597,20 @@ export function AppSidebar({
             </header>
 
             <div className="side-panel-stage">
-              {shownExt ? (
-                <div className="side-webview-wrap on" key={shownExt.url}>
-                  <webview
-                    ref={(node) => {
-                      views.current[EXT_PANEL] = node as unknown as WebviewEl | null;
+              {[...extPanels].sort(byPanelKey).map((panel) => (
+                <div
+                  className={`side-webview-wrap${panelOpen && panel === shownExt ? ' on' : ''}`}
+                  key={`${extPanelKey(panel)} ${panel.url}`}
+                >
+                  <ExtPanelView
+                    url={panel.url}
+                    viewRef={(node) => {
+                      views.current[extPanelKey(panel)] = node;
                     }}
-                    className="side-webview ext"
-                    src={shownExt.url}
-                    partition="persist:main"
+                    onClose={() => closeExtPanels((p) => extPanelKey(p) === extPanelKey(panel))}
                   />
                 </div>
-              ) : null}
+              ))}
               {sideApps.map((app) =>
                 mounted[app.id] ? (
                   <SideWebview

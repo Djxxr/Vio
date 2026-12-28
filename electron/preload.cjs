@@ -312,6 +312,9 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.invoke('shell:extensions-set-shortcut', id, name, shortcut),
   extensionsTabOrder: (ids, groups) =>
     ipcRenderer.invoke('shell:extensions-tab-order', ids, groups),
+  extensionsPanelShown: (panel) => ipcRenderer.invoke('shell:extensions-panel-shown', panel),
+  extensionsPanelClosed: (id, tabId) =>
+    ipcRenderer.invoke('shell:extensions-panel-closed', id, tabId),
   extensionsStopDebug: (webContentsId) =>
     ipcRenderer.invoke('shell:extensions-stop-debug', webContentsId),
   onExtensionsTabAction: (cb) => {

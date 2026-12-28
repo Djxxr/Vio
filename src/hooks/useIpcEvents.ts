@@ -1,9 +1,17 @@
 import { t as tr } from '../i18n/core';
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { adblockPageExceptions } from '../lib/adblockExceptions';
 import { setWindowBoot } from '../lib/windowBoot';
 import { tabFromDetached } from '../lib/tabTearOff';
+import { EXT_PANEL, extPanelKey, panelForPage } from '../store/uiSlice';
 import { HOME_URL, isTabGroupColor, searchUrl, useStore } from '../store';
 
 export type PermAsk = {
@@ -127,6 +135,36 @@ export function useIpcEvents({
     if (typeof wcId === 'number') void window.shell?.extensionsSelectTab?.(wcId);
   }, [activeId, guestWc]);
 
+  const frontPageId = guestWc[activeId] ?? null;
+  const setFrontPage = useStore((s) => s.setFrontPage);
+  useEffect(() => setFrontPage(frontPageId), [frontPageId, setFrontPage]);
+
+  // Panels: tell the rest of Vio which one is seen, and drop those whose page is gone.
+  const extPanels = useStore((s) => s.extPanels);
+  const extPanelOpen = useStore(
+    (s) => s.settings.sidePanelOpen && s.settings.activeSideAppId === EXT_PANEL,
+  );
+  const seen = extPanelOpen ? panelForPage(extPanels, frontPageId) : null;
+  const seenKey = seen ? JSON.stringify({ id: seen.id, tabId: seen.tabId }) : 'null';
+  useEffect(() => {
+    void window.shell?.extensionsPanelShown?.(JSON.parse(seenKey));
+  }, [seenKey]);
+  const panelsBefore = useRef(extPanels);
+  useEffect(() => {
+    const open = new Set(extPanels.map(extPanelKey));
+    for (const p of panelsBefore.current)
+      if (!open.has(extPanelKey(p))) void window.shell?.extensionsPanelClosed?.(p.id, p.tabId);
+    panelsBefore.current = extPanels;
+  }, [extPanels]);
+  const pagesBefore = useRef<number[]>([]);
+  useEffect(() => {
+    const now = Object.values(guestWc);
+    const gone = pagesBefore.current.filter((id) => !now.includes(id));
+    pagesBefore.current = now;
+    if (gone.length)
+      useStore.getState().closeExtPanels((p) => p.tabId !== undefined && gone.includes(p.tabId));
+  }, [guestWc]);
+
   const tabOrder = tabs
     .map((x) => guestWc[x.id])
     .filter((id) => typeof id === 'number')
@@ -151,7 +189,12 @@ export function useIpcEvents({
 
   useEffect(
     () =>
-      window.shell?.onExtensionsPanel?.((p) => useStore.getState().openExtPanel(p.url ? p : null)),
+      window.shell?.onExtensionsPanel?.((p) => {
+        const s = useStore.getState();
+        if (p.url) s.openExtPanel(p);
+        else
+          s.closeExtPanels((x) => x.id === p.id && (!x.tabId || !p.tabId || x.tabId === p.tabId));
+      }),
     [],
   );
 
@@ -172,7 +215,7 @@ export function useIpcEvents({
         } else if (action === 'group') {
           const { key, create } = value as { key: string; create: boolean };
           if (s.tabGroups.some((g) => g.id === key)) s.addTabToGroup(id, key);
-          else if (create) s.createTabGroup(id, { id: key });
+          else if (create) s.createTabGroup(id, { id: key, byExtension: true });
         } else if (action === 'ungroup') {
           s.removeTabFromGroup(id);
         } else if (action === 'group-update') {

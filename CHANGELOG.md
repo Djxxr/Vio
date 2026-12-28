@@ -3,6 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.5
+
+### PL
+
+- Claude po zalogowaniu działa w panelu bocznym, zamiast pisać, że jest niedostępny na tej stronie
+- Panel dodatku należy do karty, przy której go otworzysz: na innej się chowa i wraca razem z kartą
+- Drugie kliknięcie ikony zamyka panel, a grupa kart zrobiona przez dodatek znika razem z nim
+- Naprawione: po kliknięciu dodatku Vio potrafiło przeskakiwać między kartami
+
+### EN
+
+- Claude works in the side panel after signing in, instead of saying it isn't available on the page
+- The panel of an extension belongs to the tab you opened it on: it hides on others and comes back with the tab
+- A second click on the icon closes the panel, and the tab group the extension had made goes with it
+- Fixed: after a click on an extension Vio could keep jumping between tabs
+
 ## 0.3.4
 
 ### PL

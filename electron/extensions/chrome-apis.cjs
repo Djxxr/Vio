@@ -73,6 +73,10 @@ function addChromeApis(deps) {
     entry.callback = (event, ...args) =>
       change(event.extension, (...a) => original(event, ...a), ...args);
   };
+  // The tab a page of the extension itself is in. Panels, popups and workers are in none.
+  handle('tabs.getCurrent', ({ sender }) =>
+    typeof sender?.getURL === 'function' && store.tabs.has(sender) ? details(sender) : undefined,
+  );
   wrap('tabs.create', async (ext, run, asked = {}) => {
     const row = await run(asked);
     return shown(ext, {

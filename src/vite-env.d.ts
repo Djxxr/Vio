@@ -977,13 +977,21 @@ declare global {
         ids: number[],
         groups: { id: string; name: string; color: string; collapsed: boolean; tabs: number[] }[],
       ) => Promise<void>;
+      extensionsPanelShown: (panel: { id: string; tabId?: number } | null) => Promise<void>;
+      extensionsPanelClosed: (id: string, tabId?: number) => Promise<void>;
       /** Takes a page back from the extensions that drive it. */
       extensionsStopDebug: (webContentsId: number) => Promise<void>;
       onExtensionsTabAction: (
         cb: (payload: { webContentsId: number; action: string; value?: unknown }) => void,
       ) => () => void;
       onExtensionsPanel: (
-        cb: (panel: { id: string; name: string; url: string; icon?: string | null }) => void,
+        cb: (panel: {
+          id: string;
+          name: string;
+          url: string;
+          icon?: string | null;
+          tabId?: number;
+        }) => void,
       ) => () => void;
       extensionsSelectTab: (webContentsId: number) => Promise<{ ok: boolean }>;
       onExtensionsInstallAsk: (

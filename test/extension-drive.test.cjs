@@ -55,7 +55,7 @@ const groups = tabGroups.register({
   each: (name, args) => events.push([name, args({}, () => true)?.[0].id]),
 });
 (async () => {
-  const wait = handlers['tabs.group']({}, { tabIds: [1, 2] });
+  const wait = handlers['tabs.group']({ extension: { id: 'x' } }, { tabIds: [1, 2] });
   const { key } = asked[0][2];
   groups.update('w', 7, [{ id: key, name: '', color: 'blue', tabs: [1] }]);
   groups.update('w', 7, [{ id: key, name: '', color: 'blue', tabs: [1, 2] }]);
@@ -63,9 +63,16 @@ const groups = tabGroups.register({
   assert.equal(groups.idOf(2), id);
   assert.equal(groups.idOf(3), -1);
   assert.equal(handlers['tabGroups.query']({}, { windowId: -2 }).length, 1);
+  groups.release('x', 1);
+  assert.notEqual(asked.at(-1)[1], 'ungroup', 'two tabs: the group stays');
+  groups.update('w', 7, [{ id: key, name: '', color: 'blue', tabs: [1] }]);
+  groups.release('other', 1);
+  assert.notEqual(asked.at(-1)[1], 'ungroup');
+  groups.release('x', 1);
+  assert.equal(asked.at(-1)[1], 'ungroup');
   groups.update('w', 7, []);
   assert.equal(groups.idOf(1), -1);
-  assert.deepEqual(events.at(-3), ['tabGroups.onRemoved', id]);
+  assert.ok(events.some(([name, g]) => name === 'tabGroups.onRemoved' && g === id));
   assert.throws(() => handlers['tabGroups.get']({}, id), /No group/);
   console.log('extension-drive.test.cjs OK');
 })();

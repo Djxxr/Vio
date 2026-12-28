@@ -1034,8 +1034,8 @@ async function openAction(id, opts = {}, fromWin = null) {
     const guest = resolveGuestForVolume(hinted, mainSession(), activeGuestTab);
     if (guest && !guest.isDestroyed()) {
       try {
-        chromeExtApi?.addTab?.(guest, parent);
-        chromeExtApi?.selectTab?.(guest, parent);
+        noteTab('addTab', guest, parent);
+        noteTab('selectTab', guest, parent);
         actionTabId = guest.id;
       } catch (err) {
         console.warn('[ext] select guest tab', err && err.message);
@@ -1225,6 +1225,18 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     }),
   );
   ipcMain.handle(
+    'shell:extensions-panel-shown',
+    wrapApp((e, panel) => {
+      if (!panel) return void shownPanels.delete(e.sender.id);
+      const tabId = Number(panel.tabId) || undefined;
+      shownPanels.set(e.sender.id, { id: String(panel.id), tabId });
+    }),
+  );
+  ipcMain.handle(
+    'shell:extensions-panel-closed',
+    wrapApp((_e, id, tabId) => groups?.release(String(id), Number(tabId))),
+  );
+  ipcMain.handle(
     'shell:extensions-stop-debug',
     wrapApp((_e, webContentsId) => debuggers?.stop(Number(webContentsId))),
   );
@@ -1245,7 +1257,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
         const { webContents } = require('electron');
         const wc = webContents.fromId(Number(webContentsId));
         if (wc && !wc.isDestroyed() && chromeExtApi && wc.session === mainSession()) {
-          chromeExtApi.selectTab(wc);
+          noteTab('selectTab', wc);
           return { ok: true };
         }
       } catch (err) {
@@ -1261,6 +1273,8 @@ let chromeApis = null;
 let userScripts = null;
 let pageRules = null;
 let panels = null;
+// Window -> the panel seen in it now, as the window told.
+const shownPanels = new Map();
 let groups = null;
 let debuggers = null;
 let nativeHosts = null;
@@ -1276,6 +1290,19 @@ function tabWindow(windowId) {
   const own = [...pageWindows.values()].includes(asked) ? asked.getParentWindow() : asked;
   const win = own && isNormalWindow?.(own) ? own : getMainWindow?.();
   return win && !win.isDestroyed() ? win : null;
+}
+
+// Which tab is in front is decided by the window. Only a change made by an extension is passed on to it;
+// an echo of the window's own choice would switch it back and forth.
+let toldByWindow = false;
+function noteTab(action, tab, win) {
+  if (!chromeExtApi) return;
+  toldByWindow = true;
+  try {
+    chromeExtApi[action](tab, win);
+  } finally {
+    toldByWindow = false;
+  }
 }
 
 const waitingForGuest = [];
@@ -1336,7 +1363,7 @@ function initChromeApi(opts = {}) {
         return [await guest, win];
       },
       selectTab: (tab, win) => {
-        if (!win || win.isDestroyed() || !tab || tab.isDestroyed() || tab.getType() !== 'webview') return;
+        if (toldByWindow || !win || win.isDestroyed() || !tab || tab.isDestroyed() || tab.getType() !== 'webview') return;
         win.webContents.send('shell:extensions-activate-tab', { webContentsId: tab.id });
       },
       removeTab: (tab, win) => {
@@ -1471,6 +1498,13 @@ function wrapClick(button) {
       const tab = store.getTabById(tabId) || store.getActiveTabOfCurrentWindow();
       if (!extension || !tab) return click(details);
       chromeApis.noteClick(extensionId, tab);
+      // A click on the icon of an extension whose panel is open closes the panel.
+      const win = store.tabToWindow.get(tab);
+      const seen = shownPanels.get(win?.webContents.id);
+      if (seen?.id === extensionId) {
+        win.webContents.send('shell:extensions-panel', { ...seen, url: '' });
+        return;
+      }
       if (panels.opensOnClick(extensionId)) return panels.open(extension, { tabId: tab.id });
       lastClick = { ...details, tabId: tab.id };
       return click(details);
@@ -1704,7 +1738,7 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
   }
   if (guestWc.__djxxrExtTab) {
     try {
-      chromeExtApi.selectTab?.(guestWc, hostWin);
+      noteTab('selectTab', guestWc, hostWin);
     } catch {}
     return;
   }
@@ -1716,7 +1750,7 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
       } catch {}
     }
     require('../windows/webcontents-events.cjs').patchWebContents(guestWc);
-    chromeExtApi.addTab(guestWc, hostWin);
+    noteTab('addTab', guestWc, hostWin);
     guestWc.__djxxrExtTab = true;
     const waiting = waitingForGuest.findIndex((w) => w.win === hostWin);
     if (waiting >= 0) waitingForGuest.splice(waiting, 1)[0].resolve(guestWc);
