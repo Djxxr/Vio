@@ -45,6 +45,11 @@ export function GeneralSection({
       <div className="settings-stack">
         <SettingsGroup title={t('settings.tabs.behavior')}>
           <Toggle
+            label={t('settings.tabs.closeWindowWithLastTab')}
+            on={settings.closeWindowWithLastTab}
+            onChange={(v) => patchSettings({ closeWindowWithLastTab: v })}
+          />
+          <Toggle
             label={t('settings.general.linkPreview')}
             on={settings.linkPreviewEnabled !== false}
             onChange={(v) => patchSettings({ linkPreviewEnabled: v })}

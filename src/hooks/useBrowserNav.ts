@@ -92,11 +92,9 @@ export function useBrowserNav({
   const [findTotal, setFindTotal] = useState(0);
 
   const currentView = () => {
-    const nodes = document.querySelectorAll('webview');
-    for (const n of nodes) {
-      if (!(n as HTMLElement).classList.contains('hidden')) return n as unknown as WebviewEl;
-    }
-    return null;
+    // By the tab: the side panel and other parts of the window have web views too.
+    const id = CSS.escape(useStore.getState().activeId);
+    return document.querySelector(`webview[data-tab-id="${id}"]`) as unknown as WebviewEl | null;
   };
 
   const refreshNavFlags = useCallback((tabId: string, webBack = false, webForward = false) => {

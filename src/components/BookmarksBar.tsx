@@ -24,6 +24,7 @@ import {
   type BookmarksBarMode,
 } from '../store';
 import { addBookmarkWithToast } from '../lib/bookmarkToast';
+import { namelessTitle } from '../lib/url-display';
 
 export type OpenBookmarkOpts = {
   newTab?: boolean;
@@ -33,7 +34,7 @@ export type OpenBookmarkOpts = {
 
 type Props = {
   onOpen: (url: string, opts?: OpenBookmarkOpts) => void;
-  onEdit: (bookmark: Bookmark) => void;
+  onEdit: (bookmark: Bookmark, at: { x: number; y: number }) => void;
   activeUrl?: string;
 };
 
@@ -559,7 +560,9 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
                       onSave: (title) =>
                         updateBookmark(
                           bookmark.id,
-                          title ? { title, iconOnly: false } : { iconOnly: true },
+                          title
+                            ? { title, iconOnly: false }
+                            : { title: namelessTitle(bookmark.url), iconOnly: true },
                         ),
                     });
                     setCtx(null);
@@ -571,7 +574,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    onEdit(ctx.bookmark);
+                    onEdit(ctx.bookmark, { x: ctx.x, y: ctx.y });
                     setCtx(null);
                   }}
                 >
@@ -668,7 +671,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
 
       {tip ? (
         <div className="bookmarks-bar-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">
-          <strong>{tip.title}</strong>
+          {tip.title !== namelessTitle(tip.url) && <strong>{tip.title}</strong>}
           {tip.domain ? <span>{tip.domain}</span> : null}
         </div>
       ) : null}

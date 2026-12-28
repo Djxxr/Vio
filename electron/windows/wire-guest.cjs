@@ -102,6 +102,7 @@ function createWireGuest(deps) {
       if (details?.isMainFrame && !details.isSameDocument) adblock.resetTabBlockedCount(blockedKey);
     });
     const torMode = tor.isTorWebContents(guestWc);
+    if (!torMode) require('./light-pages.cjs').attach(guestWc);
     const privateMode = !torMode && !mayWriteToDisk(guestWc);
     if (!torMode) {
       void uaChrome.applyToWebContents(guestWc, { tor: false });

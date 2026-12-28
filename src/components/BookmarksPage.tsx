@@ -22,7 +22,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
-import { formatUrlPlain, suggestDomainLabel } from '../lib/url-display';
+import { formatUrlPlain, suggestDomainLabel, namelessTitle } from '../lib/url-display';
 import { exportNetscapeBookmarksHtml, parseNetscapeBookmarksHtml } from '../lib/bookmarksHtml';
 import { parseChromeBookmarksJson } from '../lib/bookmarksChrome';
 import { childFolders, folderIdOf, isInside, parentIdOf } from '../lib/bookmarkTree';
@@ -471,7 +471,12 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
                     onRenamed={(title) => {
                       setRenaming(null);
                       if (title === null) return;
-                      updateBookmark(b.id, title ? { title, iconOnly: false } : { iconOnly: true });
+                      updateBookmark(
+                        b.id,
+                        title
+                          ? { title, iconOnly: false }
+                          : { title: namelessTitle(b.url), iconOnly: true },
+                      );
                     }}
                   />
                 )}

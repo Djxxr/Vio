@@ -26,6 +26,8 @@ import { TabDragGhost } from './TabDragGhost';
 import { canTearOff, tearOffTab, useTabReceive } from '../../lib/tabTearOff';
 import { TabGroupChip, TabGroupEditor, type GroupEditorState } from './TabGroupChip';
 import { addBookmarkWithToast } from '../../lib/bookmarkToast';
+import { closeTabOrWindow } from '../../lib/closeTabOrWindow';
+import { openCopied } from '../../lib/openCopied';
 
 export type TabMenuState = { x: number; y: number; tabId: string } | null;
 export type NewTabMenuState = { x: number; y: number } | null;
@@ -57,7 +59,6 @@ export function TabStrip({
     closedTabs,
     newTab,
     newTabBeside,
-    closeTab,
     setActive,
     pinTab,
     muteTab,
@@ -74,7 +75,6 @@ export function TabStrip({
       closedTabs: s.closedTabs,
       newTab: s.newTab,
       newTabBeside: s.newTabBeside,
-      closeTab: s.closeTab,
       setActive: s.setActive,
       pinTab: s.pinTab,
       muteTab: s.muteTab,
@@ -233,7 +233,7 @@ export function TabStrip({
           tabMotion={tabMotion}
           groupColor={g?.color}
           onActivate={setActive}
-          onClose={closeTab}
+          onClose={closeTabOrWindow}
           onMenu={(e, id) => setTabMenu({ x: e.clientX, y: e.clientY, tabId: id })}
           onHoverEnter={hoverCard.enter}
           onHoverLeave={hoverCard.leave}
@@ -320,6 +320,13 @@ export function TabStrip({
           className="tab-add"
           title={tr('tabs.newTabTitle')}
           onClick={() => newTab()}
+          // Otherwise the middle button starts scrolling.
+          onMouseDown={(e) => {
+            if (e.button === 1) e.preventDefault();
+          }}
+          onAuxClick={(e) => {
+            if (e.button === 1) void openCopied();
+          }}
           onContextMenu={(e) => {
             e.preventDefault();
             setNewTabMenu({ x: e.clientX, y: e.clientY });
@@ -585,7 +592,7 @@ export function TabStrip({
                     <button
                       type="button"
                       onClick={() => {
-                        closeTab(tabMenu.tabId);
+                        closeTabOrWindow(tabMenu.tabId);
                         setTabMenu(null);
                       }}
                     >

@@ -77,7 +77,12 @@ export type TabContentProps = {
   requestNewIdentity: () => void | Promise<void>;
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   openBookmarkUrl: (url: string, opts?: { newTab?: boolean }) => void;
-  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
+  openBookmarkDialog: (
+    url?: string,
+    title?: string,
+    id?: string,
+    at?: { x: number; y: number },
+  ) => void;
   currentView: () => WebviewEl | null;
   bumpZoom: (delta: number, pageUrl?: string) => void;
   doBrowserNav: (dir: 'back' | 'forward', source?: string) => void;

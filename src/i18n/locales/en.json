@@ -566,6 +566,7 @@
     "searchPlaceholder": "Search settings",
     "searchEmpty": "Nothing matches your search.",
     "tabs": {
+      "closeWindowWithLastTab": "Closing the last tab closes the window",
       "behavior": "Tab behaviour"
     },
     "restore": "Restore",
@@ -573,6 +574,8 @@
     "searchTitle": "Settings results"
   },
   "chrome": {
+    "pageLight": "This page is dark. Click to show it light",
+    "pageDark": "This page is always light. Click to make it dark again",
     "newTab": "New tab",
     "newWindow": "New window",
     "newPrivate": "New private window",
@@ -1557,7 +1560,7 @@
     "importText": "Vio can bring bookmarks with their icons and history from another browser. Add passwords and extensions later in Settings, Import.",
     "importFrom": "{{browser}}",
     "importBusy": "Copying…",
-    "importDone": "Done, bookmarks: {{n}}",
+    "importDone": "Done, bookmarks: {{n}}, history: {{h}}",
     "importNone": "Nothing new",
     "importError": "Could not import",
     "importNoBrowsers": "No other browser was found on this computer. You can also import later in Settings.",

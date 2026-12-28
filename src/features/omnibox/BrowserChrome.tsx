@@ -14,11 +14,13 @@ import {
   AppWindow,
   PictureInPicture2,
   Mic,
+  Moon,
   PanelLeft,
   Puzzle,
   RefreshCw,
   Shield,
   Star,
+  Sun,
   Video,
 } from 'lucide-react';
 import { DownloadsButton } from '../../components/DownloadsUI';
@@ -39,6 +41,7 @@ import type { WebviewEl } from '../tabs';
 import { fitMenu } from '../../lib/fitMenu';
 import { toast } from '../../lib/toast';
 import { setSiteProtection } from '../../lib/siteProtection';
+import { hostnameOf, usePagesDark } from './pagesDark';
 
 const ShieldPanel = lazy(() =>
   import('../../components/ShieldPanel').then((m) => ({ default: m.ShieldPanel })),
@@ -81,8 +84,18 @@ export type BrowserChromeProps = {
   togglePictureInPicture: () => void;
   mediaFlags: { mic: boolean; cam: boolean };
   pageBookmarked: boolean;
-  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
-  bookmarkPop: { url: string; title: string; id?: string } | null;
+  openBookmarkDialog: (
+    url?: string,
+    title?: string,
+    id?: string,
+    at?: { x: number; y: number },
+  ) => void;
+  bookmarkPop: {
+    url: string;
+    title: string;
+    id?: string;
+    at?: { x: number; y: number };
+  } | null;
   setBookmarkPop: Dispatch<SetStateAction<{ url: string; title: string } | null>>;
   bookmarkStarRef: MutableRefObject<HTMLButtonElement | null>;
   shieldOpen: boolean;
@@ -153,6 +166,10 @@ export function BrowserChrome({
 }: BrowserChromeProps) {
   const t = useT();
   const settings = useStore((s) => s.settings);
+  const patchSettings = useStore((s) => s.patchSettings);
+  const pagesDark = usePagesDark();
+  const pageHost = hostnameOf(active?.url);
+  const pageLight = settings.lightSites.includes(pageHost);
   const bangs = useStore((s) => s.bangs);
   const shortcuts = useStore((s) => s.shortcuts);
   const tabs = useStore((s) => s.tabs);
@@ -300,6 +317,27 @@ export function BrowserChrome({
                 <AppWindow size={16} strokeWidth={1.75} />
               </button>
             ) : null}
+            {pagesDark && pageHost && !activeIsTor ? (
+              <button
+                type="button"
+                className={`icon-btn ${pageLight ? 'on' : ''}`}
+                title={t(pageLight ? 'chrome.pageDark' : 'chrome.pageLight')}
+                aria-pressed={pageLight}
+                onClick={() =>
+                  patchSettings({
+                    lightSites: pageLight
+                      ? settings.lightSites.filter((h) => h !== pageHost)
+                      : [...settings.lightSites, pageHost],
+                  })
+                }
+              >
+                {pageLight ? (
+                  <Sun size={16} strokeWidth={1.75} />
+                ) : (
+                  <Moon size={16} strokeWidth={1.75} />
+                )}
+              </button>
+            ) : null}
             {pageHasVideo && !isHome && !isTorHome && !isInternalAbout ? (
               <button
                 type="button"
@@ -343,6 +381,7 @@ export function BrowserChrome({
                   url={bookmarkPop.url}
                   title={bookmarkPop.title}
                   id={bookmarkPop.id}
+                  at={bookmarkPop.at}
                   anchorRef={bookmarkStarRef}
                   sensitiveSession={windowMode === 'private' || windowMode === 'tor'}
                 />

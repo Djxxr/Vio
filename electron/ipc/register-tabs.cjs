@@ -118,6 +118,13 @@ function register(deps) {
   );
 
   ipcMain.handle(
+    C.SET_LIGHT_SITES,
+    wrapApp((_e, hosts) => {
+      require('../windows/light-pages.cjs').setHosts(hosts);
+      return { ok: true };
+    }),
+  );
+  ipcMain.handle(
     C.SET_NATIVE_THEME,
     wrapApp((_e, source) => {
       const src =

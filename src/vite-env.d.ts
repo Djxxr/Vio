@@ -286,6 +286,7 @@ declare global {
         height?: number;
         error?: string;
       }>;
+      setLightSites?: (hosts: string[]) => Promise<{ ok: boolean }>;
       setNativeTheme: (source: 'dark' | 'light' | 'system') => Promise<{ ok: boolean }>;
       setUiLocale: (locale: 'auto' | 'pl' | 'en') => Promise<{ ok: boolean; locale?: 'pl' | 'en' }>;
       passwordsStatus: () => Promise<PwStatus>;

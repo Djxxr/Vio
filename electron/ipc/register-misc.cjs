@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const sessionCookies = require('../data/session-cookies.cjs');
 const fs = require('node:fs');
 const C = require('./channels.cjs');
 
@@ -151,6 +152,9 @@ function register(deps) {
             : undefined,
         };
         privacy.setConfig(mapped);
+        if (typeof next.keepSessionCookies === 'boolean') {
+          sessionCookies.setEnabled(next.keepSessionCookies && !mapped.clearOnQuit);
+        }
         if (typeof next.doh === 'string') privacy.applyDoh(next.doh, next.dohCustom || '');
         if (typeof next.adblockUpdateLists === 'boolean') {
           void adblock.init({ updateLists: next.adblockUpdateLists });

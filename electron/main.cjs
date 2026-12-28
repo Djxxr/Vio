@@ -53,6 +53,7 @@ const { getLogger } = require('./lib/logger.cjs');
 const { createWireGuest } = require('./windows/wire-guest.cjs');
 const { createCreateWindow } = require('./windows/create-window.cjs');
 const webRequestHub = require('./lib/web-request-hub.cjs');
+const sessionCookies = require('./data/session-cookies.cjs');
 const screenShare = require('./security/screen-share.cjs');
 const { guardLocalPages } = require('./security/local-pages.cjs');
 const { readLaunchArgs } = require('./system/launch-args.cjs');
@@ -304,6 +305,11 @@ app.whenReady().then(async () => {
   });
   metrics.attachNetwork(webRequestHub.sessionFacade(ses, 'metrics'));
 
+  // The tabs of the last session must find their sign-ins, but a slow keyring must not hold the window.
+  await Promise.race([
+    sessionCookies.restore(ses).catch((err) => log.warn('session cookies', err)),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
   createWindow();
 
   adblock.attachToSession(ses);

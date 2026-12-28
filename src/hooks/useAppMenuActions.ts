@@ -12,6 +12,7 @@ import {
   type Tab,
 } from '../store';
 import { copyLinkWithToast } from '../lib/copyLink';
+import { closeTabOrWindow } from '../lib/closeTabOrWindow';
 
 export type UseBindCommandHostArgs = {
   openTorTab: (url?: string) => void | Promise<void>;
@@ -49,7 +50,7 @@ export function useBindCommandHost({
     bindCommandHost({
       newTab: (url) => newTab(url),
       openTorTab: () => void openTorTab(),
-      closeActive: () => closeTab(useStore.getState().activeId),
+      closeActive: () => closeTabOrWindow(useStore.getState().activeId),
       reopenClosed: () => reopenClosedTab(),
       pinActive: () => {
         const id = useStore.getState().activeId;

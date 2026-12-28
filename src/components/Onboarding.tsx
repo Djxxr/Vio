@@ -13,6 +13,7 @@ type ImportState = {
   id: string;
   status: 'busy' | 'done' | 'none' | 'error';
   count?: number;
+  history?: number;
 } | null;
 
 const STEPS = 3;
@@ -58,7 +59,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     const res = await importProfile(p.id, { bookmarks: true, history: true });
     if (!res.ok) setImp({ id: p.id, status: 'error' });
     else if (!res.added && !res.history) setImp({ id: p.id, status: 'none' });
-    else setImp({ id: p.id, status: 'done', count: res.added });
+    else setImp({ id: p.id, status: 'done', count: res.added, history: res.history });
   };
 
   const slide = motionOff
@@ -195,7 +196,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                               {mine?.status === 'busy'
                                 ? t('onboarding.importBusy')
                                 : mine?.status === 'done'
-                                  ? t('onboarding.importDone', { n: mine.count ?? 0 })
+                                  ? t('onboarding.importDone', {
+                                      n: mine.count ?? 0,
+                                      h: mine.history ?? 0,
+                                    })
                                   : mine?.status === 'none'
                                     ? t('onboarding.importNone')
                                     : mine?.status === 'error'

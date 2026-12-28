@@ -327,6 +327,9 @@ export function suggestDomainLabel(url?: string): string | undefined {
   }
 }
 
+/** What lists and hints show for a bookmark whose name was cleared. */
+export const namelessTitle = (url: string) => suggestDomainLabel(url) || url;
+
 /** Omnibox when not focused: search query or short host/path, never the raw URL. */
 export function formatOmniboxIdleDisplay(url: string, opts?: { maxLen?: number }): string {
   const trimmed = url.trim();

@@ -109,12 +109,18 @@ export function useIpcEvents({
       privacyDohCustom: s.settings.privacyDohCustom,
       privacyAllowAppNetwork: s.settings.privacyAllowAppNetwork,
       privacyClearOnQuit: s.settings.privacyClearOnQuit,
+      startupMode: s.settings.startupMode,
+      lightSites: s.settings.lightSites,
       privacyClearOnQuitKeep: s.settings.privacyClearOnQuitKeep,
       historyRetention: s.settings.historyRetention,
       downloadsFolder: s.settings.downloadsFolder,
       downloadsAskWhere: s.settings.downloadsAskWhere,
     })),
   );
+
+  useEffect(() => {
+    void window.shell?.setLightSites?.(shellSettings.lightSites);
+  }, [shellSettings.lightSites]);
 
   useEffect(() => {
     const wcId = guestWc[activeId];
@@ -224,6 +230,7 @@ export function useIpcEvents({
           shellSettings.privacyAllowAppNetwork && shellSettings.adblockUpdateLists,
         clearOnQuit: shellSettings.privacyClearOnQuit,
         clearOnQuitKeep: shellSettings.privacyClearOnQuitKeep,
+        keepSessionCookies: (shellSettings.startupMode || 'session') === 'session',
       })
       .then((cfg) => {
         const used = cfg?.siteExceptions as string[] | undefined;
@@ -264,6 +271,7 @@ export function useIpcEvents({
     shellSettings.privacyAllowAppNetwork,
     shellSettings.privacyClearOnQuit,
     shellSettings.privacyClearOnQuitKeep,
+    shellSettings.startupMode,
     shellSettings.historyRetention,
     shellSettings.downloadsFolder,
     shellSettings.downloadsAskWhere,

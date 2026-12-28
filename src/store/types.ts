@@ -284,6 +284,9 @@ export type Settings = {
   passwordsGenerator: PasswordGeneratorOptions;
   allowInspect: boolean;
   zoomFactors: Record<string, number>;
+  /** Hosts shown in the light look although Vio is dark. */
+  lightSites: string[];
+  closeWindowWithLastTab: boolean;
   showBookmarksBar: boolean;
   bookmarksBarMode: BookmarksBarMode;
   darkPageScrollbars: boolean;

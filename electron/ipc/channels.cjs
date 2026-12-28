@@ -170,6 +170,7 @@ module.exports = Object.freeze({
   SESSION_SAVE: 'shell:session-save',
   SESSION_STATUS: 'shell:session-status',
   SET_DEVTOOLS_ENABLED: 'shell:set-devtools-enabled',
+  SET_LIGHT_SITES: 'shell:set-light-sites',
   SET_NATIVE_THEME: 'shell:set-native-theme',
   SET_SHORTCUT_TRAP: 'shell:set-shortcut-trap',
   SET_TITLEBAR: 'shell:set-titlebar',

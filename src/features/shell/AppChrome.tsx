@@ -64,7 +64,12 @@ export type AppChromeProps = {
   setSidebarMenu: Dispatch<SetStateAction<{ x: number; y: number } | null>>;
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   openBookmarkUrl: (url: string, opts?: { newTab?: boolean }) => void;
-  openBookmarkDialog: (url?: string, title?: string, id?: string) => void;
+  openBookmarkDialog: (
+    url?: string,
+    title?: string,
+    id?: string,
+    at?: { x: number; y: number },
+  ) => void;
   hotTabs: Record<string, number>;
   torBusy: boolean;
   openTorTab: (url?: string) => void | Promise<void>;
@@ -519,7 +524,7 @@ export function AppChrome({
           <BookmarksBar
             activeUrl={active?.url}
             onOpen={openBookmarkUrl}
-            onEdit={(b) => openBookmarkDialog(b.url, b.title, b.id)}
+            onEdit={(b, at) => openBookmarkDialog(b.url, b.title, b.id, at)}
           />
         </div>
 

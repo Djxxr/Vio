@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
 import { folderTitleById, suggestFolderByDomain } from '../lib/bookmarkFolderSuggest';
 import { BOOKMARKS_BAR_FOLDER_ID, useStore } from '../store';
@@ -14,9 +15,13 @@ type Props = {
   /** One given bookmark: the same page may be saved in many folders. */
   id?: string;
   anchorRef?: React.RefObject<HTMLElement | null>;
+  /** Where the bookmark is, when it is not the page behind the star. */
+  at?: { x: number; y: number };
   /** Tor / private window, confirm before writing to disk */
   sensitiveSession?: boolean;
 };
+
+const POP_WIDTH = 300;
 
 export function BookmarkPopover({
   open,
@@ -25,6 +30,7 @@ export function BookmarkPopover({
   title,
   id,
   anchorRef,
+  at,
   sensitiveSession,
 }: Props) {
   const t = useT();
@@ -83,7 +89,7 @@ export function BookmarkPopover({
     }
     // Without a name the bar shows the icon alone. The lists still need some text.
     const name = draftTitle.trim();
-    const nextTitle = name || existing?.title || suggestDomainLabel(url) || url;
+    const nextTitle = name || suggestDomainLabel(url) || url;
     const iconOnly = !name;
     if (existing) {
       updateBookmark(existing.id, { title: nextTitle, folderId, iconOnly });
@@ -98,8 +104,15 @@ export function BookmarkPopover({
     onClose();
   };
 
-  return (
-    <div className="bookmark-popover" ref={panelRef} role="dialog" aria-labelledby={popId}>
+  const left = at && Math.max(8, Math.min(at.x, window.innerWidth - POP_WIDTH - 8));
+  const panel = (
+    <div
+      className="bookmark-popover"
+      ref={panelRef}
+      role="dialog"
+      aria-labelledby={popId}
+      style={at && { position: 'fixed', left, top: at.y, right: 'auto', width: POP_WIDTH }}
+    >
       <h2 id={popId}>{existing ? t('bookmarks.popEdit') : t('bookmarks.popAdd')}</h2>
       <label className="bookmark-field">
         <span>{t('bookmarks.popTitle')}</span>
@@ -155,4 +168,6 @@ export function BookmarkPopover({
       </div>
     </div>
   );
+  // Outside the address bar: its blur would hold a fixed panel inside.
+  return at ? createPortal(panel, document.querySelector('.app') ?? document.body) : panel;
 }

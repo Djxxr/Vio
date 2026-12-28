@@ -187,6 +187,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     else if (h <= 12) s.tabArchiveHours = 12;
     else s.tabArchiveHours = 24;
   }
+  if (!Array.isArray(s.lightSites)) s.lightSites = [];
   if (!s.zoomFactors || typeof s.zoomFactors !== 'object') s.zoomFactors = {};
   if (typeof s.showBookmarksBar !== 'boolean') s.showBookmarksBar = false;
   {

@@ -149,6 +149,7 @@ contextBridge.exposeInMainWorld('shell', {
   perfClearCache: () => ipcRenderer.invoke('shell:perf-clear-cache'),
   perfMemory: () => ipcRenderer.invoke('shell:perf-memory'),
   setTitleBar: (opts) => ipcRenderer.invoke('shell:set-titlebar', opts),
+  setLightSites: (hosts) => ipcRenderer.invoke('shell:set-light-sites', hosts),
   setNativeTheme: (source) => ipcRenderer.invoke('shell:set-native-theme', source),
   setUiLocale: (locale) => ipcRenderer.invoke('shell:set-ui-locale', locale),
   passwordsStatus: () => ipcRenderer.invoke('shell:passwords-status'),

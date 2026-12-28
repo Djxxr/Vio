@@ -3,6 +3,26 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.8
+
+### PL
+
+- Naprawione: przy otwartym panelu bocznym adresy i wyszukiwania otwierały się też w panelu
+- Strony takie jak Messenger nie wylogowują już po zamknięciu Vio
+- Zamknięcie ostatniej karty zamyka okno (można wyłączyć w Ustawienia, Karty)
+- Kliknięcie rolką w „+” otwiera skopiowany adres albo tekst w nowej karcie
+- Księżyc w pasku adresu: pokazuje wybraną stronę zawsze jasną
+- Zakładki: po wyczyszczeniu nazwy znika też z dymka, a edycja otwiera się przy zakładce
+
+### EN
+
+- Fixed: with the side panel open, addresses and searches opened in the panel too
+- Sites such as Messenger no longer sign you out when Vio is closed
+- Closing the last tab closes the window (can be turned off in Settings, Tabs)
+- Middle click on "+" opens the copied address or text in a new tab
+- Moon in the address bar: always shows the chosen page light
+- Bookmarks: a cleared name also goes from the hint, and editing opens at the bookmark
+
 ## 0.2.7
 
 ### PL

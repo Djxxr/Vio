@@ -21,6 +21,7 @@ import {
   isTorTab,
   useStore,
 } from '../store';
+import { closeTabOrWindow } from '../lib/closeTabOrWindow';
 
 export type UseShortcutsArgs = {
   isHome: boolean;
@@ -158,7 +159,7 @@ export function useShortcuts({
             void window.shell?.newWindow?.({ boot: 'tor' });
             return true;
           case 'closeTab':
-            closeTab(activeId);
+            closeTabOrWindow(activeId);
             return true;
           case 'reopenClosedTab':
             reopenClosedTab();

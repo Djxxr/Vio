@@ -337,6 +337,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   allowInspect: true,
   zoomFactors: {},
+  lightSites: [],
+  closeWindowWithLastTab: true,
   showBookmarksBar: true,
   // New profiles: only on the new-tab page. Stored user choices are never rewritten.
   bookmarksBarMode: 'newtab' as const,
