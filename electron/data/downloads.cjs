@@ -114,8 +114,28 @@ function persistList() {
   fs.writeFileSync(storePath(), JSON.stringify(list, null, 2), 'utf8');
 }
 
+const updateListeners = new Set();
 function emit() {
   if (pushHandler) pushHandler();
+  for (const fn of updateListeners) fn();
+}
+
+// Downloads asked for by an extension, waiting for their will-download.
+const asked = [];
+
+/** Starts a download for an extension. Resolves with its id once it is on the list. */
+function start(ses, url, { filename, askWhere } = {}) {
+  return new Promise((resolve, reject) => {
+    const entry = { ses, url, filename: path.basename(String(filename || '')), askWhere, resolve, reject };
+    asked.push(entry);
+    setTimeout(() => {
+      const i = asked.indexOf(entry);
+      if (i < 0) return;
+      asked.splice(i, 1);
+      reject(new Error('The download did not start'));
+    }, 60_000).unref?.();
+    ses.downloadURL(url);
+  });
 }
 
 function enrichRecord(rec) {
@@ -241,7 +261,10 @@ function attachToSession(ses, opts = {}) {
   ses.on('will-download', (event, item, webContents) => {
     item.pause();
     ensureConfig();
-    const filename = item.getFilename() || 'download';
+    const chain = item.getURLChain?.() || [];
+    const i = asked.findIndex((a) => a.ses === ses && (a.url === item.getURL() || chain.includes(a.url)));
+    const wanted = i < 0 ? null : asked.splice(i, 1)[0];
+    const filename = wanted?.filename || item.getFilename() || 'download';
     // Electron takes the save path only during this event.
     const folderPath = uniquePath(usableFolder(), filename);
     const partPath = tor ? path.join(torTempDir(), `${uid()}.part`) : `${folderPath}.part`;
@@ -254,6 +277,7 @@ function attachToSession(ses, opts = {}) {
       ended = state;
     });
     const giveUp = () => {
+      wanted?.reject(new Error('Download canceled by the user'));
       if (!ended) item.cancel();
       try {
         fs.rmSync(partPath, { force: true });
@@ -301,7 +325,7 @@ function attachToSession(ses, opts = {}) {
       }
 
       let savePath = '';
-      const askWhere = tor || config.askWhere;
+      const askWhere = tor || config.askWhere || wanted?.askWhere;
       if (askWhere) {
         const save = await dialog.showSaveDialog(win || undefined, {
           defaultPath: folderPath,
@@ -337,6 +361,7 @@ function attachToSession(ses, opts = {}) {
         risky: isRiskyName(filename),
       };
       records.set(id, rec);
+      wanted?.resolve(id);
       if (ephemeral) ephemeralSessions.set(id, ses);
       const onDone = (state) => {
         liveItems.delete(id);
@@ -584,6 +609,8 @@ function wipeTorEntries() {
 module.exports = {
   init,
   attachToSession,
+  start,
+  onUpdate: (fn) => updateListeners.add(fn),
   setPushHandler,
   list,
   getConfig,

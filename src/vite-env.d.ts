@@ -914,6 +914,12 @@ declare global {
           canUpdate?: boolean;
           hasPopup?: boolean;
           hasOptions?: boolean;
+          allSites?: boolean;
+          sites?: string[] | null;
+          reach?: string[];
+          waiting?: { version: string; permissions: string[] };
+          commands?: { name: string; description: string; shortcut: string }[];
+          errors?: { text: string; count: number }[];
         }[];
       }>;
       extensionsInstallFolder: () => Promise<{
@@ -938,8 +944,12 @@ declare global {
         pinned: boolean,
       ) => Promise<{ ok: boolean; error?: string }>;
       extensionsRemove: (id: string) => Promise<{ ok: boolean; error?: string }>;
-      extensionsUpdate: (id: string) => Promise<{
+      extensionsUpdate: (
+        id: string,
+        accept?: boolean,
+      ) => Promise<{
         ok: boolean;
+        waiting?: boolean;
         error?: string;
         extension?: unknown;
       }>;
@@ -952,6 +962,21 @@ declare global {
       ) => Promise<{ ok: boolean; error?: string; url?: string }>;
       /** Opens the extension's options page (options_ui / options_page) in its own window. */
       extensionsOpenOptions: (id: string) => Promise<{ ok: boolean; error?: string }>;
+      /** `null`: the extension works on every site it asked for. */
+      extensionsSetSites: (id: string, sites: string[] | null) => Promise<{ ok: boolean }>;
+      extensionsSetShortcut: (
+        id: string,
+        name: string,
+        shortcut: string,
+      ) => Promise<{ ok: boolean; error?: string }>;
+      /** The pages of this window (webContents ids) in the order of its tabs. */
+      extensionsTabOrder: (ids: number[]) => Promise<void>;
+      onExtensionsTabAction: (
+        cb: (payload: { webContentsId: number; action: string; value?: unknown }) => void,
+      ) => () => void;
+      onExtensionsPanel: (
+        cb: (panel: { id: string; name: string; url: string; icon?: string | null }) => void,
+      ) => () => void;
       extensionsSelectTab: (webContentsId: number) => Promise<{ ok: boolean }>;
       onExtensionsInstallAsk: (
         cb: (payload: {

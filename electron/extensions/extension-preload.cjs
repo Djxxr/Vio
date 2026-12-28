@@ -1,56 +1,435 @@
+/* global ImageData, OffscreenCanvas, FileReader, btoa */
 'use strict';
 
 // Runs in extension pages and service workers just before the preload of electron-chrome-extensions
-// (e-c-e), which adds the missing `chrome.*` APIs. 1. Chromium has a built-in `browser` namespace
-// beside `chrome`. e-c-e completes only `chrome`, so extensions that prefer `browser` (uBlock Origin,
-// SponsorBlock, Violentmonkey…) found no browserAction, permissions, cookies… there and died on their
-// first line.
+// (e-c-e), and completes its work as soon as it is done:
+// 1. Chromium has a built-in `browser` namespace beside `chrome`. e-c-e completes only `chrome`, so
+//    extensions that prefer `browser` found no browserAction, permissions, cookies… and died on their
+//    first line.
+// 2. The chrome.* functions that neither Electron nor e-c-e has (main side: chrome-apis.cjs).
 (function extensionPreload() {
   const { contextBridge, ipcRenderer } = require('electron');
   if (process.type !== 'service-worker' && !location.href.startsWith('chrome-extension://')) return;
 
-  function prepare() {
-    const APIS = [
+  function prepare(bridge) {
+    const CHANGED = [
       'action',
+      'bookmarks',
       'browserAction',
       'commands',
       'contextMenus',
       'cookies',
       'downloads',
       'extension',
+      'fontSettings',
+      'history',
       'i18n',
       'notifications',
       'permissions',
       'privacy',
       'runtime',
+      'search',
+      'sessions',
+      'sidePanel',
       'storage',
       'tabs',
       'topSites',
+      'userScripts',
       'webNavigation',
       'webRequest',
       'windows',
     ];
-    const installListeners = new Set();
-    let installDetails = null;
-    const onInstalled = {
-      addListener(fn) {
-        installListeners.add(fn);
-        if (installDetails) queueMicrotask(() => fn(installDetails));
-      },
-      removeListener: (fn) => void installListeners.delete(fn),
-      hasListener: (fn) => installListeners.has(fn),
-      hasListeners: () => installListeners.size > 0,
+
+    const makeEvent = () => {
+      const listeners = new Set();
+      return {
+        listeners,
+        api: {
+          addListener: (fn) => void listeners.add(fn),
+          removeListener: (fn) => void listeners.delete(fn),
+          hasListener: (fn) => listeners.has(fn),
+          hasListeners: () => listeners.size > 0,
+        },
+      };
     };
+    const emit = (listeners, ...args) => {
+      for (const fn of [...listeners]) {
+        try {
+          fn(...args);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    };
+
+    const installed = makeEvent();
+    let installDetails = null;
+    installed.api.addListener = (fn) => {
+      installed.listeners.add(fn);
+      if (installDetails) queueMicrotask(() => fn(installDetails));
+    };
+
+    function complete(chrome) {
+      const id = chrome.runtime.id;
+      const manifest = chrome.runtime.getManifest();
+      const may = [...(manifest.permissions || []), ...(manifest.optional_permissions || [])];
+      const define = (target, name, value) =>
+        Object.defineProperty(target, name, {
+          value,
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+
+      const plainError = (err) =>
+        new Error(
+          String(err?.message || err).replace(
+            /^Error invoking remote method '[^']*': (\w*Error: )?/,
+            '',
+          ),
+        );
+      const call = (name, args) =>
+        bridge.call(id, name, args).catch((err) => {
+          throw plainError(err);
+        });
+      const method =
+        (name, change) =>
+        (...args) => {
+          const done = typeof args.at(-1) === 'function' ? args.pop() : null;
+          const answer = Promise.resolve(change ? change(...args) : args).then((a) =>
+            call(name, a),
+          );
+          if (!done) return answer;
+          answer.then(
+            (value) => done(value),
+            (err) => {
+              define(chrome.runtime, 'lastError', { message: err.message });
+              try {
+                done();
+              } finally {
+                delete chrome.runtime.lastError;
+              }
+            },
+          );
+        };
+
+      // One IPC listener per event: e-c-e could not remove the ones it added, so a removed listener kept
+      // running, and hasListener() threw.
+      const events = new Map();
+      const eventNamed = (name) => {
+        if (!events.has(name)) {
+          const e = makeEvent();
+          let asked = false;
+          e.api.addListener = (fn) => {
+            e.listeners.add(fn);
+            if (asked) return;
+            asked = true;
+            bridge.listen(id, name, (...args) => emit(e.listeners, ...args));
+          };
+          events.set(name, e);
+        }
+        return events.get(name).api;
+      };
+      const unused = () => makeEvent().api;
+      const libraryEvent = Object.getPrototypeOf(chrome.tabs?.onCreated || {});
+      if (libraryEvent && libraryEvent !== Object.prototype) {
+        libraryEvent.addListener = function (fn) {
+          eventNamed(this.name).addListener(fn);
+        };
+        libraryEvent.removeListener = function (fn) {
+          eventNamed(this.name).removeListener(fn);
+        };
+        libraryEvent.hasListener = function (fn) {
+          return eventNamed(this.name).hasListener(fn);
+        };
+        libraryEvent.hasListeners = function () {
+          return eventNamed(this.name).hasListeners();
+        };
+      }
+
+      define(chrome.runtime, 'onInstalled', installed.api);
+      const fill = (name, members) => {
+        if (!chrome[name]) define(chrome, name, {});
+        for (const [key, value] of Object.entries(members)) {
+          if (chrome[name][key] === undefined) define(chrome[name], key, value);
+        }
+      };
+      const replace = (name, members) => {
+        if (!chrome[name]) define(chrome, name, {});
+        for (const [key, value] of Object.entries(members)) define(chrome[name], key, value);
+      };
+      const nothing = async () => {};
+
+      fill('runtime', {
+        setUninstallURL: nothing,
+        requestUpdateCheck: async () => ({ status: 'no_update', version: '' }),
+      });
+      fill('extension', { getBackgroundPage: () => null });
+
+      // e-c-e gives the local storage as "managed": what the extension saved itself looked like orders
+      // of a company administrator.
+      const noPolicy = {
+        get: (keys, done) => {
+          const cb = typeof keys === 'function' ? keys : done;
+          const found = keys && typeof keys === 'object' && !Array.isArray(keys) ? { ...keys } : {};
+          if (cb) queueMicrotask(() => cb(found));
+          else return Promise.resolve(found);
+        },
+        getBytesInUse: async () => 0,
+        set: () => Promise.reject(new Error('This is a read-only store.')),
+        remove: () => Promise.reject(new Error('This is a read-only store.')),
+        clear: () => Promise.reject(new Error('This is a read-only store.')),
+        onChanged: unused(),
+      };
+      if (chrome.storage) replace('storage', { managed: noPolicy });
+
+      fill('tabs', {
+        TAB_ID_NONE: -1,
+        captureVisibleTab: method('tabs.captureVisibleTab', (win, options) =>
+          win && typeof win === 'object' ? [undefined, win] : [win ?? undefined, options],
+        ),
+        detectLanguage: method('tabs.detectLanguage'),
+        discard: method('tabs.discard'),
+        duplicate: method('tabs.duplicate'),
+        highlight: method('tabs.highlight'),
+        move: method('tabs.move'),
+        onHighlighted: unused(),
+        onMoved: unused(),
+        onAttached: unused(),
+        onDetached: unused(),
+      });
+
+      const button = chrome.action || chrome.browserAction;
+      if (button?.setIcon) {
+        // A service worker has no document, and e-c-e drew the icon only with one.
+        const toUrl = async (image) => {
+          if (!(image instanceof ImageData)) return image;
+          const canvas = new OffscreenCanvas(image.width, image.height);
+          canvas.getContext('2d').putImageData(image, 0, 0);
+          const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+          return `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`;
+        };
+        define(
+          button,
+          'setIcon',
+          method('browserAction.setIcon', async (details = {}) => {
+            const { imageData } = details;
+            if (!imageData) return [details];
+            if (imageData instanceof ImageData)
+              return [{ ...details, imageData: await toUrl(imageData) }];
+            const sizes = await Promise.all(
+              Object.entries(imageData).map(async ([size, image]) => [size, await toUrl(image)]),
+            );
+            return [{ ...details, imageData: Object.fromEntries(sizes) }];
+          }),
+        );
+        for (const [name, value] of Object.entries({
+          setBadgeTextColor: nothing,
+          getBadgeTextColor: async () => [255, 255, 255, 255],
+          isEnabled: async () => true,
+          onUserSettingsChanged: unused(),
+        })) {
+          if (button[name] === undefined) define(button, name, value);
+        }
+      }
+
+      replace('commands', { onCommand: eventNamed('commands.onCommand') });
+      if (chrome.contextMenus) replace('contextMenus', { update: method('contextMenus.update') });
+
+      if (may.includes('downloads')) {
+        // Only this process can read a blob: address, so its content goes along.
+        const readBlob = async (options) => {
+          if (!options?.url?.startsWith('blob:')) return [options];
+          const blob = await (await fetch(options.url)).blob();
+          const url = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+          return [{ ...options, url }];
+        };
+        replace('downloads', {
+          download: method('downloads.download', readBlob),
+          search: method('downloads.search'),
+          cancel: method('downloads.cancel'),
+          erase: method('downloads.erase'),
+          show: method('downloads.show'),
+          onChanged: eventNamed('downloads.onChanged'),
+          onCreated: eventNamed('downloads.onCreated'),
+        });
+      }
+      if (may.includes('history')) {
+        fill('history', {
+          search: method('history.search'),
+          getVisits: method('history.getVisits'),
+          addUrl: method('history.addUrl'),
+          deleteUrl: method('history.deleteUrl'),
+          onVisited: unused(),
+          onVisitRemoved: unused(),
+        });
+      }
+      if (may.includes('topSites')) replace('topSites', { get: method('topSites.get') });
+      if (may.includes('bookmarks')) {
+        const members = {};
+        for (const name of [
+          'get',
+          'getChildren',
+          'getRecent',
+          'getSubTree',
+          'getTree',
+          'search',
+          'create',
+          'update',
+          'remove',
+        ]) {
+          members[name] = method(`bookmarks.${name}`);
+        }
+        for (const name of [
+          'onCreated',
+          'onRemoved',
+          'onChanged',
+          'onMoved',
+          'onChildrenReordered',
+        ]) {
+          members[name] = unused();
+        }
+        fill('bookmarks', members);
+      }
+      if (may.includes('sessions')) {
+        fill('sessions', {
+          MAX_SESSION_RESULTS: 25,
+          getRecentlyClosed: method('sessions.getRecentlyClosed'),
+          getDevices: async () => [],
+          restore: method('sessions.restore'),
+          onChanged: unused(),
+        });
+      }
+      if (may.includes('search')) fill('search', { query: method('search.query') });
+      if (may.includes('fontSettings')) {
+        fill('fontSettings', { getFontList: method('fontSettings.getFontList') });
+      }
+      if (may.includes('sidePanel')) {
+        fill('sidePanel', {
+          open: method('sidePanel.open'),
+          close: method('sidePanel.close'),
+          setOptions: method('sidePanel.setOptions'),
+          getOptions: method('sidePanel.getOptions'),
+          setPanelBehavior: method('sidePanel.setPanelBehavior'),
+          getPanelBehavior: method('sidePanel.getPanelBehavior'),
+          onOpened: unused(),
+          onClosed: unused(),
+        });
+      }
+      if (may.includes('userScripts')) {
+        fill('userScripts', {
+          ExecutionWorld: { MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
+          configureWorld: method('userScripts.configureWorld'),
+          getWorldConfigurations: method('userScripts.getWorldConfigurations'),
+          resetWorldConfiguration: method('userScripts.resetWorldConfiguration'),
+          register: method('userScripts.register'),
+          update: method('userScripts.update'),
+          unregister: method('userScripts.unregister'),
+          getScripts: method('userScripts.getScripts'),
+          execute: method('userScripts.execute'),
+        });
+        define(chrome.runtime, 'onUserScriptMessage', messagesFromScripts());
+        define(chrome.runtime, 'onUserScriptConnect', portsFromScripts());
+      }
+
+      function messagesFromScripts() {
+        const e = makeEvent();
+        const add = e.api.addListener;
+        let asked = false;
+        e.api.addListener = (fn) => {
+          add(fn);
+          if (asked) return;
+          asked = true;
+          bridge.listen(id, 'vio.userScriptMessage', (requestId, message, sender) => {
+            let answered = false;
+            let waits = false;
+            const reply = (value) => {
+              if (answered) return;
+              answered = true;
+              void call('vio.userScriptReply', [requestId, value]).catch(() => {});
+            };
+            for (const listener of [...e.listeners]) {
+              try {
+                const result = listener(message, sender, reply);
+                if (result === true) waits = true;
+                else if (typeof result?.then === 'function') {
+                  waits = true;
+                  result.then(reply, () => reply());
+                }
+              } catch (err) {
+                console.error(err);
+              }
+            }
+            if (!waits) reply();
+          });
+        };
+        return e.api;
+      }
+
+      function portsFromScripts() {
+        const e = makeEvent();
+        const open = new Map();
+        const add = e.api.addListener;
+        let asked = false;
+        e.api.addListener = (fn) => {
+          add(fn);
+          if (asked) return;
+          asked = true;
+          bridge.listen(id, 'vio.userScriptPort', (portId, kind, value, sender) => {
+            if (kind === 'open') {
+              const message = makeEvent();
+              const disconnect = makeEvent();
+              const port = {
+                name: value,
+                sender,
+                onMessage: message.api,
+                onDisconnect: disconnect.api,
+                postMessage: (data) =>
+                  void call('vio.userScriptPort', [portId, 'message', data]).catch(() => {}),
+                disconnect: () => {
+                  open.delete(portId);
+                  void call('vio.userScriptPort', [portId, 'close']).catch(() => {});
+                },
+              };
+              open.set(portId, { port, message, disconnect });
+              emit(e.listeners, port);
+              return;
+            }
+            const entry = open.get(portId);
+            if (!entry) return;
+            if (kind === 'message') emit(entry.message.listeners, value, entry.port);
+            else {
+              open.delete(portId);
+              emit(entry.disconnect.listeners, entry.port);
+            }
+          });
+        };
+        return e.api;
+      }
+    }
+
     const finish = (chrome) => {
-      if (chrome.runtime) {
-        Object.defineProperty(chrome.runtime, 'onInstalled', { value: onInstalled, enumerable: true });
+      try {
+        if (chrome.runtime?.id) complete(chrome);
+      } catch (err) {
+        console.error(err);
       }
       const mv2 = chrome.runtime?.getManifest?.().manifest_version === 2;
       const browser = mv2 ? Object.create(null) : globalThis.browser || {};
       if (mv2) Object.defineProperty(browser, 'runtime', { value: undefined });
       for (const name of Object.keys(chrome)) {
-        if (APIS.includes(name)) {
-          const locked = { value: chrome[name], enumerable: true, writable: false, configurable: false };
+        if (CHANGED.includes(name)) {
+          const locked = {
+            value: chrome[name],
+            enumerable: true,
+            writable: false,
+            configurable: false,
+          };
           Object.defineProperty(chrome, name, locked);
           if (!(name in browser) || !mv2) Object.defineProperty(browser, name, locked);
         } else if (!(name in browser)) {
@@ -76,20 +455,21 @@
     };
     return (details) => {
       installDetails = details;
-      for (const fn of installListeners) {
-        try {
-          fn(details);
-        } catch (err) {
-          console.error(err);
-        }
-      }
+      emit(installed.listeners, details);
     };
   }
 
+  const bridge = {
+    call: (id, name, args) => ipcRenderer.invoke('crx-msg', id, name, ...args),
+    listen: (id, name, fn) => {
+      ipcRenderer.on(`crx-${name}`, (_event, ...args) => fn(...args));
+      ipcRenderer.send('crx-add-listener', id, name);
+    },
+  };
   const raiseInstalled =
     process.contextIsolated === false
-      ? prepare()
-      : contextBridge.executeInMainWorld({ func: prepare });
+      ? prepare(bridge)
+      : contextBridge.executeInMainWorld({ func: prepare, args: [bridge] });
   ipcRenderer
     .invoke('vio:extension-install-event')
     .then((details) => details && raiseInstalled(details))

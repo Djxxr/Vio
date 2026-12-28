@@ -125,7 +125,7 @@ contextBridge.exposeInMainWorld('shell', {
   extensionsSetEnabled: (id, enabled) => ipcRenderer.invoke('shell:extensions-set-enabled', id, enabled),
   extensionsSetPinned: (id, pinned) => ipcRenderer.invoke('shell:extensions-set-pinned', id, pinned),
   extensionsRemove: (id) => ipcRenderer.invoke('shell:extensions-remove', id),
-  extensionsUpdate: (id) => ipcRenderer.invoke('shell:extensions-update', id),
+  extensionsUpdate: (id, accept) => ipcRenderer.invoke('shell:extensions-update', id, accept),
   extensionsOpenAction: (id, opts) => ipcRenderer.invoke('shell:extensions-open-action', id, opts),
   extensionsOpenOptions: (id) => ipcRenderer.invoke('shell:extensions-open-options', id),
   onExtensionsInstallAsk: (cb) => {
@@ -304,6 +304,20 @@ contextBridge.exposeInMainWorld('shell', {
     const handler = (_e, added) => cb(added || '');
     ipcRenderer.on('shell:extensions-changed', handler);
     return () => ipcRenderer.removeListener('shell:extensions-changed', handler);
+  },
+  extensionsSetSites: (id, sites) => ipcRenderer.invoke('shell:extensions-set-sites', id, sites),
+  extensionsSetShortcut: (id, name, shortcut) =>
+    ipcRenderer.invoke('shell:extensions-set-shortcut', id, name, shortcut),
+  extensionsTabOrder: (ids) => ipcRenderer.invoke('shell:extensions-tab-order', ids),
+  onExtensionsTabAction: (cb) => {
+    const handler = (_e, payload) => cb(payload);
+    ipcRenderer.on('shell:extensions-tab-action', handler);
+    return () => ipcRenderer.removeListener('shell:extensions-tab-action', handler);
+  },
+  onExtensionsPanel: (cb) => {
+    const handler = (_e, payload) => cb(payload);
+    ipcRenderer.on('shell:extensions-panel', handler);
+    return () => ipcRenderer.removeListener('shell:extensions-panel', handler);
   },
   onExtensionsActivateTab: (cb) => {
     const handler = (_e, payload) => cb(payload);

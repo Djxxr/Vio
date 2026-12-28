@@ -575,6 +575,10 @@ html.side-panel-resizing .app {
   background: #111;
 }
 
+/* Like Chrome: extension pages without a colour of their own count on white. */
+.side-webview.ext {
+  background: #fff;
+}
 .side-webview-loading {
   position: absolute;
   inset: 0;

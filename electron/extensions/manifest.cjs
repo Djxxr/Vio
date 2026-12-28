@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { originalManifest } = require('./site-access.cjs');
 
 function resolveManifestString(dir, value) {
   const s = String(value || '');
@@ -57,12 +58,10 @@ const UNSUPPORTED_NOTES = [
     code: 'blocking',
     perms: ['declarativenetrequest', 'declarativenetrequestwithhostaccess', 'webrequestblocking'],
   },
-  { code: 'offscreen', perms: ['offscreen'] },
   { code: 'nativeApp', perms: ['nativemessaging'] },
   { code: 'signIn', perms: ['identity', 'enterprise.deviceattributes'] },
-  { code: 'sidePanel', perms: ['sidepanel'] },
   { code: 'tabAudio', perms: ['tabcapture', 'desktopcapture'] },
-  { code: 'other', perms: ['debugger', 'proxy', 'userscripts', 'tabgroups', 'devtools'] },
+  { code: 'other', perms: ['debugger', 'proxy', 'tabgroups', 'devtools'] },
 ];
 
 function assessCompatibility(rec, _raw) {
@@ -78,8 +77,7 @@ function assessCompatibility(rec, _raw) {
 }
 
 function readManifest(dir) {
-  const mf = path.join(dir, 'manifest.json');
-  const raw = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  const raw = originalManifest(dir);
   const perms = [
     ...(Array.isArray(raw.permissions) ? raw.permissions : []),
     ...(Array.isArray(raw.host_permissions) ? raw.host_permissions : []),

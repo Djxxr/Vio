@@ -158,6 +158,11 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   } else {
     s.showSidebar = s.sidebarMode !== 'off';
   }
+  // The panel of an extension is not open after a start.
+  if (s.activeSideAppId === 'extension-panel') {
+    s.activeSideAppId = null;
+    s.sidePanelOpen = false;
+  }
   if (typeof s.allowInspect !== 'boolean') s.allowInspect = true;
   delete s.automationEnabled;
   if (typeof s.privacySearchSuggest !== 'boolean') s.privacySearchSuggest = true;

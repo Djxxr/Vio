@@ -13,7 +13,13 @@ const {
   isChromeExtensionId,
   isChromeWebStoreUrl,
 } = require('./chrome-extension-id.cjs');
-const { extraPermissions } = require('./extension-permissions.cjs');
+const { extraPermissions, newInUpdate } = require('./extension-permissions.cjs');
+const access = require('./site-access.cjs');
+const { siteOf, isSite, covers } = require('./match-patterns.cjs');
+const shortcuts = require('./shortcuts.cjs');
+const sidePanel = require('./side-panel.cjs');
+const { addChromeApis } = require('./chrome-apis.cjs');
+const { createUserScripts } = require('./user-scripts.cjs');
 const {
   storeIdOf,
   compareVersions,
@@ -179,11 +185,12 @@ function extensionsApi(ses) {
   return ses && ses.extensions && typeof ses.extensions.loadExtension === 'function' ? ses.extensions : ses;
 }
 
+/** @returns {Promise<string>} why it did not load; empty when it works */
 async function loadOneMain(rec) {
-  if (!rec.enabled || loadedMain.has(rec.id)) return;
+  if (!rec.enabled || loadedMain.has(rec.id)) return '';
   if (!fs.existsSync(rec.path)) {
     console.warn('[ext] missing path', rec.path);
-    return;
+    return 'missing path';
   }
   try {
     // Re-pin key on every load so Chromium keeps the Chrome Web Store ID
@@ -194,16 +201,51 @@ async function loadOneMain(rec) {
         if (der) ensureManifestKey(rec.path, der);
       }
     } catch {}
-    const ext = await extensionsApi(mainSession()).loadExtension(rec.path, { allowFileAccess: true });
+    access.applyAccess(rec.path, rec);
+    const ext = await extensionsApi(mainSession()).loadExtension(rec.path, { allowFileAccess: false });
     loadedMain.set(rec.id, ext);
+    access.forgetGranted(ext.id);
+    userScripts?.load(ext.id);
     if (ext?.id && isChromeExtensionId(ext.id)) {
       rec.chromeId = ext.id;
       if (isChromeExtensionId(rec.id)) rec.id = ext.id;
     }
     console.log('[ext] loaded', rec.name, ext.id);
+    return '';
   } catch (err) {
     console.warn('[ext] load failed', rec.name, err && err.message);
+    return String((err && err.message) || err);
   }
+}
+
+async function reloadOne(rec) {
+  await unloadOneMain(rec);
+  await loadOneMain(rec);
+  notifyChanged();
+}
+
+// A page of the extension would close in the middle of what it does.
+const waitingReload = new Set();
+function reloadWhenIdle(rec) {
+  if (waitingReload.has(rec.id)) return;
+  waitingReload.add(rec.id);
+  const { webContents } = require('electron');
+  const busy = () =>
+    webContents
+      .getAllWebContents()
+      .some(
+        (wc) =>
+          !wc.isDestroyed() &&
+          wc.getType() !== 'backgroundPage' &&
+          wc.getURL().startsWith(`chrome-extension://${rec.id}/`),
+      );
+  const timer = setInterval(() => {
+    if (busy()) return;
+    clearInterval(timer);
+    waitingReload.delete(rec.id);
+    if (records.includes(rec) && rec.enabled) void reloadOne(rec);
+  }, 700);
+  timer.unref?.();
 }
 
 async function unloadOneMain(rec) {
@@ -215,6 +257,8 @@ async function unloadOneMain(rec) {
     console.warn('[ext] unload', err);
   }
   loadedMain.delete(rec.id);
+  sidePanel.forget(ext.id);
+  userScripts?.unload();
 }
 
 async function loadAllEnabled() {
@@ -295,6 +339,7 @@ async function init() {
 
 function list() {
   let storeDirty = false;
+  const commands = allCommands();
   const out = records.map((r) => {
     let icon = null;
     let limitedSupport = false;
@@ -302,6 +347,8 @@ function list() {
     let displayName = r.name;
     let hasPopup = false;
     let hasOptions = false;
+    let allSites = false;
+    let reach = [];
     try {
       if (fs.existsSync(r.path)) {
         const meta = readManifest(r.path);
@@ -319,6 +366,8 @@ function list() {
         const action = meta.raw?.action || meta.raw?.browser_action;
         hasPopup = Boolean(action && typeof action === 'object' && action.default_popup);
         hasOptions = Boolean(meta.raw?.options_ui?.page || meta.raw?.options_page);
+        allSites = access.wantsAllSites(meta.raw);
+        reach = access.reachOf(meta.raw, r.granted);
       }
     } catch {}
     return {
@@ -331,6 +380,11 @@ function list() {
       warnings,
       hasPopup,
       hasOptions,
+      allSites,
+      reach,
+      sites: Array.isArray(r.sites) ? r.sites : null,
+      commands: commands.filter((c) => c.id === r.id),
+      errors: errorsOf.get(r.id) || [],
       canUpdate: Boolean(
         (r.chromeId && isChromeExtensionId(r.chromeId)) ||
           (isChromeExtensionId(r.id) && String(r.source || '').startsWith('cws:')),
@@ -387,6 +441,30 @@ function keyOfInstalled(meta, identity) {
   }
 }
 
+const errorsOf = new Map();
+function noteError(id, text) {
+  const rows = errorsOf.get(id) || [];
+  const clean = String(text).slice(0, 300);
+  const same = rows.find((e) => e.text === clean);
+  if (same) same.count += 1;
+  else rows.unshift({ text: clean, count: 1 });
+  errorsOf.set(id, rows.slice(0, 10));
+}
+
+function allCommands() {
+  return shortcuts.assign(
+    records
+      .filter((r) => r.enabled)
+      .flatMap((r) => {
+        try {
+          return [{ id: r.id, manifest: access.originalManifest(r.path), chosen: r.shortcuts }];
+        } catch {
+          return [];
+        }
+      }),
+  );
+}
+
 async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
   const manifestDir = findManifestDir(srcDir);
   if (!manifestDir) {
@@ -397,18 +475,31 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
   fs.mkdirSync(stagePin, { recursive: true });
   try {
     fs.cpSync(manifestDir, stagePin, { recursive: true });
+    fs.rmSync(path.join(stagePin, access.ORIGINAL), { force: true });
     const { id } = pinChromeIdentity(stagePin, {
       ...identity,
       publicKeyDer: identity.publicKeyDer || keyOfInstalled(meta, identity),
     });
     const dest = path.join(unpackedRoot(), id);
     const previous = records.find((r) => r.id === id);
+    // Whoever was trusted with one site must not get all of them with an update nobody looked at.
+    if (previous && identity.update && !identity.accept) {
+      const more = newInUpdate(access.originalManifest(previous.path), readManifest(stagePin).raw, previous.granted);
+      if (more.length) {
+        previous.waiting = { version: meta.version, permissions: more };
+        saveStore();
+        notifyChanged();
+        return { ok: true, waiting: true, extension: list().find((x) => x.id === id) };
+      }
+    }
     if (previous) await unloadOneMain(previous);
     // Copy first, swap after: a full disk must not leave the user without the old version.
     const fresh = `${dest}.new`;
+    const old = `${dest}.old`;
     fs.rmSync(fresh, { recursive: true, force: true });
+    fs.rmSync(old, { recursive: true, force: true });
     fs.cpSync(stagePin, fresh, { recursive: true });
-    fs.rmSync(dest, { recursive: true, force: true });
+    if (fs.existsSync(dest)) fs.renameSync(dest, old);
     fs.renameSync(fresh, dest);
     const pinnedMeta = readManifest(dest);
     const rec = {
@@ -423,14 +514,27 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       manifestVersion: pinnedMeta.manifestVersion,
       source: sourceLabel || 'folder',
       iconRel: pinnedMeta.iconRel || null,
+      granted: previous?.granted,
+      sites: previous?.sites,
+      shortcuts: previous?.shortcuts,
       installEvent: previous
         ? { reason: 'update', previousVersion: previous.version }
         : { reason: 'install' },
     };
+    const failure = await loadOneMain(rec);
+    if (failure) {
+      fs.rmSync(dest, { recursive: true, force: true });
+      if (previous) {
+        if (fs.existsSync(old)) fs.renameSync(old, dest);
+        await loadOneMain(previous);
+      }
+      return { ok: false, error: failure };
+    }
+    errorsOf.delete(id);
     records = records.filter((r) => r.id !== id);
     records.push(rec);
     saveStore();
-    await loadOneMain(rec);
+    fs.rmSync(old, { recursive: true, force: true });
     notifyChanged(previous ? null : rec);
     return { ok: true, extension: list().find((x) => x.id === id) };
   } finally {
@@ -467,6 +571,7 @@ async function installFromArchive(filePath, identity = {}) {
     const extractTo = path.join(stage, 'out');
     await unzip(zipPath, extractTo);
     return await installFromUnpacked(extractTo, lower.endsWith('.crx') ? 'crx' : 'zip', {
+      ...identity,
       preferredId,
       publicKeyDer,
     });
@@ -479,12 +584,12 @@ async function installFromArchive(filePath, identity = {}) {
   }
 }
 
-async function installFromStore(input) {
+async function installFromStore(input, how = {}) {
   const id = parseChromeStoreId(input);
   if (!id) return { ok: false, error: tr('main.ext.enterId') };
   try {
     const crx = await downloadCrx(id, stagingRoot());
-    const result = await installFromArchive(crx, { preferredId: id });
+    const result = await installFromArchive(crx, { ...how, preferredId: id });
     try {
       fs.unlinkSync(crx);
     } catch {}
@@ -516,9 +621,9 @@ async function checkUpdatesInBackground() {
       if (!storeId) continue;
       try {
         const newer = await latestStoreVersion(storeId, rec.version);
-        if (!newer) continue;
+        if (!newer || rec.waiting?.version === newer) continue;
         const r = await updateFromStore(rec.id);
-        if (r?.ok) updated.push(`${rec.name} ${newer}`);
+        if (r?.ok && !r.waiting) updated.push(`${rec.name} ${newer}`);
       } catch (err) {
         console.warn('[ext] update check', rec.name, err && err.message);
       }
@@ -549,7 +654,7 @@ function scheduleUpdateChecks() {
 const TOOLBAR_ICONS = 4;
 const roomOnToolbar = () => records.filter((r) => r.enabled && r.pinned).length < TOOLBAR_ICONS;
 
-async function updateFromStore(id) {
+async function updateFromStore(id, accept = false) {
   const rec = records.find((r) => r.id === id);
   if (!rec) return { ok: false, error: 'not_found' };
   const storeId = storeIdOf(rec);
@@ -558,8 +663,8 @@ async function updateFromStore(id) {
   }
   const wasPinned = rec.pinned;
   const wasEnabled = rec.enabled;
-  const result = await installFromStore(storeId);
-  if (result.ok) {
+  const result = await installFromStore(storeId, { update: true, accept });
+  if (result.ok && !result.waiting) {
     const next = records.find((r) => r.id === storeId || r.chromeId === storeId || r.id === result.extension?.id);
     if (next && next !== rec && records.includes(rec)) {
       await unloadOneMain(rec);
@@ -609,6 +714,7 @@ async function setEnabled(id, enabled) {
     await loadOneMain(rec);
   } else {
     await unloadOneMain(rec);
+    errorsOf.delete(rec.id);
   }
   notifyChanged(rec.enabled ? rec : null);
   return { ok: true, extension: list().find((x) => x.id === id) };
@@ -628,6 +734,8 @@ async function remove(id) {
   if (!rec) return { ok: false, error: 'not_found' };
   await unloadOneMain(rec);
   records = records.filter((r) => r.id !== id);
+  errorsOf.delete(id);
+  userScripts?.forget(id);
   saveStore();
   try {
     if (rec.path.startsWith(unpackedRoot())) fs.rmSync(rec.path, { recursive: true, force: true });
@@ -635,6 +743,33 @@ async function remove(id) {
   notifyChanged();
   return { ok: true };
 }
+
+/** `sites`: the only sites it may work on, null: every site it asked for. */
+async function setSites(id, sites) {
+  const rec = recordOf(id);
+  if (!rec) return { ok: false, error: 'not_found' };
+  rec.sites = Array.isArray(sites) ? [...new Set(sites.map(siteOf).filter(Boolean))].sort() : null;
+  saveStore();
+  if (rec.enabled) await reloadOne(rec);
+  else notifyChanged();
+  return { ok: true };
+}
+
+async function setShortcut(id, name, shortcut) {
+  const rec = recordOf(id);
+  if (!rec) return { ok: false, error: 'not_found' };
+  const next = shortcuts.normalize(shortcut);
+  if (next && shortcuts.isTaken(next)) return { ok: false, error: tr('main.ext.shortcutVio') };
+  const other = next && allCommands().find((c) => c.shortcut === next && !(c.id === rec.id && c.name === name));
+  if (other) return { ok: false, error: tr('main.ext.shortcutUsed', { name: recordOf(other.id)?.name || '' }) };
+  rec.shortcuts = { ...rec.shortcuts, [String(name)]: next };
+  saveStore();
+  notifyChanged();
+  return { ok: true };
+}
+
+const recordOf = (id) =>
+  records.find((r) => [r.id, r.chromeId, loadedMain.get(r.id)?.id].includes(String(id || '')));
 
 let onChanged = null;
 /** `added`: works only in pages opened from now on, so the window offers to reload the open one. */
@@ -674,6 +809,13 @@ function takeInstallEvent(url) {
 
 function serveInstallEvents(ses) {
   const channel = 'vio:extension-install-event';
+  ses.serviceWorkers.on('console-message', (_event, { level, message, versionId }) => {
+    if (level !== 3) return;
+    // A worker that is still starting has no info yet.
+    const scope = ses.serviceWorkers.getWorkerFromVersionID(versionId)?.scope;
+    const rec = recordOf(/^chrome-extension:\/\/([a-p]{32})\//.exec(scope || '')?.[1]);
+    if (rec) noteError(rec.id, message);
+  });
   ses.serviceWorkers.on('running-status-changed', ({ runningStatus, versionId }) => {
     if (runningStatus !== 'starting') return;
     const worker = ses.serviceWorkers.getWorkerFromVersionID(versionId);
@@ -824,16 +966,18 @@ async function openAction(id, opts = {}, fromWin = null) {
   }
 
   let popupRel = '';
+  let hasButton = false;
   try {
     const meta = readManifest(rec.path);
     const action = meta.raw?.action || meta.raw?.browser_action;
+    hasButton = Boolean(action);
     if (action && typeof action === 'object' && typeof action.default_popup === 'string') {
       popupRel = action.default_popup.replace(/^\//, '');
     }
   } catch (err) {
     return { ok: false, error: err?.message || tr('main.ext.manifestError') };
   }
-  if (!popupRel) {
+  if (!hasButton) {
     return {
       ok: false,
       error: tr('main.ext.noPopup'),
@@ -1031,7 +1175,25 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
   ipcMain.handle('shell:extensions-remove', wrapApp((_e, id) => remove(String(id || ''))));
   ipcMain.handle(
     'shell:extensions-update',
-    wrapApp(async (_e, id) => friendlyResult(await updateFromStore(String(id || '')))),
+    wrapApp(async (_e, id, accept) =>
+      friendlyResult(await updateFromStore(String(id || ''), accept === true)),
+    ),
+  );
+  ipcMain.handle(
+    'shell:extensions-set-sites',
+    wrapApp((_e, id, sites) => setSites(id, Array.isArray(sites) ? sites.slice(0, 500) : null)),
+  );
+  ipcMain.handle(
+    'shell:extensions-set-shortcut',
+    wrapApp((_e, id, name, shortcut) => setShortcut(id, name, shortcut)),
+  );
+  ipcMain.handle(
+    'shell:extensions-tab-order',
+    wrapApp((e, ids) => {
+      const order = Array.isArray(ids) ? ids.map(Number) : [];
+      for (const [tabId, place] of tabPlaces) if (place.host === e.sender.id) tabPlaces.delete(tabId);
+      order.forEach((tabId, index) => tabPlaces.set(tabId, { host: e.sender.id, index }));
+    }),
   );
   ipcMain.handle(
     'shell:extensions-open-action',
@@ -1062,6 +1224,11 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
 }
 
 let chromeExtApi = null;
+let chromeApis = null;
+let userScripts = null;
+let panels = null;
+// Where each page stands on the tab bar, as its window told.
+const tabPlaces = new Map();
 let openUrlHandler = null;
 let getMainWindow = null;
 let isNormalWindow = null;
@@ -1153,8 +1320,47 @@ function initChromeApi(opts = {}) {
           if (bw && !bw.isDestroyed()) bw.close();
         } catch {}
       },
-      requestPermissions: askExtensionPermissions,
+      assignTabDetails: (details, tab) => {
+        details.index = tabPlaces.get(tab.id)?.index ?? details.index;
+      },
     });
+    const { router, store } = chromeExtApi.ctx;
+    chromeApis = addChromeApis({
+      ...opts.data,
+      api: chromeExtApi,
+      tabPlace: (id) => tabPlaces.get(id),
+      tellWindow: (tab, action, value) => {
+        const win = tab && store.tabToWindow.get(tab);
+        if (!win || win.isDestroyed()) return;
+        win.webContents.send('shell:extensions-tab-action', { webContentsId: tab.id, action, value });
+      },
+      requestPermissions: askExtensionPermissions,
+      removePermissions: dropExtensionPermissions,
+    });
+    const { handle, visibleTab } = chromeApis;
+    handle('commands.getAll', ({ extension }) =>
+      allCommands()
+        .filter((c) => c.id === recordOf(extension.id)?.id)
+        .map(({ name, description, shortcut }) => ({ name, description, shortcut })),
+    );
+    panels = sidePanel.register({
+      handle,
+      store,
+      visibleTab,
+      show: (win, panel) => {
+        const icon = list().find((x) => x.id === recordOf(panel.id)?.id)?.icon;
+        win.webContents.send('shell:extensions-panel', { ...panel, icon });
+      },
+    });
+    userScripts = createUserScripts({
+      ses,
+      handle,
+      router,
+      store,
+      folder: path.join(app.getPath('userData'), 'extensions-user-scripts'),
+      pathOf: (id) => recordOf(id)?.path || null,
+    });
+    wrapClick(chromeExtApi.api.browserAction);
     chromeExtApi.api.browserAction.activateContextMenu = showIconMenu;
     try {
       chromeExtApi.on('browser-action-popup-created', (popup) => {
@@ -1182,9 +1388,119 @@ function initChromeApi(opts = {}) {
   return chromeExtApi;
 }
 
+/** Every way of clicking an extension ends in activateClick. */
+function wrapClick(button) {
+  const click = button.activateClick.bind(button);
+  button.activateClick = (details) => {
+    void (async () => {
+      const { extensionId, tabId } = details;
+      const { store } = chromeExtApi.ctx;
+      const extension = mainSession().extensions.getExtension(extensionId);
+      const tab = store.getTabById(tabId) || store.getActiveTabOfCurrentWindow();
+      if (!extension || !tab) return click(details);
+      chromeApis.noteClick(extensionId, tab);
+      if (panels.opensOnClick(extensionId)) return panels.open(extension, { tabId: tab.id });
+      await offerSite(extension, tab);
+      return click(details);
+    })().catch((err) => console.warn('[ext] click', err && err.message));
+  };
+}
+
+// Chrome lets a clicked extension ("activeTab") into the page for a moment. Electron cannot, so the
+// user decides once, and it stays.
+const refusedSites = new Set();
+async function offerSite(extension, tab) {
+  const url = tab.getURL();
+  const site = siteOf(url);
+  const manifest = extension.manifest;
+  const enters = manifest.manifest_version === 2 || access.hasPermission(extension, 'scripting');
+  if (!site || !enters || !access.hasPermission(extension, 'activeTab')) return;
+  if (access.mayReach(extension, url) || refusedSites.has(`${extension.id} ${site}`)) return;
+  const rec = recordOf(extension.id);
+  if (!rec) return;
+  const { dialog: ask } = require('electron');
+  const { response } = await ask.showMessageBox(chromeExtApi.ctx.store.tabToWindow.get(tab), {
+    type: 'question',
+    title: 'Vio',
+    message: tr('main.ext.siteAsk', { name: String(rec.name).slice(0, 80), site }),
+    detail: tr('main.ext.siteAskDetail'),
+    buttons: [tr('main.ext.siteThis', { site }), tr('main.ext.siteAll'), tr('main.ext.permDeny')],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+  });
+  if (response === 2) {
+    refusedSites.add(`${extension.id} ${site}`);
+    return;
+  }
+  rec.granted = [...new Set([...(rec.granted || []), response === 1 ? '<all_urls>' : `*://*.${site}/*`])];
+  saveStore();
+  await reloadOne(rec);
+  // Without a popup the click is an event, and the fresh worker has yet to ask for it.
+  const { listeners } = chromeExtApi.ctx.router;
+  const ready = () => listeners.get('browserAction.onClicked')?.some((l) => l.extensionId === extension.id);
+  for (let i = 0; i < 20 && !ready(); i++) await new Promise((r) => setTimeout(r, 100));
+}
+
+// Shortcuts of the extensions. The caller has checked that Vio does not need this key itself.
+function runShortcut(input) {
+  const pressed = input.type === 'keyDown' && !input.isAutoRepeat && shortcuts.fromInput(input);
+  if (!pressed || !chromeExtApi || shortcuts.isTaken(pressed)) return false;
+  const command = allCommands().find((c) => c.shortcut === pressed && loadedMain.has(c.id));
+  if (!command) return false;
+  const { router, store } = chromeExtApi.ctx;
+  const extensionId = loadedMain.get(command.id).id;
+  const tab = chromeApis.visibleTab();
+  if (/^_execute_(browser_)?action$/.test(command.name)) {
+    const win = tab && store.tabToWindow.get(tab);
+    const [width] = win?.getContentSize() || [800];
+    void openAction(command.id, {
+      webContentsId: tab?.id,
+      anchorRect: { x: width - 150, y: 48, width: 28, height: 28 },
+    }, win);
+  } else {
+    chromeApis.noteClick(extensionId, tab);
+    router.sendEvent(
+      extensionId,
+      'commands.onCommand',
+      command.name,
+      tab && chromeExtApi.api.tabs.getTabDetails(tab),
+    );
+  }
+  return true;
+}
+
+const windowsWithShortcuts = new WeakSet();
+function listenForShortcuts(win) {
+  if (!win || win.isDestroyed() || windowsWithShortcuts.has(win) || !isNormalWindow?.(win)) return;
+  windowsWithShortcuts.add(win);
+  win.webContents.on('before-input-event', (event, input) => {
+    if (runShortcut(input)) event.preventDefault();
+  });
+}
+
+function dropExtensionPermissions(extension, request) {
+  const rec = recordOf(extension.id);
+  const gone = [...(request.permissions || []), ...(request.origins || [])].map(String);
+  if (!rec?.granted?.some((p) => gone.includes(p))) return false;
+  rec.granted = rec.granted.filter((p) => !gone.includes(p));
+  saveStore();
+  reloadWhenIdle(rec);
+  return true;
+}
+
 // An extension asks for more than it was installed with. The answer is kept, so it asks once.
 async function askExtensionPermissions(extension, request) {
-  const rec = records.find((r) => [r.id, r.chromeId, loadedMain.get(r.id)?.id].includes(extension?.id));
+  const rec = recordOf(extension?.id);
+  const raw = rec ? access.originalManifest(rec.path) : extension.manifest;
+  const declared = [
+    ...access.hostsOf(raw),
+    ...[raw.permissions, raw.optional_permissions, raw.optional_host_permissions].flatMap((p) => p || []),
+  ].map(String);
+  const asked = [...(request?.permissions || []), ...(request?.origins || [])].map(String);
+  if (!asked.every((p) => declared.some((d) => d === p || (isSite(p) && isSite(d) && covers(d, p))))) {
+    throw new Error('Only permissions specified in the manifest may be requested.');
+  }
   const wanted = extraPermissions(extension?.manifest, rec?.granted, request);
   if (!wanted.length) return true;
   const { dialog, BrowserWindow } = require('electron');
@@ -1204,22 +1520,61 @@ async function askExtensionPermissions(extension, request) {
   if (rec) {
     rec.granted = [...new Set([...(rec.granted || []), ...wanted])];
     saveStore();
+    // The rest of Chromium learns about it with the next load of the extension.
+    access.noteGranted(extension.id, wanted);
+    reloadWhenIdle(rec);
   }
   return true;
+}
+
+function siteMenu(rec, site) {
+  const only = Array.isArray(rec.sites);
+  const change = (sites) => {
+    void setSites(rec.id, sites).then(() => notifyChanged(rec));
+  };
+  return [
+    {
+      label: tr('main.ext.menuSites'),
+      submenu: [
+        { label: tr('main.ext.menuSitesAll'), type: 'radio', checked: !only, click: () => change(null) },
+        {
+          label: tr('main.ext.menuSitesChosen'),
+          type: 'radio',
+          checked: only,
+          click: () => only || change(site ? [site] : []),
+        },
+        { type: 'separator' },
+        {
+          label: site ? tr('main.ext.menuSiteHere', { site }) : tr('main.ext.menuSiteNone'),
+          type: 'checkbox',
+          enabled: Boolean(only && site),
+          checked: Boolean(site && (!only || rec.sites.some((s) => site === s || site.endsWith(`.${s}`)))),
+          click: (item) =>
+            change(
+              item.checked
+                ? [...rec.sites, site]
+                : rec.sites.filter((s) => !(site === s || site.endsWith(`.${s}`))),
+            ),
+        },
+      ],
+    },
+  ];
 }
 
 // Right click on an extension icon. Replaces the library's English menu, which could not hide the icon.
 function showIconMenu({ extensionId, anchorRect }) {
   const { Menu } = require('electron');
-  const rec = records.find((r) => [r.id, r.chromeId, loadedMain.get(r.id)?.id].includes(extensionId));
+  const rec = recordOf(extensionId);
   if (!rec) return;
   const row = list().find((x) => x.id === rec.id);
+  const site = siteOf(chromeApis.visibleTab()?.getURL());
   const own = chromeExtApi.ctx.store.buildMenuItems(extensionId, 'browser_action');
   const menu = Menu.buildFromTemplate([
     { label: row.name.replace(/&/g, '&&'), enabled: false },
     { type: 'separator' },
     ...own,
     ...(own.length ? [{ type: 'separator' }] : []),
+    ...(row.allSites ? siteMenu(rec, site) : []),
     { label: tr('main.ext.menuOptions'), enabled: Boolean(row.hasOptions), click: () => void openOptions(rec.id) },
     { label: tr('main.ext.menuHide'), click: () => void setPinned(rec.id, false) },
     { type: 'separator' },
@@ -1231,9 +1586,10 @@ function showIconMenu({ extensionId, anchorRect }) {
 // Register a guest webContents as a chrome.tabs tab (never Tor).
 function trackGuestTab(guestWc, hostWin, opts = {}) {
   if (!guestWc || guestWc.isDestroyed()) return;
-  if (opts.tor) return;
+  if (opts.tor || sidePanel.isPanel(guestWc)) return;
   // Extensions run in persist:main. Private and Tor pages are never shown to them as tabs.
   if (guestWc.session !== mainSession()) return;
+  listenForShortcuts(hostWin);
   if (!chromeExtApi) {
     pendingGuestTabs.push({ guest: guestWc, host: hostWin || null, tor: Boolean(opts.tor) });
     return;
@@ -1283,8 +1639,13 @@ module.exports = {
   pickAndInstall,
   setEnabled,
   setPinned,
+  setSites,
+  setShortcut,
   remove,
   openAction,
+  runShortcut,
+  isExtensionPage,
+  openFromPanel: (url) => (isExtensionPage(url) ? void openPageWindow(url, getMainWindow?.()) : openUrlHandler?.(url, {})),
   register,
   unpackedRoot,
   initChromeApi,

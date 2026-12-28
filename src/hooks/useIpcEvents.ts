@@ -127,6 +127,43 @@ export function useIpcEvents({
     if (typeof wcId === 'number') void window.shell?.extensionsSelectTab?.(wcId);
   }, [activeId, guestWc]);
 
+  const tabOrder = tabs
+    .map((x) => guestWc[x.id])
+    .filter((id) => typeof id === 'number')
+    .join();
+  useEffect(() => {
+    void window.shell?.extensionsTabOrder?.(tabOrder ? tabOrder.split(',').map(Number) : []);
+  }, [tabOrder]);
+
+  useEffect(
+    () =>
+      window.shell?.onExtensionsPanel?.((p) => useStore.getState().openExtPanel(p.url ? p : null)),
+    [],
+  );
+
+  useEffect(
+    () =>
+      window.shell?.onExtensionsTabAction?.(({ webContentsId, action, value }) => {
+        const s = useStore.getState();
+        const id = Object.entries(guestWc).find(([, wc]) => wc === webContentsId)?.[0];
+        if (action === 'reopen') s.reopenClosedTab();
+        if (!id) return;
+        if (action === 'move') {
+          // Counted like chrome.tabs does it: only tabs that have a page.
+          const loaded = s.tabs.filter((x) => typeof guestWc[x.id] === 'number');
+          const at = Number(value);
+          const over = loaded[at < 0 ? loaded.length - 1 : Math.min(at, loaded.length - 1)];
+          if (over && over.id !== id) s.moveTab(id, over.id);
+        } else if (action === 'search') {
+          const { text, newTab: beside } = value as { text: string; newTab: boolean };
+          const url = searchUrl(s.settings, text);
+          if (beside) s.newTab(url, { besideId: id });
+          else s.updateTab(id, { url });
+        }
+      }),
+    [guestWc],
+  );
+
   useEffect(() => {
     const offAct = window.shell?.onExtensionsActivateTab?.((payload) => {
       const id = Number(payload?.webContentsId);

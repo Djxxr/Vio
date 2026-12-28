@@ -1,6 +1,9 @@
 'use strict';
 
+const { session } = require('electron');
 const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
+const extensions = require('../extensions/extensions.cjs');
+const { isPanel } = require('../extensions/side-panel.cjs');
 
 function createWireGuest(deps) {
   const {
@@ -87,14 +90,18 @@ function createWireGuest(deps) {
         return;
       }
 
-      if (!shortcutsGuest.isGuestChromeShortcut(input)) return;
+      if (!shortcutsGuest.isGuestChromeShortcut(input)) {
+        const normal = guestWc.session === session.fromPartition('persist:main');
+        if (normal && extensions.runShortcut(input)) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       host?.webContents.send('shell:shortcut', payload);
     });
   }
 
   function wireGuestNavigation(guestWc) {
-    if (!guestWc || guestWc.isDestroyed?.()) return;
+    if (!guestWc || guestWc.isDestroyed?.() || isPanel(guestWc)) return;
     if (guestWc.__djxxrGuestWired) return;
     guestWc.__djxxrGuestWired = true;
     const blockedKey = String(guestWc.id);

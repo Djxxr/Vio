@@ -6,26 +6,8 @@ import { Page, PageEmpty } from './pages/PageParts';
 import { MenuButton } from './pages/PopMenu';
 import { Switch } from './ui/Switch';
 import { toast } from '../lib/toast';
-
-type ExtRow = {
-  id: string;
-  name: string;
-  version: string;
-  enabled: boolean;
-  pinned?: boolean;
-  permissions?: string[];
-  loaded?: boolean;
-  manifestVersion?: number;
-  path?: string;
-  source?: string;
-  electronId?: string | null;
-  chromeId?: string;
-  icon?: string | null;
-  limitedSupport?: boolean;
-  warnings?: string[];
-  canUpdate?: boolean;
-  hasOptions?: boolean;
-};
+import { ExtensionDetails, ReachList, type ExtRow } from './ExtensionDetails';
+import { extensionReach } from '../lib/extensionReach';
 
 const WEBSTORE = 'https://chromewebstore.google.com/';
 
@@ -97,10 +79,10 @@ export function ExtensionsPage() {
     }
   };
 
-  const updateOne = async (id: string) => {
+  const updateOne = async (id: string, accept = false) => {
     setBusy(true);
     try {
-      const res = await window.shell?.extensionsUpdate?.(id);
+      const res = await window.shell?.extensionsUpdate?.(id, accept);
       if (!res?.ok) toast(res?.error || t('internal.extUpdateFailed'));
       await reload();
     } finally {
@@ -111,6 +93,15 @@ export function ExtensionsPage() {
   const displayName = (ext: ExtRow) => {
     if (!ext.name || ext.name.startsWith('__MSG_')) return ext.chromeId || ext.id;
     return ext.name;
+  };
+
+  const where = (ext: ExtRow) => {
+    const { everywhere, sites } = extensionReach(ext.reach || []);
+    const list = Array.isArray(ext.sites) ? ext.sites : sites;
+    if (everywhere && !Array.isArray(ext.sites)) return t('internal.extWhereAll');
+    if (!list.length) return Array.isArray(ext.sites) ? t('internal.extSitesNone') : '';
+    const more = list.length > 3 ? '…' : '';
+    return t('internal.extWhere', { sites: list.slice(0, 3).join(', ') + more });
   };
 
   const add = (
@@ -207,7 +198,7 @@ export function ExtensionsPage() {
                       </strong>
                       <span>{ext.version}</span>
                     </div>
-                    {notes[0] ? <p>{notes[0]}</p> : null}
+                    <p>{notes[0] || where(ext)}</p>
                   </div>
                   <button
                     type="button"
@@ -292,25 +283,22 @@ export function ExtensionsPage() {
                     }
                   />
                 </div>
-                {details ? (
-                  <div className="exts-details">
-                    {notes.slice(1).map((n) => (
-                      <p key={n}>{n}</p>
-                    ))}
-                    <p>{t('internal.extNotPrivate')}</p>
-                    {ext.permissions?.length ? (
-                      <>
-                        <h3>{t('internal.extPermissions', { n: ext.permissions.length })}</h3>
-                        <ul>
-                          {ext.permissions.map((p) => (
-                            <li key={p}>
-                              <code>{p}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : null}
+                {ext.waiting ? (
+                  <div className="exts-waiting">
+                    <p>{t('internal.extWaiting', { version: ext.waiting.version })}</p>
+                    <ReachList reach={ext.waiting.permissions} />
+                    <button
+                      type="button"
+                      className="pg-btn"
+                      disabled={busy}
+                      onClick={() => void updateOne(ext.id, true)}
+                    >
+                      {t('internal.extWaitingAccept')}
+                    </button>
                   </div>
+                ) : null}
+                {details ? (
+                  <ExtensionDetails ext={ext} notes={notes.slice(1)} reload={reload} />
                 ) : null}
               </li>
             );

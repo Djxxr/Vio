@@ -258,6 +258,7 @@ app.whenReady().then(async () => {
     });
     try {
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
+        if (require('./extensions/side-panel.cjs').claimGuest(contents, extensions.openFromPanel)) return;
         try {
           require('./windows/link-preview-guests.cjs').claimPending(contents.id);
         } catch {}
@@ -408,6 +409,15 @@ app.whenReady().then(async () => {
         },
         createWindow: (url) =>
           createWindow({ secondary: true, restoreTabs: url ? [{ url, title: '' }] : null }),
+        data: {
+          history,
+          bookmarks,
+          downloads,
+          bookmarksChanged: () => {
+            const { bookmarks: rows, folders } = bookmarks.getAll();
+            sendToAllWindows('shell:bookmarks-changed', { bookmarks: rows, folders });
+          },
+        },
       });
       void extensions.init().catch((err) => console.warn('[ext] init', err && err.message));
     } catch (err) {

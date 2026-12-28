@@ -408,11 +408,31 @@ function attachWebviewGuard(ses, preloadPath) {
           /^file:\/\//i.test(src) ||
           src === 'about:blank' ||
           src.startsWith('data:text/html');
+        const partition = params.partition || '';
+        // The side panel of an extension: a page of one that is on, never with the preload of web pages.
+        if (src.startsWith('chrome-extension://')) {
+          const extensions = require('../extensions/extensions.cjs');
+          if (partition !== 'persist:main' || !extensions.isExtensionPage(src)) {
+            event.preventDefault();
+            return;
+          }
+          require('../extensions/side-panel.cjs').expectGuest();
+          delete webPreferences.preload;
+          delete webPreferences.preloadURL;
+          Object.assign(webPreferences, {
+            nodeIntegration: false,
+            nodeIntegrationInSubFrames: false,
+            contextIsolation: true,
+            sandbox: true,
+            webSecurity: true,
+            allowRunningInsecureContent: false,
+          });
+          return;
+        }
         if (!okSrc && src && !src.startsWith('about:')) {
           event.preventDefault();
           return;
         }
-        const partition = params.partition || '';
         if (partition && !isAllowedPartition(partition)) {
           event.preventDefault();
           return;

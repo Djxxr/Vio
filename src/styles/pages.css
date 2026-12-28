@@ -778,10 +778,74 @@
   font-size: 14px;
   font-weight: 600;
 }
-#root .exts-details ul {
+#root .exts-reach {
+  padding-left: 18px;
+  list-style: disc;
+}
+#root .exts-reach li {
+  margin: 2px 0;
+}
+#root .exts-choice {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 6px 24px;
+}
+#root .exts-choice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#root .exts-choice input {
+  accent-color: var(--accent);
+}
+#root .exts-sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 8px;
+}
+#root .exts-sites li {
+  display: flex;
+  align-items: center;
+}
+#root .exts-details .ext-add-link {
+  max-width: 420px;
+  margin-top: 8px;
+}
+#root .exts-keys label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 560px;
+  margin: 4px 0;
+}
+#root .exts-keys span {
+  flex: 1;
+}
+#root .exts-keys .pg-field {
+  width: 160px;
+  cursor: pointer;
+}
+#root .exts-errors li {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0;
+}
+#root .exts-errors code {
+  overflow-wrap: anywhere;
+}
+#root .exts-errors span {
+  flex-shrink: 0;
+  color: var(--fg-2);
+}
+#root .exts-details .exts-foot {
+  margin-top: 14px;
+}
+#root .exts-waiting {
+  padding: 0 0 16px 48px;
+}
+#root .exts-waiting .exts-reach {
+  margin: 6px 0 10px;
 }
 #root .exts-details code {
   color: var(--fg-2);

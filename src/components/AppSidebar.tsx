@@ -31,6 +31,7 @@ import {
   PanelLeftClose,
   Pin,
   Plus,
+  Puzzle,
   RefreshCw,
   Search,
   Settings2,
@@ -39,6 +40,7 @@ import {
 import { useT } from '../i18n';
 import { MediaMiniPlayer } from '../features/media';
 import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type SideApp } from '../store';
+import { EXT_PANEL } from '../store/uiSlice';
 import { SiteGlyph } from './SiteGlyph';
 
 const PANEL_W_MIN = 280;
@@ -270,8 +272,10 @@ export function AppSidebar({
   const ctxMenuRef = useRef<HTMLDivElement | null>(null);
   const resizeRef = useRef<{ startX: number; startW: number } | null>(null);
 
+  const extPanel = useStore((s) => s.extPanel);
   const active = sideApps.find((a) => a.id === settings.activeSideAppId) ?? null;
-  const panelOpen = settings.sidePanelOpen && !!active;
+  const shownExt = settings.activeSideAppId === EXT_PANEL ? extPanel : null;
+  const panelOpen = settings.sidePanelOpen && !!(active || shownExt);
   const motionOff =
     settings.perfReduceMotion ||
     !settings.uiMotion ||
@@ -505,12 +509,18 @@ export function AppSidebar({
       </aside>
 
       <section className={`side-panel ${panelOpen ? 'open' : ''}`} aria-hidden={!panelOpen}>
-        {active && (
+        {(active || shownExt) && (
           <>
             <header className="side-panel-bar">
               <div className="side-panel-title">
-                <SideAppIcon app={active} />
-                <strong>{active.label}</strong>
+                {active ? (
+                  <SideAppIcon app={active} />
+                ) : shownExt?.icon ? (
+                  <img src={shownExt.icon} alt="" width={18} height={18} />
+                ) : (
+                  <Puzzle size={18} strokeWidth={1.75} />
+                )}
+                <strong>{active ? active.label : shownExt?.name}</strong>
               </div>
               <div className="side-panel-actions">
                 <button
@@ -519,20 +529,22 @@ export function AppSidebar({
                   title={t('common.refresh')}
                   onClick={() => {
                     try {
-                      views.current[active.id]?.reload();
+                      views.current[active ? active.id : EXT_PANEL]?.reload();
                     } catch {}
                   }}
                 >
                   <RefreshCw size={14} strokeWidth={1.75} />
                 </button>
-                <button
-                  type="button"
-                  className="icon-btn sm"
-                  title={t('sidebar.openInTab')}
-                  onClick={() => onOpenTab(active.url)}
-                >
-                  <ExternalLink size={14} strokeWidth={1.75} />
-                </button>
+                {active ? (
+                  <button
+                    type="button"
+                    className="icon-btn sm"
+                    title={t('sidebar.openInTab')}
+                    onClick={() => onOpenTab(active.url)}
+                  >
+                    <ExternalLink size={14} strokeWidth={1.75} />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="icon-btn sm"
@@ -545,12 +557,24 @@ export function AppSidebar({
             </header>
 
             <div className="side-panel-stage">
+              {shownExt ? (
+                <div className="side-webview-wrap on" key={shownExt.url}>
+                  <webview
+                    ref={(node) => {
+                      views.current[EXT_PANEL] = node as unknown as WebviewEl | null;
+                    }}
+                    className="side-webview ext"
+                    src={shownExt.url}
+                    partition="persist:main"
+                  />
+                </div>
+              ) : null}
               {sideApps.map((app) =>
                 mounted[app.id] ? (
                   <SideWebview
                     key={wantsCompactSideUa(app) ? `${app.id}-compact` : app.id}
                     app={app}
-                    active={panelOpen && app.id === active.id}
+                    active={panelOpen && app.id === active?.id}
                     loadingLabel={t('sidebar.loadingApp', { label: app.label })}
                     onBadge={onBadge}
                     webRef={(el) => {

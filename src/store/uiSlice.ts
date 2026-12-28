@@ -6,7 +6,12 @@ import { isTorTab } from './tabHelpers';
 import type { SettingsTab, SideApp } from './types';
 import { uid } from './uid';
 
+/** Side panel page of an extension (chrome.sidePanel). */
+export type ExtPanel = { id: string; name: string; url: string; icon?: string | null };
+export const EXT_PANEL = 'extension-panel';
+
 export type UiSlice = {
+  extPanel: ExtPanel | null;
   view: 'browser' | 'settings';
   settingsTab: SettingsTab;
   sideApps: SideApp[];
@@ -18,6 +23,7 @@ export type UiSlice = {
   reorderSideApps: (orderedIds: string[]) => void;
   setSideAppMuted: (id: string, muted: boolean) => void;
   openSideApp: (id: string) => void;
+  openExtPanel: (panel: ExtPanel | null) => void;
   closeSidePanel: () => void;
 };
 
@@ -25,6 +31,7 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   view: 'browser',
   settingsTab: 'general',
   sideApps: [...DEFAULT_SIDE_APPS],
+  extPanel: null,
 
   setView: (v) => set({ view: v }),
   /** Settings are a tab like History or Bookmarks, so opening them never unloads the page. */
@@ -98,8 +105,32 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
       },
     });
   },
+  openExtPanel: (panel) =>
+    set((s) => {
+      const { settings } = s;
+      if (!panel) {
+        return settings.activeSideAppId === EXT_PANEL
+          ? {
+              extPanel: null,
+              settings: { ...settings, sidePanelOpen: false, activeSideAppId: null },
+            }
+          : { extPanel: null };
+      }
+      return {
+        extPanel: panel,
+        settings: {
+          ...settings,
+          // Without the sidebar there is no place for the panel.
+          sidebarMode: settings.sidebarMode === 'off' ? 'auto' : settings.sidebarMode,
+          showSidebar: true,
+          sidePanelOpen: true,
+          activeSideAppId: EXT_PANEL,
+        },
+      };
+    }),
   closeSidePanel: () =>
     set((s) => ({
+      extPanel: s.settings.activeSideAppId === EXT_PANEL ? null : s.extPanel,
       settings: { ...s.settings, sidePanelOpen: false },
     })),
 });
