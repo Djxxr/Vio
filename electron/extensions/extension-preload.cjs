@@ -460,27 +460,33 @@
           add(fn);
           if (asked) return;
           asked = true;
+          // Every open page of the extension hears it as well, and most of them have no answer.
           bridge.listen(id, 'vio.userScriptMessage', (requestId, message, sender) => {
             let answered = false;
             let waits = false;
-            const reply = (value) => {
+            const reply = (value, known = true) => {
               if (answered) return;
               answered = true;
-              call('vio.userScriptReply', [requestId, value]).catch((err) => console.error(err));
+              call('vio.userScriptReply', [requestId, value, known]).catch((err) =>
+                console.error(err),
+              );
             };
             for (const listener of [...e.listeners]) {
               try {
-                const result = listener(message, sender, reply);
+                const result = listener(message, sender, (value) => reply(value));
                 if (result === true) waits = true;
                 else if (typeof result?.then === 'function') {
                   waits = true;
-                  result.then(reply, () => reply());
+                  result.then(
+                    (value) => reply(value),
+                    () => reply(),
+                  );
                 }
               } catch (err) {
                 console.error(err);
               }
             }
-            if (!waits) reply();
+            if (!waits) reply(undefined, false);
           });
         };
         return e.api;

@@ -260,7 +260,10 @@ function createUserScripts({ ses, handle, router, store, folder, pathOf }) {
     if (!mayTalk(id, event)) throw new Error('Could not establish connection.');
     const request = ++requests;
     return new Promise((resolve) => {
-      waiting.set(request, { id, resolve });
+      const hosts = (router.listeners.get('vio.userScriptMessage') || []).filter(
+        (l) => l.extensionId === id,
+      );
+      waiting.set(request, { id, resolve, left: hosts.length });
       router.sendEvent(id, 'vio.userScriptMessage', request, message, senderOf(id, event));
       setTimeout(() => waiting.delete(request) && resolve(undefined), 5 * 60_000).unref?.();
     });
@@ -304,9 +307,11 @@ function createUserScripts({ ses, handle, router, store, folder, pathOf }) {
       setTimeout(() => waiting.delete(request) && resolve(null), 60_000).unref?.();
     });
   });
-  handle('vio.userScriptReply', ({ extension }, request, value) => {
+  handle('vio.userScriptReply', ({ extension }, request, value, known) => {
     const entry = waiting.get(request);
     if (entry?.id !== extension.id) return;
+    entry.left -= 1;
+    if (known === false && entry.left > 0) return;
     waiting.delete(request);
     entry.resolve(value);
   });
