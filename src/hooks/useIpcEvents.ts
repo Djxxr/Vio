@@ -156,19 +156,19 @@ export function useIpcEvents({
       if (!open.has(extPanelKey(p))) void window.shell?.extensionsPanelClosed?.(p.id, p.tabId);
     panelsBefore.current = extPanels;
   }, [extPanels]);
+  const pageIds = tabs
+    .map((x) => guestWc[x.id])
+    .filter((id) => typeof id === 'number')
+    .join();
   const pagesBefore = useRef<number[]>([]);
   useEffect(() => {
-    const now = Object.values(guestWc);
+    const now = pageIds ? pageIds.split(',').map(Number) : [];
     const gone = pagesBefore.current.filter((id) => !now.includes(id));
     pagesBefore.current = now;
     if (gone.length)
       useStore.getState().closeExtPanels((p) => p.tabId !== undefined && gone.includes(p.tabId));
-  }, [guestWc]);
+  }, [pageIds]);
 
-  const tabOrder = tabs
-    .map((x) => guestWc[x.id])
-    .filter((id) => typeof id === 'number')
-    .join();
   const tabGroups = useStore((s) => s.tabGroups);
   const groupList = JSON.stringify(
     tabGroups.map((g) => ({
@@ -183,9 +183,9 @@ export function useIpcEvents({
     })),
   );
   useEffect(() => {
-    const order = tabOrder ? tabOrder.split(',').map(Number) : [];
+    const order = pageIds ? pageIds.split(',').map(Number) : [];
     void window.shell?.extensionsTabOrder?.(order, JSON.parse(groupList));
-  }, [tabOrder, groupList]);
+  }, [pageIds, groupList]);
 
   useEffect(
     () =>
