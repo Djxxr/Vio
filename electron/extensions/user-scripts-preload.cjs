@@ -97,7 +97,14 @@
         const message = args.length > 1 && args[0] === id ? args[1] : args[0];
         const answer = bridge.send(message);
         if (!done) return answer;
-        answer.then(done, () => done());
+        answer.then(done, (err) => {
+          runtime.lastError = { message: String(err?.message || err) };
+          try {
+            done();
+          } finally {
+            delete runtime.lastError;
+          }
+        });
       },
       connect(...args) {
         const info = args.find((a) => a && typeof a === 'object') || {};

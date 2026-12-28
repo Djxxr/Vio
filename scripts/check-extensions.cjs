@@ -156,7 +156,8 @@ async function runUserScript(name, port, app, targets) {
       view.on((m) => {
         if (m.method === 'Runtime.executionContextCreated') worlds.push(m.params.context);
         if (/exceptionThrown|consoleAPICalled|entryAdded/.test(m.method)) {
-          seen.push(`page log: ${JSON.stringify(m.params).slice(0, 700)}`);
+          const e = m.params.exceptionDetails?.exception;
+          seen.push(`page log: ${e ? JSON.stringify(e) : JSON.stringify(m.params).slice(0, 200)}`);
         }
       });
       await view.send('Runtime.enable');

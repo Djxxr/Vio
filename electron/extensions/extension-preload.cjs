@@ -466,7 +466,7 @@
             const reply = (value) => {
               if (answered) return;
               answered = true;
-              void call('vio.userScriptReply', [requestId, value]).catch(() => {});
+              call('vio.userScriptReply', [requestId, value]).catch((err) => console.error(err));
             };
             for (const listener of [...e.listeners]) {
               try {
