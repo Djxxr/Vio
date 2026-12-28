@@ -272,9 +272,9 @@ app.whenReady().then(async () => {
     const target = host && !host.isDestroyed() ? host : mainWindow?.webContents;
     target?.send('shell:permission-ask', req);
   });
-  extensions.setChangedListener(() => {
+  extensions.setChangedListener((added) => {
     for (const win of appWindows) {
-      if (!win.isDestroyed()) win.webContents.send('shell:extensions-changed');
+      if (!win.isDestroyed()) win.webContents.send('shell:extensions-changed', added);
     }
   });
   extensions.setInstallAskHandler((req) => {

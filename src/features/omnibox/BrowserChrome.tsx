@@ -29,6 +29,7 @@ import { DOWNLOADS_URL, EXTENSIONS_URL, isBookmarkableUrl, useStore, type Tab } 
 import type { TorStatusInfo } from '../../components/TorLanding';
 import type { PopupBlocked } from '../../hooks/useIpcEvents';
 import { useAppMenuActions } from '../../hooks/useAppMenuActions';
+import { useExtensionReloadHint } from '../../hooks/useExtensionReloadHint';
 import { useT } from '../../i18n';
 import { formatOmniboxIdleDisplay } from '../../lib/url-display';
 import { LoadingLine } from './LoadingLine';
@@ -159,6 +160,7 @@ export function BrowserChrome({
   const setActive = useStore((s) => s.setActive);
   const setView = useStore((s) => s.setView);
   // Extensions run only in normal tabs; their toolbar would act on the normal session.
+  useExtensionReloadHint(currentView);
   const extensionsHere = !activeIsTor && windowMode !== 'private' && active?.mode !== 'private';
   const [extMenuOpen, setExtMenuOpen] = useState(false);
   const [downloadsOpen, setDownloadsOpen] = useState(false);

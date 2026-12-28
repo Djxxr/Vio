@@ -895,6 +895,7 @@ declare global {
         error?: string;
       }>;
       tabArchiveClear: () => Promise<{ ok: boolean; entries?: unknown[] }>;
+      extensionsLoaded?: () => Promise<boolean>;
       extensionsList: () => Promise<{
         ok: boolean;
         extensions?: {
@@ -965,7 +966,7 @@ declare global {
       ) => () => void;
       onExtensionsActivateTab: (cb: (payload: { webContentsId: number }) => void) => () => void;
       /** Main → renderer: extension list changed (install, update, remove, enable, pin). */
-      onExtensionsChanged: (cb: () => void) => () => void;
+      onExtensionsChanged: (cb: (added: string) => void) => () => void;
       onExtensionsCloseTab: (cb: (payload: { webContentsId: number }) => void) => () => void;
       onHttpsWarn: (
         cb: (payload: { httpUrl: string; httpsUrl?: string; errorCode?: number }) => void,

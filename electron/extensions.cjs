@@ -28,6 +28,8 @@ const stagingRoot = () => path.join(app.getPath('userData'), 'extensions-staging
 let records = [];
 const loadedMain = new Map();
 let initPromise = null;
+let markLoaded;
+const loadedAtStart = new Promise((resolve) => (markLoaded = resolve));
 
 const pendingInstallAsks = new Map();
 let onInstallAsk = null;
@@ -311,10 +313,7 @@ async function loadOneMain(rec) {
     loadedMain.set(rec.id, ext);
     if (ext?.id && isChromeExtensionId(ext.id)) {
       rec.chromeId = ext.id;
-      if (rec.id !== ext.id && !isChromeExtensionId(rec.id)) {
-      } else if (rec.id !== ext.id) {
-        rec.id = ext.id;
-      }
+      if (isChromeExtensionId(rec.id)) rec.id = ext.id;
     }
     console.log('[ext] loaded', rec.name, ext.id);
   } catch (err) {
@@ -403,6 +402,7 @@ async function init() {
     fs.mkdirSync(stagingRoot(), { recursive: true });
     migrateLegacyIds();
     await loadAllEnabled();
+    markLoaded();
     scheduleUpdateChecks();
   })();
   return initPromise;
@@ -546,7 +546,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
     records.push(rec);
     saveStore();
     await loadOneMain(rec);
-    notifyChanged();
+    notifyChanged(previous ? null : rec);
     return { ok: true, extension: list().find((x) => x.id === id) };
   } finally {
     try {
@@ -812,7 +812,7 @@ async function setEnabled(id, enabled) {
   } else {
     await unloadOneMain(rec);
   }
-  notifyChanged();
+  notifyChanged(rec.enabled ? rec : null);
   return { ok: true, extension: list().find((x) => x.id === id) };
 }
 
@@ -839,9 +839,14 @@ async function remove(id) {
 }
 
 let onChanged = null;
-function notifyChanged() {
+/** `added`: works only in pages opened from now on, so the window offers to reload the open one. */
+function notifyChanged(added = null) {
+  let name = '';
   try {
-    onChanged?.();
+    if (added && readManifest(added.path).raw?.content_scripts?.length) name = added.name;
+  } catch {}
+  try {
+    onChanged?.(name);
   } catch {}
 }
 function setChangedListener(fn) {
@@ -1341,6 +1346,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     'shell:extensions-list',
     wrapGuestOk(() => ({ ok: true, extensions: list(), uiLocale: getAppLocale() })),
   );
+  ipcMain.handle('shell:extensions-loaded', wrapApp(() => loadedAtStart.then(() => true)));
   ipcMain.handle('shell:extensions-install-folder', wrapApp(async (e) => {
     const { BrowserWindow } = require('electron');
     const parent = BrowserWindow.fromWebContents(e.sender);
@@ -1581,6 +1587,7 @@ function getContextMenuItems(guestWc, params) {
 }
 
 module.exports = {
+  loadedAtStart,
   init,
   list,
   installFromFolder,

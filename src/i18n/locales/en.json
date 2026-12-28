@@ -66,7 +66,9 @@
       "linkPreview": "Link preview with Shift",
       "homepageVio": "Vio start page",
       "homepageCustom": "Custom address",
-      "homepageUrl": "Page address"
+      "homepageUrl": "Page address",
+      "autofill": "Fill in passwords with Vio",
+      "autofillHint": "Turn it off if you use an extension such as Bitwarden, so that the two lists do not cover each other."
     },
     "search": {
       "engine": "Engine",
@@ -862,7 +864,8 @@
     "historyOnlySite": "Show only {{host}}",
     "extStoreLabel": "From the Chrome Web Store",
     "extHideDetails": "Hide details",
-    "extensionsHint": "On the Chrome Web Store click “Add to Vio”, or pick a folder, ZIP or CRX file."
+    "extensionsHint": "On the Chrome Web Store click “Add to Vio”, or pick a folder, ZIP or CRX file.",
+    "extReloadPage": "Reload the page so that {{name}} works on it."
   },
   "dialogs": {
     "clearData": "Clear browsing data",

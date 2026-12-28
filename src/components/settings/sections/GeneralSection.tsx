@@ -164,6 +164,12 @@ export function GeneralSection({
           on={settings.openExternalInApp}
           onChange={(v) => patchSettings({ openExternalInApp: v })}
         />
+        <Toggle
+          label={t('settings.general.autofill')}
+          hint={t('settings.general.autofillHint')}
+          on={settings.passwordsAutofill}
+          onChange={(v) => patchSettings({ passwordsAutofill: v })}
+        />
       </SettingsGroup>
     </div>
   );

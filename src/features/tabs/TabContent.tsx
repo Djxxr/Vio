@@ -146,10 +146,13 @@ export function TabContent({
     const mark = () => {
       if (!cancelled) setAdblockReady(true);
     };
+    // A page opened before an extension has loaded stays without it until it is reloaded.
+    const afterExtensions = () =>
+      void Promise.resolve(window.shell?.extensionsLoaded?.()).then(mark, mark);
     void window.shell?.adblockStatus?.().then((st) => {
-      if (st && (st as { ready?: boolean }).ready) mark();
+      if (st && (st as { ready?: boolean }).ready) afterExtensions();
     });
-    const off = window.shell?.onServicesReady?.(mark);
+    const off = window.shell?.onServicesReady?.(afterExtensions);
     const t = window.setTimeout(mark, 2000);
     return () => {
       cancelled = true;

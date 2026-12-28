@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld('shell', {
   tabArchiveAdd: (entry) => ipcRenderer.invoke('shell:tab-archive-add', entry || {}),
   tabArchiveRemove: (id) => ipcRenderer.invoke('shell:tab-archive-remove', id),
   tabArchiveClear: () => ipcRenderer.invoke('shell:tab-archive-clear'),
+  extensionsLoaded: () => ipcRenderer.invoke('shell:extensions-loaded'),
   extensionsList: () => ipcRenderer.invoke('shell:extensions-list'),
   extensionsInstallFolder: () => ipcRenderer.invoke('shell:extensions-install-folder'),
   extensionsInstallStore: (input) => ipcRenderer.invoke('shell:extensions-install-store', input),
@@ -297,7 +298,7 @@ contextBridge.exposeInMainWorld('shell', {
   extensionsSelectTab: (webContentsId) =>
     ipcRenderer.invoke('shell:extensions-select-tab', webContentsId),
   onExtensionsChanged: (cb) => {
-    const handler = () => cb();
+    const handler = (_e, added) => cb(added || '');
     ipcRenderer.on('shell:extensions-changed', handler);
     return () => ipcRenderer.removeListener('shell:extensions-changed', handler);
   },

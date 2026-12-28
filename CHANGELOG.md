@@ -3,6 +3,20 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.2.2
+
+### PL
+
+- Dodatki, np. Bitwarden, uzupełniają hasła także na kartach otwartych przy starcie
+- Po włączeniu dodatku Vio proponuje odświeżenie otwartej strony
+- Autouzupełnianie haseł przez Vio można wyłączyć w Ustawienia, Ogólne
+
+### EN
+
+- Extensions such as Bitwarden fill in passwords in the tabs restored at startup too
+- After you turn an extension on, Vio offers to reload the open page
+- Filling in passwords by Vio can be turned off in Settings, General
+
 ## 0.2.1
 
 ### PL

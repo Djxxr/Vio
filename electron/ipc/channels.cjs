@@ -40,6 +40,7 @@ module.exports = Object.freeze({
   EXTENSIONS_INSTALL_FOLDER: 'shell:extensions-install-folder',
   EXTENSIONS_INSTALL_RESPOND: 'shell:extensions-install-respond',
   EXTENSIONS_INSTALL_STORE: 'shell:extensions-install-store',
+  EXTENSIONS_LOADED: 'shell:extensions-loaded',
   EXTENSIONS_LIST: 'shell:extensions-list',
   EXTENSIONS_REMOVE: 'shell:extensions-remove',
   EXTENSIONS_SELECT_TAB: 'shell:extensions-select-tab',

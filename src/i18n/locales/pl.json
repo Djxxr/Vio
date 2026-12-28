@@ -66,7 +66,9 @@
       "linkPreview": "Podgląd linku z klawiszem Shift",
       "homepageVio": "Strona startowa Vio",
       "homepageCustom": "Własny adres",
-      "homepageUrl": "Adres strony"
+      "homepageUrl": "Adres strony",
+      "autofill": "Vio uzupełnia hasła na stronach",
+      "autofillHint": "Wyłącz, jeśli używasz dodatku, np. Bitwardena. Inaczej obie listy kont mogą się zasłaniać."
     },
     "search": {
       "engine": "Silnik",
@@ -862,7 +864,8 @@
     "historyOnlySite": "Pokaż tylko {{host}}",
     "extStoreLabel": "Ze sklepu Chrome Web Store",
     "extHideDetails": "Ukryj szczegóły",
-    "extensionsHint": "Na stronie Chrome Web Store kliknij „Dodaj do Vio” albo wskaż folder, plik ZIP lub CRX."
+    "extensionsHint": "Na stronie Chrome Web Store kliknij „Dodaj do Vio” albo wskaż folder, plik ZIP lub CRX.",
+    "extReloadPage": "Odśwież stronę, żeby dodatek {{name}} na niej działał."
   },
   "dialogs": {
     "clearData": "Wyczyść dane przeglądania",
