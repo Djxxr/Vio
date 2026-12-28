@@ -92,6 +92,11 @@ export function OmniboxSuggest({
 
   const show = open && !tor && rows.length > 0;
 
+  // In the same moment as the full address comes in, so that a fast first key replaces it.
+  useLayoutEffect(() => {
+    if (focused && !dirtyRef.current) inputRef.current?.select();
+  }, [focused, value, inputRef]);
+
   const blurOmnibox = useCallback(() => {
     requestAnimationFrame(() => inputRef.current?.blur());
   }, [inputRef]);
@@ -300,7 +305,9 @@ export function OmniboxSuggest({
             if (pageCanonical && !dirtyRef.current) {
               onChange(pageCanonical);
             }
-            requestAnimationFrame(() => el.select());
+            requestAnimationFrame(() => {
+              if (!dirtyRef.current) el.select();
+            });
           }}
           onBlur={() => {
             setFocused(false);
