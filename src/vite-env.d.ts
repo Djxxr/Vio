@@ -83,6 +83,7 @@ declare global {
         node: string;
         v8?: string;
         platform: string;
+        package?: string;
         userData?: string;
         packaged?: boolean;
       }>;

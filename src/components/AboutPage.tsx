@@ -10,9 +10,14 @@ type AppInfo = {
   chrome: string;
   node: string;
   platform: string;
+  package?: string;
   v8?: string;
   userData?: string;
 };
+
+const NAMES: Record<string, string> = { win32: 'Windows', linux: 'Linux' };
+const platformOf = (info: AppInfo) =>
+  [NAMES[info.platform] || info.platform, info.package].filter(Boolean).join(', ');
 
 export function AboutDetails() {
   const t = useT();
@@ -31,7 +36,7 @@ export function AboutDetails() {
         `Chromium ${info.chrome}`,
         `Node ${info.node}`,
         info.v8 ? `V8 ${info.v8}` : null,
-        `Platform ${info.platform}`,
+        `Platform ${platformOf(info)}`,
         info.userData ? t('internal.aboutProfileLine', { path: info.userData }) : null,
       ].filter(Boolean)
     : [];
@@ -47,7 +52,7 @@ export function AboutDetails() {
     ['Electron', info?.electron],
     ['Node', info?.node],
     ['V8', info?.v8],
-    [t('internal.aboutPlatform'), info?.platform],
+    [t('internal.aboutPlatform'), info ? platformOf(info) : undefined],
     [t('internal.aboutProfile'), info?.userData],
   ];
 

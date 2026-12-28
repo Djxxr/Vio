@@ -16,6 +16,9 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Wysuwany pasek boczny może odsuwać stronę albo być przezroczysty (Ustawienia, Wygląd)
 - Włącznik paska zakładek na stronie Zakładki
 - Dodatki łączą się z programami na komputerze także na Windowsie po polsku
+- Vio przedstawia się stronom spójnie (prawdziwy system i język), bo niektóre brały je za robota
+- Folder profilu nazywa się teraz vio-browser; zakładki, hasła i ustawienia przechodzą same
+- O Vio pokazuje na Linuksie, czy to AppImage, rpm czy Flatpak
 
 ### EN
 
@@ -28,6 +31,9 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - The sliding sidebar can move the page aside or be see-through (Settings, Appearance)
 - A switch for the bookmarks bar on the Bookmarks page
 - Extensions reach desktop apps on Windows in any language
+- Vio introduces itself to sites consistently (the real system and language), as some took it for a robot
+- The profile folder is now called vio-browser; bookmarks, passwords and settings move by themselves
+- About Vio shows on Linux whether it is an AppImage, rpm or Flatpak
 
 ## 0.3.3
 

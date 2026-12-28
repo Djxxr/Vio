@@ -45,20 +45,22 @@ function glow(on: boolean): void {
     if (!canvas.isConnected) document.documentElement.append(canvas);
     const left = Math.max(0, r.left - REACH);
     const right = Math.min(document.documentElement.clientWidth, r.right + REACH);
-    const top = r.top + scrollY;
-    const box = [left, right, top, r.left, r.right, r.height].map(Math.round).join();
+    const above = Math.min(REACH, Math.max(0, r.top + scrollY));
+    const top = r.top + scrollY - above;
+    const box = [left, right, top, above, r.left, r.right, r.height].map(Math.round).join();
     if (box !== last) {
       last = box;
       const x1 = r.left - left;
       const x2 = r.right - left;
+      const y2 = above + r.height;
       const edge = Math.max(1, x1);
       Object.assign(canvas.style, {
         left: `${left + scrollX}px`,
         top: `${top}px`,
         width: `${right - left}px`,
-        height: `${r.height + REACH}px`,
-        clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x1}px 0, ${x2}px 0, ${x2}px ${r.height}px, ${x1}px ${r.height}px, ${x1}px 0)`,
-        maskImage: `linear-gradient(#000 ${r.height * 0.8}px, transparent), linear-gradient(90deg, transparent, #000 ${edge}px calc(100% - ${edge}px), transparent)`,
+        height: `${y2 + REACH}px`,
+        clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x1}px ${above}px, ${x2}px ${above}px, ${x2}px ${y2}px, ${x1}px ${y2}px, ${x1}px ${above}px)`,
+        maskImage: `linear-gradient(transparent, #000 ${above}px ${above + r.height * 0.8}px, transparent), linear-gradient(90deg, transparent, #000 ${edge}px calc(100% - ${edge}px), transparent)`,
         maskComposite: 'intersect',
       });
     }

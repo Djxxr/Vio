@@ -31,15 +31,29 @@ function register(deps) {
   const locale = require('../lib/locale.cjs');
   const defaultBrowser = require('../system/default-browser.cjs');
 
-  ipcMain.handle(C.DEFAULT_BROWSER_STATUS, wrapApp(() => defaultBrowser.status()));
-  ipcMain.handle(C.DEFAULT_BROWSER_SET, wrapApp(() => defaultBrowser.makeDefault()));
+  ipcMain.handle(
+    C.DEFAULT_BROWSER_STATUS,
+    wrapApp(() => defaultBrowser.status()),
+  );
+  ipcMain.handle(
+    C.DEFAULT_BROWSER_SET,
+    wrapApp(() => defaultBrowser.makeDefault()),
+  );
   ipcMain.handle(
     C.SCREEN_RESPOND,
-    wrapApp((e, askId, choice) => require('../security/screen-share.cjs').respond(e.sender, askId, choice)),
+    wrapApp((e, askId, choice) =>
+      require('../security/screen-share.cjs').respond(e.sender, askId, choice),
+    ),
   );
-  ipcMain.handle(C.LAUNCH_URL, wrapApp(() => takeLaunchUrl()));
+  ipcMain.handle(
+    C.LAUNCH_URL,
+    wrapApp(() => takeLaunchUrl()),
+  );
 
-  ipcMain.handle(C.PLATFORM, wrapApp(() => process.platform));
+  ipcMain.handle(
+    C.PLATFORM,
+    wrapApp(() => process.platform),
+  );
   ipcMain.handle(
     C.APP_INFO,
     wrapApp(() => ({
@@ -49,6 +63,15 @@ function register(deps) {
       node: process.versions.node,
       v8: process.versions.v8,
       platform: process.platform,
+      // The rights of Vio on Linux depend on it.
+      package:
+        process.platform !== 'linux' || !app.isPackaged
+          ? ''
+          : process.env.FLATPAK_ID
+            ? 'Flatpak'
+            : process.env.APPIMAGE
+              ? 'AppImage'
+              : 'rpm',
       userData: app.getPath('userData'),
       packaged: app.isPackaged,
     })),
@@ -95,11 +118,26 @@ function register(deps) {
       return tor.start({ proxyUrl });
     }),
   );
-  ipcMain.handle(C.TOR_STOP, wrapApp(async () => tor.stop()));
-  ipcMain.handle(C.TOR_STATUS, wrapApp(() => tor.status()));
-  ipcMain.handle(C.TOR_REFRESH, wrapApp(async () => tor.refresh()));
-  ipcMain.handle(C.TOR_NEW_IDENTITY, wrapApp(async () => tor.newIdentity()));
-  ipcMain.handle(C.TOR_CIRCUIT, wrapApp(async () => tor.circuitInfo()));
+  ipcMain.handle(
+    C.TOR_STOP,
+    wrapApp(async () => tor.stop()),
+  );
+  ipcMain.handle(
+    C.TOR_STATUS,
+    wrapApp(() => tor.status()),
+  );
+  ipcMain.handle(
+    C.TOR_REFRESH,
+    wrapApp(async () => tor.refresh()),
+  );
+  ipcMain.handle(
+    C.TOR_NEW_IDENTITY,
+    wrapApp(async () => tor.newIdentity()),
+  );
+  ipcMain.handle(
+    C.TOR_CIRCUIT,
+    wrapApp(async () => tor.circuitInfo()),
+  );
   ipcMain.handle(
     C.TOR_BRIDGES,
     wrapApp(async (_e, next) => {
@@ -119,7 +157,10 @@ function register(deps) {
     C.TOR_DAEMON_AUTOSTART,
     wrapApp((_e, enabled) => torDaemon.setAutostart(Boolean(enabled))),
   );
-  ipcMain.handle(C.TOR_DAEMON_STATUS, wrapApp(() => torDaemon.status()));
+  ipcMain.handle(
+    C.TOR_DAEMON_STATUS,
+    wrapApp(() => torDaemon.status()),
+  );
 
   // Sync, from privacy-preload.cjs before the scripts of the page run.
   ipcMain.on(C.PAGE_NOISE, (event, url) => {
@@ -144,7 +185,9 @@ function register(deps) {
           chromeUa: next.chromeUa !== false,
           webRtc: next.webRtc || 'public_only',
           fingerprint: Boolean(next.fingerprint),
-          localNetwork: ['ask', 'block', 'off'].includes(next.localNetwork) ? next.localNetwork : 'ask',
+          localNetwork: ['ask', 'block', 'off'].includes(next.localNetwork)
+            ? next.localNetwork
+            : 'ask',
           siteExceptions: Array.isArray(next.siteExceptions) ? next.siteExceptions : undefined,
           clearOnQuit: Boolean(next.clearOnQuit),
           clearOnQuitKeep: Array.isArray(next.clearOnQuitKeep)
@@ -370,8 +413,14 @@ function register(deps) {
     }),
   );
 
-  ipcMain.handle(C.PERF_CLEAR_CACHE, wrapApp(async () => perf.clearBrowsingCache()));
-  ipcMain.handle(C.PERF_MEMORY, wrapApp(async () => perf.getMemoryInfo()));
+  ipcMain.handle(
+    C.PERF_CLEAR_CACHE,
+    wrapApp(async () => perf.clearBrowsingCache()),
+  );
+  ipcMain.handle(
+    C.PERF_MEMORY,
+    wrapApp(async () => perf.getMemoryInfo()),
+  );
 
   const linkPreviewGuests = require('../windows/link-preview-guests.cjs');
   ipcMain.handle(
@@ -383,14 +432,14 @@ function register(deps) {
     wrapApp((_e, webContentsId) => linkPreviewGuests.unregister(webContentsId)),
   );
 
-  ipcMain.handle(C.PERMISSIONS_LIST, wrapApp(() => security.listPermissions()));
+  ipcMain.handle(
+    C.PERMISSIONS_LIST,
+    wrapApp(() => security.listPermissions()),
+  );
   ipcMain.handle(
     C.PERMISSIONS_REVOKE,
     wrapApp((_e, origin, permission) =>
-      security.revokePermission(
-        String(origin || ''),
-        permission ? String(permission) : undefined,
-      ),
+      security.revokePermission(String(origin || ''), permission ? String(permission) : undefined),
     ),
   );
   ipcMain.handle(
