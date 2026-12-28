@@ -112,9 +112,13 @@ async function read(page) {
     ),
     notes: (await shell(page, 'notesList()')).notes?.map((n) => n.body),
     permissions: await shell(page, 'permissionsList()'),
-    settings: (await page.ev('JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage[k]]))'))
+    settings: await page.ev(`(() => {
+      const all = Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage[k]]));
+      for (const k in all) try { all[k] = JSON.parse(all[k]); } catch {}
       // The welcome screen is skipped by this script, at its own pace.
-      .replace(/"onboardingDone[^,]*,/, ''),
+      for (const k in all) delete all[k]?.state?.settings?.onboardingDone;
+      return all;
+    })()`),
   };
 }
 
@@ -180,18 +184,24 @@ async function shareScreen(page) {
   check('sharing: the chosen screen arrives', /^stream/.test(await result), await result);
 }
 
+/** What the old profile had and the new one shows differently. New fields are fine. */
+function missing(old, now, at) {
+  if (old && typeof old === 'object') {
+    return Object.entries(old).flatMap(([k, v]) => missing(v, now?.[k], `${at}.${k}`));
+  }
+  return Object.is(old, now)
+    ? []
+    : [`${at}: ${String(old).slice(0, 80)} -> ${String(now).slice(0, 80)}`];
+}
+
 async function verify() {
   const app = await start();
   const { page } = app;
   const before = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const after = await read(page);
   for (const [name, value] of Object.entries(before)) {
-    const same = JSON.stringify(value) === JSON.stringify(after[name]);
-    check(
-      `kept: ${name}`,
-      same,
-      same ? '' : `\n${JSON.stringify(value)}\n${JSON.stringify(after[name])}`,
-    );
+    const lost = missing(value, after[name], name);
+    check(`kept: ${name}`, !lost.length, lost.join('\n'));
   }
   await visit(page, SITE);
   const site = await tab(/example\.com/);
