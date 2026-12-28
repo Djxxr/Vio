@@ -160,7 +160,7 @@ async function testFavicons() {
   const torSender = {};
   const { isPrivatePartition } = require('../electron/lib/partition-names.cjs');
   require('../electron/ipc/register-misc.cjs').register({
-    ipcMain: { handle: (ch, fn) => (handlers[ch] = fn) },
+    ipcMain: { handle: (ch, fn) => (handlers[ch] = fn), on() {} },
     wrapApp: (fn) => fn,
     session: electron.session,
     homeBg: { register: nop },

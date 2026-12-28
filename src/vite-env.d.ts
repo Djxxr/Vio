@@ -506,8 +506,9 @@ declare global {
       privacyStatus: () => Promise<Record<string, unknown>>;
       privacyExceptionAdd: (host: string) => Promise<Record<string, unknown>>;
       privacyExceptionRemove: (host: string) => Promise<Record<string, unknown>>;
-      privacyForgetSite: (origin: string) => Promise<{ ok: boolean; origin?: string }>;
-      privacyBlocked: (tabKey?: string) => Promise<{ host: string; url: string; at?: number }[]>;
+      privacyBlocked: (
+        webContentsId: number,
+      ) => Promise<{ count: number; list: { host: string; url: string; at?: number }[] }>;
       faviconCacheGet: (pageUrl: string) => Promise<string | null>;
       faviconCachePut: (pageUrl: string, faviconUrl: string) => Promise<string | null>;
       historyConfig: (next?: { retention?: '7' | '30' | '90' | 'always' | 'off' }) => Promise<{

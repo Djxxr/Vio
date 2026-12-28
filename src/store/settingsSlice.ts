@@ -86,6 +86,7 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
         'privacyChromeUa',
         'privacyWebRtc',
         'privacyFingerprint',
+        'privacyLocalNetwork',
         'privacySearchSuggest',
         'privacyAllowAppNetwork',
         'privacyClearOnQuit',

@@ -223,6 +223,7 @@ export const DEFAULT_SETTINGS: Settings = {
   privacyChromeUa: true,
   privacyWebRtc: 'public_only',
   privacyFingerprint: false,
+  privacyLocalNetwork: 'ask',
   privacySearchSuggest: true,
   privacyAllowAppNetwork: true,
   historyRetention: '90',

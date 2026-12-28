@@ -1,11 +1,14 @@
 ﻿'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
 const uaChrome = require('./ua-chrome.cjs');
 const googleAuth = require('./lib/google-auth.cjs');
 const site = require('./lib/site.cjs');
+const { reachesLocal } = require('./lib/local-network.cjs');
+const { fingerprintNoise } = require('./lib/fingerprint-noise.cjs');
 
 function chromeVersion() {
   return uaChrome.chromeMajor();
@@ -24,6 +27,9 @@ const TRACKING_PARAMS = new Set([
   'utm_source','utm_medium','utm_campaign','utm_term','utm_content','utm_id','utm_name',
   'fbclid','gclid','gclsrc','dclid','gbraid','wbraid','mc_eid','mc_cid','igshid','igsh',
   'mibextid','twclid','msclkid','yclid','_hsenc','_hsmi','vero_id','ref_src','ref_url','si','spm',
+  'gad_source','gad_campaignid','srsltid','ttclid','li_fat_id','ysclid','ymclid','_openstat','wickedid',
+  'mkt_tok','rb_clickid','vero_conv','hsctatracking','__hssc','__hstc','__hsfp','oly_anon_id','oly_enc_id',
+  'ml_subscriber','ml_subscriber_hash','_branch_match_id','irclickid','epik','sc_cid','ef_id','s_kwcid',
 ]);
 
 const SENSITIVE_HOST_RE =
@@ -40,10 +46,16 @@ let cfg = {
   chromeUa: true,
   webRtc: 'public_only',
   fingerprint: false,
+  localNetwork: 'ask',
   siteExceptions: [],
   clearOnQuit: false,
   clearOnQuitKeep: [],
 };
+
+const PRELOAD = path.join(__dirname, 'privacy-preload.cjs');
+const attached = new Set();
+const noisePreloads = new WeakMap();
+const seeds = new WeakMap();
 
 let trackerHosts = new Set();
 const storePath = () => path.join(app.getPath('userData'), 'djxxr-privacy.json');
@@ -157,6 +169,7 @@ function setConfig(next) {
   if (Array.isArray(clearOnQuitKeep)) {
     cfg.clearOnQuitKeep = clearOnQuitKeep.map(String);
   }
+  for (const ses of attached) syncNoisePreload(ses);
   return getConfig();
 }
 
@@ -245,12 +258,56 @@ function attachToSession(ses, opts) {
     const pageUrl = site.pageUrlOf(details);
     if (!pageUrl || isException(pageUrl)) return false;
     if (registrableHint(hostOf(pageUrl)) === registrableHint(hostOf(details.url))) return false;
-    if (isSensitive(details.url) || isSensitive(pageUrl)) return false;
-    if (cfg.thirdPartyCookies === 'all') return true;
-    return isTrackerUrl(details.url, pageUrl, details.resourceType);
+    if (isSensitive(pageUrl)) return false;
+    // The lists come before the host names that look like a bank or a login: secure.adserver.com is neither.
+    if (isTrackerUrl(details.url, pageUrl, details.resourceType)) return true;
+    return cfg.thirdPartyCookies === 'all' && !isSensitive(details.url);
+  };
+  /** A tracker the tab only passes through on its way to another page. */
+  const isBounce = (details) =>
+    cfg.enabled &&
+    cfg.thirdPartyCookies !== 'allow' &&
+    details.resourceType === 'mainFrame' &&
+    details.statusCode >= 300 &&
+    details.statusCode < 400 &&
+    !isException(details.url) &&
+    !isSensitive(details.url) &&
+    isTrackerUrl(details.url, 'https://bounce.invalid/', 'script');
+  /** Resolves to false when the request must not reach the computer or the home network. */
+  const mayGoLocal = (details) => {
+    if (!cfg.enabled || cfg.localNetwork === 'off') return true;
+    const page = reachesLocal(details, site.pageUrlOf(details));
+    if (!page || isException(page)) return true;
+    if (cfg.localNetwork === 'block' || !opts.askLocalNetwork) return false;
+    return opts.askLocalNetwork(details.webContents || null, new URL(page).origin);
   };
 
-  ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+  attached.add(ses);
+  syncNoisePreload(ses);
+
+  ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
+    let local = false;
+    try {
+      local = mayGoLocal(details);
+    } catch (err) {
+      console.warn('[privacy] local network', err && err.message);
+    }
+    if (local === true) sendHeaders(details, callback);
+    else Promise.resolve(local).then(
+      (yes) => {
+        if (yes) return sendHeaders(details, callback);
+        opts.onBlocked?.(details);
+        return callback({ cancel: true });
+      },
+      () => callback({ cancel: true }),
+    );
+  });
+
+  function sendHeaders(details, callback) {
+    if (/^wss?:/i.test(details.url)) {
+      callback({ requestHeaders: details.requestHeaders });
+      return;
+    }
     try {
       const headers = { ...(details.requestHeaders || {}) };
       const cookieKey = Object.keys(headers).find((k) => k.toLowerCase() === 'cookie');
@@ -295,14 +352,14 @@ function attachToSession(ses, opts) {
         /* */
       }
     }
-  });
+  }
 
   ses.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
     try {
       const names = Object.keys(details.responseHeaders || {}).filter(
         (k) => k.toLowerCase() === 'set-cookie',
       );
-      if (names.length && dropsCookies(details)) {
+      if (names.length && (dropsCookies(details) || isBounce(details))) {
         const headers = { ...details.responseHeaders };
         for (const k of names) delete headers[k];
         callback({ responseHeaders: headers });
@@ -323,7 +380,46 @@ function attachToSession(ses, opts) {
   // Spellcheck is NOT disabled here — owned by electron/spellcheck.cjs + perfSpellcheck.
 }
 
-const FINGERPRINT_NOISE = "(function(){try{Object.defineProperty(navigator,'hardwareConcurrency',{get:function(){return 4}});Object.defineProperty(navigator,'deviceMemory',{get:function(){return 8}});}catch(e){}try{var toDataURL=HTMLCanvasElement.prototype.toDataURL;HTMLCanvasElement.prototype.toDataURL=function(){try{var ctx=this.getContext('2d');if(ctx){var img=ctx.getImageData(0,0,Math.min(this.width,8),Math.min(this.height,8));for(var i=0;i<img.data.length;i+=4){img.data[i]=Math.max(0,Math.min(255,img.data[i]+((Math.random()*2)|0)-1));}ctx.putImageData(img,0,0);}}catch(e){}return toDataURL.apply(this,arguments);};}catch(e){}})();";
+/** The page pays for this protection only while it is on. */
+function syncNoisePreload(ses) {
+  if (typeof ses.registerPreloadScript !== 'function') return;
+  const on = cfg.enabled && cfg.fingerprint;
+  const id = noisePreloads.get(ses);
+  if (on && !id) {
+    noisePreloads.set(ses, ses.registerPreloadScript({ type: 'frame', filePath: PRELOAD }));
+  } else if (!on && id) {
+    ses.unregisterPreloadScript(id);
+    noisePreloads.delete(ses);
+  }
+}
+
+/** The script that blurs what the page can measure, or '' where it must not run. */
+function pageNoise(ses, pageUrl) {
+  if (!cfg.enabled || !cfg.fingerprint || !/^https?:/i.test(pageUrl)) return '';
+  if (isException(pageUrl) || isSensitive(pageUrl)) return '';
+  if (!seeds.has(ses)) seeds.set(ses, crypto.randomBytes(16));
+  const seed = crypto
+    .createHmac('sha256', seeds.get(ses))
+    .update(registrableHint(hostOf(pageUrl)))
+    .digest()
+    .readUInt32LE(0);
+  return `(${fingerprintNoise})(${seed});`;
+}
+
+/** Preloads run only in the page itself. Its frames get the same noise as the page. */
+function protectFrames(contents) {
+  contents.on('did-frame-navigate', (_event, url, _code, _status, isMainFrame, processId, routingId) => {
+    if (isMainFrame || !cfg.fingerprint) return;
+    try {
+      const code = /^https?:/i.test(url) && !isSensitive(url) && pageNoise(contents.session, contents.getURL());
+      if (!code) return;
+      const frame = require('electron').webFrameMain.fromId(processId, routingId);
+      frame?.executeJavaScript(code).catch(() => {});
+    } catch (err) {
+      console.warn('[privacy] frame noise', err && err.message);
+    }
+  });
+}
 
 function hardenGuest(wc) {
   if (!wc || wc.isDestroyed()) return;
@@ -337,11 +433,6 @@ function hardenGuest(wc) {
       wc.setUserAgent(CHROME_UA);
     }
   } catch {}
-  let url = '';
-  try { url = wc.getURL(); } catch {}
-  if (cfg.fingerprint && !isException(url) && !isSensitive(url)) {
-    wc.executeJavaScript(FINGERPRINT_NOISE, true).catch(function () {});
-  }
 }
 
 async function forgetSite(ses, originOrUrl) {
@@ -425,6 +516,8 @@ module.exports = {
   applyBootSwitches,
   attachToSession,
   hardenGuest,
+  protectFrames,
+  pageNoise,
   setConfig,
   getConfig,
   addException,

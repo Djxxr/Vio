@@ -185,6 +185,7 @@ export type Settings = {
   privacyChromeUa: boolean;
   privacyWebRtc: 'public_only' | 'disable_udp' | 'default';
   privacyFingerprint: boolean;
+  privacyLocalNetwork: 'ask' | 'block' | 'off';
   privacySearchSuggest: boolean;
   privacyAllowAppNetwork: boolean;
   historyRetention: '7' | '30' | '90' | 'always' | 'off';

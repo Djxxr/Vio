@@ -24,6 +24,7 @@ const LEVELS = {
     privacyChromeUa: true,
     privacyWebRtc: 'public_only',
     privacyFingerprint: false,
+    privacyLocalNetwork: 'ask',
     privacySearchSuggest: true,
   },
   strict: {
@@ -43,6 +44,7 @@ const LEVELS = {
     privacyChromeUa: true,
     privacyWebRtc: 'disable_udp',
     privacyFingerprint: true,
+    privacyLocalNetwork: 'block',
     privacySearchSuggest: false,
   },
 } as const satisfies Record<'standard' | 'strict', Partial<Settings>>;
@@ -109,6 +111,16 @@ const ROWS: RowDef[] = [
     label: 'fingerprint',
     hint: 'fingerprintHint',
     choices: onOff('fingerprintOn', 'fingerprintOff'),
+  },
+  {
+    key: 'privacyLocalNetwork',
+    label: 'localNetwork',
+    hint: 'localNetworkHint',
+    choices: [
+      { value: 'ask', label: 'localAsk' },
+      { value: 'block', label: 'localBlock' },
+      { value: 'off', label: 'localOff' },
+    ],
   },
   { key: 'privacyReferrerPolicy', label: 'referrer', choices: onOff('shortened', 'full') },
   { key: 'privacyChromeUa', label: 'ua', choices: onOff('uaChrome', 'uaVio') },

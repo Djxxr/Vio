@@ -326,6 +326,7 @@ function installRequestGate(b) {
       const cached = cachedMatchDecision(cacheKey);
       if (cached) {
         if (cached.redirect) {
+          pushBlocked(String(details.webContentsId ?? 'global'), url);
           callback({ redirectURL: cached.redirect });
           return;
         }
@@ -363,6 +364,7 @@ function installRequestGate(b) {
       if (result.redirect) {
         const redirect = result.redirect.dataUrl;
         rememberMatchDecision(cacheKey, { cancel: false, redirect });
+        pushBlocked(String(details.webContentsId ?? 'global'), url);
         callback({ redirectURL: redirect });
         return;
       }
@@ -1135,13 +1137,7 @@ function pushBlocked(tabKey, url) {
 }
 
 function getRecentBlocked(tabKey) {
-  if (tabKey && tabKey !== 'global') return recentBlocked.get(String(tabKey)) || [];
-  // Aggregate all tabs for global view
-  const all = [];
-  for (const list of recentBlocked.values()) {
-    for (const row of list) all.push(row);
-  }
-  return all.sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 80);
+  return recentBlocked.get(tabKey) || [];
 }
 
 function getTabBlockedCount(tabKey) {
@@ -1150,6 +1146,7 @@ function getTabBlockedCount(tabKey) {
 
 function resetTabBlockedCount(tabKey) {
   tabBlockedCount.delete(tabKey);
+  recentBlocked.delete(tabKey);
 }
 
 function clearRecentBlocked(tabKey) {
@@ -1625,6 +1622,7 @@ module.exports = {
   flushStats,
   setBlockedListener,
   bump,
+  pushBlocked,
   getRecentBlocked,
   getTabBlockedCount,
   resetTabBlockedCount,

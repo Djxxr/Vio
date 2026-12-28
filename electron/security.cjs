@@ -250,6 +250,22 @@ function attachWebAuthnAccountPicker(ses) {
   });
 }
 
+const localNetworkAsks = new WeakMap();
+
+/**
+ * One question per site: a scan sends a dozen requests at once and they all wait for the same answer,
+ * which holds until Vio is closed even when it is not remembered.
+ */
+function askLocalNetwork(ses, wc, origin) {
+  const saved = savedDecision(ses, origin, 'local-network');
+  if (saved) return saved === 'allow';
+  if (!wc || wc.isDestroyed()) return false;
+  let asked = localNetworkAsks.get(ses);
+  if (!asked) localNetworkAsks.set(ses, (asked = new Map()));
+  if (!asked.has(origin)) asked.set(origin, askUser(ses, wc, origin, ['local-network']));
+  return asked.get(origin);
+}
+
 function attachPermissionHandlers(ses) {
   attachWebAuthnAccountPicker(ses);
   screenShare.attachScreenShare(ses);
@@ -444,6 +460,14 @@ function isAllowedNavigation(url) {
   return { ok: false, reason: 'blocked-scheme' };
 }
 
+/** A web page never leads to a file on this computer, whatever its renderer claims. */
+function isAllowedFrom(pageUrl, url) {
+  if (/^(view-source:)?file:/i.test(String(url)) && /^https?:/i.test(String(pageUrl))) {
+    return { ok: false, reason: 'file-from-web' };
+  }
+  return isAllowedNavigation(url);
+}
+
 function attachNavigationGuards(wc, opts = {}) {
   const askExternal = opts.askExternal;
   const torMode = Boolean(opts.torMode);
@@ -453,7 +477,7 @@ function attachNavigationGuards(wc, opts = {}) {
   popups.attachDidCreateWindow(wc, opts.onPopupWindow);
 
   wc.on('will-navigate', (event, url) => {
-    const r = isAllowedNavigation(url);
+    const r = isAllowedFrom(wc.getURL(), url);
     if (r.ok === true) return;
     event.preventDefault();
     // Tor: never open external protocols
@@ -471,7 +495,7 @@ function attachNavigationGuards(wc, opts = {}) {
       disposition: details.disposition,
       features: details.features,
       torMode,
-      isAllowedNav: isAllowedNavigation,
+      isAllowedNav: (url) => isAllowedFrom(wc.getURL(), url),
       onOpenUrl: opts.onOpenUrl,
       onPopupBlocked: opts.onPopupBlocked,
       askExternal,
@@ -489,9 +513,11 @@ module.exports = {
   attachCsp,
   attachWebviewGuard,
   attachPermissionHandlers,
+  askLocalNetwork,
   isWebAuthnPermission,
   attachNavigationGuards,
   isAllowedNavigation,
+  isAllowedFrom,
   isAllowedPartition,
   setPermissionAskHandler,
   respondPermission,

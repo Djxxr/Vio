@@ -153,6 +153,10 @@ export const useStore = create<StoreState>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
         let mergedSettings: Settings = { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) };
+        // Saved before this protection existed: the strict level gets its strict value.
+        if (p.settings?.privacyPreset === 'strict' && !p.settings.privacyLocalNetwork) {
+          mergedSettings.privacyLocalNetwork = 'block';
+        }
         mergedSettings.homeWidgets = migrateHomeWidgets(mergedSettings);
         mergedSettings.homeChrome = normalizeHomeChrome(mergedSettings.homeChrome);
         mergedSettings = normalizeSettingsFields(

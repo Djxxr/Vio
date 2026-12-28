@@ -11,6 +11,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   pageUrl: string;
+  webContentsId: number | undefined;
   blockedToday: number;
   protectionOn: boolean;
   onToggleProtection: (on: boolean) => void;
@@ -21,6 +22,7 @@ export function ShieldPanel({
   open,
   onClose,
   pageUrl,
+  webContentsId,
   blockedToday,
   protectionOn,
   onToggleProtection,
@@ -28,6 +30,7 @@ export function ShieldPanel({
 }: Props) {
   const t = useT();
   const [blocked, setBlocked] = useState<{ host: string; url: string }[]>([]);
+  const [onPage, setOnPage] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const setSettingsTab = useStore((s) => s.setSettingsTab);
@@ -43,11 +46,20 @@ export function ShieldPanel({
 
   useEffect(() => {
     if (!open) return;
-    setDetailsOpen(false);
-    void window.shell?.privacyBlocked?.('global').then((list) => {
-      if (Array.isArray(list)) setBlocked(list.slice(0, 80));
+    if (webContentsId == null) {
+      setBlocked([]);
+      setOnPage(0);
+      return;
+    }
+    void window.shell?.privacyBlocked?.(webContentsId).then((r) => {
+      setBlocked(r?.list ?? []);
+      setOnPage(r?.count ?? 0);
     });
-  }, [open, blockedToday]);
+  }, [open, blockedToday, webContentsId, pageUrl]);
+
+  useEffect(() => {
+    if (open) setDetailsOpen(false);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,12 +130,12 @@ export function ShieldPanel({
 
             <div className="shield-panel-stats shield-panel-stats-quiet">
               <div>
-                <em>{t('chrome.shieldToday')}</em>
-                <strong>{blockedToday}</strong>
+                <em>{t('chrome.shieldOnPage')}</em>
+                <strong>{onPage}</strong>
               </div>
               <div>
-                <em>{t('chrome.shieldDomains')}</em>
-                <strong>{grouped.length}</strong>
+                <em>{t('chrome.shieldToday')}</em>
+                <strong>{blockedToday}</strong>
               </div>
             </div>
 

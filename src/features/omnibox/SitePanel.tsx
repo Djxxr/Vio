@@ -15,7 +15,7 @@ type Info = {
   popups: boolean;
 };
 
-const ROWS = ['camera', 'microphone', 'geolocation', 'notifications', 'popups'] as const;
+const ROWS = ['camera', 'microphone', 'geolocation', 'notifications', 'local-network', 'popups'] as const;
 
 type Props = {
   url: string;

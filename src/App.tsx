@@ -242,6 +242,7 @@ export function App() {
   const viewMotion = viewTransition(motionOff);
 
   useBindCommandHost({
+    guestWc,
     openTorTab,
     navigateActive,
     printActivePage,

@@ -47,6 +47,8 @@ function ensurePrivateSession(ses) {
     downloads.attachToSession(ses, { tor: false, ephemeral: true });
     privacy.attachToSession(require('./lib/web-request-hub.cjs').sessionFacade(ses, 'privacy'), {
       isTracker: adblock.isTracker,
+      askLocalNetwork: (wc, origin) => security.askLocalNetwork(ses, wc, origin),
+      onBlocked: (d) => adblock.pushBlocked(String(d.webContentsId ?? 'global'), d.url),
     });
     spellcheck.applyToSession(ses, { tor: false });
   } catch (err) {

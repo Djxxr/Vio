@@ -425,6 +425,7 @@ export function BrowserChrome({
                   open={shieldOpen}
                   onClose={() => setShieldOpen(false)}
                   pageUrl={active?.url || ''}
+                  webContentsId={guestWc[activeId]}
                   blockedToday={blockedToday}
                   protectionOn={
                     !!active?.url &&
@@ -449,8 +450,8 @@ export function BrowserChrome({
                   }}
                   onForget={() => {
                     void window.shell
-                      ?.privacyForgetSite?.(active?.url || '')
-                      .then(() => toast(t('toast.siteCleared')));
+                      ?.siteClearData?.(guestWc[activeId])
+                      .then((r) => r?.ok && toast(t('toast.siteCleared')));
                     setShieldOpen(false);
                   }}
                 />

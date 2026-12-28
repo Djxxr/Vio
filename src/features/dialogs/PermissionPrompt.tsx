@@ -13,6 +13,7 @@ const KNOWN = new Set([
   'notifications',
   'clipboard',
   'midi',
+  'local-network',
 ]);
 
 type Props = {

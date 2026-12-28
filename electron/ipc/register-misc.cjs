@@ -26,6 +26,7 @@ function register(deps) {
     windowMode,
     BrowserWindow,
     takeLaunchUrl,
+    guestWebContentsById,
   } = deps;
   const locale = require('../lib/locale.cjs');
   const defaultBrowser = require('../default-browser.cjs');
@@ -130,6 +131,14 @@ function register(deps) {
   );
   ipcMain.handle(C.TOR_DAEMON_STATUS, wrapApp(() => torDaemon.status()));
 
+  // Sync, from privacy-preload.cjs before the scripts of the page run.
+  ipcMain.on(C.PAGE_NOISE, (event, url) => {
+    let code = '';
+    try {
+      code = privacy.pageNoise(event.sender.session, String(url || ''));
+    } catch {}
+    event.returnValue = code;
+  });
   ipcMain.handle(
     C.PRIVACY_CONFIG,
     wrapApp((_e, next) => {
@@ -145,6 +154,7 @@ function register(deps) {
           chromeUa: next.chromeUa !== false,
           webRtc: next.webRtc || 'public_only',
           fingerprint: Boolean(next.fingerprint),
+          localNetwork: ['ask', 'block', 'off'].includes(next.localNetwork) ? next.localNetwork : 'ask',
           siteExceptions: Array.isArray(next.siteExceptions) ? next.siteExceptions : undefined,
           clearOnQuit: Boolean(next.clearOnQuit),
           clearOnQuitKeep: Array.isArray(next.clearOnQuitKeep)
@@ -174,15 +184,13 @@ function register(deps) {
     wrapApp((_e, host) => privacy.removeException(String(host || ''))),
   );
   ipcMain.handle(
-    C.PRIVACY_FORGET_SITE,
-    wrapApp(async (_e, origin) => {
-      const ses = session.fromPartition('persist:main');
-      return privacy.forgetSite(ses, String(origin || ''));
-    }),
-  );
-  ipcMain.handle(
     C.PRIVACY_BLOCKED,
-    wrapApp((_e, tabKey) => adblock.getRecentBlocked(tabKey ? String(tabKey) : 'global')),
+    wrapApp((event, id) => {
+      const wc = guestWebContentsById(Number(id));
+      if (!wc || wc.hostWebContents !== event.sender) return { count: 0, list: [] };
+      const key = String(wc.id);
+      return { count: adblock.getTabBlockedCount(key), list: adblock.getRecentBlocked(key) };
+    }),
   );
 
   ipcMain.handle(

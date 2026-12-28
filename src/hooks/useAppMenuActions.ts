@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { type AppMenuActions, type SidebarMode } from '../components/AppMenu';
 import type { WebviewEl } from '../features/tabs';
 import { bindCommandHost } from '../lib/commands';
@@ -18,6 +18,7 @@ export type UseBindCommandHostArgs = {
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   printActivePage: () => void;
   bumpZoom: (delta: number, pageUrl?: string) => void;
+  guestWc: Record<string, number>;
   setTaskMgrOpen: Dispatch<SetStateAction<boolean>>;
   setArchiveOpen: Dispatch<SetStateAction<boolean>>;
 };
@@ -27,9 +28,14 @@ export function useBindCommandHost({
   navigateActive,
   printActivePage,
   bumpZoom,
+  guestWc,
   setTaskMgrOpen,
   setArchiveOpen,
 }: UseBindCommandHostArgs) {
+  const guestWcRef = useRef(guestWc);
+  useEffect(() => {
+    guestWcRef.current = guestWc;
+  }, [guestWc]);
   const newTab = useStore((s) => s.newTab);
   const closeTab = useStore((s) => s.closeTab);
   const reopenClosedTab = useStore((s) => s.reopenClosedTab);
@@ -63,10 +69,8 @@ export function useBindCommandHost({
       openTaskMgr: () => setTaskMgrOpen(true),
       openTabArchive: () => setArchiveOpen(true),
       forgetSite: () => {
-        const url = useStore
-          .getState()
-          .tabs.find((t) => t.id === useStore.getState().activeId)?.url;
-        if (url) void window.shell?.privacyForgetSite?.(url);
+        const id = guestWcRef.current[useStore.getState().activeId];
+        if (id != null) void window.shell?.siteClearData?.(id);
       },
       clearData: () => {
         void window.shell?.perfClearCache?.();

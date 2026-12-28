@@ -263,6 +263,7 @@ app.whenReady().then(async () => {
         console.log('[ctx-menu] web-contents-created webview', contents.id);
         wireGuestNavigation(contents);
         adblock.protectEmbeds(contents);
+        privacy.protectFrames(contents);
       }
     } catch (err) {
       console.warn('[ctx-menu] web-contents-created', err);
@@ -310,6 +311,8 @@ app.whenReady().then(async () => {
   downloads.attachToSession(ses, { tor: false });
   privacy.attachToSession(webRequestHub.sessionFacade(ses, 'privacy'), {
     isTracker: adblock.isTracker,
+    askLocalNetwork: (wc, origin) => security.askLocalNetwork(ses, wc, origin),
+    onBlocked: (d) => adblock.pushBlocked(String(d.webContentsId ?? 'global'), d.url),
   });
   spellcheck.applyToSession(ses, { tor: false });
   adblock.setBlockedListener((n) => {
