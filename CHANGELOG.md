@@ -3,6 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.6
+
+### PL
+
+- YouTube: poświata wokół filmu liczona od nowa, bez ścinek przy powiększaniu, przewijaniu i pełnym ekranie
+- Pełny ekran otwiera się i zamyka bez przeskoku strony
+- Okno Vio krócej czeka na stronę podczas ładowania
+- Naprawione: szybko wpisany adres potrafił dokleić się do poprzedniego
+
+### EN
+
+- YouTube: the glow around films is computed in a new way, with no stutter while resizing, scrolling or in full screen
+- Full screen opens and closes without the page jumping
+- The Vio window waits less for the page while it loads
+- Fixed: an address typed quickly could be added to the previous one
+
 ## 0.3.5
 
 ### PL
