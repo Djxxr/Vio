@@ -9,11 +9,9 @@ import type { ClosedTab, ClosedWindow, Tab } from './types';
 import { uid } from './uid';
 
 export type SessionSlice = {
-  /** Recently closed normal tabs (Tor never here) — mirrored to session.json */
+  /** Recently closed normal tabs (Tor never here), mirrored to session.json */
   closedTabs: ClosedTab[];
-  /** Closed windows (secondary) for Ctrl+Shift+T */
   closedWindows: ClosedWindow[];
-  /** Session bootstrap done */
   sessionReady: boolean;
 
   reopenClosedTab: () => string | null;
@@ -57,7 +55,6 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
       get().setActive(id);
       return id;
     }
-    // Whole window — from shared session store
     void window.shell?.sessionPopClosedWindow?.().then((win) => {
       if (!win?.tabs?.length) return;
       void window.shell?.newWindow?.({

@@ -30,11 +30,11 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  /* Motion: hovers use --dur-fast + --ease-out; panels/popovers --dur-panel + --ease-spring. */
+
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.32);
   --btn-sheen: rgba(255, 255, 255, 0.08);
-  /* Menus, context menus and popovers share one material. */
+
   --menu-bg: color-mix(in srgb, var(--bg-elev) 88%, transparent);
   --menu-border: color-mix(in srgb, var(--fg) 9%, transparent);
   --menu-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.38), 0 2px 8px -2px rgba(0, 0, 0, 0.16);
@@ -45,7 +45,7 @@
   /* Window tints: Tor = violet, private = cool grey (chrome and frame only). */
   --tint-tor: #8b6cf2;
   --tint-private: #7f8ea3;
-  /* Tab group palette (calm, readable on the dark chrome) */
+
   --group-grey: #8a919c;
   --group-blue: #6f9be8;
   --group-green: #62b88a;
@@ -105,8 +105,6 @@ button {
   --glass-border: color-mix(in srgb, var(--fg) 12%, transparent);
 }
 
-/* ?? Glass surfaces ?? */
-
 .glass-on .sidebar.glass,
 .glass-on .bar.glass,
 .glass-on .omnibox.glass,
@@ -136,7 +134,6 @@ button {
     linear-gradient(180deg, color-mix(in srgb, var(--bg-elev) 40%, var(--bg)), var(--bg));
 }
 
-/* Soft NTP wash on the whole app so the icon rail shares the same plane as home */
 .app.bg-soft {
   background: linear-gradient(
     165deg,
@@ -206,7 +203,6 @@ button {
 .motion-on .tab,
 .motion-on .omnibox,
 .motion-on .home-search-inner {
-  /* superseded by src/styles/motion.css */
   transition:
     transform var(--dur-base) var(--ease-out),
     opacity var(--dur-base) var(--ease-out),
@@ -247,7 +243,6 @@ button {
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
 }
 
-/* NTP washes on `.app` (rail + stage share one plane); `.home` stays transparent */
 .app.bg-mesh {
   background:
     radial-gradient(
@@ -506,7 +501,6 @@ button {
   right: 7px;
 }
 
-/* side-rail-ctx: portal + tab-ctx-menu tokens; only danger accent kept */
 .side-rail-ctx button.danger {
   color: #f07178;
 }
@@ -521,7 +515,7 @@ button {
   overflow: hidden;
   border: 0;
   border-left: 0;
-  /* Closed: no chrome strip — even 1px transparent border + --chrome painted the white seam */
+
   background: transparent;
   opacity: 0;
   pointer-events: none;
@@ -661,7 +655,6 @@ html.side-panel-resizing .app {
 }
 
 .app.side-panel-open {
-  /* panel width driven by --panel-w */
 }
 
 .app.no-side {
@@ -742,7 +735,7 @@ html.side-panel-resizing .app {
 
 .main {
   display: grid;
-  /* tabs | omnibox | bookmarks bar (0 when hidden) | stage */
+
   grid-template-rows: var(--tabs-h) var(--bar-h) var(--bookmarks-h) 1fr;
   min-width: 0;
   min-height: 0;
@@ -754,7 +747,7 @@ html.side-panel-resizing .app {
 .app.has-bookmarks-bar {
   --bookmarks-h: 30px;
 }
-/* Omnibox + bookmarks = one chrome slab (no seam between them) */
+
 .app.has-bookmarks-bar .bar {
   border-bottom: none !important;
 }
@@ -939,8 +932,7 @@ html.side-panel-resizing .app {
   display: flex;
   flex-direction: column;
 }
-/* The page, start page and about:* pages fill the stage (position: absolute), so the banner
-   sits above the stage instead of covering its top. */
+/* The page, start page and about:* pages fill the stage (position: absolute), so the banner sits above the stage instead of covering its top. */
 .app.window-private .stage,
 .app.window-tor .stage {
   margin-top: var(--mode-banner-h);
@@ -999,8 +991,6 @@ html.side-panel-resizing .app {
   right: 120px;
   z-index: 5;
 }
-
-/* ?? Home search ?? */
 
 .home {
   position: absolute;
@@ -1371,8 +1361,6 @@ html.side-panel-resizing .app {
   z-index: 30;
 }
 
-/* ?? Settings page ?? */
-
 .mono {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
@@ -1611,11 +1599,9 @@ html.side-panel-resizing .app {
 [data-reduce-motion='on'] *,
 [data-reduce-motion='on'] *::before,
 [data-reduce-motion='on'] *::after {
-  /* full policy in src/styles/motion.css */
   scroll-behavior: auto !important;
 }
 
-/* ?? Chrome cohesion ?? */
 .side-rail {
   background: transparent;
 }
@@ -1673,7 +1659,6 @@ html.side-panel-resizing .app {
   --menu-hover: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
-/* Home search — Paper / light themes: opaque elev, dark text, clear placeholder */
 [data-theme='paper'] .home-search-inner,
 [data-theme='paper'] .home-ios .home-search-inner,
 [data-theme='paper'] .home-ios.home-glass .home-search-inner {
@@ -1706,7 +1691,6 @@ html.side-panel-resizing .app {
   color: var(--fg);
 }
 
-/* ?? Chrome glass lock ?? */
 .glass-on .tabs,
 .glass-on .bar.glass,
 .glass-on .drag-strip,
@@ -1716,7 +1700,6 @@ html.side-panel-resizing .app {
   -webkit-backdrop-filter: none;
 }
 
-/* Pinned icon rail blends into app bg — never opaque chrome strip */
 .glass-on .side-shell,
 .glass-on .side-shell.glass,
 .glass-on .side-rail {
@@ -1744,7 +1727,6 @@ html.side-panel-resizing .app {
   -webkit-backdrop-filter: none;
 }
 
-/* ?? Omnibox suggest + history page ?? */
 .omnibox-suggest-wrap {
   flex: 1;
   min-width: 0;
@@ -1819,7 +1801,7 @@ html.side-panel-resizing .app {
 .omnibox.tor-mode .omnibox-suggest {
   display: none;
 }
-/* .internal-page shell → styles/chrome-pages.css */
+
 .clear-data-backdrop {
   position: fixed;
   inset: 0;
@@ -1862,7 +1844,6 @@ html.side-panel-resizing .app {
   gap: 8px;
 }
 
-/* ?? Session / pinned tabs / tab context ?? */
 .tab.pinned {
   max-width: 44px;
   min-width: 40px;
@@ -2010,7 +1991,6 @@ html.side-panel-resizing .app {
   font-style: italic;
 }
 
-/* Shift+hover link preview */
 .link-preview-pop {
   position: fixed;
   z-index: 90;
@@ -2177,7 +2157,6 @@ html.side-panel-resizing .app {
   line-height: 1.4;
 }
 
-/* App hamburger menu */
 .app-menu {
   position: relative;
 }
@@ -2187,9 +2166,7 @@ html.side-panel-resizing .app {
   top: calc(100% + 6px);
   width: 300px;
   max-width: min(300px, 100vw - 16px);
-  /* Fit the window: on short screens the bottom items (Settings, Quit) were cut off and
-     unreachable. Wheel/keyboard scroll, scrollbar stays hidden. Submenus are portaled
-     (position: fixed), so this does not clip them. */
+  /* Fit the window: on short screens the bottom items (Settings, Quit) were cut off and unreachable. */
   max-height: calc(100vh - var(--title-h) - var(--bar-h) - 16px);
   overflow-x: hidden;
   overflow-y: auto;
@@ -2408,7 +2385,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
 .app-menu-item.has-sub {
   grid-template-columns: 20px minmax(0, 1fr) max-content;
 }
-/* Flyout beside main menu (portaled + position:fixed — not clipped by .app-menu-scroll) */
+/* Flyout beside main menu (portaled + position:fixed, not clipped by .app-menu-scroll) */
 .app-menu-submenu {
   position: fixed;
   top: 0;
@@ -2435,26 +2412,21 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
 }
 .app-menu-submenu.side-right,
 .app-menu-submenu.side-left {
-  /* left/top set by placeSubmenu() */
   right: auto;
 }
 .app-menu-submenu .app-menu-item {
   grid-template-columns: 20px minmax(0, 1fr) auto;
 }
 .app.sidebar-auto {
-  /* Overlay only — never steal a grid column (avoids content reflow / "spill"). */
   grid-template-columns: 1fr;
   position: relative;
 }
-/* Stage / webview flush to the window edge — no reserved gutter strip. */
+
 .app.sidebar-auto .stage {
   margin-left: 0;
   width: 100%;
 }
-/*
- * Invisible 8px hover target (home / internal HTML). Guest www pages report the
- * same edge via webview-preload → djxxr-sidebar-edge (webview steals HTML hits).
- */
+
 .app.sidebar-auto .sidebar-edge-hit {
   position: fixed;
   left: 0;
@@ -2485,7 +2457,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   top: calc(var(--tabs-h) + var(--bar-h) + var(--bookmarks-h));
   bottom: 0;
   z-index: 51;
-  /* Closed: fully collapse — no border/shadow/outline peek */
+
   width: 0;
   max-width: 0;
   overflow: hidden;
@@ -2520,7 +2492,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
     transform var(--dur-panel) var(--ease-spring),
     box-shadow var(--dur-panel) var(--ease-out);
 }
-/* Open only via JS class — soft lift, never a black cast over the stage */
+/* Open only via JS class, soft lift, never a black cast over the stage */
 .app.sidebar-auto.sidebar-auto-open .sidebar-ctx-host > .side-shell {
   transform: translateX(0);
   border-right: 0 !important;
@@ -2772,7 +2744,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   font-family: var(--font-mono, ui-monospace, monospace);
 }
 
-/* ?? Downloads ?? */
 .dl-btn-wrap {
   position: relative;
 }
@@ -2828,7 +2799,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
 .dl-missing {
   text-decoration: line-through;
 }
-/* .dl-empty-page → styles/chrome-pages.css */
+
 .dl-panel-icon {
   flex-shrink: 0;
   color: var(--fg-2);
@@ -2846,7 +2817,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   border-bottom: 0;
 }
 
-/* ?? Command palette ?? */
 .cmdk-root {
   position: fixed;
   inset: 0;
@@ -2964,7 +2934,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   }
 }
 
-/* Bookmarks — bar, popover, manager */
 .omnibox-bookmark-wrap {
   position: relative;
   display: flex;
@@ -3281,7 +3250,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   animation: none !important;
   transform: none !important;
 }
-/* .bm-empty → styles/chrome-pages.css */
+
 .bookmarks-bar-wrap {
   position: relative;
   display: flex;
@@ -3352,7 +3321,7 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
 .app.window-private .tabs {
   background: color-mix(in srgb, var(--chrome) 70%, #000 30%);
 }
-/* about-* layout → styles/chrome-pages.css */
+
 .about-logo img {
   width: 100%;
   height: 100%;
@@ -3392,8 +3361,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   filter: saturate(0.75);
 }
 
-/* extensions-* layout → styles/chrome-pages.css */
-
 /* Bookmarks bar "new tab only": floats over the start page in the stage cell. */
 .app.bookmarks-bar-overlay .main > .stage,
 .app.bookmarks-bar-overlay .main > .bookmarks-bar-slot {
@@ -3426,7 +3393,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   margin-left: var(--side-total);
 }
 
-/* —— Error / offline page: calm, no card, one human sentence —— */
 .page-error-overlay {
   background: var(--bg);
   animation: vio-fade-in var(--dur-panel) var(--ease-out) both;

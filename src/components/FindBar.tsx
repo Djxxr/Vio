@@ -13,13 +13,11 @@ type Props = {
   onNext: (backward?: boolean) => void;
 };
 
-/** Floating "find on page" bar at the right edge, just under the address bar. */
 export function FindBar({ query, activeMatch, matchCount, onQueryChange, onClose, onNext }: Props) {
   const t = useT();
   const motionOff = useMotionOff();
   const typed = query.trim().length > 0;
   const none = typed && matchCount === 0;
-  // The page area starts under the toolbar (and the bookmarks bar, when shown).
   const [top, setTop] = useState(56);
   useLayoutEffect(() => {
     const stage = document.querySelector('.stage')?.getBoundingClientRect();

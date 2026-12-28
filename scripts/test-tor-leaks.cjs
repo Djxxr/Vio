@@ -1,9 +1,5 @@
 'use strict';
 
-/**
- * Tor leak / wiring static checks (no live network required).
- * Covers favicon cache isolation, history, clearnet fetches, autostart default, WebRTC, wipe.
- */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -102,8 +98,6 @@ check('Ctrl+Shift+T reopenClosedTab', (() => {
 })());
 
 (() => {
-  // Runtime without electron app path: mock via temp by requiring after patching getPath is hard;
-  // exercise sanitize helpers through module with tmp override if we export enough.
   const sess = require(path.join(root, 'electron', 'session.cjs'));
   check('sanitizeTab drops tor mode', sess.sanitizeTab({ id: '1', url: 'https://x.com', mode: 'tor' }) === null);
   check('sanitizeTab drops onion', sess.sanitizeTab({ id: '1', url: 'http://abc.onion/' }) === null);
@@ -126,7 +120,6 @@ console.log('\n=== 2b. History runtime (Tor guards) ===');
   check('suggest empty under tor flag', !emptyTor.completion && (!emptyTor.groups || emptyTor.groups.length === 0));
   const r2 = hist.suggest('you', { suggestHistory: true, limit: 8 });
   check('suggest finds youtube host', !!r2.completion || r2.groups.some((g) => g.items.some((i) => /youtube/i.test(i.url || ''))));
-  // frecency volume
   for (let i = 0; i < 2000; i++) hist.recordVisit({ url: `https://site${i}.example/p`, title: `S${i}` });
   const t0 = Date.now();
   hist.suggest('site1', { suggestHistory: true, limit: 8 });
@@ -135,9 +128,7 @@ console.log('\n=== 2b. History runtime (Tor guards) ===');
   hist.flushSync();
   try {
     fs.rmSync(tmp, { recursive: true, force: true });
-  } catch {
-    /* */
-  }
+  } catch {}
 })();
 
 console.log('\n=== 3. Clearnet paths inventory (must not serve Tor tabs) ===');
@@ -232,7 +223,7 @@ async function openpgpCases() {
     key.getFingerprint().toLowerCase() === 'ef6e286dda85ea2a4ba7de684e2c6e8793298290',
   );
 
-  // Generate unrelated key → sign a fake/tampered sums list → Tor key must reject
+  // Generate unrelated key -> sign a fake/tampered sums list -> Tor key must reject
   const { privateKey, publicKey } = await openpgp.generateKey({
     type: 'ecc',
     curve: 'curve25519',
@@ -278,7 +269,6 @@ async function openpgpCases() {
   }
   check('rejects garbage / unusable .asc', rejectedGarbageAsc);
 
-  // Sanity: attacker pubkey must not match Tor fingerprint
   const attackerPub = await openpgp.readKey({ armoredKey: publicKey });
   check(
     'attacker key ≠ Tor fingerprint',

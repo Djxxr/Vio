@@ -1,8 +1,3 @@
-/**
- * Tab tear-off: drag a tab out of the strip and drop it → it moves to another Vio window
- * of the same type under the cursor, or opens in a new window of the right type
- * (normal / private with the same partition / Tor). Main decides; see register-tabs.cjs.
- */
 import { useEffect } from 'react';
 import { getWindowMode } from './windowBoot';
 import { isTorTab, useStore, type Tab } from '../store';
@@ -45,9 +40,7 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
         if (nh?.urlChain && nh.urlChain.length > 1) {
           navHistory = { urlChain: nh.urlChain, index: nh.index ?? nh.urlChain.length - 1 };
         }
-      } catch {
-        /* history is optional */
-      }
+      } catch {}
     }
   }
   const res = await window.shell.tabDetach({
@@ -66,7 +59,6 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
   }
 }
 
-/** Build a tab for this window from a detached-tab payload. */
 export function tabFromDetached(d: DetachedTab): Tab {
   return {
     id: uid(),
@@ -80,7 +72,6 @@ export function tabFromDetached(d: DetachedTab): Tab {
   };
 }
 
-/** Insert a received tab at the strip slot under `x` (content coordinates). */
 function insertReceived(d: DetachedTab, x: number) {
   const st = useStore.getState();
   const tab = tabFromDetached(d);
@@ -104,7 +95,6 @@ function insertReceived(d: DetachedTab, x: number) {
   useStore.getState().setActive(tab.id);
 }
 
-/** Accept tabs dropped onto this window from another Vio window. */
 export function useTabReceive() {
   useEffect(
     () =>

@@ -325,7 +325,6 @@ function onDragMouseDown(e: ReactMouseEvent, rec: DownloadRow) {
 
 type ButtonProps = {
   onOpenAll: () => void;
-  /** Controlled — parent closes sibling chrome flyouts (shield / extensions). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -377,7 +376,6 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
   const active = rows.filter((r) => r.state === 'progressing' || r.state === 'paused');
   const recent = rows.slice(0, 5);
 
-  // A download that just finished makes the icon "drop in" once.
   const [landed, setLanded] = useState(0);
   const prevStates = useRef<Map<string, string>>(new Map());
   useEffect(() => {

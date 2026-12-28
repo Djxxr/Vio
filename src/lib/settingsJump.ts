@@ -1,10 +1,7 @@
-/**
- * Command palette → Settings: an index of option labels (from the i18n catalog, so it
- * follows the UI language) and a way to open Settings already filtered to one option.
- */
+// Command palette -> Settings: an index of option labels (from the i18n catalog, so it follows the UI
+// language) and a way to open Settings already filtered to one option.
 import { catalogFor, getUiLocale } from '../i18n/core';
 
-/** `passwords` = the option lives on the Passwords page, which the settings search leaves out. */
 export type SettingsEntry = { label: string; section: string; passwords: boolean };
 
 const SKIP_SECTIONS = new Set([
@@ -48,7 +45,6 @@ export function settingsIndex(): SettingsEntry[] {
       list.push({ label: v, section, passwords });
       return;
     }
-    // Values of the protection table: searchable options are its row names (`levels`).
     if (key === 'levelText') return;
     if (node && typeof node === 'object') {
       for (const [k, child] of Object.entries(node as Record<string, unknown>))
@@ -74,7 +70,6 @@ export function requestSettingsSearch(query: string) {
   window.dispatchEvent(new CustomEvent(SETTINGS_SEARCH_EVENT, { detail: query }));
 }
 
-/** Settings page reads this once when it mounts. */
 export function takePendingSettingsSearch(): string | null {
   const p = pending;
   pending = null;

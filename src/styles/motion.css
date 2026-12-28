@@ -1,5 +1,3 @@
-/* Motion foundation — tokens + interactive chrome */
-
 :root {
   --dur-fast: 120ms;
   --dur-popup: 200ms;
@@ -9,7 +7,7 @@
   --dur-view-out: 160ms;
   --dur-base: 180ms;
   --dur-slow: 320ms;
-  /* iOS spring */
+
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -17,7 +15,7 @@
   --popup-scale-from: 0.96;
 }
 
-/* View stack — settings ↔ browser (opacity/transform only) */
+/* View stack, settings ↔ browser (opacity/transform only) */
 .app-view-stack {
   position: relative;
   width: 100%;
@@ -53,7 +51,6 @@
   transform: none !important;
 }
 
-/* Prefer CSS transitions only on transform / opacity / filter */
 .motion-on .nav-btn,
 .motion-on .icon-btn,
 .motion-on .tab,
@@ -111,7 +108,6 @@
   transform: scale(0.96);
 }
 
-/* Focus rings — keyboard only, quiet (no thick accent frames on click) */
 button:focus,
 a:focus,
 [role='button']:focus,
@@ -154,7 +150,6 @@ a:focus-visible,
   outline-offset: 1px;
 }
 
-/* Home search focus polish */
 .motion-on .home-search.is-focus .home-search-inner {
   transform: scale(1.01);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
@@ -164,7 +159,6 @@ a:focus-visible,
   filter: none;
 }
 
-/* Soft background drift on `.app` so icon rail + NTP share one plane */
 .app.bg-soft.home-drift {
   background:
     radial-gradient(
@@ -209,7 +203,6 @@ a:focus-visible,
   }
 }
 
-/* Tab chrome indicator slot */
 .tab {
   position: relative;
 }
@@ -289,7 +282,6 @@ a:focus-visible,
   width: 100%;
 }
 
-/* Clock digit flip */
 .clock-digit {
   display: inline-flex;
   align-items: center;
@@ -305,7 +297,6 @@ a:focus-visible,
   line-height: 1;
 }
 
-/* Theme crossfade support */
 html.theme-fading,
 html.theme-fading body,
 html.theme-fading #root {

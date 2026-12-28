@@ -1,10 +1,5 @@
 'use strict';
 
-/**
- * Password CSV files of other browsers and managers. Columns are found by name, so one parser
- * reads Chrome, Edge, Brave, Firefox, Bitwarden, LastPass, 1Password, KeePassXC, Dashlane and
- * Proton Pass exports.
- */
 const COLUMNS = {
   url: ['url', 'login_uri', 'website', 'web site', 'origin', 'hostname', 'uri', 'website address'],
   username: ['username', 'login_username', 'login', 'user', 'user name', 'login name', 'email'],
@@ -13,7 +8,7 @@ const COLUMNS = {
   totp: ['totp', 'login_totp', 'otpauth', 'otpsecret', 'otp', 'otp secret'],
 };
 
-/** RFC 4180: quotes, doubled quotes, and line breaks inside quotes. */
+// RFC 4180: quotes, doubled quotes, and line breaks inside quotes.
 function parseRows(text) {
   const src = String(text || '').replace(/^\uFEFF/, '');
   const firstLine = src.slice(0, src.search(/[\r\n]|$/));
@@ -49,7 +44,6 @@ function parseRows(text) {
   return rows;
 }
 
-/** @returns {{ url: string, username: string, password: string, note: string, totp: string }[] | null} */
 function parsePasswords(text) {
   const rows = parseRows(text);
   if (!rows.length) return [];
@@ -79,7 +73,6 @@ function cell(value) {
   return /[",\r\n]/.test(s) || s !== s.trim() ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Chrome's columns plus `totp`: opens in every browser and manager above. */
 function toCsv(entries) {
   const lines = entries.map((e) =>
     [new URL(e.origin).hostname, e.origin, e.username, e.password, e.note, e.totpSecret]

@@ -26,9 +26,7 @@ function logFilePath() {
     if (app && typeof app.getPath === 'function') {
       return path.join(app.getPath('userData'), 'logs', 'main.log');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return path.join(os.tmpdir(), 'djxxr-main.log');
 }
 
@@ -43,9 +41,7 @@ function appendLine(line) {
       logDirReady = true;
     }
     fs.appendFileSync(file, line, 'utf8');
-  } catch {
-    /* optional file log */
-  }
+  } catch {}
 }
 
 function formatLine(level, ns, args) {

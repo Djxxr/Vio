@@ -1,6 +1,5 @@
 'use strict';
 
-/** A saved site permission is what the page sees (navigator.permissions, Notification.permission). */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const Module = require('node:module');

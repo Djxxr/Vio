@@ -1,8 +1,3 @@
-/**
- * Tab thumbnails for hover previews and the Ctrl+Tab switcher.
- * Captured lazily when the user leaves a tab (never for sleeping tabs), kept only in
- * memory, small JPEGs, oldest dropped past LIMIT.
- */
 import { useSyncExternalStore } from 'react';
 
 const LIMIT = 24;
@@ -54,7 +49,6 @@ export async function captureTabThumb(tabId: string, url: string): Promise<void>
   emit();
 }
 
-/** Re-render when thumbnails change. */
 export function useTabThumbsVersion(): number {
   return useSyncExternalStore(
     (cb) => {

@@ -248,8 +248,6 @@ export function AppChrome({
   const patchSettings = useStore((s) => s.patchSettings);
   const bookmarksBarMode =
     settings.bookmarksBarMode ?? (settings.showBookmarksBar ? 'always' : 'never');
-  // No bookmarks → no empty row. "New tab only" floats over the start page, so showing or
-  // hiding it never resizes the page area (no webview jump).
   const bookmarksBarVisible =
     hasBookmarksBarContent(bookmarks, bookmarkFolders) &&
     shouldShowBookmarksBar(bookmarksBarMode, active?.url);
@@ -323,7 +321,6 @@ export function AppChrome({
     }, 300);
   };
 
-  // Auto mode always starts collapsed (slide class ignores persisted sidePanelOpen).
   useEffect(() => {
     if (settings.sidebarMode !== 'auto') return;
     setSidebarAutoOpen(false);
@@ -371,7 +368,7 @@ export function AppChrome({
     <div
       className={[
         'app',
-        /* Rail never takes a grid column: docked + auto both sit under the toolbar */
+        // Rail never takes a grid column: docked + auto both sit under the toolbar
         'no-side',
         settings.sidebarMode === 'on' && settings.showSidebar ? 'sidebar-docked' : '',
         settings.sidebarMode === 'auto' ? 'sidebar-auto' : '',
@@ -393,7 +390,7 @@ export function AppChrome({
         .join(' ')}
       style={
         {
-          /* Icon rail — icons only (~52px); labels via title tooltip */
+          // Icon rail, icons only (~52px); labels via title tooltip
           ['--rail-w' as string]: '52px',
           ['--panel-w' as string]:
             (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') &&

@@ -8,7 +8,6 @@ export type ClearDataRange = 'hour' | 'day' | 'week' | 'all';
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** Called after user confirms; should perform clear and return when done. */
   onConfirm?: (range: ClearDataRange) => void | Promise<void>;
   title?: string;
   description?: string;

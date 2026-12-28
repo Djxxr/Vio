@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store';
 import type { SuggestItem } from './suggestModel';
 
-/** Local results requested from main (it ranks and trims per kind). */
 const LOCAL_LIMIT = 12;
 const LOCAL_DEBOUNCE_MS = 50;
 /** Network suggestions are debounced so fast typing never waits on the engine. */
@@ -10,10 +9,6 @@ const REMOTE_DEBOUNCE_MS = 250;
 
 type Group = { label: string; items: SuggestItem[] };
 
-/**
- * One data source for the omnibox and the home search field: history, bookmarks, open
- * tabs, shortcuts, bangs and query history from main, plus search-engine suggestions.
- */
 export function useSuggestions(query: string, opts: { enabled: boolean }) {
   const { enabled } = opts;
   const tabs = useStore((s) => s.tabs);

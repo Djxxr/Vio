@@ -17,14 +17,11 @@ function guestById(id: number): Guest | null {
   for (const el of document.querySelectorAll<Guest>('webview')) {
     try {
       if (el.getWebContentsId?.() === id) return el;
-    } catch {
-      /* not attached yet */
-    }
+    } catch {}
   }
   return null;
 }
 
-/** Hidden entries out, no leading / doubled / trailing separators. */
 function tidy(items: PageMenuItem[]): PageMenuItem[] {
   const out: PageMenuItem[] = [];
   for (const it of items) {
@@ -37,7 +34,6 @@ function tidy(items: PageMenuItem[]): PageMenuItem[] {
   return out;
 }
 
-/** The page's right-click menu, drawn like Vio's other menus. Actions run in main. */
 export function PageContextMenu() {
   const t = useT();
   const engineId = useStore((s) => s.settings.searchEngine);
@@ -49,7 +45,6 @@ export function PageContextMenu() {
   useEffect(() => {
     const off = window.shell?.onPageMenu?.((m) => {
       setExpanded('');
-      // Electron reports the click in window coordinates.
       setMenu({ ...m, left: m.x, top: m.y });
     });
     return () => off?.();
@@ -93,7 +88,6 @@ export function PageContextMenu() {
 
   const run = (path: number[], tag: string) => {
     if (!menu) return;
-    // Main needs page coordinates for "copy image" / "inspect": send where the page starts.
     const rect = guestById(menu.webContentsId)?.getBoundingClientRect();
     const offset = { x: rect?.left ?? 0, y: rect?.top ?? 0 };
     void window.shell?.pageMenuRun?.(menu.token, path, offset).then((r) => {

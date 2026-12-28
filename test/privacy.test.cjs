@@ -1,6 +1,5 @@
 'use strict';
 
-/** Site exceptions (Public Suffix List) and third-party cookies, against a fake session. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const Module = require('node:module');
@@ -48,7 +47,6 @@ assert.equal(privacy.isException('https://inny.com.pl/'), false);
 privacy.removeException('m.sklep.com.pl');
 assert.equal(privacy.isException('https://sklep.com.pl/'), false);
 
-/** Does a request keep its cookies, both ways? */
 function cookies(url, page, extra = {}) {
   const base = { url, resourceType: 'image', frame: { top: { url: page } }, ...extra };
   let sent;

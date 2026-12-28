@@ -1,4 +1,4 @@
-/** Guest webview shortcut detection — keep in sync with src/lib/shortcutsRegistry.ts */
+// Guest webview shortcut detection, keep in sync with src/lib/shortcutsRegistry.ts
 
 function isMod(i) {
   return i.ctrl || i.meta;

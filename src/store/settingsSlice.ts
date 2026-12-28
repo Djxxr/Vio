@@ -103,7 +103,6 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
       ) {
         next.pageColorScheme = 'light';
       }
-      // Picking a theme by hand turns “System” off; a dark pick is remembered for Dark/System
       if ('theme' in p && p.theme) {
         if (!('themeFollowSystem' in p)) next.themeFollowSystem = false;
         if (!isLightChromeTheme(p.theme)) next.themeDarkPick = p.theme;
@@ -113,7 +112,6 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
   pushHistory: (q) => {
     const t = q.trim();
     if (!t || t.startsWith('http') || t === HOME_URL) return;
-    // Source of truth: electron/history.cjs via IPC (no Zustand mirror)
     void window.shell?.historyRecordQuery?.(t, { tor: false });
   },
   clearHistory: () => {

@@ -1,31 +1,11 @@
 'use strict';
 
-/**
- * Ghostery (@ghostery/adblocker-electron) adblock engine.
- * Filter lists cached under userData/adblock-lists (daily refresh).
- * Fallback: cosmetic CSS + YouTube page script only when Ghostery init fails (no legacy network hooks).
- */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, net } = require('electron');
 const { siteOf, pageUrlOf, isPublicSuffix } = require('./lib/site.cjs');
 const { applyConditions } = require('./lib/filter-conditions.cjs');
 const { writeAtomicSync } = require('./lib/atomic-write.cjs');
-
-/**
- * @typedef {{
- *   enabled: boolean,
- *   network: boolean,
- *   cosmetic: boolean,
- *   trackers: boolean,
- *   customRules: string[],
- *   level: 'standard' | 'strict',
- *   exceptions: string[],
- *   builtinDisabled: string[],
- *   listsEnabled: Record<string, boolean>,
- * }} AdblockConfig
- */
 
 const FILTER_LISTS = [
   {
@@ -45,7 +25,6 @@ const FILTER_LISTS = [
     url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt',
   },
   {
-    // Fastest-moving uBO fixes (YouTube changes land here first; "Expires: 8 hours").
     id: 'ublock-quick',
     ttl: 8 * 60 * 60 * 1000,
     name: 'uBlock filters – Quick fixes',
@@ -58,7 +37,7 @@ const FILTER_LISTS = [
     url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt',
   },
   {
-    // annoyances.txt is only !#include lines (not followed by the engine) — use the parts.
+    // annoyances.txt is only !#include lines (not followed by the engine), use the parts.
     id: 'ublock-annoyances-cookies',
     name: 'uBlock Annoyances – cookies',
     url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt',
@@ -74,7 +53,6 @@ const FILTER_LISTS = [
     url: 'https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock.txt',
   },
   {
-    // uBO-specific part of Polskie Filtry (scriptlets), pulled in by !#include upstream.
     id: 'polish-ublock',
     name: 'Polskie Filtry – uBlock',
     url: 'https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock_ublock.txt',
@@ -88,14 +66,6 @@ const FILTER_LISTS = [
 
 const LIST_URLS = FILTER_LISTS.map((l) => l.url);
 
-/**
- * Built-in allowlist: adblock skips network blocks to these hosts.
- * Privacy (cookies/strip/HTTPS…) still applies. Toggleable, not removable.
- *
- * EasyPrivacy `||google.com^/gen_204?` and `||google.com…/log…` match first-party
- * on google.com (consent loop). Standard level skips same-eTLD+1; builtins cover
- * SSO / captcha / payments across sites.
- */
 const BUILTIN_EXCEPTIONS = [
   { id: 'consent.google.com', pattern: 'consent.google.com' },
   { id: 'consent.youtube.com', pattern: 'consent.youtube.com' },
@@ -119,7 +89,6 @@ const BUILTIN_EXCEPTIONS = [
   { id: '*.blik.com', pattern: '*.blik.com' },
 ];
 
-/** @type {AdblockConfig} */
 let config = {
   enabled: true,
   network: true,
@@ -137,33 +106,22 @@ let blockedToday = 0;
 let dayKey = today();
 let statsLoaded = false;
 let statsTimer = null;
-/** @type {((n: number) => void) | null} */
 let onBlocked = null;
 
-/** @type {import('@ghostery/adblocker-electron').ElectronBlocker | null} */
 let blocker = null;
-/** @type {Set<import('electron').Session>} */
 const attached = new Set();
-/** @type {WeakSet<import('electron').Session>} */
 const ghosteryOn = new WeakSet();
-/** @type {Map<string, { url: string, host: string, at: number }[]>} */
 const recentBlocked = new Map();
-/** Blocked requests since the tab's last navigation (the list above is capped). */
+// Blocked requests since the tab's last navigation (the list above is capped).
 const tabBlockedCount = new Map();
 let updateLists = true;
-/** Number of the newest list build; an older one that ends later is dropped. */
 let initRun = 0;
 const LIST_TTL_MS = 24 * 60 * 60 * 1000;
-/** How often the engine is rebuilt: the shortest `ttl` of a list. Fresh files are reused. */
 const REFRESH_MS = 8 * 60 * 60 * 1000;
-/** After an incomplete update. */
 const RETRY_MS = 60 * 60 * 1000;
 let lastInitError = null;
-/** @type {Promise<{ ok: boolean, engine?: string, fromCache?: boolean, error?: string }> | null} */
 let initPromise = null;
-/** @type {((v: boolean) => void) | null} */
 let readyResolve = null;
-/** @type {Promise<boolean>} */
 let readyPromise = new Promise((resolve) => {
   readyResolve = resolve;
 });
@@ -172,22 +130,13 @@ let firstGuestRequestAt = 0;
 let firstGuestRequestUrl = '';
 let bootGateInstalled = false;
 
-/** Ids of the rules now in the engine: its update() removes rules by id. @type {number[]} */
 let appliedCustomNetwork = [];
-/** @type {number[]} */
 let appliedCustomCosmetic = [];
-/** @type {Set<number>} */
 let customFilterIds = new Set();
 
-/** @type {Set<string>} */
 let customHosts = new Set();
 
-/** @type {number[]} */
 let appliedBuiltinNetwork = [];
-/**
- * Normalize host / wildcard pattern to comparable form.
- * @param {string} host
- */
 function normalizeHost(host) {
   return String(host || '')
     .toLowerCase()
@@ -196,15 +145,10 @@ function normalizeHost(host) {
     .trim();
 }
 
-/** @param {string} host */
 function etld1(host) {
   return siteOf(normalizeHost(host));
 }
 
-/**
- * @param {string} host
- * @param {string} pattern  e.g. `*.gstatic.com`, `accounts.google.com`
- */
 function hostMatchesPattern(host, pattern) {
   const h = normalizeHost(host);
   const raw = String(pattern || '').toLowerCase().trim();
@@ -217,9 +161,6 @@ function hostMatchesPattern(host, pattern) {
   return h === p || h.endsWith('.' + p);
 }
 
-/**
- * @param {string} url
- */
 function isAllowlistedUrl(url) {
   let host = '';
   let pathname = '/';
@@ -240,7 +181,6 @@ function isAllowlistedUrl(url) {
   return matchesUserException(host, pathname);
 }
 
-/** @param {string} host @param {string} pathname */
 function matchesUserException(host, pathname) {
   for (const ex of config.exceptions || []) {
     const e = String(ex || '').trim().toLowerCase();
@@ -251,9 +191,7 @@ function matchesUserException(host, pathname) {
         if (hostMatchesPattern(host, u.hostname) && pathname.startsWith(u.pathname || '/')) {
           return true;
         }
-      } catch {
-        /* */
-      }
+      } catch {}
       continue;
     }
     if (hostMatchesPattern(host, e)) return true;
@@ -261,11 +199,6 @@ function matchesUserException(host, pathname) {
   return false;
 }
 
-/**
- * The user switched blocking off for this page (Shield or Settings → exceptions): nothing on
- * it is blocked or hidden, whatever address the ads come from.
- * @param {string} pageUrl
- */
 function isExceptedPage(pageUrl) {
   if (!pageUrl || !(config.exceptions || []).length) return false;
   try {
@@ -276,7 +209,6 @@ function isExceptedPage(pageUrl) {
   }
 }
 
-/** Page that sent a preload message (the top one, also for messages from its frames). */
 function senderPageUrl(event, frameUrl) {
   try {
     return String(event?.senderFrame?.top?.url || event?.sender?.getURL?.() || frameUrl || '');
@@ -285,11 +217,7 @@ function senderPageUrl(event, frameUrl) {
   }
 }
 
-/**
- * Build @@ network exception rules for active builtins + user exceptions.
- */
 function buildAllowlistRules() {
-  /** @type {string[]} */
   const rules = [];
   const disabled = new Set((config.builtinDisabled || []).map(String));
   for (const row of BUILTIN_EXCEPTIONS) {
@@ -312,9 +240,7 @@ function buildAllowlistRules() {
       try {
         const u = new URL(e.includes('://') ? e : 'https://' + e);
         rules.push(`@@||${u.hostname}${u.pathname}^`);
-      } catch {
-        /* */
-      }
+      } catch {}
     } else {
       const host = e.replace(/^\*\./, '');
       rules.push(`@@||${host}^`);
@@ -323,10 +249,6 @@ function buildAllowlistRules() {
   return [...new Set(rules)];
 }
 
-/**
- * True when request shares eTLD+1 with the document (first-party / same-site).
- * @param {import('@ghostery/adblocker').Request} request
- */
 function isSameSiteRequest(request) {
   if (request.isThirdParty === false) return true;
   if (request.isThirdParty === true) return false;
@@ -339,17 +261,12 @@ function isSameSiteRequest(request) {
   return false;
 }
 
-/**
- * Generic list rule: no hostname anchor, or broad regex — must not kill first-party.
- * Explicit hostname filters from lists may still apply in Strict.
- * @param {import('@ghostery/adblocker').NetworkFilter | undefined} filter
- */
+// Generic list rule: no hostname anchor, or broad regex, must not kill first-party.
 function isGenericNetworkFilter(filter) {
   if (!filter) return true;
   try {
     if (typeof filter.isHostnameAnchor === 'function' && !filter.isHostnameAnchor()) return true;
     if (typeof filter.isFullRegex === 'function' && filter.isFullRegex()) return true;
-    // EasyPrivacy `||google.com^^\/log…` — hostname-anchored regex on the site's own eTLD+1
     if (typeof filter.isRegex === 'function' && filter.isRegex()) return true;
   } catch {
     return true;
@@ -357,30 +274,20 @@ function isGenericNetworkFilter(filter) {
   return false;
 }
 
-/**
- * Decide whether a Ghostery match should actually cancel the request.
- * @param {import('@ghostery/adblocker').Request} request
- * @param {{ match: boolean, filter?: import('@ghostery/adblocker').NetworkFilter, exception?: import('@ghostery/adblocker').NetworkFilter }} result
- */
 function shouldCancelMatch(request, result) {
   if (!result || !result.match || result.exception) return false;
   if (isAllowlistedUrl(request.url)) return false;
-  // The user's own rules always apply, also to addresses of the site itself.
   if (result.filter && customFilterIds.has(result.filter.getId())) return true;
   const sameSite = isSameSiteRequest(request);
   if (sameSite) {
     // Never apply generic / regex rules to same-domain requests (Google consent loop).
     if (isGenericNetworkFilter(result.filter)) return false;
-    // Standard: same eTLD+1 only blocked by nothing here — explicit 1p ads need Strict.
+    // Standard: same eTLD+1 only blocked by nothing here, explicit 1p ads need Strict.
     if (config.level !== 'strict') return false;
   }
   return true;
 }
 
-/**
- * Resolve document URL for partyness when Electron `referrer` is empty.
- * @param {Electron.OnBeforeRequestListenerDetails} details
- */
 function resolveSourceUrl(details) {
   if (details && details.referrer) return String(details.referrer);
   try {
@@ -391,19 +298,10 @@ function resolveSourceUrl(details) {
       const u = wc && typeof wc.getURL === 'function' ? wc.getURL() : '';
       if (u) return u;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return '';
 }
 
-/**
- * Patch Ghostery's onBeforeRequest so first-party / allowlist gates apply.
- * Root cause (Google loop): EasyPrivacy `||google.com^/gen_204?` and
- * `||google.com…/log…` match first-party www/play.google.com with no same-site check
- * (see enableBlockingInSession → ElectronBlocker.onBeforeRequest).
- * @param {import('@ghostery/adblocker-electron').ElectronBlocker} b
- */
 function installRequestGate(b) {
   if (!b || b.__djxxrGate) return;
   b.__djxxrGate = true;
@@ -418,14 +316,13 @@ function installRequestGate(b) {
         callback({});
         return;
       }
-      // YouTube video segments / thumbnails — never run full match (ads use other hosts).
+      // YouTube video segments / thumbnails, never run full match (ads use other hosts).
       if (shouldSkipNetworkMatch(details)) {
         callback({});
         return;
       }
       const url = String(details.url || '');
       const sourceUrl = resolveSourceUrl(details);
-      // Decision depends on the page (same-site gate, $domain/$third-party) and type.
       const cacheKey = matchCacheKey(url, sourceUrl, details.resourceType);
       const cached = cachedMatchDecision(cacheKey);
       if (cached) {
@@ -483,9 +380,7 @@ function installRequestGate(b) {
       console.warn('[adblock+] request gate', err && err.message ? err.message : err);
       try {
         callback({});
-      } catch {
-        /* */
-      }
+      } catch {}
     }
   };
 }
@@ -563,10 +458,7 @@ ytm-companion-ad-renderer {
 }
 `.trim();
 
-/**
- * Fallback YouTube helper — only when Ghostery engine is unavailable.
- * Light polling only (no document-wide MutationObserver — that stalled video start).
- */
+// Fallback YouTube helper, only when Ghostery engine is unavailable.
 const YOUTUBE_PAGE_SCRIPT = `
 (function () {
   if (window.__mojaYtBlock) return;
@@ -616,16 +508,10 @@ const YOUTUBE_PAGE_SCRIPT = `
 })();
 `.trim();
 
-/** @type {Map<string, { at: number, cancel: boolean, redirect?: string }>} */
 const matchDecisionCache = new Map();
 const MATCH_CACHE_TTL_MS = 45_000;
 const MATCH_CACHE_MAX = 2500;
 
-/**
- * Skip expensive Ghostery.match for media CDNs / resource types.
- * Ad beacons stay on doubleclick / googlesyndication / etc. (still matched).
- * @param {Electron.OnBeforeRequestListenerDetails} details
- */
 function shouldSkipNetworkMatch(details) {
   const rt = String(details?.resourceType || '');
   if (rt === 'media' || rt === 'video' || rt === 'audio') return true;
@@ -633,35 +519,23 @@ function shouldSkipNetworkMatch(details) {
     const h = new URL(String(details.url || '')).hostname.toLowerCase();
     if (!h) return false;
     if (h === 'googlevideo.com' || h.endsWith('.googlevideo.com')) {
-      // Real segments expire in the future. YouTube also hands out dead addresses to hold the
-      // video back when it suspects a blocker; uBO has a rule for those, so let it decide.
       const expire = Number(/[?&]expire=(\d+)/.exec(String(details.url))?.[1]);
       return !expire || expire * 1000 > Date.now();
     }
     if (h === 'ytimg.com' || h.endsWith('.ytimg.com')) return true;
     if (h === 'ggpht.com' || h.endsWith('.ggpht.com')) return true;
-  } catch {
-    /* */
-  }
+  } catch {}
   return false;
 }
 
-/**
- * @param {string} url
- * @param {string} sourceUrl
- * @param {string} [type]
- */
 function matchCacheKey(url, sourceUrl, type) {
   let site = '';
   try {
     site = etld1(new URL(sourceUrl).hostname);
-  } catch {
-    /* */
-  }
+  } catch {}
   return `${type || 'other'}|${site}|${url}`;
 }
 
-/** Rules, exceptions or the engine changed — cached decisions are stale. */
 function clearMatchDecisions() {
   matchDecisionCache.clear();
 }
@@ -707,13 +581,13 @@ function refreshCustom() {
   }
 }
 
-/** Local calendar day (UTC would start a new day at 1 or 2 a.m. in Poland). */
+// Local calendar day (UTC would start a new day at 1 or 2 a.m. in Poland).
 function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Counters only (numbers, no addresses), so they survive a restart. */
+// Counters only (numbers, no addresses), so they survive a restart.
 function statsPath() {
   return path.join(cacheDir(), 'stats.json');
 }
@@ -725,9 +599,7 @@ function loadStats() {
     const raw = JSON.parse(fs.readFileSync(statsPath(), 'utf8'));
     blockedCount += Number(raw.total) || 0;
     if (raw.day === dayKey) blockedToday += Number(raw.today) || 0;
-  } catch {
-    /* first run */
-  }
+  } catch {}
 }
 
 function flushStats() {
@@ -773,12 +645,11 @@ function cacheMetaPath() {
   return path.join(cacheDir(), 'meta.json');
 }
 
-/** True when filter-list meta is missing or older than 24h. */
 function listsNeedRefresh() {
   try {
     const meta = JSON.parse(fs.readFileSync(cacheMetaPath(), 'utf8'));
-    // engine.bin built from another set of lists (lists added/toggled) → rebuild in the
-    // background; files already cached are reused, only new lists are downloaded.
+    // engine.bin built from another set of lists (lists added/toggled) -> rebuild in the background;
+    // files already cached are reused, only new lists are downloaded.
     if (JSON.stringify(meta.lists || []) !== JSON.stringify(activeListUrls())) return true;
     if (meta.build !== ENGINE_BUILD) return true;
     return Date.now() - (Number(meta.at) || 0) >= REFRESH_MS;
@@ -791,7 +662,7 @@ function engineCachePath() {
   return path.join(cacheDir(), 'engine.bin');
 }
 
-/** Rules baked into engine.bin (allowlist + custom), so boot can skip engine.update(). */
+// Rules baked into engine.bin (allowlist + custom), so boot can skip engine.update().
 function engineRulesPath() {
   return path.join(cacheDir(), 'engine.rules.json');
 }
@@ -807,32 +678,25 @@ function currentRulesSnapshot() {
   return { allow: buildAllowlistRules(), custom: customRulesText() };
 }
 
-/** JSON of the rules currently applied to the live engine ('' = unknown). */
 let appliedRulesKey = '';
 
-/** Sidecar next to an engine file: engine.bin → engine.rules.json, adblock-engine.bin → adblock-engine.rules.json */
 function rulesSidecarFor(engineFile) {
   return String(engineFile).replace(/.bin$/i, '.rules.json');
 }
 
-/**
- * Raise when lists are read or applied differently: an engine.bin from an older Vio is then
- * not used at all, the one bundled with this version takes its place until the next build.
- */
+// Raise when lists are read or applied differently: an engine.bin from an older Vio is then not used at
+// all, the one bundled with this version takes its place until the next build.
 const ENGINE_BUILD = 2;
 
 function readRulesSidecar(engineFile = engineCachePath()) {
   try {
     const raw = JSON.parse(fs.readFileSync(rulesSidecarFor(engineFile), 'utf8'));
     if (raw?.build === ENGINE_BUILD && Array.isArray(raw.allow) && typeof raw.custom === 'string') return raw;
-  } catch {
-    /* missing / old cache */
-  }
+  } catch {}
   return null;
 }
 
 let cacheSaveTimer = null;
-/** Re-serialize later (off the boot path) after rules had to be re-applied on load. */
 function scheduleEngineCacheSave(ms = 30_000) {
   if (cacheSaveTimer) clearTimeout(cacheSaveTimer);
   cacheSaveTimer = setTimeout(() => {
@@ -862,10 +726,7 @@ function isReady() {
   return Boolean(blocker);
 }
 
-/**
- * Wait until Ghostery engine is ready, or timeoutMs elapses.
- * @param {number} [timeoutMs=1000]
- */
+// Wait until Ghostery engine is ready, or timeoutMs elapses.
 function whenReady(timeoutMs = 1000) {
   if (blocker) return Promise.resolve(true);
   const ms = Math.max(0, Number(timeoutMs) || 1000);
@@ -882,27 +743,18 @@ function whenReady(timeoutMs = 1000) {
   ]);
 }
 
-/** Optional prebuilt engine shipped with the installer (extraResources). */
 function bundledEnginePaths() {
-  /** @type {string[]} */
   const out = [];
   try {
     if (process.resourcesPath) {
       out.push(path.join(process.resourcesPath, 'adblock-engine.bin'));
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   out.push(path.join(__dirname, 'resources', 'adblock-engine.bin'));
   out.push(path.join(__dirname, '..', 'resources', 'adblock-engine.bin'));
   return out;
 }
 
-/**
- * @param {string} file
- * @param {string} label
- * @returns {{ ok: boolean, ms?: number, error?: string, fromBundle?: boolean }}
- */
 function deserializeEngineFile(file, label) {
   const t0 = Date.now();
   try {
@@ -910,8 +762,6 @@ function deserializeEngineFile(file, label) {
     const buf = fs.readFileSync(file);
     blocker = ElectronBlocker.deserialize(buf);
     wireBlockerEvents();
-    // engine.update() rebuilds the network index (~250 ms on the main thread). Skip it
-    // when engine.bin already carries the current allowlist + custom rules.
     const { parseFilters } = require('@ghostery/adblocker');
     const prev = readRulesSidecar(file);
     const prevCustom = parseFilters(prev ? prev.custom : '');
@@ -946,11 +796,6 @@ function deserializeEngineFile(file, label) {
   }
 }
 
-/**
- * Sync deserialize of last serialized engine (ms). Call before first guest navigation.
- * On cache miss, try installer-bundled adblock-engine.bin (seed userData).
- * @returns {{ ok: boolean, ms?: number, error?: string, fromBundle?: boolean }}
- */
 function loadCachedEngineSync() {
   if (blocker) {
     markReady(true);
@@ -987,7 +832,6 @@ function saveEngineCache() {
     fs.mkdirSync(cacheDir(), { recursive: true });
     const buf = blocker.serialize();
     fs.writeFileSync(engineCachePath(), Buffer.from(buf));
-    // Snapshot of the rules currently applied to the serialized engine.
     fs.writeFileSync(
       engineRulesPath(),
       JSON.stringify({ build: ENGINE_BUILD, ...currentRulesSnapshot() }),
@@ -999,17 +843,13 @@ function saveEngineCache() {
   }
 }
 
-// —— document_start cosmetics (see adblock-document-start-preload.cjs) ——
-
 const DOC_START_PRELOAD = path.join(__dirname, 'adblock-document-start-preload.cjs');
-/** session → registered preload id */
 const docStartPreloadIds = new WeakMap();
-/** "processId:frameId" → url already served at document_start (Ghostery's first run is skipped). */
 const docStartServed = new Map();
 const DOC_START_SERVED_MAX = 500;
 
 let tldtsParse = null;
-/** tldts as resolved by Ghostery itself (transitive dependency, do not rely on hoisting). */
+// tldts as resolved by Ghostery itself (transitive dependency, do not rely on hoisting).
 function parseHost(url) {
   if (!tldtsParse) {
     try {
@@ -1026,20 +866,11 @@ function parseHost(url) {
   return { hostname: p.hostname || '', domain: p.domain || '' };
 }
 
-/**
- * Scriptlets that edit inline scripts before they run. They belong in the preload's own
- * world, as in uBlock Origin: the page's Trusted Types policy (YouTube) does not apply there.
- */
+// Scriptlets that edit inline scripts before they run.
 const ISOLATED_SCRIPTLET = /;\(function (?:replaceNodeText|removeNodeText)\(/;
 
 const isYouTubeHost = (hostname) => /(?:^|\.)youtube(?:-nocookie)?\.com$/i.test(String(hostname || ''));
 
-/**
- * Sync reply for the document_start preload: cosmetic CSS + scriptlets for this frame.
- * @param {{ frameId?: number, processId?: number }} event
- * @param {string} url
- * @returns {{ styles: string, scripts: string[], isolated: string[] }}
- */
 function getDocumentStartCosmetics(event, url) {
   const empty = { styles: '', scripts: [], isolated: [] };
   if (!blocker || !config.enabled || !config.cosmetic) return empty;
@@ -1052,9 +883,8 @@ function getDocumentStartCosmetics(event, url) {
     }
     docStartServed.set(servedKey, u);
   };
-  // Built-in exceptions (consent, sign-in, payments) and the user's allowlist get no
-  // cosmetics at all — the cookie-annoyance list would otherwise script Google/YouTube
-  // consent pages. Marking the frame served also stops Ghostery's late first-run reply.
+  // Built-in exceptions (consent, sign-in, payments) and the user's allowlist get no cosmetics at all,
+  // the cookie-annoyance list would otherwise script Google/YouTube consent pages.
   if (isAllowlistedUrl(u) || isExceptedPage(senderPageUrl(event, u))) {
     markServed();
     return empty;
@@ -1086,24 +916,16 @@ function getDocumentStartCosmetics(event, url) {
   }
 }
 
-/**
- * Ghostery's preload still asks for cosmetics after load. Its first-run reply (same CSS
- * and scriptlets) is skipped for frames already served at document_start — scriptlets
- * must not run twice. DOM-based updates (generic hide rules) keep going through.
- */
 function installCosmeticDedupe(b) {
   if (!b || b.__vioDocStartDedupe || typeof b.onInjectCosmeticFilters !== 'function') return;
   b.__vioDocStartDedupe = true;
   const original = b.onInjectCosmeticFilters;
   b.onInjectCosmeticFilters = async (event, url, msg) => {
-    // Both the first run and the later updates for elements added to the page.
     if (isAllowlistedUrl(String(url)) || isExceptedPage(senderPageUrl(event, url))) return;
     if (msg === undefined) {
-      // Ghostery's preload is registered before ours, so its async request usually
-      // reaches main BEFORE our sync one — a served-map lookup missed and every scriptlet
-      // ran twice (early + late, double-wrapped fetch/XHR: ~+1.7 s to YouTube video
-      // start). Frames of sessions with the document_start preload are always served by
-      // it (same http/https frames), so Ghostery's first run is skipped there outright.
+      // Ghostery's preload is registered before ours, so its async request usually reaches main before
+      // our sync one, a served-map lookup missed and every scriptlet ran twice (early + late,
+      // double-wrapped fetch/XHR: ~+1.7 s to YouTube video start).
       let ses = null;
       try {
         ses = event?.sender?.session || null;
@@ -1118,18 +940,14 @@ function installCosmeticDedupe(b) {
   };
 }
 
-/**
- * Session preloads do not run in frames, so an embedded YouTube player on another site got
- * no scriptlets at all. Run them as soon as the frame has its new document.
- * @param {import('electron').WebContents} contents
- */
+// Session preloads do not run in frames, so an embedded YouTube player on another site got no
+// scriptlets at all.
 function protectEmbeds(contents) {
   contents.on('did-frame-navigate', (_event, url, _code, _status, isMainFrame, processId, routingId) => {
     if (isMainFrame) return;
     try {
       const { hostname, domain } = parseHost(url);
       if (!isYouTubeHost(hostname) || !config.enabled || !config.cosmetic) return;
-      // The document_start preload is registered exactly where blocking is on.
       if (!blocker || !docStartPreloadIds.has(contents.session)) return;
       if (isAllowlistedUrl(url) || isExceptedPage(contents.getURL())) return;
       const frame = require('electron').webFrameMain.fromId(processId, routingId);
@@ -1144,8 +962,6 @@ function protectEmbeds(contents) {
         getRulesFromDOM: false,
       });
       if (!frame || !r || r.active === false || !r.scripts?.length) return;
-      // One call, so nothing of the page runs in between; each in a scope of its own (two
-      // scriptlets may declare the same class).
       const code = r.scripts.map((x) => `try { (function () {\n${x}\n})(); } catch {}`).join('\n');
       frame.executeJavaScript(code).catch(() => {});
     } catch (err) {
@@ -1154,11 +970,9 @@ function protectEmbeds(contents) {
   });
 }
 
-/**
- * Ghostery registers its frame preload in enableBlockingInSession, but on an engine swap
- * the new instance cannot disable the old context, so the old registration stayed and
- * every frame ran 2–3 copies (each injecting cosmetics again). Drop them before enabling.
- */
+// Ghostery registers its frame preload in enableBlockingInSession, but on an engine swap the new
+// instance cannot disable the old context, so the old registration stayed and every frame ran 2–3
+// copies (each injecting cosmetics again).
 function dropStaleGhosteryPreloads(ses) {
   if (!ses || typeof ses.getPreloadScripts !== 'function') return;
   try {
@@ -1192,9 +1006,7 @@ function unregisterDocumentStartPreload(ses) {
   docStartPreloadIds.delete(ses);
   try {
     ses.unregisterPreloadScript(id);
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function wireBlockerEvents() {
@@ -1203,15 +1015,9 @@ function wireBlockerEvents() {
   blocker.__djxxrWired = true;
   installRequestGate(blocker);
   installCosmeticDedupe(blocker);
-  // Stats recorded in request gate (Ghostery emits request-blocked even when we allow).
 }
 
-/**
- * Electron allows only one session.webRequest.onBeforeRequest listener.
- * Boot-gate must be cleared before Ghostery enableBlockingInSession, or Ghostery
- * throws "second handler".
- * @param {import('electron').Session} [ses]
- */
+// Electron allows only one session.webRequest.onBeforeRequest listener.
 function clearBootGate(ses) {
   if (!bootGateInstalled) return;
   bootGateInstalled = false;
@@ -1219,22 +1025,16 @@ function clearBootGate(ses) {
   for (const s of targets) {
     try {
       s.webRequest.onBeforeRequest(null);
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 }
 
-/**
- * One-shot boot gate when engine.bin is missing: wait ≤1s for engine, then ALWAYS
- * clear the gate. Previously every subsequent request re-waited up to 1.5s while
- * lists were downloading — that starved YouTube media on first install.
- * @param {import('electron').Session} ses
- */
+// One-shot boot gate when engine.bin is missing: wait at most 1s for engine, then always clear the
+// gate.
 function installBootGate(ses) {
   if (!ses || bootGateInstalled || blocker) return;
   bootGateInstalled = true;
-  /** Shared wait so parallel first requests don't each start a full timeout. */
+  // Shared wait so parallel first requests don't each start a full timeout.
   let waitPromise = null;
   try {
     ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
@@ -1246,9 +1046,7 @@ function installBootGate(ses) {
             blocker.onBeforeRequest(details, callback);
             return;
           }
-        } catch {
-          /* */
-        }
+        } catch {}
         noteFirstGuestRequest(details.url);
         callback({});
         return;
@@ -1273,20 +1071,14 @@ function installBootGate(ses) {
               return;
             }
           }
-        } catch {
-          /* */
-        }
-        // Engine still building — drop the gate so further requests are not delayed.
+        } catch {}
+        // Engine still building, drop the gate so further requests are not delayed.
         try {
           clearBootGate(ses);
-        } catch {
-          /* */
-        }
+        } catch {}
         try {
           callback({});
-        } catch {
-          /* */
-        }
+        } catch {}
       });
     });
     console.log('[adblock+] boot-gate installed (awaiting engine, max 1s)');
@@ -1370,7 +1162,6 @@ function cryptoHash(s) {
   return require('node:crypto').createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
 }
 
-/** When true, Ghostery releases session.webRequest so chrome.webRequest extensions can own it. */
 function ghosteryBlockingWanted() {
   return Boolean(blocker && config.enabled && config.network);
 }
@@ -1418,10 +1209,6 @@ function applyCustomRulesToBlocker() {
   appliedRulesKey = JSON.stringify(currentRulesSnapshot());
 }
 
-/**
- * Ghostery registers onHeadersReceived itself and disable() passes null, which used to
- * replace/remove privacy's third-party-cookie listener. Give it a hub facade instead.
- */
 function ghosteryFacade(ses) {
   return require('./lib/web-request-hub.cjs').sessionFacade(ses, 'ghostery');
 }
@@ -1455,11 +1242,8 @@ function enableGhostery(ses) {
     if (typeof blocker.disableBlockingInSession === 'function') {
       try {
         blocker.disableBlockingInSession(ghosteryFacade(ses));
-      } catch {
-        /* not previously enabled */
-      }
+      } catch {}
     }
-    // Free the single onBeforeRequest slot held by boot-gate (if any).
     clearBootGate(ses);
     dropStaleGhosteryPreloads(ses);
     blocker.enableBlockingInSession(ghosteryFacade(ses));
@@ -1472,9 +1256,7 @@ function enableGhostery(ses) {
           { urls: ['http://*/*', 'https://*/*'] },
           (details) => noteFirstGuestRequest(details.url),
         );
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     ghosteryOn.add(ses);
     registerDocumentStartPreload(ses);
@@ -1484,7 +1266,6 @@ function enableGhostery(ses) {
   } catch (e) {
     const msg = String(e.message || e);
     if (msg.includes('second handler')) {
-      // Another listener still owns the slot — force-clear and retry once.
       try {
         ses.webRequest.onBeforeRequest(null);
         bootGateInstalled = false;
@@ -1502,7 +1283,6 @@ function enableGhostery(ses) {
 
 function syncBlockingOnSessions() {
   for (const ses of attached) {
-    // Engine instance may have been replaced (cache → refresh) — force re-bind
     if (ghosteryOn.has(ses)) {
       try {
         disableGhostery(ses);
@@ -1517,7 +1297,7 @@ function syncBlockingOnSessions() {
 
 async function init(opts = {}) {
   if (typeof opts.updateLists === 'boolean') updateLists = opts.updateLists;
-  // Warm engine.bin already resident — do not re-parse lists unless forced or stale.
+  // Warm engine.bin already resident, do not re-parse lists unless forced or stale.
   if (blocker && !opts.force && !listsNeedRefresh()) {
     return { ok: true, engine: 'ghostery', lists: activeListUrls().length, fromCache: true, skipped: true };
   }
@@ -1525,13 +1305,12 @@ async function init(opts = {}) {
     return initPromise;
   }
   const run = ++initRun;
-  /** Some lists could not be downloaded: try again soon instead of tomorrow. */
+  // Some lists could not be downloaded: try again soon instead of tomorrow.
   let incomplete = false;
   initPromise = (async () => {
     try {
       const { ElectronBlocker } = require('@ghostery/adblocker-electron');
       const urls = activeListUrls();
-      /** @type {string[]} */
       const failed = [];
       const cachedFetch = async (url) => {
         const text = await cachedText(url);
@@ -1577,10 +1356,8 @@ async function init(opts = {}) {
       });
       // Offline: an engine without lists would be worse than the one already running.
       if (failed.length && failed.length === urls.length) throw new Error('No list could be downloaded');
-      // A newer request (list switched on or off meanwhile) replaces this one.
       if (run !== initRun) return { ok: Boolean(blocker), superseded: true };
       blocker = next;
-      // Fresh instance — re-wire gate
       blocker.__djxxrWired = false;
       blocker.__djxxrGate = false;
       wireBlockerEvents();
@@ -1619,7 +1396,6 @@ async function init(opts = {}) {
     }
   })();
   const current = initPromise;
-  // Keep only a successful build: a failed one used to be returned to every later caller.
   void current.then((r) => {
     if (!r.ok && initPromise === current) initPromise = null;
   });
@@ -1627,7 +1403,7 @@ async function init(opts = {}) {
 }
 
 let refreshTimer = null;
-/** Vio may stay open for days; without this the lists were refreshed only at start. */
+// Vio may stay open for days; without this the lists were refreshed only at start.
 function scheduleListRefresh() {
   if (refreshTimer) return;
   refreshTimer = setInterval(() => {
@@ -1636,19 +1412,12 @@ function scheduleListRefresh() {
   refreshTimer.unref?.();
 }
 
-/**
- * Ghostery session blocking when ready. Single engine — no parallel network hook.
- * Cosmetics: Ghostery session preload when active; else webview-preload via getCosmeticCss.
- */
 function attachToSession(ses) {
   attached.add(ses);
   if (!blocker) installBootGate(ses);
   if (blocker) enableGhostery(ses);
 }
 
-/**
- * @param {Partial<AdblockConfig> & { updateLists?: boolean, forceLists?: boolean }} next
- */
 function setConfig(next) {
   clearMatchDecisions();
   if (next && typeof next.updateLists === 'boolean') updateLists = next.updateLists;
@@ -1668,7 +1437,6 @@ function setConfig(next) {
     config = { ...config, ...rest };
     if (Array.isArray(next.customRules)) refreshCustom();
     if (Array.isArray(next.exceptions) || Array.isArray(next.builtinDisabled) || next.level) {
-      /* allowlist / level applied below */
     }
   }
   if (blocker) {
@@ -1677,8 +1445,8 @@ function setConfig(next) {
       Array.isArray(next?.exceptions) ||
       Array.isArray(next?.builtinDisabled)
     ) {
-      // Renderer pushes the full config on every start; engine.update() costs ~250 ms,
-      // so only re-apply when the allowlist / custom rules actually changed.
+      // Renderer pushes the full config on every start; engine.update() costs ~250 ms, so only re-apply
+      // when the allowlist / custom rules actually changed.
       if (JSON.stringify(currentRulesSnapshot()) !== appliedRulesKey) applyCustomRulesToBlocker();
     }
     syncBlockingOnSessions();
@@ -1695,12 +1463,9 @@ function getCosmeticCss() {
   return COSMETIC_CSS;
 }
 
-/**
- * @param {string} [pageUrl]
- */
 function getPageScript(pageUrl) {
   if (!config.enabled || !config.cosmetic) return '';
-  // Ghostery session cosmetics handle YT when engine is up — heavy scriptlet only as fallback.
+  // Ghostery session cosmetics handle YT when engine is up, heavy scriptlet only as fallback.
   if (blocker) return '';
   if (!pageUrl) return '';
   try {
@@ -1716,16 +1481,10 @@ function getPageScript(pageUrl) {
     ) {
       return YOUTUBE_PAGE_SCRIPT;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return '';
 }
 
-/**
- * @param {string} url
- * @param {string} [sourceUrl]
- */
 function shouldBlock(url, sourceUrl) {
   if (!ghosteryBlockingWanted()) return false;
   if (!blocker) return false;
@@ -1762,9 +1521,7 @@ function getListsStatus() {
   let metaAt = 0;
   try {
     metaAt = Number(JSON.parse(fs.readFileSync(cacheMetaPath(), 'utf8')).at) || 0;
-  } catch {
-    /* */
-  }
+  } catch {}
   const enabledMap = config.listsEnabled || {};
   return FILTER_LISTS.map((l) => {
     const key = cryptoHash(l.url);
@@ -1772,9 +1529,7 @@ function getListsStatus() {
     let fileAt = 0;
     try {
       fileAt = fs.statSync(file).mtimeMs;
-    } catch {
-      /* */
-    }
+    } catch {}
     return {
       id: l.id,
       name: l.name,
@@ -1796,13 +1551,7 @@ function getBuiltinExceptions() {
   }));
 }
 
-/**
- * Would the lists treat this third-party address as an ad or tracker? Independent of whether
- * request blocking is on (used for third-party cookies).
- * @param {string} url
- * @param {string} pageUrl
- * @param {string} [type]
- */
+// Would the lists treat this third-party address as an ad or tracker?
 function isTracker(url, pageUrl, type) {
   if (!blocker || isAllowlistedUrl(url)) return false;
   try {

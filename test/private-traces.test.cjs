@@ -1,9 +1,6 @@
 'use strict';
 
-/**
- * Private windows must leave nothing on disk: history, download list, favicon cache.
- * Runs the real modules against a minimal fake of Electron.
- */
+// Private windows must leave nothing on disk: history, download list, favicon cache.
 const assert = require('node:assert/strict');
 const EventEmitter = require('node:events');
 const fs = require('node:fs');
@@ -196,7 +193,6 @@ async function testFavicons() {
   await testDownloads();
   await testFavicons();
   console.log('private-traces.test.cjs OK');
-  // history.cjs keeps a delayed flush pending
   process.exit(0);
 })().catch((err) => {
   console.error(err);

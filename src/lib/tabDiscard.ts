@@ -1,13 +1,10 @@
-/**
- * Tab discard (sleep) helpers — unmount webview to free RAM.
- * Session history stays in tabSessionHistory.ts; cookies stay on persist:main.
- */
+// Tab discard (sleep) helpers, unmount webview to free RAM. Session history stays in
+// tabSessionHistory.ts; cookies stay on persist:main.
 
 import { HOME_URL, TOR_HOME_URL, useStore, type Tab } from '../store';
 
 export type DiscardGuest = {
   executeJavaScript: (code: string, userGesture?: boolean) => Promise<unknown>;
-  /** <webview> method — true while the guest outputs sound (audio, Web Audio, calls). */
   isCurrentlyAudible?: () => boolean;
 };
 
@@ -62,11 +59,6 @@ const SCROLL_Y_JS = `(() => {
   }
 })()`;
 
-/**
- * Chromium's audible state for the tab. The page-side media probe only sees playing
- * <video> elements, so music from <audio> / Web Audio (Spotify Web, SoundCloud) or a
- * voice call did not stop the tab from being put to sleep.
- */
 export function tabIsAudible(tabId: string): boolean {
   const el = guests.get(tabId);
   try {
@@ -105,12 +97,9 @@ export async function restoreTabScrollY(el: DiscardGuest, y: number): Promise<vo
       `(() => { try { window.scrollTo(0, ${n}); } catch (e) {} })()`,
       false,
     );
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
-/** Idle threshold in ms. Dev: `localStorage.vio-discard-ms` or `window.__VIO_DISCARD_MS` (e.g. 60000). */
 export function discardIdleMs(minutes: number): number {
   if (import.meta.env.DEV && typeof window !== 'undefined') {
     try {
@@ -120,9 +109,7 @@ export function discardIdleMs(minutes: number): number {
       const ls = localStorage.getItem('vio-discard-ms');
       const fromLs = ls ? Number(ls) : NaN;
       if (Number.isFinite(fromLs) && fromLs > 0) return fromLs;
-    } catch {
-      /* */
-    }
+    } catch {}
   }
   return Math.max(1, minutes) * 60_000;
 }
@@ -165,10 +152,6 @@ export function normalizeDiscardMinutes(n: unknown): number {
   return 60;
 }
 
-/**
- * Manual sleep from tab menu / CPU hint.
- * Blocks Tor/private/active/internal/audio/dirty forms; pinned allowed.
- */
 export async function sleepTabNow(
   tabId: string,
   opts?: { audioPlaying?: boolean },

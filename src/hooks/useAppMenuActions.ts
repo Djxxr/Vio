@@ -22,7 +22,6 @@ export type UseBindCommandHostArgs = {
   setArchiveOpen: Dispatch<SetStateAction<boolean>>;
 };
 
-/** Registers command-palette host handlers (same as former App useEffect — every render). */
 export function useBindCommandHost({
   openTorTab,
   navigateActive,
@@ -98,7 +97,6 @@ export type UseAppMenuActionsArgs = {
   setArchiveOpen: Dispatch<SetStateAction<boolean>>;
 };
 
-/** App hamburger-menu actions (extracted from BrowserChrome). */
 export function useAppMenuActions({
   activeIsTor,
   active,
@@ -172,9 +170,7 @@ export function useAppMenuActions({
     openDevtools: () => {
       try {
         currentView()?.openDevTools?.();
-      } catch {
-        /* */
-      }
+      } catch {}
     },
     openDevtoolsSettings: () => setSettingsTab('advanced'),
     viewSource: () => {

@@ -1,6 +1,5 @@
 'use strict';
 
-/** IPC channel name constants (main + renderer). */
 module.exports = Object.freeze({
   ADBLOCK_BLOCKED: 'shell:adblock-blocked',
   ADBLOCK_CLEAR_STATS: 'shell:adblock-clear-stats',
@@ -194,7 +193,9 @@ module.exports = Object.freeze({
   DEV_SYNC_CHECK: 'shell:dev-sync-check',
   DEV_SYNC_APPLY: 'shell:dev-sync-apply',
   UPDATE_CHECK: 'shell:update-check',
+  UPDATE_DOWNLOAD: 'shell:update-download',
   UPDATE_INSTALL: 'shell:update-install',
+  UPDATE_SKIP: 'shell:update-skip',
   UPDATE_STATUS: 'shell:update-status',
   WINDOW_BOOT: 'shell:window-boot',
   WINDOW_BOOT_GET: 'shell:window-boot-get',

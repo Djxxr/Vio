@@ -33,7 +33,7 @@ import { toast } from '../lib/toast';
 
 const SAVE_DEBOUNCE_MS = 420;
 const UNDO_MS = 6000;
-const WIDE_MIN = 520; // below this: list behind back button
+const WIDE_MIN = 520;
 const LIST_MIN = 220;
 const LIST_MAX = 280;
 const LIST_DEFAULT = 240;
@@ -111,9 +111,7 @@ function loadListWidth(): number {
   try {
     const n = Number(localStorage.getItem(LIST_WIDTH_KEY));
     if (Number.isFinite(n) && n >= LIST_MIN && n <= LIST_MAX) return Math.round(n);
-  } catch {
-    /* */
-  }
+  } catch {}
   return LIST_DEFAULT;
 }
 
@@ -393,7 +391,6 @@ export function NotesWidget({ size, preview }: { size: 'S' | 'M' | 'L'; preview?
         !rootRef.current?.contains(document.activeElement) &&
         document.activeElement !== rootRef.current
       ) {
-        // allow when focus inside notes panel
         if (!rootRef.current?.contains(e.target as Node)) return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'n' || e.key === 'N')) {
@@ -431,20 +428,15 @@ export function NotesWidget({ size, preview }: { size: 'S' | 'M' | 'L'; preview?
       window.removeEventListener('pointerup', onUp);
       try {
         localStorage.setItem(LIST_WIDTH_KEY, String(listWidth));
-      } catch {
-        /* */
-      }
+      } catch {}
     };
-    // persist latest via ref on up
     const onUpPersist = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUpPersist);
       setListWidth((w) => {
         try {
           localStorage.setItem(LIST_WIDTH_KEY, String(w));
-        } catch {
-          /* */
-        }
+        } catch {}
         return w;
       });
     };

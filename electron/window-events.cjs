@@ -1,12 +1,5 @@
 'use strict';
 
-/**
- * One real BrowserWindow listener per event; fans out to a Set of handlers.
- * Prevents MaxListenersExceededWarning when electron-chrome-extensions
- * registers focus/resized/closed per observeWindow() (re-added across tab churn).
- */
-
-/** @type {WeakMap<object, { origOn: Function, origOnce: Function, origOff: Function, handlers: Map<string, Set<Function>>, attached: Set<string> }>} */
 const state = new WeakMap();
 
 const FANOUT = new Set(['focus', 'resized', 'closed']);
@@ -37,7 +30,6 @@ function attachDispatcher(win, s, event) {
       } catch (err) {
         console.warn('[window-events]', event, err && err.message);
       }
-      // once() wrappers delete themselves after fire
       if (h.__djxxrOnce) {
         handlers.delete(h);
       }
@@ -71,11 +63,6 @@ function addHandler(win, s, event, listener, once) {
   return wrapped;
 }
 
-/**
- * Patch win.on / win.once / win.off so focus/resized/closed are coalesced.
- * Idempotent per window.
- * @param {import('electron').BrowserWindow} win
- */
 function patchWindow(win) {
   if (!win || win.isDestroyed?.()) return;
   if (win.__djxxrWinFanout) return;
@@ -111,7 +98,6 @@ function patchWindow(win) {
   win.off = remove;
   win.removeListener = remove;
 
-  // Clear fanout Sets after closed (extensions observeWindow once('closed') re-stacks)
   s.origOn('closed', () => {
     s.handlers.clear();
     s.attached.clear();

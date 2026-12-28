@@ -15,8 +15,6 @@ parentPort.on('message', ({ id, password, userInputs }) => {
   let log10 = 0;
   try {
     log10 = zxcvbn.check(password, userInputs).guessesLog10;
-  } catch {
-    /* 0 = treated as weak */
-  }
+  } catch {}
   parentPort.postMessage({ id, log10 });
 });

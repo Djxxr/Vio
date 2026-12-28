@@ -1,5 +1,3 @@
-/* Shared UI primitives � tokens only */
-
 .ui-input {
   height: 34px;
   padding: 0 12px;
@@ -67,7 +65,6 @@
   outline-offset: 1px;
 }
 
-/* Chrome UI � no accidental text selection; inputs/notes keep selection */
 .pz-studio,
 .hw-settings-pop,
 .home-fab,
@@ -127,7 +124,6 @@
   outline-offset: 2px;
 }
 
-/* Custom Select — Arc/Linear style, replaces native <select> */
 .ui-select {
   position: relative;
   width: 100%;
@@ -382,7 +378,6 @@
   --swatch: var(--swatch-8);
 }
 
-/* Dark checkboxes � no native white flush */
 .ui-check {
   appearance: none;
   -webkit-appearance: none;
@@ -414,7 +409,6 @@
   width: min(100%, 320px);
 }
 
-/* Global ghost/primary buttons — used outside .settings-page (shield, downloads, about, task mgr) */
 .sbtn {
   display: inline-flex;
   align-items: center;
@@ -490,7 +484,6 @@
   cursor: default;
 }
 
-/* In-app color picker (replaces native Windows <input type="color">) */
 .ui-color {
   display: inline-flex;
   position: relative;

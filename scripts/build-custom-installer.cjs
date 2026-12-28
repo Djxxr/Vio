@@ -1,13 +1,4 @@
 'use strict';
-/**
- * Compiles the WPF front-end (build/installer/app) with csc.exe from .NET Framework
- * (part of Windows).
- * - Run directly after `npm run electron:build`: builds release/Vio-Installer-<version>.exe
- *   with the electron-builder NSIS installer embedded.
- * - With --web: builds release/Vio-Setup-Web.exe, which downloads the newest release from
- *   GitHub (WEB_REPO) and verifies its hash. Needs no electron build.
- * - Used by after-pack-uninstaller.cjs: builds the uninstall window.
- */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -18,7 +9,6 @@ const root = path.join(__dirname, '..');
 const pkg = require(path.join(root, 'package.json'));
 const version = pkg.version;
 const appDir = path.join(root, 'build', 'installer', 'app');
-// Public GitHub repo the web installer downloads from (Releases with latest.yml or a *sha256* file).
 const WEB_REPO = 'Djxxr/Vio';
 
 function dirSize(dir) {
@@ -31,7 +21,6 @@ function dirSize(dir) {
 }
 
 function compile({ out, mode, payload, totalBytes = 0 }) {
-  // Same GUID electron-builder uses for the registry keys (NsisTarget.js).
   const guid = UUID.v5(pkg.build.appId, UUID.parse('50e065bc-3134-11e6-9bab-38c9862bdaf3'));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-csc-'));
   const config = path.join(work, 'Config.g.cs');

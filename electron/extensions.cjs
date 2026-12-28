@@ -1,19 +1,3 @@
-/**
- * Chrome extension loading via session.loadExtension (MV3 where Electron supports it)
- * + electron-chrome-extensions for chrome.tabs / action popups / contextMenus / badges.
- *
- * Scope:
- * - persist:main always (when enabled)
- * - private windows: never (Electron refuses extensions in a session that is not on disk)
- * - Tor: NEVER (no loadExtension, no chrome API tracking)
- *
- * Legitimate-browser behavior:
- * - Stable Chrome IDs (a–p×32) from CRX public key / manifest.key
- * - webview sandbox (host will-attach + attribute)
- * - The built-in adblock stays on beside adblocker extensions: Electron gives extensions no
- *   chrome.webRequest as long as the session has webRequest listeners of its own (it has)
- * - chrome.permissions.request auto-granted after install (Chrome-like for installed add-ons)
- */
 'use strict';
 const { t: tr, getAppLocale } = require('./lib/locale.cjs');
 
@@ -41,17 +25,11 @@ const storeFile = () => path.join(app.getPath('userData'), 'djxxr-extensions.jso
 const unpackedRoot = () => path.join(app.getPath('userData'), 'extensions');
 const stagingRoot = () => path.join(app.getPath('userData'), 'extensions-staging');
 
-/** @typedef {{ id: string, name: string, version: string, path: string, enabled: boolean, pinned: boolean, permissions: string[], manifestVersion?: number, source?: string, chromeId?: string }} ExtRecord */
-
-/** @type {ExtRecord[]} */
 let records = [];
-/** @type {Map<string, import('electron').Extension>} */
 const loadedMain = new Map();
 let initPromise = null;
 
-/** @type {Map<string, { resolve: (v: boolean) => void, timer: ReturnType<typeof setTimeout> }>} */
 const pendingInstallAsks = new Map();
-/** @type {((req: { askId: string, extensionId: string, sourceUrl?: string }) => void) | null} */
 let onInstallAsk = null;
 
 function setInstallAskHandler(fn) {
@@ -68,12 +46,7 @@ function respondInstallAsk(askId, allow) {
   return { ok: true };
 }
 
-/**
- * In-chrome confirm (not OS dialog) — used when install is triggered from the Web Store guest.
- * @param {{ extensionId: string, sourceUrl?: string }} opts
- * @returns {Promise<boolean>}
- */
-/** Failed install → one plain sentence for the UI; the technical reason goes to the log. */
+// In-chrome confirm (not OS dialog), used when install is triggered from the Web Store guest.
 function friendlyResult(result) {
   if (!result || result.ok || result.canceled || !result.error) return result;
   console.warn('[ext] install failed:', result.error);
@@ -124,7 +97,6 @@ function loadStore() {
           chromeId: typeof r.chromeId === 'string' ? r.chromeId : undefined,
         }))
       : [];
-    // Resolve __MSG_* names left over from older installs
     let dirty = false;
     for (const rec of records) {
       try {
@@ -138,9 +110,7 @@ function loadStore() {
           rec.iconRel = meta.iconRel;
           dirty = true;
         }
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     if (dirty) saveStore();
   } catch {
@@ -157,12 +127,6 @@ function saveStore() {
   }
 }
 
-/**
- * Resolve chrome.i18n message placeholders (__MSG_foo__) from _locales.
- * @param {string} dir
- * @param {string} value
- * @returns {string}
- */
 function resolveManifestString(dir, value) {
   const s = String(value || '');
   const m = /^__MSG_([A-Za-z0-9_]+)__$/.exec(s);
@@ -172,9 +136,7 @@ function resolveManifestString(dir, value) {
   try {
     const mf = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
     if (typeof mf.default_locale === 'string' && mf.default_locale) locale = mf.default_locale;
-  } catch {
-    /* */
-  }
+  } catch {}
   for (const loc of [locale, 'en', 'en_US', 'pl']) {
     try {
       const messages = JSON.parse(
@@ -182,19 +144,11 @@ function resolveManifestString(dir, value) {
       );
       const entry = messages[key] || messages[key.toLowerCase()];
       if (entry && typeof entry.message === 'string' && entry.message) return entry.message;
-    } catch {
-      /* */
-    }
+    } catch {}
   }
   return s;
 }
 
-/**
- * Pick best icon path relative to extension root (for toolbar / about:extensions).
- * @param {string} dir
- * @param {object} raw
- * @returns {string|null}
- */
 function pickIconRel(dir, raw) {
   const candidates = [];
   const collect = (icons) => {
@@ -211,21 +165,18 @@ function pickIconRel(dir, raw) {
   for (const c of candidates) {
     if (fs.existsSync(path.join(dir, c.p))) return c.p;
   }
-  // Common fallbacks
   for (const p of ['icon.png', 'icons/icon128.png', 'icons/icon48.png', 'img/icon128.png']) {
     if (fs.existsSync(path.join(dir, p))) return p;
   }
   return null;
 }
 
-/**
- * Chrome APIs Electron does not provide (or only partly), mapped to what the user loses.
- * list() returns these as note codes; the UI shows one plain sentence per code (i18n:
- * internal.extNote.*). Not a hard block — the rest of the extension keeps working.
- */
+// Chrome APIs Electron does not provide (or only partly), mapped to what the user loses. list() returns
+// these as note codes; the UI shows one plain sentence per code (i18n: internal.extNote.*). Not a hard
+// block, the rest of the extension keeps working.
 const UNSUPPORTED_NOTES = [
-  // declarativeNetRequest is not implemented; webRequest is only given to extensions in
-  // sessions without listeners of the browser itself, and Vio always has some.
+  // declarativeNetRequest is not implemented; webRequest is only given to extensions in sessions
+  // without listeners of the browser itself, and Vio always has some.
   {
     code: 'blocking',
     perms: ['declarativenetrequest', 'declarativenetrequestwithhostaccess', 'webrequestblocking'],
@@ -238,9 +189,6 @@ const UNSUPPORTED_NOTES = [
   { code: 'other', perms: ['debugger', 'proxy', 'userscripts', 'tabgroups', 'devtools'] },
 ];
 
-/**
- * @returns {{ limitedSupport: boolean, warnings: string[] }} warnings = note codes
- */
 function assessCompatibility(rec, _raw) {
   const perms = new Set(
     (rec.permissions || []).map((p) => String(p).toLowerCase().split('.')[0]),
@@ -301,11 +249,6 @@ function mainSession() {
   return session.fromPartition('persist:main');
 }
 
-/**
- * Resolve Chrome ID + ensure manifest.key in dest directory.
- * @param {string} destDir
- * @param {{ preferredId?: string|null, publicKeyDer?: Buffer|null }} [opts]
- */
 function pinChromeIdentity(destDir, opts = {}) {
   const meta = readManifest(destDir);
   const preferred =
@@ -345,7 +288,6 @@ function pinChromeIdentity(destDir, opts = {}) {
   return { id, keyDer };
 }
 
-/** Electron 36+ moved extension loading to ses.extensions (session.* is deprecated). */
 function extensionsApi(ses) {
   return ses && ses.extensions && typeof ses.extensions.loadExtension === 'function' ? ses.extensions : ses;
 }
@@ -364,15 +306,12 @@ async function loadOneMain(rec) {
         const der = decodeManifestKey(meta.key);
         if (der) ensureManifestKey(rec.path, der);
       }
-    } catch {
-      /* */
-    }
+    } catch {}
     const ext = await extensionsApi(mainSession()).loadExtension(rec.path, { allowFileAccess: true });
     loadedMain.set(rec.id, ext);
     if (ext?.id && isChromeExtensionId(ext.id)) {
       rec.chromeId = ext.id;
       if (rec.id !== ext.id && !isChromeExtensionId(rec.id)) {
-        // Legacy store id (ext-…) — keep folder, update chromeId field only
       } else if (rec.id !== ext.id) {
         rec.id = ext.id;
       }
@@ -400,9 +339,6 @@ async function loadAllEnabled() {
   }
 }
 
-/**
- * Migrate legacy ext-* folder installs: if manifest has key, rename record/folder to Chrome ID.
- */
 function migrateLegacyIds() {
   let changed = false;
   for (const rec of records) {
@@ -420,12 +356,9 @@ function migrateLegacyIds() {
       const newPath = path.join(unpackedRoot(), chromeId);
       if (rec.path !== newPath) {
         if (fs.existsSync(newPath)) {
-          // Prefer existing chrome-id folder
           try {
             fs.rmSync(rec.path, { recursive: true, force: true });
-          } catch {
-            /* */
-          }
+          } catch {}
           rec.path = newPath;
         } else {
           try {
@@ -444,7 +377,6 @@ function migrateLegacyIds() {
         }
       }
       ensureManifestKey(rec.path, der);
-      // Drop duplicate if another record already owns this chrome id
       const dup = records.find((r) => r !== rec && r.id === chromeId);
       if (dup) {
         records = records.filter((r) => r !== rec);
@@ -503,9 +435,7 @@ function list() {
         hasPopup = Boolean(action && typeof action === 'object' && action.default_popup);
         hasOptions = Boolean(meta.raw?.options_ui?.page || meta.raw?.options_page);
       }
-    } catch {
-      /* */
-    }
+    } catch {}
     return {
       ...r,
       name: displayName,
@@ -538,7 +468,6 @@ function findManifestDir(root) {
   return null;
 }
 
-/** CRX2/CRX3 → zip bytes on disk; returns public key DER when present */
 function crxToZip(crxPath, zipOut, preferredId) {
   const buf = fs.readFileSync(crxPath);
   if (buf.length < 16 || buf.toString('utf8', 0, 4) !== 'Cr24') {
@@ -561,11 +490,7 @@ function crxToZip(crxPath, zipOut, preferredId) {
   return extractPublicKeyFromCrx(buf, preferredId);
 }
 
-/**
- * A package without a key (GitHub zips) gets a random id. Installing a newer zip of the same
- * extension must reuse the id of the installed copy: otherwise both ran side by side and the
- * new one started without the user's settings.
- */
+// A package without a key (GitHub zips) gets a random id.
 function keyOfInstalled(meta, identity) {
   if (meta.key || identity.preferredId || identity.publicKeyDer) return null;
   const same = records.find((r) => r.name === meta.name && !String(r.source || '').startsWith('cws:'));
@@ -577,11 +502,6 @@ function keyOfInstalled(meta, identity) {
   }
 }
 
-/**
- * @param {string} srcDir
- * @param {string} [sourceLabel]
- * @param {{ preferredId?: string|null, publicKeyDer?: Buffer|null }} [identity]
- */
 async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
   const manifestDir = findManifestDir(srcDir);
   if (!manifestDir) {
@@ -597,9 +517,6 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       publicKeyDer: identity.publicKeyDer || keyOfInstalled(meta, identity),
     });
     const dest = path.join(unpackedRoot(), id);
-    // Update / reinstall: unload the running copy first. Otherwise loadIntoSession saw
-    // the id already loaded and kept the old version until restart (and Windows could
-    // keep its files locked).
     const previous = records.find((r) => r.id === id);
     if (previous) await unloadOneMain(previous);
     // Copy first, swap after: a full disk must not leave the user without the old version.
@@ -621,7 +538,6 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       manifestVersion: pinnedMeta.manifestVersion,
       source: sourceLabel || 'folder',
       iconRel: pinnedMeta.iconRel || null,
-      // Delivered by extension-preload.cjs as chrome.runtime.onInstalled.
       installEvent: previous
         ? { reason: 'update', previousVersion: previous.version }
         : { reason: 'install' },
@@ -635,9 +551,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
   } finally {
     try {
       fs.rmSync(stagePin, { recursive: true, force: true });
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 }
 
@@ -676,9 +590,7 @@ async function installFromArchive(filePath, identity = {}) {
   } finally {
     try {
       fs.rmSync(stage, { recursive: true, force: true });
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 }
 
@@ -698,11 +610,8 @@ function chromeProdVersion() {
       const v = String(chromeFull() || '');
       if (/^\d+\.\d+\.\d+\.\d+/.test(v)) return v.split(' ')[0];
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   const v = String(process.versions.chrome || process.versions.electron || '134.0.0.0');
-  // Google update endpoint expects Chrome-like major.minor.build.patch
   if (/^\d+\.\d+\.\d+\.\d+/.test(v)) return v.split(' ')[0];
   if (/^\d+\.\d+\.\d+/.test(v)) return `${v}.0`;
   return '134.0.0.0';
@@ -712,17 +621,10 @@ function chromeDownloadUa(prod) {
   try {
     const { buildChromeUa } = require('./ua-chrome.cjs');
     if (typeof buildChromeUa === 'function') return buildChromeUa();
-  } catch {
-    /* */
-  }
+  } catch {}
   return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${prod} Safari/537.36`;
 }
 
-/**
- * Download a signed CRX from Google's update2 endpoint.
- * Requires Chrome-like UA + acceptformat=crx2,crx3; wrong/missing IDs return HTTP 404
- * with body "error-unknownApplication".
- */
 async function downloadCrx(extensionId) {
   const id = String(extensionId || '').toLowerCase();
   if (!isChromeExtensionId(id)) throw new Error('Invalid extension ID');
@@ -780,9 +682,7 @@ async function installFromStore(input) {
     const result = await installFromArchive(crx, { preferredId: id });
     try {
       fs.unlinkSync(crx);
-    } catch {
-      /* */
-    }
+    } catch {}
     if (result.ok && result.extension) {
       const rec = records.find((r) => r.id === result.extension.id);
       if (rec) {
@@ -797,10 +697,6 @@ async function installFromStore(input) {
   }
 }
 
-/**
- * Ask Google's update service for the newest version (XML updatecheck, no download).
- * @returns {Promise<string|null>} newer version, or null when up to date / unknown
- */
 async function latestStoreVersion(storeId, current) {
   const prod = chromeProdVersion();
   const url =
@@ -814,7 +710,7 @@ async function latestStoreVersion(storeId, current) {
 let updateTimer = null;
 let updating = false;
 
-/** Check every Web Store extension; install newer versions one by one. Never at boot. */
+// Check every Web Store extension; install newer versions one by one. Never at boot.
 async function checkUpdatesInBackground() {
   if (updating) return { ok: false, busy: true };
   updating = true;
@@ -842,7 +738,6 @@ async function checkUpdatesInBackground() {
   return { ok: true, updated };
 }
 
-/** First check a few minutes after start (off the boot path), then every 6 hours. */
 function scheduleUpdateChecks() {
   if (updateTimer) return;
   const run = () => void checkUpdatesInBackground().catch((err) => console.warn('[ext] updates', err));
@@ -854,7 +749,6 @@ function scheduleUpdateChecks() {
   if (typeof updateTimer.unref === 'function') updateTimer.unref();
 }
 
-/** Re-download from CWS when we know the Chrome Web Store id. */
 async function updateFromStore(id) {
   const rec = records.find((r) => r.id === id);
   if (!rec) return { ok: false, error: 'not_found' };
@@ -867,7 +761,6 @@ async function updateFromStore(id) {
   const result = await installFromStore(storeId);
   if (result.ok) {
     const next = records.find((r) => r.id === storeId || r.chromeId === storeId || r.id === result.extension?.id);
-    // Old record under a different id (developer key) → drop it, no duplicate left behind.
     if (next && next !== rec && records.includes(rec)) {
       await unloadOneMain(rec);
       records = records.filter((r) => r !== rec);
@@ -875,9 +768,7 @@ async function updateFromStore(id) {
         if (rec.path.startsWith(unpackedRoot()) && rec.path !== next.path) {
           fs.rmSync(rec.path, { recursive: true, force: true });
         }
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     if (next) {
       next.pinned = wasPinned;
@@ -913,7 +804,7 @@ async function setEnabled(id, enabled) {
   const rec = records.find((r) => r.id === id);
   if (!rec) return { ok: false, error: 'not_found' };
   rec.enabled = Boolean(enabled);
-  // Turning on → pin to toolbar so the user has a visible icon to click
+  // Turning on -> pin to toolbar so the user has a visible icon to click
   if (rec.enabled && !rec.pinned) rec.pinned = true;
   saveStore();
   if (rec.enabled) {
@@ -942,28 +833,21 @@ async function remove(id) {
   saveStore();
   try {
     if (rec.path.startsWith(unpackedRoot())) fs.rmSync(rec.path, { recursive: true, force: true });
-  } catch {
-    /* */
-  }
+  } catch {}
   notifyChanged();
   return { ok: true };
 }
 
-/** @type {(() => void) | null} */
 let onChanged = null;
-/** Install / update / remove / enable / pin happened → UI refreshes (no polling). */
 function notifyChanged() {
   try {
     onChanged?.();
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 function setChangedListener(fn) {
   onChanged = typeof fn === 'function' ? fn : null;
 }
 
-/** Window background behind extension pages: matches the current light/dark look. */
 function extensionWindowBackground() {
   try {
     const { nativeTheme } = require('electron');
@@ -973,11 +857,8 @@ function extensionWindowBackground() {
   }
 }
 
-/**
- * chrome.runtime.onInstalled does not fire in Electron, and many extensions create their
- * defaults and menus there. The background page / service worker asks once after loading.
- * @returns {{ reason: string, previousVersion?: string } | null}
- */
+// chrome.runtime.onInstalled does not fire in Electron, and many extensions create their defaults and
+// menus there.
 function takeInstallEvent(url) {
   const id = /^chrome-extension:\/\/([a-p]{32})\//.exec(String(url || ''))?.[1];
   const rec = id && records.find((r) => r.id === id || r.chromeId === id);
@@ -1002,23 +883,19 @@ function serveInstallEvents(ses) {
   );
 }
 
-/** @type {import('electron').BrowserWindow | null} */
 let actionPopupWin = null;
 const EXTENSION_PAGE_PREFS = {
   sandbox: true,
   contextIsolation: true,
   nodeIntegration: false,
   // Still sandboxed: only makes the session preloads (chrome.* APIs) run in frames as well.
-  // Settings embedded in a welcome page (SponsorBlock) had no storage without them.
   nodeIntegrationInSubFrames: true,
   webviewTag: false,
 };
 
-/** Open extension pages (settings, dashboards), by address. */
-/** @type {Map<string, import('electron').BrowserWindow>} */
 const pageWindows = new Map();
 
-/** Links from extension pages open as normal tabs, not as bare Electron windows. */
+// Links from extension pages open as normal tabs, not as bare Electron windows.
 function wireExtensionWindow(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) openUrlHandler?.(url, { window: win.getParentWindow() });
@@ -1032,10 +909,8 @@ function isExtensionPage(url) {
   return Boolean(id && [...loadedMain.values()].some((ext) => ext.id === id));
 }
 
-/**
- * Extension page in a window of its own: tabs are for web pages only, their guard refuses
- * chrome-extension://.
- */
+// Extension page in a window of its own: tabs are for web pages only, their guard refuses
+// chrome-extension://.
 async function openPageWindow(url, parent, size = {}) {
   const key = url.split('#')[0];
   const existing = pageWindows.get(key);
@@ -1070,7 +945,6 @@ async function openPageWindow(url, parent, size = {}) {
   }
 }
 
-/** Open the extension's options page (options_ui / options_page) in its own window. */
 async function openOptions(id, fromWin = null) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
@@ -1099,19 +973,11 @@ async function openOptions(id, fromWin = null) {
   }
 }
 
-/** Guests that arrived before electron-chrome-extensions was ready. */
+// Guests that arrived before electron-chrome-extensions was ready.
 const pendingGuestTabs = [];
-/** @type {ReturnType<typeof setInterval> | null} */
 let audiblePollTimer = null;
-/** @type {WeakMap<object, boolean>} */
 const lastAudible = new WeakMap();
 
-/**
- * Apply volume gain to a guest page (Web Audio). Used because Electron has no
- * chrome.tabCapture for store extensions like Volume Master.
- * @param {import('electron').WebContents} guestWc
- * @param {number} percent 0–600 (Volume Master scale; 100 = normal)
- */
 async function applyGuestVolumeGain(guestWc, percent) {
   if (!guestWc || guestWc.isDestroyed()) return { ok: false };
   const gain = Math.max(0, Math.min(8, Number(percent) / 100));
@@ -1166,9 +1032,7 @@ function resolveGuestForVolume(preferredId) {
     try {
       const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
       if (active && !active.isDestroyed() && active.getType?.() === 'webview') return active;
-    } catch {
-      /* */
-    }
+    } catch {}
   }
   try {
     for (const wc of webContents.getAllWebContents()) {
@@ -1177,16 +1041,10 @@ function resolveGuestForVolume(preferredId) {
       if (wc.session !== mainSession()) continue;
       if (typeof wc.isCurrentlyAudible === 'function' && wc.isCurrentlyAudible()) return wc;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return null;
 }
 
-/**
- * Hook Volume Master (and similar) popup slider → guest Web Audio gain.
- * Electron cannot provide chrome.tabCapture; this is the practical substitute.
- */
 function wireTabCaptureVolumeBridge(popupWc, guestHintId) {
   if (!popupWc || popupWc.isDestroyed()) return;
   if (popupWc.__vioVolBridge) return;
@@ -1205,9 +1063,7 @@ function wireTabCaptureVolumeBridge(popupWc, guestHintId) {
   popupWc.once('destroyed', () => {
     try {
       popupWc.removeListener('console-message', onConsole);
-    } catch {
-      /* */
-    }
+    } catch {}
   });
 
   const inject = async () => {
@@ -1269,13 +1125,9 @@ function startAudiblePolling() {
         lastAudible.set(tab, now);
         try {
           tab.emit('tab-updated');
-        } catch {
-          /* */
-        }
+        } catch {}
       }
-    } catch {
-      /* */
-    }
+    } catch {}
   }, 750);
 }
 
@@ -1301,9 +1153,7 @@ function rescanGuestTabs() {
       let host = null;
       try {
         host = BrowserWindow.fromWebContents(wc);
-      } catch {
-        /* */
-      }
+      } catch {}
       if (!host) host = getMainWindow?.();
       trackGuestTab(wc, host, { tor: false });
     }
@@ -1312,11 +1162,6 @@ function rescanGuestTabs() {
   }
 }
 
-/**
- * Open an extension's browser_action / action popup in a real window.
- * Does not depend on electron-chrome-extensions tab tracking (which often fails
- * for webview guests) — loads chrome-extension:// via persist:main session.
- */
 async function openAction(id, opts = {}, fromWin = null) {
   const key = String(id || '');
   const rec = records.find((r) => r.id === key || r.chromeId === key);
@@ -1361,8 +1206,8 @@ async function openAction(id, opts = {}, fromWin = null) {
     return { ok: false, error: tr('main.ext.noWindow') };
   }
 
-  // Prefer the active *guest* webview as chrome.tabs target (never the host chrome —
-  // host uses defaultSession and is not audible).
+  // Prefer the active *guest* webview as chrome.tabs target (never the host chrome, host uses
+  // defaultSession and is not audible).
   const guestHint =
     opts?.webContentsId != null ? Number(opts.webContentsId) : NaN;
   let actionTabId = parent.webContents.id;
@@ -1379,11 +1224,8 @@ async function openAction(id, opts = {}, fromWin = null) {
         console.warn('[ext] select guest tab', err && err.message);
       }
     }
-  } catch {
-    /* */
-  }
+  } catch {}
 
-  // Preferred path: electron-chrome-extensions PopupView (needs a tracked tab).
   try {
     if (chromeExtApi?.api?.browserAction?.activateClick) {
       const anchor = opts?.anchorRect || { x: 0, y: 48, width: 28, height: 28 };
@@ -1408,9 +1250,7 @@ async function openAction(id, opts = {}, fromWin = null) {
     if (actionPopupWin && !actionPopupWin.isDestroyed()) {
       actionPopupWin.close();
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   actionPopupWin = null;
 
   const anchor = opts?.anchorRect || null;
@@ -1429,9 +1269,7 @@ async function openAction(id, opts = {}, fromWin = null) {
     const wa = disp.workArea;
     x = Math.min(Math.max(wa.x + 8, x), wa.x + wa.width - 360);
     y = Math.min(Math.max(wa.y + 8, y), wa.y + wa.height - 200);
-  } catch {
-    /* */
-  }
+  } catch {}
 
   const win = new BrowserWindow({
     width: 360,
@@ -1465,7 +1303,6 @@ async function openAction(id, opts = {}, fromWin = null) {
     try {
       await win.loadURL(url);
     } catch (crxErr) {
-      // Some MV3 extensions fail chrome-extension:// after SW crash — fall back to file.
       if (!fs.existsSync(filePopup)) throw crxErr;
       console.warn('[ext] chrome-extension popup failed, file fallback', crxErr && crxErr.message);
       await win.loadFile(filePopup);
@@ -1473,16 +1310,12 @@ async function openAction(id, opts = {}, fromWin = null) {
     win.show();
     try {
       win.focus();
-    } catch {
-      /* */
-    }
+    } catch {}
     return { ok: true, url };
   } catch (err) {
     try {
       if (!win.isDestroyed()) win.close();
-    } catch {
-      /* */
-    }
+    } catch {}
     return {
       ok: false,
       error: tr('main.ext.popupFailed', { err: String(err?.message || err) }),
@@ -1490,7 +1323,6 @@ async function openAction(id, opts = {}, fromWin = null) {
   }
 }
 
-/** Window whose toolbar / page sent the message (there can be several). */
 const windowOf = (event) => require('electron').BrowserWindow.fromWebContents(event.sender);
 
 function register(ipcMain, wrapApp, wrapAppOrGuest) {
@@ -1519,7 +1351,7 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     wrapGuestOk(async (e, input) => {
       const id = parseChromeStoreId(input);
       if (!id) return { ok: false, error: tr('main.ext.enterId') };
-      // Guest (Chrome Web Store): in-chrome bar confirm — not an OS dialog
+      // Guest (Chrome Web Store): in-chrome bar confirm, not an OS dialog
       try {
         const wc = e?.sender;
         const isGuest =
@@ -1529,13 +1361,10 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
           let name = '';
           try {
             sourceUrl = typeof wc.getURL === 'function' ? wc.getURL() : '';
-            // Store page title is "<Extension name> - Chrome Web Store": show the name.
             name = String(wc.getTitle?.() || '')
               .replace(/\s*[-–—]\s*Chrome Web Store\s*$/i, '')
               .trim();
-          } catch {
-            /* */
-          }
+          } catch {}
           const allowed = await askInstallConfirm({ extensionId: id, sourceUrl, name });
           if (!allowed) return { ok: false, canceled: true };
         }
@@ -1585,16 +1414,11 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
   );
 }
 
-/** @type {import('electron-chrome-extensions').ElectronChromeExtensions | null} */
 let chromeExtApi = null;
-/** @type {((url: string, opts?: object) => void) | null} */
 let openUrlHandler = null;
-/** @type {(() => import('electron').BrowserWindow | null) | null} */
 let getMainWindow = null;
-/** @type {((win: import('electron').BrowserWindow) => boolean) | null} */
 let isNormalWindow = null;
 
-/** Window for a new tab of an extension: the one it asked for, if that shows normal tabs. */
 function tabWindow(windowId) {
   const { BrowserWindow } = require('electron');
   const asked = windowId > 0 ? BrowserWindow.fromId(windowId) : null;
@@ -1603,9 +1427,7 @@ function tabWindow(windowId) {
   return win && !win.isDestroyed() ? win : null;
 }
 
-/** @type {{ win: object, resolve: (wc: object) => void }[]} */
 const waitingForGuest = [];
-/** Page of the next tab opened in `win`. */
 function nextGuest(win) {
   return new Promise((resolve, reject) => {
     const entry = { win, resolve };
@@ -1618,10 +1440,6 @@ function nextGuest(win) {
   });
 }
 
-/**
- * Wire electron-chrome-extensions (chrome.tabs / action popups / contextMenus).
- * Tor sessions never get this API.
- */
 function initChromeApi(opts = {}) {
   openUrlHandler = typeof opts.onOpenUrl === 'function' ? opts.onOpenUrl : null;
   getMainWindow = typeof opts.getMainWindow === 'function' ? opts.getMainWindow : null;
@@ -1660,8 +1478,8 @@ function initChromeApi(opts = {}) {
           const page = await openPageWindow(url, win);
           return [page.webContents, page];
         }
-        // The page's own webContents, not the browser UI: as a "tab" of the extension the UI
-        // could be reloaded or sent to another address by chrome.tabs.
+        // The page's own webContents, not the browser UI: as a "tab" of the extension the UI could be
+        // reloaded or sent to another address by chrome.tabs.
         const guest = nextGuest(win);
         openUrlHandler?.(url, { background: details?.active === false, window: win });
         return [await guest, win];
@@ -1686,11 +1504,8 @@ function initChromeApi(opts = {}) {
       removeWindow: (bw) => {
         try {
           if (bw && !bw.isDestroyed()) bw.close();
-        } catch {
-          /* */
-        }
+        } catch {}
       },
-      // Installed extensions: grant optional permission prompts (Chrome prompts once; we auto-allow).
       requestPermissions: async (_extension, _permissions) => true,
     });
     try {
@@ -1703,18 +1518,12 @@ function initChromeApi(opts = {}) {
             try {
               const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
               if (active && !active.isDestroyed()) guestId = active.id;
-            } catch {
-              /* */
-            }
+            } catch {}
             wireTabCaptureVolumeBridge(popup.browserWindow.webContents, guestId);
           }
-        } catch {
-          /* */
-        }
+        } catch {}
       });
-    } catch {
-      /* */
-    }
+    } catch {}
     flushPendingGuestTabs();
     rescanGuestTabs();
     startAudiblePolling();
@@ -1726,12 +1535,7 @@ function initChromeApi(opts = {}) {
   return chromeExtApi;
 }
 
-/**
- * Register a guest webContents as a chrome.tabs tab (never Tor).
- * @param {import('electron').WebContents} guestWc
- * @param {import('electron').BrowserWindow} hostWin
- * @param {{ tor?: boolean }} [opts]
- */
+// Register a guest webContents as a chrome.tabs tab (never Tor).
 function trackGuestTab(guestWc, hostWin, opts = {}) {
   if (!guestWc || guestWc.isDestroyed()) return;
   if (opts.tor) return;
@@ -1742,12 +1546,9 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
     return;
   }
   if (guestWc.__djxxrExtTab) {
-    // Still refresh audible / active selection when re-focused
     try {
       chromeExtApi.selectTab?.(guestWc, hostWin);
-    } catch {
-      /* */
-    }
+    } catch {}
     return;
   }
   try {
@@ -1755,9 +1556,7 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
       require('./window-events.cjs').patchWindow(hostWin);
       try {
         require('./webcontents-events.cjs').patchWebContents(hostWin.webContents);
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     require('./webcontents-events.cjs').patchWebContents(guestWc);
     chromeExtApi.addTab(guestWc, hostWin);
@@ -1766,9 +1565,7 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
     if (waiting >= 0) waitingForGuest.splice(waiting, 1)[0].resolve(guestWc);
     try {
       lastAudible.set(guestWc, Boolean(guestWc.isCurrentlyAudible?.()));
-    } catch {
-      /* */
-    }
+    } catch {}
   } catch (err) {
     console.warn('[ext] addTab', err && err.message);
   }

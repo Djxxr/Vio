@@ -61,7 +61,6 @@ function folderViews(
   const byFolder = new Map<string, Bm[]>();
   const known = new Set(folders.map((f) => f.id));
   for (const b of bookmarks) {
-    // A bookmark whose folder is gone still has to be reachable.
     const id = known.has(folderIdOf(b)) ? folderIdOf(b) : BOOKMARKS_OTHER_FOLDER_ID;
     const list = byFolder.get(id);
     if (list) list.push(b);
@@ -198,7 +197,6 @@ function BookmarkRow({
   );
 }
 
-/** Over a row → that row; over the empty part of a folder → the folder. */
 const collide: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   const rows = hits.filter((h) => !String(h.id).startsWith('folder:'));
@@ -511,7 +509,6 @@ function Folder({
   row,
 }: {
   folder: FolderView;
-  /** Search results: every match is listed. */
   full: boolean;
   expanded: boolean;
   onToggle: () => void;

@@ -1,14 +1,4 @@
 'use strict';
-/**
- * Vio installer for Linux (Electron). Same look and screens as the Windows installer.
- * Installs the Vio AppImage per user, no root:
- *   <dir>/Vio.AppImage              (default ~/.local/share/vio)
- *   <dir>/vio-setup.AppImage        copy of this installer, used for "Uninstall Vio"
- *   ~/.local/share/applications/vio.desktop, icon, optional desktop shortcut
- *   ~/.local/share/vio-setup.json   { dir, version }
- * Variant (full | web) comes from variant.json, written by scripts/build-linux-installer.cjs.
- * Command line: --uninstall, --silent (never starts Vio), --dir=<path>.
- */
 const { app, BrowserWindow, ipcMain, dialog, nativeTheme } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -18,7 +8,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
-const variant = require('./variant.json'); // { mode: 'full' | 'web', version, repo }
+const variant = require('./variant.json');
 const WEB = variant.mode === 'web';
 
 const HOME = os.homedir();
@@ -28,7 +18,6 @@ const DEFAULT_DIR = path.join(DATA, 'vio');
 const DESKTOP_FILE = path.join(DATA, 'applications', 'vio.desktop');
 const ICON = path.join(DATA, 'icons', 'hicolor', '512x512', 'apps', 'vio.png');
 const STATE = path.join(DATA, 'vio-setup.json');
-// Vio's profile. Same folder name as on Windows (package.json "name").
 const USER_DATA = path.join(CONFIG, 'moja-przegladarka');
 const FEEDBACK = path.join(DATA, 'vio-feedback', 'uninstall.txt');
 const asset = (name) => path.join(__dirname, 'assets', name);
@@ -41,7 +30,7 @@ const ARGS = {
 };
 
 let win = null;
-let release = null; // web: newest release, once known
+let release = null;
 let launchDir = null; // one-shot gate: set by a finished install, used by "launch"
 
 class SetupError extends Error {
@@ -51,15 +40,11 @@ class SetupError extends Error {
   }
 }
 
-// ── small helpers ─────────────────────────────────────────────
-
 function readState() {
   try {
     const s = JSON.parse(fs.readFileSync(STATE, 'utf8'));
     if (s && s.dir && fs.existsSync(path.join(s.dir, 'Vio.AppImage'))) return s;
-  } catch {
-    /* not installed */
-  }
+  } catch {}
   return null;
 }
 
@@ -68,7 +53,6 @@ function lang() {
   return l.startsWith('pl') ? 'pl' : 'en';
 }
 
-// Desktop Entry "Exec" quoting.
 function quoteExec(p) {
   return `"${p.replace(/(["`$\\])/g, '\\$1')}"`;
 }
@@ -87,9 +71,7 @@ async function desktopDir() {
 async function rm(p) {
   try {
     await fsp.rm(p, { force: true });
-  } catch {
-    /* gone already */
-  }
+  } catch {}
 }
 
 async function copyWithProgress(src, dst, onPart) {
@@ -109,7 +91,6 @@ async function copyWithProgress(src, dst, onPart) {
   });
 }
 
-// A Vio started from the AppImage carries APPIMAGE=<path> in its environment.
 function vioRunning(dir) {
   const target = dir ? path.join(path.resolve(dir), 'Vio.AppImage') : null;
   let pids = [];
@@ -132,8 +113,6 @@ function vioRunning(dir) {
   return false;
 }
 
-// ── web: GitHub Releases (public API, HTTPS only) ─────────────
-
 function get(url, accept, redirects = 5) {
   return new Promise((resolve, reject) => {
     let u;
@@ -148,7 +127,6 @@ function get(url, accept, redirects = 5) {
       if ([301, 302, 303, 307, 308].includes(code) && res.headers.location) {
         res.resume();
         if (!redirects) return reject(new SetupError('web.server'));
-        // Relative or absolute; a non-HTTPS target is refused by the next call.
         return resolve(get(new URL(res.headers.location, u).href, accept, redirects - 1));
       }
       if (code !== 200) {
@@ -183,7 +161,6 @@ function sha256From(sums, name) {
   return null;
 }
 
-// latest-linux.yml: the sha512 after "url: <file>" (or the top-level "path: <file>").
 function sha512From(yml, name) {
   let current = null;
   for (const raw of yml.split('\n')) {
@@ -224,7 +201,6 @@ async function latestRelease() {
   if (!rel.version || !rel.url) throw new SetupError('web.norelease');
   if (sums) rel.sha256 = sha256From(await text(sums, 'application/octet-stream'), rel.name);
   if (!rel.sha256 && yml) rel.sha512 = sha512From(await text(yml, 'application/octet-stream'), rel.name);
-  // No checksum means no install.
   if (!rel.sha256 && !rel.sha512) throw new SetupError('web.broken');
   for (const raw of String(data.body || '').split('\n')) {
     const line = raw.trim();
@@ -233,7 +209,6 @@ async function latestRelease() {
   return rel;
 }
 
-// Downloads and verifies; the file is removed when anything is off.
 async function download(rel, file, onProgress) {
   const res = await get(rel.url, 'application/octet-stream');
   const total = rel.size || Number(res.headers['content-length']) || 0;
@@ -273,15 +248,10 @@ function newsFor(version) {
       else if (line.startsWith('### ')) inLang = line.slice(4).trim() === want;
       else if (inVersion && inLang && line.startsWith('- ') && items.length < 4) items.push(line.slice(2));
     }
-  } catch {
-    /* no changelog */
-  }
+  } catch {}
   return items.length || !release ? items : release.notes;
 }
 
-// ── install / uninstall ───────────────────────────────────────
-
-// Menus pick up the change at once (GNOME, KDE Plasma 5 and 6); missing tools are skipped.
 async function refreshMenus() {
   await run('update-desktop-database', [path.dirname(DESKTOP_FILE)]);
   await run('kbuildsycoca6', []);
@@ -317,9 +287,7 @@ async function writeDesktopEntries(dir, shortcut, keepShortcut) {
       await fsp.mkdir(path.dirname(link), { recursive: true });
       await fsp.writeFile(link, entry, { mode: 0o755 });
       await run('gio', ['set', link, 'metadata::trusted', 'true']);
-    } catch {
-      /* no desktop folder */
-    }
+    } catch {}
   } else if (!keepShortcut) await rm(link);
   await refreshMenus();
 }
@@ -329,7 +297,6 @@ async function install(opts, send) {
   const previous = readState();
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'vio-setup-'));
   try {
-    // 1. Web: download and verify first. Full: the AppImage ships inside this installer.
     let src = path.join(process.resourcesPath, 'payload', 'Vio.AppImage');
     let version = variant.version;
     if (WEB) {
@@ -342,14 +309,12 @@ async function install(opts, send) {
     }
     if (!fs.existsSync(src)) throw new SetupError('error.files');
 
-    // 2. Program file, written next to the target and swapped in at once.
     await fsp.mkdir(dir, { recursive: true });
     const target = path.join(dir, 'Vio.AppImage');
     await copyWithProgress(src, `${target}.part`, (p) => send({ phase: 'install', p: 8 + 80 * p }));
     await fsp.chmod(`${target}.part`, 0o755);
     await fsp.rename(`${target}.part`, target);
 
-    // 3. A copy of this installer runs "Uninstall Vio" from the app menu.
     const self = process.env.APPIMAGE;
     const setup = path.join(dir, 'vio-setup.AppImage');
     if (self && fs.existsSync(self) && path.resolve(self) !== setup) {
@@ -359,7 +324,6 @@ async function install(opts, send) {
     }
     send({ phase: 'install', p: 92 });
 
-    // 4. Menu entry, icon, optional desktop shortcut.
     const icon = fs.readFileSync(asset('orb.png'));
     await fsp.writeFile(path.join(dir, 'vio.png'), icon);
     await fsp.mkdir(path.dirname(ICON), { recursive: true });
@@ -367,14 +331,12 @@ async function install(opts, send) {
     await writeDesktopEntries(dir, opts.shortcut, opts.update);
     await fsp.writeFile(STATE, JSON.stringify({ dir, version }, null, 2));
 
-    // 5. Moved to another folder: the old program files go.
     if (previous && path.resolve(previous.dir) !== dir) {
       await rm(path.join(previous.dir, 'Vio.AppImage'));
       await rm(path.join(previous.dir, 'vio-setup.AppImage'));
       await rm(path.join(previous.dir, 'vio.png'));
       await fsp.rmdir(previous.dir).catch(() => {});
     }
-    // The user switched this on: ask the desktop to use Vio for links.
     if (opts.defaultBrowser) await run('xdg-settings', ['set', 'default-web-browser', 'vio.desktop']);
     send({ phase: 'install', p: 100 });
     launchDir = dir;
@@ -395,9 +357,7 @@ async function uninstall({ keepData, reason }) {
       await fsp.mkdir(path.dirname(FEEDBACK), { recursive: true });
       const st = readState();
       await fsp.appendFile(FEEDBACK, `${new Date().toISOString().slice(0, 16)}\t${st ? st.version : '?'}\t${reason}\n`);
-    } catch {
-      /* optional */
-    }
+    } catch {}
   }
   const st = readState();
   const dir = st ? st.dir : DEFAULT_DIR;
@@ -427,8 +387,6 @@ async function uninstall({ keepData, reason }) {
   }
   return { ok: true, dataGone };
 }
-
-// ── window ────────────────────────────────────────────────────
 
 function createWindow() {
   win = new BrowserWindow({
@@ -518,8 +476,6 @@ function wire() {
   });
 }
 
-// ── start ─────────────────────────────────────────────────────
-
 app.commandLine.appendSwitch('enable-transparent-visuals');
 
 if (!app.requestSingleInstanceLock()) {
@@ -531,7 +487,6 @@ if (!app.requestSingleInstanceLock()) {
     const r = ARGS.uninstall
       ? await uninstall({ keepData: true })
       : await install({ dir: ARGS.dir, shortcut: true, update: Boolean(readState()) }, () => {});
-    // One line for scripts: "ok" or the reason.
     process.stdout.write(`${r.ok ? 'ok' : r.error}
 `);
     app.exit(r.ok ? 0 : 1);
@@ -541,7 +496,6 @@ if (!app.requestSingleInstanceLock()) {
     if (win) win.focus();
   });
   app.on('window-all-closed', () => app.quit());
-  // Transparent windows on Linux need a moment after ready.
   app.whenReady().then(() => {
     wire();
     setTimeout(createWindow, 100);

@@ -1,6 +1,3 @@
-/**
- * Boot + runtime performance helpers for Electron.
- */
 'use strict';
 
 const fs = require('fs');
@@ -39,23 +36,20 @@ function saveBoot(partial) {
   return next;
 }
 
-/** Call before app.ready */
+// Call before app.ready
 function applyBootSwitches() {
   const boot = loadBoot();
 
   if (!boot.hardwareAcceleration) {
     try {
       app.disableHardwareAcceleration();
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 
   if (!boot.smoothScrolling) {
     app.commandLine.appendSwitch('disable-smooth-scrolling');
   }
 
-  // Lighter renderer in saver mode
   if (boot.reduceRenderers) {
     app.commandLine.appendSwitch('renderer-process-limit', '3');
     app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512 --optimize-for-size');
@@ -63,12 +57,11 @@ function applyBootSwitches() {
     app.commandLine.appendSwitch('js-flags', `--max-old-space-size=${boot.memoryCapMb}`);
   }
 
-  // Mniej pracy w tle
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
   if (boot.backgroundThrottling) {
-    // restore background throttling (Chromium default) — do not add the disable flag
+    // Restore background throttling (Chromium default), do not add the disable flag
   } else {
     app.commandLine.appendSwitch('disable-background-timer-throttling');
   }
@@ -76,21 +69,13 @@ function applyBootSwitches() {
   return boot;
 }
 
-/**
- * @param {import('electron').Session} ses
- * @param {{ cacheMb?: number }} opts
- */
 async function applySessionPerf(ses, opts = {}) {
   const mb = Math.max(32, Number(opts.cacheMb) || 256);
   try {
-    // Disk cache size only — spellcheck is owned by electron/spellcheck.cjs
-    // (historically this always called setSpellCheckerEnabled(false) and killed dictionaries).
     if (typeof ses.setCacheSize === 'function') {
       ses.setCacheSize(mb * 1024 * 1024);
     }
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 async function clearBrowsingCache() {
@@ -111,7 +96,6 @@ async function getMemoryInfo() {
       workingSet += m.memory?.workingSetSize || 0;
       privateBytes += m.memory?.privateBytes || 0;
     }
-    // Electron reports KB
     return {
       processes: metrics.length,
       workingSetMb: Math.round(workingSet / 1024),

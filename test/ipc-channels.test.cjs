@@ -1,6 +1,6 @@
 'use strict';
 
-/** Every channel preload.cjs uses must exist in electron/ipc/channels.cjs. */
+// Every channel preload.cjs uses must exist in electron/ipc/channels.cjs.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

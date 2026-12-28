@@ -1,8 +1,3 @@
-/**
- * Shared suggestion model for the omnibox and the home search field.
- * Order: best match → open tabs → bookmarks → history → search (queries, bangs, engine).
- */
-
 export type SuggestItem = {
   kind: string;
   title: string;
@@ -20,7 +15,6 @@ export type SuggestSection = 'top' | 'tabs' | 'bookmarks' | 'history' | 'search'
 export type SuggestRow = {
   item: SuggestItem;
   section: SuggestSection;
-  /** First row of a section that follows another section (draws a quiet divider). */
   divider: boolean;
 };
 
@@ -42,7 +36,6 @@ export function sectionOf(kind: string): SuggestSection {
   }
 }
 
-/** Same page, same row: drop #fragment, utm_* tracking and the trailing slash. */
 export function normalizeSuggestUrl(url: string): string {
   const raw = url.trim();
   try {
@@ -63,12 +56,6 @@ function keyOf(item: SuggestItem): string {
   return `t:${(item.fill || item.title || '').trim().toLowerCase()}`;
 }
 
-/**
- * @param best    completion row (typed-host autocomplete) if any
- * @param items   local results (history, bookmarks, tabs, shortcuts, queries, bangs)
- * @param remote  search-engine suggestions
- * @param skip    URLs never worth suggesting (about:, data:, …)
- */
 export function buildSuggestRows({
   best,
   items,
@@ -121,7 +108,6 @@ export function buildSuggestRows({
   }));
 }
 
-/** Split `text` around the first case-insensitive occurrence of `query` (for <mark>). */
 export function splitMatch(text: string, query: string): { text: string; match: boolean }[] {
   const q = query.trim();
   if (!text || !q) return [{ text, match: false }];
@@ -134,7 +120,6 @@ export function splitMatch(text: string, query: string): { text: string; match: 
   return parts;
 }
 
-/** What the field shows while a row is highlighted with the arrow keys. */
 export function itemDisplay(item: SuggestItem): string {
   if (
     item.kind === 'completion' ||

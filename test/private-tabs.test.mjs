@@ -1,8 +1,5 @@
-/**
- * Every tab of a private / Tor window stays private / Tor, however it was opened, and a page
- * never falls back to the normal session there.
- * Run: npx tsx test/private-tabs.test.mjs
- */
+// Every tab of a private / Tor window stays private / Tor, however it was opened, and a page never
+// falls back to the normal session there.
 import assert from 'node:assert/strict';
 
 const mem = new Map();
@@ -35,7 +32,6 @@ function closeAll() {
   for (const t of [...st().tabs]) st().closeTab(t.id);
 }
 
-// Private window
 setWindowBoot({ mode: 'private', partition: PRIV });
 useStore.setState({ tabs: [], activeId: '', closedTabs: [] });
 st().newPrivateTab(HOME_URL);
@@ -53,11 +49,9 @@ assert.equal(saved.bookmarksBarMode, 'never');
 assert.equal(JSON.stringify(saved).includes('secret.example'), false);
 assert.equal(st().settings.zoomFactors['secret.example'], 1.5);
 
-// Private window that lost its partition: nothing loads
 setWindowBoot({ mode: 'private', partition: null });
 assert.equal(tabPartition({ mode: 'private' }), null);
 
-// Tor window
 setWindowBoot({ mode: 'tor' });
 useStore.setState({ tabs: [], activeId: '', closedTabs: [] });
 st().newTab();
@@ -74,7 +68,6 @@ st().newTorTab({ url: TOR_HOME_URL, partition: TOR2 });
 assert.deepEqual(partitions(), [TOR2], 'the left-over start page joins the new identity');
 assert.equal(tabPartition({ mode: 'normal' }), null, 'a stray normal tab never loads in a Tor window');
 
-// Normal window
 setWindowBoot({ mode: 'normal' });
 useStore.setState({ tabs: [], activeId: '', closedTabs: [] });
 st().newTab('https://a.example/');

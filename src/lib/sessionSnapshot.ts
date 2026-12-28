@@ -1,5 +1,3 @@
-/** Build a session snapshot for main process (Tor tabs stripped). */
-
 import { isTorTab, type ClosedTab, type Tab, type TabGroup } from '../store';
 
 export function buildSessionSnapshot(

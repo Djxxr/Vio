@@ -17,7 +17,6 @@ export type UseShellEffectsArgs = {
   patchSettings: (patch: Partial<Settings>) => void;
 };
 
-/** Theme, perf IPC, save-password bar, Tor side-panel close, allowInspect, FS toast. */
 export function useShellEffects({
   settings,
   activeId,
@@ -28,9 +27,6 @@ export function useShellEffects({
   setSaveOffer,
   patchSettings,
 }: UseShellEffectsArgs): void {
-  // applyThemeToDom used to run on EVERY settings change (any slider, any text field):
-  // a full-window View Transition + 2 IPC calls each time. Run it only when a field it
-  // reads changes.
   const themeKey = [
     settings.theme,
     settings.accent,
@@ -56,7 +52,6 @@ export function useShellEffects({
       settings.perfReduceMotion || !settings.uiMotion || prefersReduce ? 'on' : 'off';
   }, [themeKey]);
 
-  // “System” theme: nativeTheme = system, so prefers-color-scheme is the real OS.
   const followOs = settings.themeFollowSystem;
   const darkPick = settings.themeDarkPick;
   useEffect(() => {
@@ -108,7 +103,6 @@ export function useShellEffects({
     settings.perfSpellcheck,
   ]);
 
-  // The question belongs to its tab: it waits there while the user looks up a code in another one.
   const offerTabRef = useRef(activeId);
   useEffect(() => {
     const switched = offerTabRef.current !== activeId;

@@ -2,17 +2,9 @@ import { useEffect } from 'react';
 import { useStore } from '../store';
 import { captureTabThumb, dropTabThumb } from '../lib/tabThumbs';
 
-/** One capture per tab at most this often. */
 const THROTTLE_MS = 4000;
-/** After switching to a tab, take one picture once it has had time to paint. */
 const AFTER_SWITCH_MS = 1500;
 
-/**
- * Lazy thumbnails for hover previews and Ctrl+Tab. A hidden webview cannot be captured,
- * so the active tab is snapshotted right before the user is likely to leave it: when the
- * pointer reaches the tab strip, when the window loses focus, and once shortly after a
- * switch. Sleeping tabs are never touched.
- */
 export function useTabThumbCapture() {
   const activeId = useStore((s) => s.activeId);
 
@@ -50,7 +42,6 @@ export function useTabThumbCapture() {
     return () => window.clearTimeout(t);
   }, [activeId]);
 
-  // Forget thumbnails of closed tabs.
   useEffect(
     () =>
       useStore.subscribe((s, p) => {

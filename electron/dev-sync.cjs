@@ -2,10 +2,7 @@
 
 const { t: tr } = require('./lib/locale.cjs');
 
-/**
- * Dev-only git sync helpers (unpackaged Electron).
- * Never used in NSIS builds.
- */
+// Dev-only git sync helpers (unpackaged Electron). Never used in NSIS builds.
 
 const { execFile } = require('node:child_process');
 const path = require('node:path');
@@ -70,9 +67,6 @@ async function dirtyFiles() {
   return { ok: true, dirty: lines.length > 0, files: lines.slice(0, 20) };
 }
 
-/**
- * Fetch + summarize commits ahead of HEAD on upstream.
- */
 async function checkUpdates() {
   const blocked = assertDev();
   if (blocked) return blocked;
@@ -145,9 +139,7 @@ async function checkUpdates() {
   };
 }
 
-/**
- * ff-only pull; npm ci if package-lock changed; relaunch app.
- */
+// ff-only pull; npm ci if package-lock changed; relaunch app.
 async function applyUpdates() {
   const blocked = assertDev();
   if (blocked) return blocked;
@@ -176,9 +168,7 @@ async function applyUpdates() {
   let lockBefore = null;
   try {
     if (fs.existsSync(lockPath)) lockBefore = fs.readFileSync(lockPath);
-  } catch {
-    /* */
-  }
+  } catch {}
 
   const pull = await runGit(['pull', '--ff-only']);
   if (!pull.ok) {
@@ -204,9 +194,7 @@ async function applyUpdates() {
         };
       }
     }
-  } catch {
-    /* no lock — skip */
-  }
+  } catch {}
 
   setTimeout(() => {
     try {

@@ -9,9 +9,7 @@ contextBridge.exposeInMainWorld('popupChrome', {
     const handler = (_e, payload) => {
       try {
         cb(payload);
-      } catch {
-        /* */
-      }
+      } catch {}
     };
     ipcRenderer.on('djxxr-popup-chrome-update', handler);
     return () => ipcRenderer.removeListener('djxxr-popup-chrome-update', handler);

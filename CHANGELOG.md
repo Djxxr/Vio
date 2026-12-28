@@ -12,6 +12,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Skuteczniejszy adblock, także na YouTube, i trzy czytelne poziomy ochrony
 - Ustawienia otwierają się w karcie i nie zamykają strony
 - Historia z kalendarzem i zakładki z przeciąganiem między folderami
+- Vio pyta przed aktualizacją, także w wersji flatpak
 - Nowszy Electron i wiele poprawek w rozszerzeniach, pobieraniu i oknach prywatnych
 
 ### EN
@@ -21,6 +22,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - A stronger ad blocker, on YouTube too, and three clear protection levels
 - Settings open in a tab and no longer unload the page
 - History with a calendar, bookmarks you can drag between folders
+- Vio asks before it updates, in the flatpak version too
 - Newer Electron and many fixes in extensions, downloads and private windows
 
 ## 0.1.5

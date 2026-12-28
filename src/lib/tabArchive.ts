@@ -1,8 +1,3 @@
-/**
- * Auto-archive idle tabs — close + persist to userData/tab-archive.json.
- * Works with discarded (sleeping) tabs; Tor/private never written.
- */
-
 import { t } from '../i18n/core';
 import { HOME_URL, TOR_HOME_URL, useStore, type Tab } from '../store';
 import { uid } from '../store/uid';
@@ -35,7 +30,6 @@ export function normalizeArchiveHours(n: unknown): number {
   return 24;
 }
 
-/** Idle threshold in ms. Dev: `localStorage.vio-archive-ms` or `window.__VIO_ARCHIVE_MS` (e.g. 60000). */
 export function archiveIdleMs(hours: number): number {
   try {
     const meta = import.meta as { env?: { DEV?: boolean } };
@@ -47,9 +41,7 @@ export function archiveIdleMs(hours: number): number {
       const fromLs = ls ? Number(ls) : NaN;
       if (Number.isFinite(fromLs) && fromLs > 0) return fromLs;
     }
-  } catch {
-    /* node tests / no vite env */
-  }
+  } catch {}
   return Math.max(1, hours) * 3_600_000;
 }
 
@@ -93,10 +85,6 @@ export function archiveSkipReason(
   return null;
 }
 
-/**
- * Archive one tab: persist entry, close without closedTabs stack.
- * Sleeping tabs OK (no dirty-form check when already discarded).
- */
 export async function archiveTabNow(
   tabId: string,
   opts?: { audioPlaying?: boolean },
@@ -137,7 +125,6 @@ export async function archiveTabNow(
   return true;
 }
 
-/** Restore archived entry as a new normal tab; remove from archive file. */
 export async function restoreArchivedTab(entry: ArchivedTabEntry): Promise<string | null> {
   if (!entry?.url || /\.onion\b/i.test(entry.url) || entry.url.startsWith('about:')) return null;
   const id = uid();
@@ -168,7 +155,6 @@ export async function restoreAllArchivedTabs(): Promise<number> {
   const listed = await window.shell?.tabArchiveList?.();
   const entries = listed?.entries || [];
   let n = 0;
-  // Restore oldest first so newest ends active-ish at end
   const ordered = [...entries].sort((a, b) => a.archivedAt - b.archivedAt);
   for (const e of ordered) {
     const ok = await restoreArchivedTab(e as ArchivedTabEntry);

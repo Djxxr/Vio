@@ -1,9 +1,5 @@
 'use strict';
 
-/**
- * Tab archive store (main process).
- * Run: node test/tab-archive.test.cjs
- */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -45,7 +41,6 @@ archive.add({ url: 'https://b.test/', title: 'B' });
 const cleared = archive.clear();
 assert.equal(cleared.entries.length, 0);
 
-// Cap at MAX_ENTRIES
 for (let i = 0; i < archive.MAX_ENTRIES + 20; i++) {
   archive.add({ url: `https://n${i}.test/`, title: `N${i}` });
 }

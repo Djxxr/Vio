@@ -21,7 +21,6 @@ function sizeDefs(): WidgetSizeDef[] {
   ];
 }
 
-/** Live registry — labels follow current UI locale. */
 export function getWidgetRegistry(): Record<HomeWidgetType, WidgetMeta> {
   const SML = sizeDefs();
   return {
@@ -77,7 +76,6 @@ export function getWidgetRegistry(): Record<HomeWidgetType, WidgetMeta> {
   };
 }
 
-/** @deprecated Prefer getWidgetRegistry() so labels track locale. */
 export const WIDGET_REGISTRY: Record<HomeWidgetType, WidgetMeta> = new Proxy(
   {} as Record<HomeWidgetType, WidgetMeta>,
   {

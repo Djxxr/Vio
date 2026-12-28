@@ -1,14 +1,12 @@
-/* Home widgets — fixed header + free-place canvas */
-
 .home-widgets-root {
   --hw-radius: 14px;
   --hw-gap: 16px;
-  /* Shared column for clock / search / shortcuts — center of .hw-canvas (content area), not the window */
+  /* Shared column for clock / search / shortcuts, center of .hw-canvas (content area), not the window */
   --home-chrome-w: 540px;
 }
 
 .home-widgets-band {
-  /* Full home canvas — widgets can sit in corners, not only under search */
+  /* Full home canvas, widgets can sit in corners, not only under search */
   position: absolute;
   inset: 0;
   width: 100%;
@@ -36,7 +34,6 @@
   pointer-events: auto;
 }
 
-/* —— Strip / canvas —— */
 .hw-zone {
   position: relative;
   width: 100%;
@@ -53,7 +50,7 @@
 .home-widgets-band:has(.hw-strip)::-webkit-scrollbar {
   display: none;
 }
-/* Clock / search / shortcuts each own a row in the strip; widgets wrap below */
+
 .hw-strip-break {
   flex-basis: 100%;
   height: 0;
@@ -124,7 +121,6 @@
   box-sizing: border-box;
 }
 .hw-bare-edit {
-  /* No dashed frames / section labels on clock · search · shortcuts */
   outline: none !important;
   padding: 0;
   position: relative;
@@ -185,7 +181,7 @@
   z-index: 1;
 }
 
-/* CSS anchor placement — 50%/10%/90% of .hw-canvas (stage content), never the full window */
+/* CSS anchor placement, 50%/10%/90% of .hw-canvas (stage content), never the full window */
 .hw-canvas {
   --hw-edge: 20px;
 }
@@ -231,9 +227,8 @@
   transition: none !important;
   z-index: 8;
 }
-/* Position transitions ONLY during center-all / preset apply — never on resize */
+/* Position transitions ONLY during center-all / preset apply, never on resize */
 .hw-canvas.is-animating-place:not(.is-reduced) > .hw-card.hw-place {
-  /* moved by a FLIP transform in WidgetStrip (no left/top animation) */
   transition: none;
 }
 .hw-canvas.is-animating-place.is-reduced > .hw-card.hw-place,
@@ -355,7 +350,6 @@
   cursor: grabbing;
 }
 
-/* —— Single widget card (light / dark). Every widget type uses this surface. —— */
 :root {
   --hw-card-bg: rgba(28, 28, 34, 0.82);
   --hw-card-border: rgba(255, 255, 255, 0.07);
@@ -387,7 +381,6 @@ html[data-theme='paper'] {
   transition: transform var(--dur-panel) var(--ease-spring);
 }
 
-/* Card styles (Personalize → Widgets → Card style): same shape, different surface */
 .hw-card.hw-style-glass {
   --hw-card-bg: rgba(36, 36, 46, 0.42);
   --hw-card-border: rgba(255, 255, 255, 0.12);
@@ -463,7 +456,7 @@ html:not([data-theme='paper']) .hw-ios-minus {
 .hw-frame.is-edit .hw-frame-body {
   min-height: 0;
 }
-/* Sits on the bottom edge: the half inside the card stays within its 16px padding. */
+
 .hw-ios-size-pill {
   position: absolute;
   left: 50%;
@@ -613,7 +606,6 @@ html:not([data-theme='paper']) .hw-ios-edit-capsule {
   flex-direction: column;
 }
 
-/* —— Shared UI —— */
 .hw-icon-btn {
   display: grid;
   place-items: center;
@@ -670,10 +662,7 @@ html:not([data-theme='paper']) .hw-ios-edit-capsule {
   appearance: none;
 }
 .hw-btn:disabled {
-  /*
-   * Do NOT use opacity here: inside .hw-style-glass (backdrop-filter) it
-   * composites into a smeared blob. Bake ~50% strength into solid colors.
-   */
+  /* Do NOT use opacity here: inside .hw-style-glass (backdrop-filter) it composites into a smeared blob. */
   opacity: 1;
   cursor: default;
   filter: none !important;
@@ -733,8 +722,6 @@ html:not([data-theme='paper']) .hw-ios-edit-capsule {
   }
 }
 
-/* —— Weather —— */
-/* Weather uses shared .hw-style-* frame chrome (no type-specific bg) */
 .hw-weather {
   position: relative;
   flex: 1;
@@ -843,7 +830,6 @@ html:not([data-theme='paper']) .hw-ios-edit-capsule {
   color: var(--fg);
 }
 
-/* —— Notes (Apple Notes / Arc style) —— */
 .hw-notes {
   --notes-surface: color-mix(in srgb, var(--fg) 4%, transparent);
   --notes-list-hover: color-mix(in srgb, var(--fg) 6%, transparent);
@@ -860,8 +846,7 @@ html:not([data-theme='paper']) .hw-ios-edit-capsule {
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  /* The card is the surface — a second filled, rounded box inside it read as a box in a
-     box (and a dark patch on dark themes). Panes keep --notes-surface. */
+
   background: transparent;
   border-radius: 12px;
 }
@@ -918,7 +903,7 @@ html:not([data-theme='paper']) .hw-ios-edit-capsule {
   flex-direction: column;
 }
 .hw-notes.is-wide .hw-notes-list-pane {
-  /* Fixed column — never shrink to ~90px under flex pressure from editor */
+  /* Fixed column, never shrink to ~90px under flex pressure from editor */
   flex: 0 0 var(--notes-list-w);
   flex-shrink: 0;
   width: var(--notes-list-w);
@@ -1343,7 +1328,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   white-space: nowrap;
 }
 
-/* —— Calendar —— */
 .hw-cal {
   flex: 1;
   display: flex;
@@ -1362,8 +1346,7 @@ html[data-theme='paper'] .hw-notes-ctx {
   font-weight: 600;
   color: var(--fg);
 }
-/* Rows share the card height: a 6-week month (e.g. Nov 2026) used to spill out of the
-   card and over the widget below. */
+
 .hw-cal-grid {
   flex: 1;
   min-height: 0;
@@ -1402,7 +1385,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   font-size: 10px;
 }
 
-/* —— Resources —— */
 .hw-card.hw-type-resources .hw-frame-body {
   display: flex;
   flex-direction: column;
@@ -1459,7 +1441,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Clock centering —— */
 .hw-clock {
   display: flex;
   flex-direction: column;
@@ -1486,7 +1467,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   margin-right: auto;
 }
 
-/* —— Gallery —— */
 .hw-gallery-scrim {
   position: fixed;
   inset: 0;
@@ -1559,8 +1539,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   position: relative;
 }
 
-/* —— Personalize sliders —— */
-
 [data-theme='paper'] .hw-settings-pop,
 .paper .hw-settings-pop {
   background: #fff;
@@ -1575,7 +1553,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   box-shadow: 0 12px 32px color-mix(in srgb, #000 14%, transparent);
 }
 
-/* Edit-mode lift + iOS jiggle */
 .home.is-editing-widgets .hw-card.editable > .hw-frame.is-edit {
   outline: none;
 }
@@ -1612,7 +1589,7 @@ html[data-theme='paper'] .hw-notes-ctx {
 }
 .hw-city-input {
   width: 100%;
-  /* --chrome-input (omnibox) is near-black on dark themes — a dark patch inside a card. */
+
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 .hw-city-hint {
@@ -1730,7 +1707,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   }
 }
 
-/* ===== iOS Sonoma widget polish (overrides) ===== */
 .hw-weather-ios {
   display: flex;
   flex-direction: column;
@@ -2021,7 +1997,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   display: none !important;
 }
 
-/* —— Resources: label + value on one line, thick readable bar, unit detail —— */
 .hw-res-stat {
   gap: 8px;
 }
@@ -2061,7 +2036,6 @@ html[data-theme='paper'] .hw-notes-ctx {
   text-overflow: ellipsis;
 }
 
-/* —— Weather: condition wraps to two lines instead of being cut —— */
 .hw-weather-bottom {
   align-items: flex-end;
 }

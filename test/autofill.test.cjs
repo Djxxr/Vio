@@ -1,6 +1,6 @@
 'use strict';
 
-/** Pages must not reach autofill, and Tor tabs must not get it. */
+// Pages must not reach autofill, and Tor tabs must not get it.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

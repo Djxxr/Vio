@@ -1,13 +1,8 @@
 'use strict';
 
-/** webContents.id set — guests used only for Shift+hover link preview (no history). */
+// webContents.id set, guests used only for Shift+hover link preview (no history).
 const ids = new Set();
-/**
- * will-attach-webview saw data-djxxr-link-preview before web-contents-created.
- * Each entry expires: a preview closed before its guest was created used to leave the
- * counter raised, and the next normal tab was then treated as a preview (no history).
- * @type {number[]}
- */
+// will-attach-webview saw data-djxxr-link-preview before web-contents-created.
 let pendingAttach = [];
 const PENDING_TTL_MS = 3000;
 
@@ -21,7 +16,6 @@ function expectAttach(now = Date.now()) {
   return { ok: true, pending: pendingAttach.length };
 }
 
-/** Call from web-contents-created for type=webview; registers if a preview attach is pending. */
 function claimPending(id, now = Date.now()) {
   const n = Number(id);
   if (!Number.isFinite(n) || n <= 0) return { ok: false };

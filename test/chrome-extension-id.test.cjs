@@ -15,7 +15,6 @@ assert.equal(isChromeExtensionId(gen.id), true);
 assert.equal(publicKeyDerToExtensionId(gen.der), gen.id);
 assert.equal(publicKeyDerToExtensionId(decodeManifestKey(gen.der.toString('base64'))), gen.id);
 
-// CRX2: Cr24 + version + pubkeyLen + sigLen + pubkey + sig + zip stub
 const pubkey = gen.der;
 const sig = Buffer.alloc(128, 1);
 const header = Buffer.alloc(16);

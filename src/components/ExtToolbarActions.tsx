@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/**
- * Wraps <browser-action-list> and hides actions that are not pinned
- * (pin state lives in djxxr-extensions.json via shell.extensionsList).
- */
+// Wraps <browser-action-list> and hides actions that are not pinned (pin state lives in
+// djxxr-extensions.json via shell.extensionsList).
 export function ExtToolbarActions({
   partition,
   tab,
 }: {
   partition: string;
-  /** webContents id of the active page; the element ignores anything but a number. */
   tab: number | undefined;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -27,13 +24,9 @@ export function ExtToolbarActions({
         }
       }
       setPinnedIds(next);
-    } catch {
-      /* */
-    }
+    } catch {}
   }, []);
 
-  // Main pushes a change event (install, update, remove, enable, pin). It used to poll
-  // every 2.5 s, re-reading every extension's icon from disk each time.
   useEffect(() => {
     void refreshPinned();
     return window.shell?.onExtensionsChanged?.(() => void refreshPinned());

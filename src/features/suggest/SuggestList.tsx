@@ -4,7 +4,6 @@ import { useT } from '../../i18n';
 import { formatSuggestSubtitle, suggestDomainLabel } from '../../lib/url-display';
 import { splitMatch, type SuggestItem, type SuggestRow } from './suggestModel';
 
-/** Page favicon from the local cache (no third-party icon services). */
 const faviconMemo = new Map<string, string | null>();
 
 function hostKey(url: string): string {
@@ -97,10 +96,6 @@ function rowCopy(item: SuggestItem): { title: string; sub?: string } {
   return { title, sub: sub && sub !== title ? sub : undefined };
 }
 
-/**
- * Shared suggestion list (omnibox + home search). One card, grouped by quiet dividers
- * (no headings): best match, open tabs, bookmarks, history, search suggestions.
- */
 export function SuggestList({
   rows,
   active,
@@ -115,7 +110,6 @@ export function SuggestList({
   rows: SuggestRow[];
   active: number;
   query: string;
-  /** Typed-host autocomplete tail shown on the completion row. */
   completionSuffix?: string;
   onHover: (index: number) => void;
   onPick: (item: SuggestItem) => void;

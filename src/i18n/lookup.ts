@@ -1,6 +1,5 @@
 import type { Dict } from './types';
 
-/** Dot-path lookup: `settings.nav.general` → nested or flat key. */
 export function lookup(dict: Dict, key: string): string | undefined {
   if (!key) return undefined;
   const direct = dict[key];

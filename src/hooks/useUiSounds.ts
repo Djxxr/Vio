@@ -39,7 +39,6 @@ function isUiClickTarget(el: EventTarget | null): HTMLElement | null {
   ) as HTMLElement | null;
 }
 
-/** Wire UI / typing / tab / download sounds from settings. */
 export function useUiSounds() {
   const settings = useStore((s) => s.settings);
   const tabsLen = useStore((s) => s.tabs.length);

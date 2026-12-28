@@ -18,9 +18,7 @@ export type TabItemProps = {
   motionOff: boolean;
   /** Layout animation is paused right around a drag so transforms do not fight. */
   layoutOn: boolean;
-  /** Right after a drop: jump transforms to 0 (the reorder already moved the tab). */
   snapX: boolean;
-  /** Being torn off the strip: shown faded, a ghost follows the cursor. */
   detaching?: boolean;
   tabMotion: TabMotion;
   groupColor?: TabGroupColor;
@@ -99,7 +97,6 @@ export function TabItem({
       exit={tabMotion.exit}
       transition={{
         ...tabMotion.transition,
-        // The dragged tab follows the pointer 1:1; neighbours slide aside.
         x:
           isDragging || motionOff || snapX ? { duration: 0 } : { duration: 0.2, ease: EASE_SPRING },
       }}

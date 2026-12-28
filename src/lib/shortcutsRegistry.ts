@@ -1,5 +1,3 @@
-/** Chrome-like shortcuts — single source for labels, matching, and handler keys. */
-
 export type ShortcutHandlerKey =
   | 'newTab'
   | 'newWindow'
@@ -60,7 +58,6 @@ export type ChromeShortcutDef = {
   handlerKey: ShortcutHandlerKey;
   accelerator: string;
   description: string;
-  /** Intercept in guest webview via before-input-event */
   guest: boolean;
   match: (input: ShortcutInput) => boolean;
 };
@@ -449,11 +446,9 @@ export function matchChromeShortcut(input: ShortcutInput): ShortcutHandlerKey | 
   return null;
 }
 
-/**
- * Chrome chrome shortcuts that MUST fire even when focus is in an input /
- * textarea / contenteditable (omnibox, YouTube search, Google Docs, Discord…).
- * Everything else is left to the field (Backspace, Ctrl+A/C/V/X/Z, arrows…).
- */
+// Chrome chrome shortcuts that must fire even when focus is in an input / textarea / contenteditable
+// (omnibox, YouTube search, Google Docs, Discord…). Everything else is left to the field (Backspace,
+// Ctrl+A/C/V/X/Z, arrows…).
 const ALLOWED_IN_EDITABLE = new Set<ShortcutHandlerKey>([
   'newTab',
   'newWindow',
@@ -494,7 +489,6 @@ export function chromeShortcutAllowedInEditable(
   return !!handler && ALLOWED_IN_EDITABLE.has(handler);
 }
 
-/** INPUT / TEXTAREA / SELECT / contenteditable (incl. nested, like Google Docs). */
 export function isEditableDomTarget(el: EventTarget | null | undefined): boolean {
   if (!el || !(el instanceof Element)) return false;
   try {
@@ -503,9 +497,7 @@ export function isEditableDomTarget(el: EventTarget | null | undefined): boolean
     const html = el as HTMLElement;
     if (html.isContentEditable) return true;
     if (el.closest?.('[contenteditable="true"], [contenteditable=""]')) return true;
-  } catch {
-    /* */
-  }
+  } catch {}
   return false;
 }
 

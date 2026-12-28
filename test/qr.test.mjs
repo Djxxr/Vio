@@ -1,7 +1,6 @@
-// QR share codes must be scannable: decode the real SVG output with jsQR.
-// The SVG is rasterised from its own path data (one unit = one module) at the
-// integer scale the dialog uses, then placed on a light and a dark "card"
-// background — the decoded text must equal the URL in both themes.
+// QR share codes must be scannable: decode the real SVG output with jsQR. The SVG is rasterised from
+// its own path data (one unit = one module) at the integer scale the dialog uses, then placed on a
+// light and a dark "card" background, the decoded text must equal the URL in both themes.
 import assert from 'node:assert/strict';
 import jsQR from 'jsqr';
 import { buildQrSvg, qrMatrix, QR_QUIET_ZONE, QR_MIN_PX } from '../src/lib/miniQr.ts';
@@ -16,7 +15,7 @@ function rasterise(svg, cardRgb) {
   const total = Number(/viewBox="0 0 (\d+) \d+"/.exec(svg)[1]);
   const scale = size / total;
   assert.ok(Number.isInteger(scale), 'integer pixel scale');
-  const pad = 24; // themed card around the code
+  const pad = 24;
   const W = size + pad * 2;
   const data = new Uint8ClampedArray(W * W * 4);
   for (let i = 0; i < W * W; i++) {
@@ -26,7 +25,7 @@ function rasterise(svg, cardRgb) {
     for (let y = y0; y < y0 + h; y++)
       for (let x = x0; x < x0 + w; x++) data.set([v, v, v, 255], (y * W + x) * 4);
   };
-  paint(pad, pad, size, size, 255); // white background incl. quiet zone
+  paint(pad, pad, size, size, 255);
   const d = /<path d="([^"]+)"/.exec(svg)[1];
   for (const m of d.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) {
     paint(pad + Number(m[1]) * scale, pad + Number(m[2]) * scale, scale, scale, 0);
@@ -40,7 +39,6 @@ assert.ok(qr.px >= QR_MIN_PX, `size ${qr.px} >= ${QR_MIN_PX}`);
 assert.ok(!/opacity|filter|currentColor|var\(/.test(qr.svg), 'no theme-dependent styling');
 assert.deepEqual([...new Set(qr.svg.match(/#[0-9a-f]{6}/gi))].sort(), ['#000000', '#ffffff']);
 
-// Quiet zone: first QR_QUIET_ZONE module rows/cols are empty.
 const n = qrMatrix(LONG_URL).length;
 const total = Number(/viewBox="0 0 (\d+)/.exec(qr.svg)[1]);
 assert.equal(total, n + QR_QUIET_ZONE * 2);

@@ -1,7 +1,4 @@
-/**
- * "Save this password?": only after a login that worked, and it stays through the page change.
- * Run: npx tsx test/save-offer.test.mjs
- */
+// "Save this password?": only after a login that worked, and it stays through the page change.
 import assert from 'node:assert/strict';
 
 const { offerAfterNavigation, createLoginWatch, createUsernameSteps } = await import(

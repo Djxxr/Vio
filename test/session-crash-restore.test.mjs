@@ -1,8 +1,3 @@
-/**
- * Guards the crash-restore contract: while the offer is pending we must not
- * treat the default "New tab" UI as a savable session (that used to wipe
- * session.json before Restore).
- */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -32,7 +27,7 @@ assert.match(
   'persistSessionNow must no-op until sessionReady',
 );
 
-// Crash branch must NOT call setSessionReady(true) before the user chooses.
+// Crash branch must not call setSessionReady(true) before the user chooses.
 const crashBlock = src.slice(
   src.indexOf("status?.dirtyExit && saved?.tabs?.length"),
   src.indexOf('if (mode === \'session\' && saved?.tabs?.length)'),

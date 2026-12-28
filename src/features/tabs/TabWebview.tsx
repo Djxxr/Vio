@@ -40,7 +40,6 @@ export type WebviewEl = HTMLElement & {
   removeEventListener: (type: string, listener: (...args: unknown[]) => void) => void;
 };
 
-/** URLs typed in omnibox — next matching visit gets typedCount++ */
 const pendingTyped = new Set<string>();
 
 export function markTypedUrl(url: string) {
@@ -48,9 +47,7 @@ export function markTypedUrl(url: string) {
     const u = new URL(url);
     u.hash = '';
     pendingTyped.add(u.href);
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function consumeTypedUrl(url: string) {
@@ -58,16 +55,12 @@ function consumeTypedUrl(url: string) {
     const u = new URL(url);
     u.hash = '';
     if (pendingTyped.delete(u.href)) return true;
-    // also try without trailing slash mismatch
     const alt = u.href.endsWith('/') ? u.href.slice(0, -1) : `${u.href}/`;
     if (pendingTyped.delete(alt)) return true;
-  } catch {
-    /* */
-  }
+  } catch {}
   return false;
 }
 
-/** Dedup rapid double-fires (navigateActive + did-navigate / finish-load) */
 const recentVisitAt = new Map<string, number>();
 
 function visitKey(url: string) {
@@ -118,22 +111,16 @@ function isGoogleAccountsPage(url: string) {
   }
 }
 
-/** Page scripts only — cosmetic CSS is injected in webview-preload (legacy) or Ghostery session preload. */
 async function injectPageScripts(el: WebviewEl) {
   try {
     let pageUrl = '';
     try {
       pageUrl = el.getURL();
-    } catch {
-      /* */
-    }
-    // Zero script injection on Google login pages (detection / policy)
+    } catch {}
     if (isGoogleAccountsPage(pageUrl)) return;
     const js = (await window.shell?.adblockPageScript?.(pageUrl)) ?? '';
     if (js) await el.executeJavaScript(js);
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function TabWebviewInner({
@@ -179,21 +166,17 @@ function TabWebviewInner({
   ) => void;
 }) {
   const ref = useRef<WebviewEl | null>(null);
-  /** Latest tab.url for one-shot src init — never bind src={tab.url} (YT miniplayer SPA). */
+  /** Latest tab.url for one-shot src init, never bind src={tab.url} (YT miniplayer SPA). */
   const tabUrlRef = useRef(tab.url);
   tabUrlRef.current = tab.url;
   const scrollbarCssKeyRef = useRef<string | null>(null);
-  /** Full navigation generation — in-page SPA navigations must not re-run scrollbars / page scripts. */
+  /** Full navigation generation, in-page SPA navigations must not re-run scrollbars / page scripts. */
   const docGenRef = useRef(0);
   const scrollbarsGenRef = useRef(-1);
   const pageScriptsGenRef = useRef(-1);
   const updateTab = useStore((s) => s.updateTab);
 
-  /**
-   * Set src only once per webview element. Syncing tab.url from did-navigate-in-page
-   * (YouTube miniplayer → home) must NOT rewrite the src attribute — that forces a
-   * full reload and kills the miniplayer. Omnibox navigation uses el.src directly.
-   */
+  /** Set src only once per webview element. */
   const bindWebviewRef = useCallback(
     (node: HTMLElement | null) => {
       const el = node as unknown as WebviewEl | null;
@@ -208,9 +191,7 @@ function TabWebviewInner({
       flag.__djxxrSrcInit = true;
       try {
         el.src = tabUrlRef.current;
-      } catch {
-        /* */
-      }
+      } catch {}
     },
     [tab.id],
   );
@@ -250,9 +231,7 @@ function TabWebviewInner({
         scrollbarCssKeyRef.current = null;
         try {
           await el.removeInsertedCSS?.(key);
-        } catch {
-          /* */
-        }
+        } catch {}
       };
       if (tab.mode === 'tor' || !darkPageScrollbars) {
         await dropKey();
@@ -262,9 +241,7 @@ function TabWebviewInner({
       await dropKey();
       try {
         scrollbarCssKeyRef.current = await el.insertCSS(css);
-      } catch {
-        /* */
-      }
+      } catch {}
     },
     [tab.mode, darkPageScrollbars, appTheme],
   );
@@ -282,8 +259,8 @@ function TabWebviewInner({
         const patch: Partial<Tab> = {};
         if (!cur || cur.url !== url) patch.url = url;
         if (!cur || cur.title !== title) patch.title = title;
-        // Do NOT bump lastActiveAt here — that forced store updates on every
-        // did-stop-loading / title event and re-rendered the whole chrome.
+        // Do not bump lastActiveAt here, that forced store updates on every did-stop-loading / title
+        // event and re-rendered the whole chrome.
         if (Object.keys(patch).length) updateTab(tab.id, patch);
         if (active) onNavRef.current(el.canGoBack(), el.canGoForward(), url, title);
         if (
@@ -295,9 +272,7 @@ function TabWebviewInner({
         ) {
           recordVisitFromTab(tab, url, title, { soft: true });
         }
-      } catch {
-        /* */
-      }
+      } catch {}
     };
 
     const onCommitted = () => {
@@ -306,9 +281,7 @@ function TabWebviewInner({
         if (tab.mode !== 'tor') {
           recordVisitFromTab(tab, el.getURL(), el.getTitle() || '');
         }
-      } catch {
-        /* */
-      }
+      } catch {}
     };
 
     const onFinish = () => {
@@ -317,9 +290,7 @@ function TabWebviewInner({
           // Catches navigations that finished before did-navigate listener was attached
           recordVisitFromTab(tab, el.getURL(), el.getTitle() || '');
         }
-      } catch {
-        /* */
-      }
+      } catch {}
       // Restore scroll after wake from discard (one-shot).
       const cur = useStore.getState().tabs.find((t) => t.id === tab.id);
       const y = cur?.scrollY;
@@ -352,9 +323,7 @@ function TabWebviewInner({
         const url = el.getURL();
         const factor = zoomFactorForHost(zoomFactors, hostFromPageUrl(url));
         el.setZoomFactor?.(factor);
-      } catch {
-        /* */
-      }
+      } catch {}
     };
 
     const onReady = () => {
@@ -405,9 +374,7 @@ function TabWebviewInner({
       let url = tab.url;
       try {
         url = el.getURL?.() || tab.url;
-      } catch {
-        /* */
-      }
+      } catch {}
       onLoadFailedRef.current?.({
         errorCode: -9001,
         description: t('tabs.renderProcessGone'),
@@ -421,9 +388,7 @@ function TabWebviewInner({
       let url = tab.url;
       try {
         url = el.getURL?.() || tab.url;
-      } catch {
-        /* */
-      }
+      } catch {}
       onLoadFailedRef.current?.({
         errorCode: -9001,
         description: t('tabs.renderProcessReason', { reason: ev.reason || 'crashed' }),
@@ -436,9 +401,7 @@ function TabWebviewInner({
       let url = tab.url;
       try {
         url = el.getURL?.() || tab.url;
-      } catch {
-        /* */
-      }
+      } catch {}
       onLoadFailedRef.current?.({
         errorCode: -9001,
         description: t('errors.notResponding'),
@@ -483,22 +446,16 @@ function TabWebviewInner({
           void window.shell?.faviconCachePut?.(page, src);
           return;
         }
-        // Show page favicon immediately; cache as data: in background for later.
-        // Private tab: wait for the data: copy, because an <img> with the remote address would
-        // be loaded by the app window and land in its on-disk HTTP cache.
         if (tab.mode !== 'private' && cur?.favicon !== src) updateTab(tab.id, { favicon: src });
         void window.shell?.faviconCachePut?.(page, src).then((local) => {
           if (typeof local === 'string' && local.startsWith('data:')) {
             const latest = useStore.getState().tabs.find((t) => t.id === tab.id);
             if (latest?.favicon !== local) updateTab(tab.id, { favicon: local });
           } else if (tab.mode === 'private') {
-            // No icon to show: drop the previous site's one.
             updateTab(tab.id, { favicon: letterFavicon(page) });
           }
         });
-      } catch {
-        /* */
-      }
+      } catch {}
     };
 
     const onIpc = (raw: unknown) => {
@@ -586,9 +543,7 @@ function TabWebviewInner({
       if (cur && tab.mode !== 'tor' && /^https?:/i.test(cur)) {
         recordVisitFromTab(tab, cur, el.getTitle?.() || '');
       }
-    } catch {
-      /* */
-    }
+    } catch {}
 
     return () => {
       el.removeEventListener('did-navigate', onCommitted);
@@ -617,10 +572,9 @@ function TabWebviewInner({
   }, [
     tab.id,
     tab.mode,
-    // Intentionally omit tab.url — sync updates url and must not re-bind listeners
-    // (that caused Maximum update depth with live webviews).
+    // Intentionally omit tab.url, sync updates url and must not re-bind listeners (that caused Maximum
+    // update depth with live webviews).
     active,
-    // The page appears later than this component when adblock is still starting.
     alive,
     updateTab,
     zoomFactors,
@@ -650,9 +604,7 @@ function TabWebviewInner({
     if (!el || !active) return;
     try {
       onNav(el.canGoBack(), el.canGoForward(), el.getURL(), el.getTitle() || t('tabs.untitled'));
-    } catch {
-      /* */
-    }
+    } catch {}
   }, [active, onNav]);
 
   useEffect(() => {
@@ -661,9 +613,7 @@ function TabWebviewInner({
     try {
       const wv = el as unknown as { setAudioMuted?: (m: boolean) => void };
       wv.setAudioMuted?.(Boolean(tab.muted));
-    } catch {
-      /* */
-    }
+    } catch {}
   }, [tab.id, tab.muted, alive]);
 
   if (

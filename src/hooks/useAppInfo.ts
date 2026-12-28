@@ -4,7 +4,6 @@ export type AppInfo = Awaited<ReturnType<NonNullable<Window['shell']>['appInfo']
 
 let cached: Promise<AppInfo | null> | null = null;
 
-/** App version / packaged flag from main (fetched once per renderer). */
 export function useAppInfo(): AppInfo | null {
   const [info, setInfo] = useState<AppInfo | null>(null);
   useEffect(() => {

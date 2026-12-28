@@ -1,8 +1,3 @@
-/**
- * Browser side of autofill. The page script (electron/autofill-preload.cjs) reports login
- * fields; here we decide what to offer, and AutofillMenu draws it over the page. Passwords are
- * fetched only after the user picks an account, and only for the address the tab really shows.
- */
 import { create } from 'zustand';
 import { useStore, type Tab } from '../../store';
 import { createLoginWatch, createUsernameSteps, type SaveOffer } from '../../lib/saveOffer';
@@ -16,15 +11,12 @@ export type AutofillMenuState = {
   isPrivate: boolean;
   origin: string;
   kind: 'login' | 'new' | 'otp';
-  /** Field position in the browser window. */
   rect: { left: number; top: number; width: number; height: number };
   accounts: AutofillAccount[];
   locked: boolean;
-  /** Suggested password for a sign-up form. */
   generated: string;
   username: string;
   maxLength: number;
-  /** Row picked with the arrow keys, -1 = none. */
   active: number;
   shownAt: number;
 };
@@ -52,7 +44,6 @@ const logins = createLoginWatch(
   (token) => void window.shell?.passwordsDismissSave?.(token),
 );
 const usernames = createUsernameSteps();
-/** Newest field report wins over answers for older ones. */
 let request = 0;
 
 function httpsOrigin(el: WebviewEl): string {
@@ -67,9 +58,7 @@ function httpsOrigin(el: WebviewEl): string {
 function send(el: WebviewEl, msg: Record<string, unknown>) {
   try {
     el.send('djxxr-pw-cmd', msg);
-  } catch {
-    /* the page is gone */
-  }
+  } catch {}
 }
 
 /** What the page script may do. Off until this arrives, so Tor tabs never report anything. */
@@ -176,7 +165,6 @@ async function onField(tab: PageTab, el: WebviewEl, msg: FieldMsg) {
   });
 }
 
-/** Rows the arrow keys walk through: suggested password first, then accounts. */
 export const menuRows = (m: AutofillMenuState) => (m.generated ? 1 : 0) + m.accounts.length;
 
 export function pickRow(index: number) {
@@ -254,7 +242,6 @@ function onKey(key: string) {
     setMenu({ ...menu, active: (Math.max(menu.active, 0) - 1 + rows) % rows });
 }
 
-/** After "unlock" in the list: show what the field was waiting for. */
 export async function refreshAfterUnlock() {
   const { menu } = useAutofillMenu.getState();
   if (!menu) return;
@@ -275,7 +262,6 @@ export async function regenerate() {
   if (generated && useAutofillMenu.getState().menu === menu) setMenu({ ...menu, generated });
 }
 
-/** Messages of the page script of one tab. Every value in them comes from the page. */
 export function onAutofillMessage(
   tab: PageTab,
   el: WebviewEl,

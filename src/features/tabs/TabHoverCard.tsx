@@ -20,10 +20,6 @@ function hostOf(url: string): string {
   }
 }
 
-/**
- * Hover preview for tab-strip tabs: after ~500 ms a small card with a thumbnail (when one
- * was captured earlier), title and domain. Sleeping tabs only get favicon + title.
- */
 export function useTabHoverCard(disabled: boolean) {
   const [hover, setHover] = useState<Hover | null>(null);
   const timer = useRef<number | null>(null);
@@ -49,7 +45,6 @@ export function useTabHoverCard(disabled: boolean) {
         shown.current = true;
         setHover({ tabId, left, top: r.bottom + 6 });
       };
-      // Once a card is up, moving between tabs swaps it immediately (like macOS).
       if (shown.current) place();
       else timer.current = window.setTimeout(place, DELAY_MS);
     },

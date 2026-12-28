@@ -410,10 +410,7 @@
       "devPullAuthors": " by: {{authors}}",
       "checkUpdatesBtn": "Check for updates",
       "restartToInstall": "Restart to install",
-      "updateDownloaded": "Update downloaded. Click “Restart to install” to apply it.",
-      "updateAvailable": "Update found — downloading in the background…",
       "updateNotAvailable": "No newer version.",
-      "updateError": "Update error",
       "updateCheckFail": "Could not check for updates.",
       "updateInstallFail": "Install failed.",
       "reset": "Reset",
@@ -1274,10 +1271,11 @@
     "bookmarksPathDenied": "Bookmark profile path is not allowed",
     "exportBookmarks": "Export bookmarks",
     "upd": {
-      "flatpak": "In the Flatpak version, install the newer .flatpak file from Releases.",
       "unavailable": "Updater unavailable.",
       "noDevConfig": "Missing dev-app-update.yml (copy it from .example) — updater in test mode.",
-      "notDownloaded": "No update downloaded. Use “Check for updates” first."
+      "notDownloaded": "No update downloaded. Use “Check for updates” first.",
+      "notFound": "No update found yet. Use “Check for updates” first.",
+      "flatpakManual": "No program opened the file. In the Downloads folder, run: {{cmd}}"
     },
     "ext": {
       "errNetwork": "Can't reach the Chrome Web Store. Check your internet connection and try again.",
@@ -1710,5 +1708,19 @@
     "updateFor": "Update the password for",
     "unlockAndSave": "Unlock and save",
     "saved": "Password saved in the vault"
+  },
+  "update": {
+    "title": "Vio update",
+    "ask": "Vio {{v}} is ready to download. Update now?",
+    "yes": "Update",
+    "later": "Not now",
+    "skip": "Skip this version",
+    "hide": "Hide",
+    "downloading": "Downloading the update: {{n}}%",
+    "ready": "The update is downloaded. Restart Vio to install it.",
+    "restart": "Restart",
+    "readyFlatpak": "The update is downloaded. Open it, click Install, then start Vio again.",
+    "open": "Open",
+    "failed": "Could not download the update. Try again later."
   }
 }

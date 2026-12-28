@@ -35,7 +35,6 @@ export function TabSwitcher({ motionOff }: { motionOff: boolean }) {
   const sinkRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  // Take keyboard focus away from the page so Ctrl release / Esc / arrows reach us.
   useLayoutEffect(() => {
     if (!sw.open) {
       setVisible(false);
@@ -79,7 +78,6 @@ export function TabSwitcher({ motionOff }: { motionOff: boolean }) {
         if (next >= 0 && next < n) selectTabSwitcher(next);
       }
     };
-    // Ctrl released while a page still had focus (forwarded from main).
     const off = window.shell?.onShortcut?.((p) => {
       if (p.type === 'keyUp') commitTabSwitcher();
     });

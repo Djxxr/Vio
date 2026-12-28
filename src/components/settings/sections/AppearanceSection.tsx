@@ -241,7 +241,6 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
           <Toggle
             label={t('settings.look.uiMotion')}
             on={settings.uiMotion}
-            // One switch for animations: also clears the old Performance "reduce animations" flag.
             onChange={(v) => patchSettings({ uiMotion: v, perfReduceMotion: !v })}
           />
           <Row of={['uiDensity']} label={t('settings.look.uiDensity')}>

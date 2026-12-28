@@ -3,7 +3,6 @@
 const fs = require('node:fs');
 const C = require('./channels.cjs');
 
-/** Source of electron-chrome-extensions' <browser-action-list> renderer module (cached). */
 let browserActionSource = null;
 function readBrowserActionSource() {
   if (browserActionSource == null) {
@@ -20,19 +19,13 @@ function readBrowserActionSource() {
   return browserActionSource;
 }
 
-/**
- * Extensions IPC — delegates to extensions.cjs register.
- * @param {object} deps
- */
 function register(deps) {
   const { ipcMain, wrapApp, wrapAppOrGuest, extensions, appWindows, BrowserWindow } = deps;
   extensions.register(ipcMain, wrapApp, wrapAppOrGuest);
 
   // The app preload is sandboxed and cannot require npm packages, so
-  // require('electron-chrome-extensions/browser-action') always failed and pinned
-  // extension icons never showed. The preload asks for this one fixed library file
-  // (it only needs `electron`) and evaluates it with its own sandboxed require.
-  // App windows only.
+  // require('electron-chrome-extensions/browser-action') always failed and pinned extension icons never
+  // showed.
   ipcMain.on(C.EXTENSIONS_BROWSER_ACTION_SOURCE, (event) => {
     let ok = false;
     try {

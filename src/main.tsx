@@ -1,6 +1,5 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-/** First-paint fonts + chrome (home / omnibox / widgets). */
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/500.css';
 import '@fontsource/instrument-sans/600.css';
@@ -23,7 +22,6 @@ import './styles/tabstrip.css';
 import './styles/refresh.css';
 import './styles/pages.css';
 
-/** Secondary surfaces — load after first paint (settings, vault, Tor, about pages…). */
 function loadDeferredStyles() {
   void import('@fontsource/jetbrains-mono/400.css');
   void import('@fontsource/jetbrains-mono/500.css');

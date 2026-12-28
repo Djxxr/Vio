@@ -11,7 +11,6 @@ const items = [
 ];
 const remote = [{ kind: 'remote', title: 'vio review', fill: 'vio review' }];
 
-// Best match first (highest score), then tabs, bookmarks, history, search; deduped; skips.
 let rows = buildSuggestRows({ items, remote, max: 8, skip: (u) => u.startsWith('about:') });
 assert.deepEqual(
   rows.map((r) => `${r.section}:${r.item.title}`),
@@ -19,7 +18,6 @@ assert.deepEqual(
 );
 assert.deepEqual(rows.map((r) => r.divider), [false, true, true, true, false]);
 
-// Completion row is the best match and suppresses its own duplicate.
 rows = buildSuggestRows({
   best: { kind: 'completion', title: 'vio.example', url: 'https://vio.example/' },
   items,
@@ -30,7 +28,6 @@ assert.equal(rows[0].item.kind, 'completion');
 assert.equal(rows.length, 3);
 assert.ok(!rows.some((r, i) => i > 0 && r.item.url === 'https://vio.example/'));
 
-// Highlight: first case-insensitive occurrence.
 assert.deepEqual(splitMatch('Hello Vio world', 'vio'), [
   { text: 'Hello ', match: false },
   { text: 'Vio', match: true },
@@ -39,7 +36,6 @@ assert.deepEqual(splitMatch('Hello Vio world', 'vio'), [
 assert.deepEqual(splitMatch('abc', ''), [{ text: 'abc', match: false }]);
 assert.deepEqual(splitMatch('abc', 'zz'), [{ text: 'abc', match: false }]);
 
-// Dedup by normalized URL: no #fragment, trailing slash or utm_* params.
 assert.equal(
   normalizeSuggestUrl('https://Example.com/a/?utm_source=x&id=2#top'),
   normalizeSuggestUrl('https://example.com/a?id=2'),

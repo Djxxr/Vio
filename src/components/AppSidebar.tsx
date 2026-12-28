@@ -121,9 +121,7 @@ function SideWebview({
       setLoaded(true);
       try {
         el.setAudioMuted?.(Boolean(app.muted));
-      } catch {
-        /* */
-      }
+      } catch {}
       if (!compact) return;
       void el
         .insertCSS('html,body{min-width:0!important;} body{-webkit-text-size-adjust:100%;}')
@@ -148,9 +146,7 @@ function SideWebview({
     if (!el) return;
     try {
       el.setAudioMuted?.(Boolean(app.muted));
-    } catch {
-      /* */
-    }
+    } catch {}
   }, [app.id, app.muted]);
 
   return (
@@ -227,7 +223,6 @@ function SortableAppBtn({
 
 type CtxMenu = { appId: string; anchor: DOMRect } | null;
 
-/** Right of icon, top-aligned; flip/clamp at viewport edges. */
 function placeSideAppCtx(anchor: DOMRect, menuW: number, menuH: number) {
   const PAD = 8;
   const GAP = 6;
@@ -348,9 +343,7 @@ export function AppSidebar({
     document.documentElement.classList.add('side-panel-resizing');
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      /* */
-    }
+    } catch {}
   };
 
   const onResizePointerMove = (e: RE<HTMLDivElement>) => {
@@ -368,9 +361,7 @@ export function AppSidebar({
     patchSettings({ sidePanelWidth: next });
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      /* */
-    }
+    } catch {}
   };
 
   const onDragEnd = (ev: DragEndEvent) => {
@@ -529,9 +520,7 @@ export function AppSidebar({
                   onClick={() => {
                     try {
                       views.current[active.id]?.reload();
-                    } catch {
-                      /* */
-                    }
+                    } catch {}
                   }}
                 >
                   <RefreshCw size={14} strokeWidth={1.75} />
@@ -637,9 +626,7 @@ export function AppSidebar({
                   setSideAppMuted(ctxApp.id, next);
                   try {
                     views.current[ctxApp.id]?.setAudioMuted?.(next);
-                  } catch {
-                    /* */
-                  }
+                  } catch {}
                   setCtx(null);
                 }}
               >

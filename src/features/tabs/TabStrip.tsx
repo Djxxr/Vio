@@ -105,7 +105,6 @@ export function TabStrip({
   const pointerStart = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
-  // Tear-off: the dragged tab left the strip (>40 px vertically or out of the window).
   const [detachId, setDetachId] = useState<string | null>(null);
   const detachRef = useRef(false);
   useTabReceive();
@@ -183,7 +182,6 @@ export function TabStrip({
       const hit = document.elementFromPoint(x, y);
       const tab = tabs.find((t) => t.id === String(ev.active.id));
       if (tearing && tab && !hit?.closest('.bookmarks-bar')) {
-        // Leaves this window (and its group); main picks the target window.
         void tearOffTab(tab.id, p.sx, p.sy);
       } else if (
         hit?.closest('.bookmarks-bar') &&

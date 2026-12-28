@@ -151,7 +151,6 @@ export function useBrowserNav({
     [omniEditingRef, omniFocusedRef, refreshNavFlags, setDraft],
   );
 
-  /** Single history nav entry — mouse / IPC / chrome UI share one 150ms gate */
   const browserNavAt = useRef(0);
   const navigateHistory = useCallback(
     (tabId: string, dir: 'back' | 'forward', source = 'unknown') => {
@@ -180,14 +179,12 @@ export function useBrowserNav({
       const id = tabId || st.activeId;
       const tab = st.tabs.find((t) => t.id === id);
       if (!tab) return;
-      // Home / Tor home: chrome disables buttons; keep a hard stop here.
       if (tab.url === HOME_URL || tab.url === TOR_HOME_URL) return;
 
       const curInternal = isInternalPageUrl(tab.url);
       const peek = dir === 'back' ? tabSessionPeekBack(id) : tabSessionPeekForward(id);
       const peekInternal = peek ? isInternalPageUrl(peek) : false;
 
-      // Cross about:* ↔ www (or about ↔ about) via session stack — webview has no about:* history.
       if (peek && (curInternal || peekInternal)) {
         const url = dir === 'back' ? tabSessionBack(id) : tabSessionForward(id);
         if (url) applySessionUrl(id, url);
@@ -198,9 +195,6 @@ export function useBrowserNav({
         (document.querySelector(`webview[data-tab-id="${id}"]`) as unknown as WebviewEl | null) ||
         (id === st.activeId ? currentView() : null);
       try {
-        // Session stack says there is somewhere to go but the webview has no entry
-        // (redirect hop after an about:* page, or a webview recreated after sleep):
-        // follow the session stack instead of a no-op goBack/goForward.
         const webCan = dir === 'back' ? el?.canGoBack?.() : el?.canGoForward?.();
         if (peek && el && webCan === false) {
           const url =
@@ -210,9 +204,7 @@ export function useBrowserNav({
         }
         if (dir === 'back') el?.goBack?.();
         else el?.goForward?.();
-      } catch {
-        /* */
-      }
+      } catch {}
     },
     [applySessionUrl],
   );
@@ -239,9 +231,7 @@ export function useBrowserNav({
         const el = currentView();
         webBack = Boolean(el?.canGoBack?.());
         webForward = Boolean(el?.canGoForward?.());
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     refreshNavFlags(activeTabId, webBack, webForward);
   }, [activeTabId, activeTabUrl, isHome, isTorHome, isInternalAbout, refreshNavFlags]);
@@ -253,8 +243,6 @@ export function useBrowserNav({
     [navigateHistory],
   );
 
-  // Chrome UI (tabs / omnibox / about:*): mouseup X1/X2 — primary on all platforms.
-  // app-command remains fallback from main (deduped above).
   useEffect(() => {
     const debug =
       typeof window !== 'undefined' &&
@@ -275,7 +263,7 @@ export function useBrowserNav({
     const onSide = (e: MouseEvent | PointerEvent) => {
       if (e.button !== 3 && e.button !== 4) return;
       logUi('side', e);
-      // Chrome UI only — do not steal events from page (those go through guest/before-mouse).
+      // Chrome UI only, do not steal events from page (those go through guest/before-mouse).
       e.preventDefault();
       doBrowserNav(e.button === 3 ? 'back' : 'forward', 'chrome-mouseup');
     };
@@ -319,9 +307,7 @@ export function useBrowserNav({
       const el = currentView();
       try {
         el?.setZoomFactor?.(next);
-      } catch {
-        /* */
-      }
+      } catch {}
       const pct = Math.round(next * 100);
       setZoomPercent(pct);
       flashZoomBadge(pct);
@@ -350,9 +336,7 @@ export function useBrowserNav({
       let cur = zoomPercent / 100;
       try {
         cur = el?.getZoomFactor?.() ?? cur;
-      } catch {
-        /* */
-      }
+      } catch {}
       persistZoomFactor(cur + delta, pageUrl);
     },
     [persistZoomFactor, zoomPercent],
@@ -363,16 +347,12 @@ export function useBrowserNav({
     setFindQuery('');
     setFindActive(0);
     setFindTotal(0);
-    // Stop on the page that was searched: after a tab switch the visible one is another.
     try {
       findViewRef.current?.stopFindInPage?.('clearSelection');
-    } catch {
-      /* */
-    }
+    } catch {}
     findViewRef.current = null;
   }, []);
 
-  // The find bar belongs to one tab.
   useEffect(() => {
     closeFind();
   }, [activeId, closeFind]);
@@ -382,9 +362,7 @@ export function useBrowserNav({
     if (!text) {
       try {
         currentView()?.stopFindInPage?.('clearSelection');
-      } catch {
-        /* */
-      }
+      } catch {}
       setFindActive(0);
       setFindTotal(0);
       return;
@@ -394,12 +372,9 @@ export function useBrowserNav({
       findViewRef.current = view;
       view?.findInPage?.(text, {
         forward: !backward,
-        // Electron: true starts a new search (typing), false steps through the matches.
         findNext: backward === undefined,
       });
-    } catch {
-      /* */
-    }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -410,9 +385,7 @@ export function useBrowserNav({
     const el = currentView();
     try {
       el?.setZoomFactor?.(factor);
-    } catch {
-      /* */
-    }
+    } catch {}
   }, [active?.id, active?.url, isHome, isTorHome, isInternalAbout, settings.zoomFactors]);
 
   const navigateActive = (url: string, query?: string, opts?: { typed?: boolean }) => {
@@ -459,7 +432,6 @@ export function useBrowserNav({
     if (settings.openSearchInNewTab && isQuery) {
       if (raw.trim()) pushHistory(raw.trim());
       newTab(url);
-      // Visit will be recorded when the new tab's webview finishes loading
       return;
     }
     navigateActive(url, isQuery ? raw.trim() : undefined, { typed });

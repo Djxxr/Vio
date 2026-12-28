@@ -1,6 +1,6 @@
 'use strict';
 
-/** `!#if` blocks of filter lists: only the parts for uBlock Origin in Chrome are used. */
+// `!#if` blocks of filter lists: only the parts for uBlock Origin in Chrome are used.
 const assert = require('node:assert/strict');
 const { applyConditions } = require('../electron/lib/filter-conditions.cjs');
 

@@ -7,9 +7,6 @@ const { app, dialog, BrowserWindow } = require('electron');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const C = require('./channels.cjs');
 
-/**
- * Bookmarks: disk store (djxxr-bookmarks.json) + profile import + HTML export.
- */
 function register(deps) {
   const { ipcMain, wrapApp, bookmarksImport, bookmarks, appWindows } = deps;
 
@@ -39,7 +36,6 @@ function register(deps) {
     ),
   );
 
-  /** Save Netscape/HTML (or any text) bookmarks export atomically (temp + rename). */
   ipcMain.handle(
     C.BOOKMARKS_SAVE_EXPORT,
     wrapApp(async (event, html, opts) => {

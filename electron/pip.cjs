@@ -1,7 +1,5 @@
 'use strict';
 
-/** Shared guest-page PiP scripts — always run via webContents.executeJavaScript(code, true). */
-
 const PICK_VIDEO = `
   const videos = Array.from(document.querySelectorAll('video'));
   const preferred =
@@ -36,10 +34,6 @@ const PIP_ENTER_JS = `(async () => {
   }
 })()`;
 
-/**
- * @param {import('electron').WebContents} wc
- * @param {{ enterOnly?: boolean }} opts
- */
 async function runPictureInPicture(wc, opts = {}) {
   if (!wc || wc.isDestroyed()) return { ok: false, error: 'no-guest' };
   const code = opts.enterOnly ? PIP_ENTER_JS : PIP_TOGGLE_JS;

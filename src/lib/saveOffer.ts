@@ -1,6 +1,5 @@
 /** "Save this password?": when the question appears and how long it stays. */
 
-/** A login loads a new page, usually through a few redirects or a one-time code step. */
 const LOGIN_REDIRECTS_MS = 60_000;
 const RESULT_WAIT_MS = 60_000;
 
@@ -8,10 +7,8 @@ export type SaveOffer = {
   tabId: string;
   /** Names the waiting password in the main process; the password itself never comes back here. */
   token: string;
-  /** When the question appeared. */
   at: number;
   mode: 'create' | 'update';
-  /** The vault is locked: saving asks for the master password first. */
   locked: boolean;
   origin: string;
   username: string;
@@ -24,10 +21,7 @@ export function offerAfterNavigation<T extends { at: number }>(
   return offer && now - offer.at < LOGIN_REDIRECTS_MS ? offer : null;
 }
 
-/**
- * Logins sent but not yet known to have worked, one per tab. Asking right away would offer to
- * save mistyped passwords.
- */
+/** Logins sent but not yet known to have worked, one per tab. */
 export function createLoginWatch(show: (offer: SaveOffer) => void, drop: (token: string) => void) {
   const waiting = new Map<string, SaveOffer>();
   const take = (tabId: string) => {

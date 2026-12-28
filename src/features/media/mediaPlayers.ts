@@ -1,13 +1,3 @@
-/**
- * Mini player state: which tabs play media and what they play.
- *
- * Detection is event driven (webview `media-started-playing` / `media-paused`, wired in
- * TabWebview). Metadata is read from the page with a short read-only probe
- * (navigator.mediaSession + the main <video>/<audio>), at most once a second and only
- * while a tab plays or the popover is open. Discarded tabs have no guest, so they are
- * never woken up.
- */
-
 import { useSyncExternalStore } from 'react';
 import { useStore } from '../../store';
 import { execInTabGuest } from '../../lib/tabDiscard';
@@ -28,9 +18,7 @@ export type MediaInfo = {
 export type MediaEntry = {
   tabId: string;
   playing: boolean;
-  /** Last time it started playing or was controlled (newest is shown on the rail). */
   lastActive: number;
-  /** When it stopped playing (0 while playing). */
   stoppedAt: number;
   info: MediaInfo | null;
 };
@@ -39,11 +27,6 @@ export type MediaEntry = {
 const PAUSED_GRACE_MS = 60_000;
 const TICK_MS = 1000;
 
-/**
- * Shared page-side helpers. The action-handler recorder wraps
- * MediaSession.setActionHandler for the life of the page only (gone on navigation),
- * so the player can call the page's own previous / next / seek handlers.
- */
 const PAGE_HELPERS = `
   const K = Symbol.for('vio.mediaHandlers');
   const ms = navigator.mediaSession;
@@ -223,7 +206,6 @@ async function tick(): Promise<void> {
   }
 }
 
-/** Called from TabWebview on `media-started-playing` / `media-paused`. */
 export function noteTabMedia(tabId: string, playing: boolean): void {
   const now = Date.now();
   const e = entries.get(tabId);

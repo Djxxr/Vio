@@ -2,11 +2,6 @@
 
 const { t: tr } = require('./lib/locale.cjs');
 
-/**
- * Home notes — JSON store in userData/notes.json (main process).
- * Queried via shell:notes-* IPC.
- */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeAtomicSync, keepCorruptCopy } = require('./lib/atomic-write.cjs');
@@ -23,7 +18,6 @@ try {
 const VERSION = 1;
 const FLUSH_MS = 280;
 
-/** @type {string | null} */
 let rootOverride = null;
 
 function notesDir() {
@@ -32,9 +26,7 @@ function notesDir() {
     if (app && typeof app.getPath === 'function') {
       return app.getPath('userData');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return path.join(os.tmpdir(), 'djxxr-notes');
 }
 
@@ -42,12 +34,8 @@ function notesPath() {
   return path.join(notesDir(), 'notes.json');
 }
 
-/** @typedef {{ id: string, title: string, body: string, createdAt: number, updatedAt: number }} Note */
-
-/** @type {{ version: number, notes: Note[] } | null} */
 let store = null;
 let dirty = false;
-/** @type {ReturnType<typeof setTimeout> | null} */
 let flushTimer = null;
 
 function _setRootForTests(dir) {
@@ -163,7 +151,6 @@ function create(opts = {}) {
   const data = ensureLoaded();
   const now = Date.now();
   const body = typeof opts.body === 'string' ? opts.body : '';
-  /** @type {Note} */
   const note = {
     id: uid(),
     body,
@@ -206,7 +193,6 @@ function remove(id) {
   return { ok: true };
 }
 
-/** Import legacy homeNotes string once if store is empty */
 function migrateLegacy(text) {
   const data = ensureLoaded();
   const body = String(text || '').trim();

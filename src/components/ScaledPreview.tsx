@@ -1,9 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-/**
- * Renders children at a fixed virtual W×H, scaled to fit the frame via ResizeObserver.
- * No vw/vh inside — children use absolute px relative to the virtual viewport.
- */
 export function ScaledPreview({
   width,
   height,
@@ -29,7 +25,6 @@ export function ScaledPreview({
     measure();
     const ro = new ResizeObserver(() => measure());
     ro.observe(el);
-    // Parent flex layouts sometimes settle after first paint
     const raf = requestAnimationFrame(measure);
     return () => {
       ro.disconnect();

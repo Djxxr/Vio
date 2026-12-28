@@ -14,7 +14,6 @@ type AppInfo = {
   userData?: string;
 };
 
-/** Versions, folders and keyboard shortcuts: shared by about:about and Settings → About. */
 export function AboutDetails() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);

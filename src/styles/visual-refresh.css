@@ -1,8 +1,3 @@
-/**
- * Visual refresh — iOS / macOS polish layer.
- * Layout and structure stay untouched; only color, glass, shadow, and micro-interactions.
- */
-
 :root {
   --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow-soft: 0 8px 24px -4px rgba(15, 15, 25, 0.08), 0 2px 6px rgba(15, 15, 25, 0.04);
@@ -15,7 +10,6 @@ html:not([data-theme='paper']) {
   --shadow-lift: 0 10px 28px -4px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
-/* —— Soft light (Paper) milk glass —— */
 [data-theme='paper'] {
   --glass-bg: rgba(255, 255, 255, 0.82);
   --glass-border: rgba(15, 15, 25, 0.05);
@@ -43,7 +37,6 @@ html:not([data-theme='paper']) {
   box-shadow: 0 8px 28px rgba(15, 15, 25, 0.07);
 }
 
-/* Dark themes: same blur/saturate language, deeper glass */
 html:not([data-theme='paper']).glass-on .sidebar.glass,
 html:not([data-theme='paper']).glass-on .bar.glass,
 html:not([data-theme='paper']).glass-on .omnibox.glass {
@@ -51,7 +44,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(160%);
 }
 
-/* —— Seamless chrome (no hard seams) —— */
 .tabs {
   border-bottom: none !important;
 }
@@ -90,7 +82,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   border-bottom-color: rgba(15, 15, 25, 0.06);
 }
 
-/* —— Shared interactive chrome —— */
 .icon-btn,
 .nav-btn,
 .tab-add,
@@ -129,7 +120,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   transform: scale(var(--press-scale));
 }
 
-/* Sheen on primary pills / active tab */
 .tab.active,
 .sbtn.primary,
 .ui-seg button.on,
@@ -196,7 +186,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
     var(--shadow-soft);
 }
 
-/* Home shortcuts / widgets lift */
 .motion-on .home-dock-item:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-lift);
@@ -208,7 +197,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
     border-color 200ms ease;
 }
 
-/* iOS-like switches */
 .ui-switch {
   width: 42px;
   height: 26px;
@@ -237,7 +225,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   background: color-mix(in srgb, var(--fg) 12%, transparent);
 }
 
-/* Settings / primary buttons */
 .sbtn,
 .settings-page .sbtn {
   border-radius: 10px;
@@ -254,7 +241,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   filter: brightness(1.03);
 }
 
-/* Popovers / menus — spring entrance helper class */
 .motion-on .bookmarks-bar-submenu,
 .motion-on .bookmarks-bar-overflow-menu,
 .motion-on .bookmarks-ctx,
@@ -311,7 +297,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   transform: none !important;
 }
 
-/* Side rail active pill */
 .side-rail-btn.active,
 .side-rail-btn.on {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
@@ -324,12 +309,10 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   background: rgba(255, 255, 255, 0.9);
 }
 
-/* Soft bookmarks tip / overflow */
 .bookmarks-bar-tip {
   box-shadow: var(--shadow-soft);
 }
 
-/* —— Soft borders (no hard frames) —— */
 .omnibox,
 .home-search-inner,
 .home-ios .home-search-inner,
@@ -356,7 +339,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
     0 8px 28px rgba(15, 15, 25, 0.08);
 }
 
-/* Engine trigger: bare search icon, no boxed square */
 .home-engine-select .ui-select-trigger {
   width: 28px;
   height: 28px;
@@ -375,7 +357,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   display: block;
 }
 
-/* Speed dial: iOS squircle + letter fill + glass add */
 .home-dock-ico {
   border-radius: 18px !important;
   border: 1px solid rgba(255, 255, 255, 0.06) !important;
@@ -426,7 +407,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   transform: scale(0.96);
 }
 
-/* Clean flyout headers (no close X / no ALL CAPS) */
 .chrome-flyout-head-clean {
   display: flex;
   align-items: center;
@@ -459,7 +439,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   display: none !important;
 }
 
-/* Shield: quiet stats + details disclosure */
 .shield-panel-stats-quiet {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -505,7 +484,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   border-top: 1px solid color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
-/* iOS switch knob — white, no dark ring */
 .ui-switch {
   width: 42px !important;
   height: 26px !important;
@@ -529,7 +507,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   background: #fff !important;
 }
 
-/* Bookmarks bar: discrete add on hover when empty */
 .bookmarks-bar-empty-add {
   opacity: 0;
   border: 0;
@@ -553,9 +530,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
-/* History / bookmarks: hover-reveal actions */
-
-/* —— No icon boxes, no shouting caps —— */
 .chrome-flyout-head-clean strong {
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -564,7 +538,6 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
   display: none;
 }
 
-/* Icon rail: transparent plane, no seam against NTP */
 .app:not(.sidebar-auto) .side-shell,
 .app:not(.sidebar-auto) .side-rail,
 .app:not(.sidebar-auto) .side-panel:not(.open),

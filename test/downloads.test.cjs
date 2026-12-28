@@ -1,6 +1,5 @@
 'use strict';
 
-/** Download folder setting, risky files and names, against a minimal fake of Electron. */
 const assert = require('node:assert/strict');
 const EventEmitter = require('node:events');
 const fs = require('node:fs');
@@ -60,7 +59,6 @@ function start(ses, name) {
 }
 
 (async () => {
-  // The saved setting used to be read back over the new one, so it never changed.
   downloads.setConfig({ folder: chosen, askWhere: false });
   assert.deepEqual(downloads.getConfig(), { folder: chosen, askWhere: false });
   const onDisk = JSON.parse(fs.readFileSync(path.join(root, 'downloads-config.json'), 'utf8'));
@@ -76,7 +74,6 @@ function start(ses, name) {
   exe.finish();
   assert.equal(fs.existsSync(path.join(chosen, 'setup.exe')), true);
 
-  // Same name twice at once → two files.
   const a = start(ses, 'a.zip');
   const b = start(ses, 'a.zip');
   assert.notEqual(a.savePath, b.savePath);
@@ -97,7 +94,6 @@ function start(ses, name) {
   const torSes = new EventEmitter();
   downloads.attachToSession(torSes, { tor: true });
   const torItem = start(torSes, 'tor.pdf');
-  // The path is set during the event, under a name that says nothing about the file.
   assert.equal(path.dirname(torItem.savePath), path.join(root, 'tor-downloads'));
   assert.equal(torItem.savePath.includes('tor.pdf'), false);
   await tick();
@@ -111,7 +107,6 @@ function start(ses, name) {
   assert.match(list, /after\.zip/);
   assert.doesNotMatch(list, /tor\.pdf/);
 
-  // "Cancel" in the risky-file question leaves nothing behind.
   answer = 0;
   start(ses, 'bad.exe').finish();
   await tick();

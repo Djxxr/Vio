@@ -1,16 +1,7 @@
 'use strict';
 
-/**
- * One real WebContents listener per event; fans out to a Set of handlers.
- * Prevents MaxListenersExceededWarning when electron-chrome-extensions
- * observeTab() re-attaches did-stop-loading / navigation events on the same WC
- * (e.g. host chrome WC returned from createTab placeholder, or tab churn).
- */
-
-/** @type {WeakMap<object, { origOn: Function, origOnce: Function, origOff: Function, handlers: Map<string, Set<Function>>, attached: Set<string> }>} */
 const state = new WeakMap();
 
-/** Events that extensions observeTab stacks onto a WC. */
 const FANOUT = new Set([
   'page-title-updated',
   'did-start-loading',
@@ -63,11 +54,9 @@ function addHandler(wc, s, event, listener, once) {
     set = new Set();
     s.handlers.set(event, set);
   }
-  // Dedupe identical listener refs (re-observe / double addTab)
   for (const h of set) {
     if (h === listener || h.__djxxrInner === listener) {
       if (!once) return h;
-      // once: keep a single pending once for same inner
       if (h.__djxxrOnce) return h;
     }
   }
@@ -79,9 +68,6 @@ function addHandler(wc, s, event, listener, once) {
   return wrapped;
 }
 
-/**
- * @param {import('electron').WebContents} wc
- */
 function patchWebContents(wc) {
   if (!wc || wc.isDestroyed?.()) return;
   if (wc.__djxxrWcFanout) return;
@@ -117,7 +103,6 @@ function patchWebContents(wc) {
   wc.off = remove;
   wc.removeListener = remove;
 
-  // Drop fanout Sets when WC dies (WebNavigation observeTab never removes)
   s.origOn('destroyed', () => {
     s.handlers.clear();
     s.attached.clear();

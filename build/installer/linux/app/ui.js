@@ -1,4 +1,3 @@
-// Vio installer for Linux: screens and motion, mirroring build/installer/app/VioSetup.cs.
 'use strict';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +14,7 @@ function L(key, ...args) {
 const state = {
   web: false,
   installDir: '',
-  installed: null, // { dir, version }
+  installed: null,
   isUpdate: false,
   uninstallOnly: false,
   targetVersion: null,
@@ -23,12 +22,10 @@ const state = {
   repair: false,
   removing: false,
   installing: false,
-  checked: false, // web: latest release known
+  checked: false,
   want: { launch: false, shortcut: true, defaultBrowser: false },
 };
 let current = null;
-
-// ── texts ─────────────────────────────────────────────────────
 
 function say(id, key, ...args) {
   $(id).textContent = L(key, ...args);
@@ -77,8 +74,6 @@ function applyTexts() {
   say('nextBtn', 'news.next');
 }
 
-// ── ambient motion ────────────────────────────────────────────
-
 function spawnStars() {
   const box = $('stars');
   for (let i = 0; i < 34; i++) {
@@ -98,12 +93,11 @@ function spawnStars() {
   }
 }
 
-let shown = 0; // progress shown on the bar (smoothed)
+let shown = 0;
 let target = 0;
 let angle = 0;
 let last = 0;
 
-// A small moon circles the planet on a tilted ellipse, passing behind it.
 function placeMoon(t) {
   const a = 145;
   const b = 46;
@@ -121,7 +115,6 @@ function placeMoon(t) {
 function frame(now) {
   const dt = last ? (now - last) / 1000 : 0;
   last = now;
-  // The bar eases towards the target; the glow grows and the moon speeds up with it.
   if (Math.abs(target - shown) > 0.01) {
     shown += (target - shown) * Math.min(1, 0.08 * dt * 60);
     updateBar();
@@ -162,7 +155,6 @@ function fade(el, to) {
   el.style.opacity = String(to);
 }
 
-// Error: the planet dims and loses some colour. No red, no blinking.
 function dim() {
   fade($('orbGray'), 0.75);
   fade($('planet'), 0.6);
@@ -176,7 +168,6 @@ function restore() {
   setGlow(0);
 }
 
-// One soft flash when the work is done.
 function flash() {
   if (!motion) return;
   $('flash').animate([{ opacity: 0 }, { opacity: 0.75, offset: 0.35 }, { opacity: 0 }], { duration: 400 });
@@ -189,8 +180,6 @@ function shake(el) {
     { duration: 360 },
   );
 }
-
-// ── pages ─────────────────────────────────────────────────────
 
 function enter(page, delay) {
   page.hidden = false;
@@ -253,8 +242,6 @@ function toggleOptions() {
     );
 }
 
-// ── installed: update, repair, uninstall ──────────────────────
-
 async function showInstalledChoices() {
   const installed = state.installed.version || '?';
   say('welcomeTitle', 'installed.title');
@@ -269,7 +256,6 @@ async function showInstalledChoices() {
   $('optionsBtn').hidden = true;
 
   if (!state.targetVersion) {
-    // Web installer: ask GitHub which version is the newest first.
     say('welcomeText', 'web.checking');
     $('installBtn').disabled = true;
     $('repairBtn').disabled = true;
@@ -283,7 +269,6 @@ async function showInstalledChoices() {
   $('repairBtn').disabled = false;
   state.latestInstalled = state.web && installed === state.targetVersion;
   if (state.latestInstalled) {
-    // Newest already here: the main button repairs.
     say('welcomeTitle', 'web.latest.title');
     say('welcomeText', 'web.latest.text', installed);
     $('installedNote').hidden = true;
@@ -317,8 +302,6 @@ async function showNews() {
   show('pageNews');
   return true;
 }
-
-// ── install ───────────────────────────────────────────────────
 
 let tipTimer = null;
 let tipIndex = 0;
@@ -384,7 +367,6 @@ window.vio.onProgress((ev) => {
       $('statusText').textContent = downloadStatus(ev.done, ev.total);
     }
   } else if (ev.phase === 'install-start') {
-    // Downloaded and verified: the same install as the full installer.
     resetBar();
     say('progressTitle', progressTitleKey());
     say('statusText', 'progress.prepare');
@@ -408,8 +390,6 @@ async function beginInstall() {
   }
   $('runningNote').hidden = true;
 
-  // Choices frozen now; nothing reads the toggles after this point.
-  // Update and repair hide the options, so they never start Vio by themselves.
   state.want = {
     launch: !state.isUpdate && $('launchAfter').checked,
     shortcut: state.isUpdate || $('desktopShortcut').checked,
@@ -449,7 +429,6 @@ async function finish() {
   }
   await sleep(motion ? 700 : 50);
   if (state.want.launch) {
-    // Still show the done screen briefly, then hand over to the browser.
     showDone();
     say('launchBtn', 'done.launching');
     $('launchBtn').disabled = true;
@@ -481,8 +460,6 @@ function fail(message, hint = true) {
   show('pageError');
 }
 
-// ── uninstall ─────────────────────────────────────────────────
-
 async function beginUninstall(keepData) {
   if (state.installing) return;
   // Deleting the profile is only safe when no Vio at all is using it.
@@ -512,7 +489,6 @@ async function beginUninstall(keepData) {
   $('checkArt').hidden = true;
   $('launchBtn').hidden = true;
   show('pageDone');
-  // The planet goes out.
   for (const [id, to] of [
     ['planet', 0.12],
     ['glowHost', 0],
@@ -524,8 +500,6 @@ async function beginUninstall(keepData) {
     fade(el, to);
   }
 }
-
-// ── wiring ────────────────────────────────────────────────────
 
 function wire() {
   $('minBtn').onclick = () => window.vio.window('minimize');
@@ -555,7 +529,6 @@ function wire() {
   $('removeBtn').onclick = () => ($('keepData').checked ? beginUninstall(true) : show('pageConfirm'));
   $('deleteBtn').onclick = () => beginUninstall(false);
   $('backBtn').onclick = () => show('pageUninstall');
-  // The reason is optional: pick one, or click it again to clear.
   for (const chip of $('reasons').children) {
     chip.onclick = () => {
       const on = !chip.classList.contains('on');
@@ -580,8 +553,6 @@ function wire() {
     if (e.key === 'Escape' && !state.installing && current === $('pageWelcome')) window.vio.window('close');
   });
 }
-
-// ── start ─────────────────────────────────────────────────────
 
 (async () => {
   const st = await window.vio.state();

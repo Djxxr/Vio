@@ -1,7 +1,3 @@
-/**
- * Chrome UA brands / Client Hints lists.
- * Run: node test/ua-chrome.test.cjs
- */
 const assert = require('node:assert/strict');
 const {
   brandList,

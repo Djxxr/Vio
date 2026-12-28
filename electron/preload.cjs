@@ -279,7 +279,7 @@ contextBridge.exposeInMainWorld('shell', {
   savePage: (webContentsId, opts) => ipcRenderer.invoke('shell:save-page', webContentsId, opts || {}),
   printToPdf: (webContentsId, opts) => ipcRenderer.invoke('shell:print-to-pdf', webContentsId, opts || {}),
   printPage: (webContentsId, opts) => ipcRenderer.invoke('shell:print', webContentsId, opts || {}),
-  /** Small JPEG of a guest tab (hover preview / Ctrl+Tab); kept only in renderer memory. */
+  // Small JPEG of a guest tab (hover preview / Ctrl+Tab); kept only in renderer memory.
   tabCapture: (webContentsId) => ipcRenderer.invoke('shell:tab-capture', webContentsId),
   tabDetach: (payload) => ipcRenderer.invoke('shell:tab-detach', payload),
   onTabReceive: (cb) => {
@@ -296,7 +296,6 @@ contextBridge.exposeInMainWorld('shell', {
   },
   extensionsSelectTab: (webContentsId) =>
     ipcRenderer.invoke('shell:extensions-select-tab', webContentsId),
-  /** Extensions installed / updated / removed / enabled / pinned (main pushes; no polling). */
   onExtensionsChanged: (cb) => {
     const handler = () => cb();
     ipcRenderer.on('shell:extensions-changed', handler);
@@ -312,12 +311,12 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.on('shell:extensions-close-tab', handler);
     return () => ipcRenderer.removeListener('shell:extensions-close-tab', handler);
   },
-  // Dev collaboration (hidden when packaged)
   devSyncAvailable: () => ipcRenderer.invoke('shell:dev-sync-available'),
   devSyncCheck: () => ipcRenderer.invoke('shell:dev-sync-check'),
   devSyncApply: () => ipcRenderer.invoke('shell:dev-sync-apply'),
-  // Packaged auto-update (GitHub public releases repo)
   updateCheck: () => ipcRenderer.invoke('shell:update-check'),
+  updateDownload: () => ipcRenderer.invoke('shell:update-download'),
+  updateSkip: (version) => ipcRenderer.invoke('shell:update-skip', version),
   updateInstall: () => ipcRenderer.invoke('shell:update-install'),
   updateStatus: () => ipcRenderer.invoke('shell:update-status'),
   onUpdateStatus: (cb) => {
@@ -327,9 +326,9 @@ contextBridge.exposeInMainWorld('shell', {
   },
 });
 
-// Enables <browser-action-list> (pinned extension icons with badges) in the chrome UI.
-// This preload is sandboxed: require() only knows 'electron', so the library module is
-// fetched from main (one fixed file, app windows only) and evaluated with this require.
+// Enables <browser-action-list> (pinned extension icons with badges) in the chrome UI. This preload is
+// sandboxed: require() only knows 'electron', so the library module is fetched from main (one fixed
+// file, app windows only) and evaluated with this require.
 try {
   const src = ipcRenderer.sendSync('shell:extensions-browser-action-source');
   if (typeof src === 'string' && src) {

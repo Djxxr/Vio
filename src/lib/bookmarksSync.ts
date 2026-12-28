@@ -1,12 +1,7 @@
-/**
- * Sync Zustand bookmarks ↔ electron/bookmarks.cjs (djxxr-bookmarks.json).
- * Call once after store rehydrate; mutations debounce-flush to disk.
- */
 import { useStore, type Bookmark, type BookmarkFolder } from '../store';
 
 let wired = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
-/** True while bookmarks come from disk or another window (nothing to save back). */
 let applying = false;
 
 function flushNow() {
@@ -14,9 +9,7 @@ function flushNow() {
   clearTimeout(flushTimer);
   flushTimer = null;
   const { bookmarks, bookmarkFolders } = useStore.getState();
-  void window.shell?.bookmarksReplace?.({ bookmarks, folders: bookmarkFolders }).catch(() => {
-    /* */
-  });
+  void window.shell?.bookmarksReplace?.({ bookmarks, folders: bookmarkFolders }).catch(() => {});
 }
 
 function scheduleFlush() {
@@ -47,9 +40,7 @@ export async function initBookmarksDiskSync(): Promise<void> {
       folders: state.bookmarkFolders,
     });
     if (!mig?.ok || !apply(mig)) apply(await window.shell?.bookmarksGet?.());
-  } catch {
-    /* */
-  }
+  } catch {}
 
   useStore.subscribe((s, prev) => {
     if (s.bookmarks === prev.bookmarks && s.bookmarkFolders === prev.bookmarkFolders) return;

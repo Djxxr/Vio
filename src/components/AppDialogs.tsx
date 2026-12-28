@@ -23,7 +23,6 @@ export function QrShareDialog({ url, onClose }: Props) {
         <h2>{t('dialogs.qrTitle')}</h2>
         <p className="app-dialog-sub">{t('dialogs.qrHint')}</p>
         {qr ? (
-          // The code itself is always black on white (scanners), whatever the theme.
           <div
             className="qr-frame"
             style={{ width: qr.px, height: qr.px }}

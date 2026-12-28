@@ -1,7 +1,4 @@
-/**
- * Settings open as a tab and never replace a loaded page; a Tor window keeps them apart.
- * Run: npx tsx test/settings-tab.test.mjs
- */
+// Settings open as a tab and never replace a loaded page; a Tor window keeps them apart.
 import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -12,7 +9,6 @@ const reset = (tab) =>
   useStore.setState({ tabs: [{ id: 'a', title: 'A', pinned: false, ...tab }], activeId: 'a', view: 'browser' });
 const urls = () => st().tabs.map((t) => t.url);
 
-// On the start page they take its place…
 reset({ url: HOME_URL });
 st().setSettingsTab('look');
 assert.deepEqual(urls(), [SETTINGS_URL]);
@@ -29,7 +25,6 @@ st().setSettingsTab('privacy');
 assert.equal(urls().length, 2);
 assert.equal(st().tabs.find((t) => t.id === st().activeId).url, SETTINGS_URL);
 
-// Tor: no ordinary page is opened inside a Tor tab.
 reset({ url: 'http://example.onion/', mode: 'tor', partition: 'tor-x' });
 st().setSettingsTab('general');
 assert.deepEqual(urls(), ['http://example.onion/']);

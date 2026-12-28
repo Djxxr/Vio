@@ -1,7 +1,3 @@
-/**
- * Private partitions must never be persist:*.
- * Run: node test/partitions.test.mjs
- */
 const assert = require('node:assert/strict');
 const {
   assertEphemeralPrivate,

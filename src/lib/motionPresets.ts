@@ -1,12 +1,6 @@
-/** Motion presets — mirror the :root tokens in src/styles.css
- *  (--ease-out, --ease-spring, --dur-fast 120ms, --dur-panel 240ms). */
-
-/** --ease-out: cubic-bezier(0.22, 1, 0.36, 1) — hovers, fades, exits */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-/** --ease-spring: cubic-bezier(0.32, 0.72, 0, 1) — panels, popovers, views */
 export const EASE_SPRING = [0.32, 0.72, 0, 1] as const;
 
-/** Seconds (Motion / Framer API). */
 export const DURATION = {
   fast: 0.12,
   panel: 0.24,
@@ -45,7 +39,6 @@ export function viewTransition(reduced: boolean) {
   };
 }
 
-/** Tab strip: tabs grow in from their left edge and shrink away on close. */
 export function tabTransition(reduced: boolean) {
   return {
     initial: reduced ? { opacity: 0 } : { opacity: 0, scaleX: 0.85 },
@@ -86,7 +79,6 @@ export function popupTransition(reduced: boolean) {
   };
 }
 
-/** Context menus: open and close like the ≡ menu (scale + fade from the anchor corner). */
 export const MENU_MOTION = {
   initial: { opacity: 0, scale: 0.95 },
   animate: { opacity: 1, scale: 1, transition: { duration: DURATION.popup, ease: EASE_SPRING } },

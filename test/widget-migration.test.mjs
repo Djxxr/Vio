@@ -1,6 +1,4 @@
-/**
- * Removed widget types (Spotify) disappear from a saved layout; the rest keep position.
- */
+// Removed widget types (Spotify) disappear from a saved layout; the rest keep position.
 import assert from 'node:assert/strict';
 import { normalizeHomeWidgets } from '../src/store/homeSlice.ts';
 

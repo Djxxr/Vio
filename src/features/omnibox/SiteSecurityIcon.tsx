@@ -9,7 +9,6 @@ type Props = {
   isPrivate: boolean;
 };
 
-/** Address-bar icon; on a web page it opens the site panel. */
 export function SiteSecurityIcon({ url, webContentsId, tor, isPrivate }: Props) {
   const t = useT();
   const web = /^https?:\/\//i.test(url);

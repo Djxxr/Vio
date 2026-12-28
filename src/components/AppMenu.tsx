@@ -81,7 +81,6 @@ export type AppMenuActions = {
   quit: () => void;
   allowInspect: boolean;
   sidebarMode: SidebarMode;
-  /** When false, page-bound actions are disabled */
   hasPage?: boolean;
 };
 
@@ -385,7 +384,6 @@ export function AppMenu({ actions }: Props) {
       if (!keep(it)) continue;
       const next =
         it.kind === 'submenu' ? { ...it, children: it.children.filter((c) => keep(c)) } : it;
-      // no leading, trailing or doubled separators
       if (next.kind === 'sep' && (out.length === 0 || out[out.length - 1].kind === 'sep')) continue;
       out.push(next);
     }
@@ -421,7 +419,6 @@ export function AppMenu({ actions }: Props) {
     let left = preferLeft ? wr.left - pw + 6 : wr.right - 6;
     left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
 
-    // Align top edge of flyout with the submenu trigger row
     let top = wr.top - gap;
     if (top + ph > window.innerHeight - 8) {
       top = Math.max(8, window.innerHeight - ph - 8);
@@ -543,7 +540,6 @@ export function AppMenu({ actions }: Props) {
     closeSubTimer.current = window.setTimeout(() => setSubOpen(null), 120);
   };
 
-  /** Other menu rows — close submenu immediately (no sticky flyout). */
   const closeSubNow = () => {
     clearHoverTimer();
     clearCloseSubTimer();

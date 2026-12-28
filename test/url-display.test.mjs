@@ -1,7 +1,3 @@
-/**
- * URL display formatting.
- * Run: node --experimental-strip-types test/url-display.test.mjs
- */
 import assert from 'node:assert/strict';
 import {
   formatUrlForDisplay,
@@ -11,7 +7,6 @@ import {
 } from '../src/lib/url-display.ts';
 import { setUiLocale } from '../src/i18n/core.ts';
 
-// The expected names are Polish, whatever the system language is.
 setUiLocale('pl');
 
 {

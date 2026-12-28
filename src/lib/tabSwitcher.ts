@@ -1,8 +1,3 @@
-/**
- * Ctrl+Tab switcher state (outside Zustand: it is transient UI).
- * Hold Ctrl and press Tab to step through recently used tabs, release Ctrl to switch,
- * Esc to cancel. Order: most recently used first.
- */
 import { useSyncExternalStore } from 'react';
 import { useStore } from '../store';
 import { captureTabThumb } from './tabThumbs';
@@ -30,7 +25,6 @@ export function advanceTabSwitcher(dir: 1 | -1) {
   if (!state.open) {
     const order = mruTabIds();
     if (order.length < 2) return;
-    // Fresh picture of the tab we are leaving (best effort, async).
     const st = useStore.getState();
     const cur = st.tabs.find((t) => t.id === st.activeId);
     if (cur && !cur.discarded) void captureTabThumb(cur.id, cur.url);
@@ -46,7 +40,6 @@ export function selectTabSwitcher(index: number) {
   setState({ ...state, index });
 }
 
-/** Switch to the highlighted tab and close. */
 export function commitTabSwitcher(index = state.index) {
   if (!state.open) return;
   const id = state.order[index];

@@ -7,7 +7,6 @@ export type DropdownOption = {
   icon?: ReactNode;
 };
 
-/** Thin wrapper — same API as before, powered by Select. */
 export function Dropdown({
   value,
   options,

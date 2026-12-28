@@ -1,5 +1,3 @@
-/* Chrome + NTP layout — overrides for tabs, toolbar, omnibox, sidebar, home */
-
 :root {
   --tabs-h: 36px;
   --bar-h: 44px;
@@ -7,7 +5,6 @@
   --bar-icon-gap: 2px;
 }
 
-/* —— Tabs —— */
 .tabs {
   height: var(--tabs-h);
   align-items: flex-end;
@@ -66,7 +63,6 @@
   color: var(--fg);
 }
 
-/* —— Toolbar —— */
 .bar {
   height: var(--bar-h);
   gap: 0;
@@ -109,7 +105,6 @@
   color: var(--fg-2);
 }
 
-/* —— Omnibox —— */
 .omnibox {
   flex: 1;
   min-width: 0;
@@ -172,7 +167,6 @@
   font-size: 13px;
 }
 
-/* Muted counter clipped inside the icon box — no bright pop-out badge */
 .adblock-count {
   position: absolute;
   top: 1px;
@@ -241,7 +235,6 @@
   padding: 0 4px;
 }
 
-/* —— Sidebar icon rail (sizing lives in styles.css) —— */
 .side-rail-btn:hover {
   color: var(--fg);
   background: color-mix(in srgb, var(--fg) 7%, transparent);
@@ -259,13 +252,10 @@
   height: 18px;
 }
 
-/* —— New tab page —— */
 .home {
   display: flex;
   flex-direction: column;
 }
-
-/* Header column stays optically high; full-bleed widget canvas sits behind it */
 
 .home-preview-virtual.home,
 .home.home-preview-virtual {
@@ -296,12 +286,11 @@
   align-self: center;
   height: 1em;
   line-height: 1;
-  /* optical: glyph “:” sits low in most UI fonts */
+
   transform: translateY(-0.06em);
   padding: 0 0.02em;
 }
 
-/* Real page uses fluid size; previews use fixed px via .home-preview-virtual */
 .home:not(.home-preview-virtual) .home-ios .home-clock,
 .home:not(.home-preview-virtual) .home-clock,
 .home-ios:not(.home-preview-virtual) .home-clock {
@@ -382,7 +371,6 @@
   color: var(--fg);
 }
 
-/* Home search engine picker — Select with icon trigger */
 .home-engine-select {
   width: auto;
   flex-shrink: 0;
@@ -443,7 +431,6 @@
   position: relative;
 }
 
-/* Floating shortcut form — portal + position:fixed (see ShortcutsWidget) */
 .home-dock-popover {
   width: min(280px, calc(100vw - 16px));
   padding: 12px;
@@ -596,7 +583,6 @@
   color: var(--danger);
 }
 
-/* Personalize FAB — bottom right, fades in on home hover */
 .home-fab {
   top: auto !important;
   bottom: 18px !important;

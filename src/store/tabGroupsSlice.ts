@@ -3,7 +3,6 @@ import type { StoreState } from './storeState';
 import type { Tab } from './types';
 import { uid } from './uid';
 
-/** Small, calm palette — each maps to a `--group-<color>` token in :root. */
 export const TAB_GROUP_COLORS = ['blue', 'green', 'yellow', 'red', 'purple', 'grey'] as const;
 export type TabGroupColor = (typeof TAB_GROUP_COLORS)[number];
 
@@ -17,7 +16,6 @@ export type TabGroup = {
 export type TabGroupsSlice = {
   /** Tab groups of this window (saved with the session, never in the persisted store). */
   tabGroups: TabGroup[];
-  /** Create a group holding `tabId`; returns the group id. */
   createTabGroup: (tabId: string, opts?: { name?: string; color?: TabGroupColor }) => string | null;
   addTabToGroup: (tabId: string, groupId: string) => void;
   removeTabFromGroup: (tabId: string) => void;
@@ -25,7 +23,6 @@ export type TabGroupsSlice = {
   toggleTabGroupCollapsed: (groupId: string) => void;
   /** Ungroup all tabs of the group (tabs stay open). */
   ungroupTabs: (groupId: string) => void;
-  /** Close all tabs of the group. */
   closeTabGroup: (groupId: string) => void;
   /** Move tab `id` to the slot of tab `overId` (drag & drop). Pinned stay first. */
   moveTab: (id: string, overId: string) => void;
@@ -53,7 +50,6 @@ export function keepGroupsContiguous(tabs: Tab[]): Tab[] {
   return out;
 }
 
-/** Drop groups that no longer hold any tab. */
 export function pruneTabGroups(groups: TabGroup[], tabs: Tab[]): TabGroup[] {
   const used = new Set(tabs.map((t) => t.groupId).filter(Boolean));
   const next = groups.filter((g) => used.has(g.id));
@@ -96,7 +92,6 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
       if (!s.tabGroups.some((g) => g.id === groupId)) return {};
       const tab = s.tabs.find((t) => t.id === tabId);
       if (!tab || tab.pinned) return {};
-      // Put the tab right after the group's last tab, then normalize.
       const rest = s.tabs.filter((t) => t.id !== tabId);
       let at = -1;
       rest.forEach((t, i) => {
@@ -112,7 +107,6 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
       const tab = s.tabs.find((t) => t.id === tabId);
       if (!tab?.groupId) return {};
       const gid = tab.groupId;
-      // Move it just after its former group so the group stays contiguous.
       const rest = s.tabs.filter((t) => t.id !== tabId);
       let at = rest.length - 1;
       rest.forEach((t, i) => {
@@ -137,7 +131,6 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
     set({
       tabGroups: s.tabGroups.map((x) => (x.id === groupId ? { ...x, collapsed: collapsing } : x)),
     });
-    // Collapsing the group that holds the active tab: move focus to the nearest visible tab.
     const active = s.tabs.find((t) => t.id === s.activeId);
     if (collapsing && active?.groupId === groupId) {
       const idx = s.tabs.indexOf(active);
@@ -174,7 +167,6 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
       if (Boolean(moving.pinned) !== Boolean(target.pinned)) return {};
       const next = [...s.tabs];
       next.splice(from, 1);
-      // Dropping onto a grouped tab joins that group; onto an ungrouped tab leaves it.
       next.splice(to, 0, { ...moving, groupId: moving.pinned ? undefined : target.groupId });
       const tabs = keepGroupsContiguous(next);
       return { tabs, tabGroups: pruneTabGroups(s.tabGroups, tabs) };

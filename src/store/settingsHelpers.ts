@@ -8,7 +8,6 @@ export function engineLabel(id: SearchEngine): string {
   return SEARCH_ENGINES.find((e) => e.id === id)?.label ?? id;
 }
 
-/** Query-string fragment (no leading `?`/`&`) for engine language / region. */
 export function searchLanguageParams(
   engine: SearchEngine,
   lang: SearchLanguage | undefined,
@@ -189,7 +188,6 @@ export function searchHome(settings: Settings) {
   }
 }
 
-/** Resolve bang — see `lib/bangs.ts`. Kept as thin wrapper for call sites with settings. */
 export function resolveBangWithSettings(
   raw: string,
   bangs: Bang[],
@@ -205,7 +203,6 @@ export function normalizeInput(raw: string, settings: Settings, bangs: Bang[] = 
   if (bang) return bang;
   if (/^https?:\/\//i.test(t)) return t;
   if (/^about:/i.test(t)) return t;
-  // .onion host — leave as http(s) onion URL; needs Tor proxy to resolve
   if (/\.onion($|\/|:)/i.test(t)) {
     if (/^https?:\/\//i.test(t)) return t;
     return `http://${t}`;
@@ -308,7 +305,6 @@ export function applyThemeToDom(settings: Settings) {
       symbolColor: t.fg2,
       height: 32,
     });
-    // nativeTheme = prefers-color-scheme in webviews; `system` → Vio theme (Paper=light)
     void window.shell?.setNativeTheme?.(
       nativeThemeSource(
         settings.pageColorScheme || 'system',
@@ -325,8 +321,8 @@ export function applyThemeToDom(settings: Settings) {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const doc = typeof document !== 'undefined' ? document : null;
-  // A View Transition snapshots and cross-fades the whole window — only for a theme
-  // switch, not for glass/density/accent tweaks or slider drags.
+  // A View Transition snapshots and cross-fades the whole window, only for a theme switch, not for
+  // glass/density/accent tweaks or slider drags.
   const canVT =
     themeChanged &&
     !reduce &&

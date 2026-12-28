@@ -1,7 +1,3 @@
-/**
- * Popup / _blank / OAuth policy (pure).
- * Run: node test/popup-policy.test.mjs
- */
 const assert = require('node:assert/strict');
 const {
   decideWindowOpen,
@@ -20,10 +16,9 @@ assert.equal(looksLikePopupFeatures('width=500,height=600'), true);
 assert.equal(looksLikePopupFeatures('noopener,noreferrer'), false);
 assert.equal(parseFeatureSize('width=400,height=300', 'width', 900), 400);
 assert.equal(parseFeatureSize('', 'width', 900), 900);
-assert.equal(parseFeatureSize('width=50', 'width', 900), 200); // clamped
+assert.equal(parseFeatureSize('width=50', 'width', 900), 200);
 assert.equal(parseFeatureSize('width=9999', 'width', 900), 1600);
 
-// target=_blank → tab
 assert.equal(
   decideWindowOpen({
     url: 'https://example.com/',
@@ -34,7 +29,6 @@ assert.equal(
   'open-tab',
 );
 
-// sized new-window → popup when gestured
 assert.equal(
   decideWindowOpen({
     url: 'https://example.com/',
@@ -46,7 +40,6 @@ assert.equal(
   'allow-popup',
 );
 
-// sized new-window without gesture → block
 assert.equal(
   decideWindowOpen({
     url: 'https://example.com/',
@@ -108,7 +101,6 @@ assert.equal(
   'allow-popup',
 );
 
-// Tor never real popup window
 assert.equal(
   decideWindowOpen({
     url: 'https://example.com/',

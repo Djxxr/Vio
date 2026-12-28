@@ -2,13 +2,8 @@
 
 const { t: tr } = require('./locale.cjs');
 
-/**
- * Pure helpers for Chrome Web Store installs / updates (no Electron; see
- * test/extension-store.test.cjs).
- */
 const { isChromeExtensionId } = require('./chrome-extension-id.cjs');
 
-/** Chrome Web Store id of a record: the cws: source first, then a Chrome-style id. */
 function storeIdOf(rec) {
   const fromSource =
     typeof rec?.source === 'string' ? /^cws:([a-p]{32})$/i.exec(rec.source)?.[1] : null;
@@ -18,7 +13,6 @@ function storeIdOf(rec) {
   return null;
 }
 
-/** -1 / 0 / 1 for dotted versions (Chrome extension versions are 1–4 integers). */
 function compareVersions(a, b) {
   const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
   const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
@@ -29,11 +23,6 @@ function compareVersions(a, b) {
   return 0;
 }
 
-/**
- * Newer version from Google's update2 XML (response=updatecheck), or null.
- * @param {string} xml
- * @param {string} current
- */
 function newerVersionFromUpdateXml(xml, current) {
   const text = String(xml || '');
   if (/status="noupdate"/i.test(text)) return null;
@@ -42,10 +31,6 @@ function newerVersionFromUpdateXml(xml, current) {
   return compareVersions(m[1], current) > 0 ? m[1] : null;
 }
 
-/**
- * One plain sentence for an install / update failure (UI shows it as is).
- * @param {unknown} err
- */
 function friendlyInstallError(err) {
   const raw = String((err && err.message) || err || '');
   const s = raw.toLowerCase();

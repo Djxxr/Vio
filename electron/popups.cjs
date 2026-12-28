@@ -1,13 +1,3 @@
-/**
- * window.open / target=_blank policy for guest webContents.
- *
- * Paths:
- * 1. target=_blank / disposition foreground|background-tab → new tab (deny + onOpenUrl)
- * 2. window.open with width/height/popup features OR about:blank OAuth → real BrowserWindow,
- *    SAME session as opener (cookies + window.opener / postMessage) + thin URL chrome
- * 3. window.open without recent user gesture → deny + shell:popup-blocked
- * 4. Tor: never create chrome popup windows — open as Tor tab in same partition instead
- */
 'use strict';
 
 const path = require('node:path');
@@ -23,13 +13,11 @@ const { siteOf } = require('./lib/site.cjs');
 const GESTURE_MS = 5000;
 const TOOLBAR_H = 36;
 
-/** @type {WeakMap<import('electron').WebContents, number>} */
 const lastGestureAt = new WeakMap();
 
-/** origin → allow popups without gesture */
+// Origin -> allow popups without gesture
 const allowedPopupOrigins = new Set();
 
-/** @type {WeakMap<import('electron').BrowserWindow, Set<import('electron').BrowserWindow>>} */
 const popupsByHostWindow = new WeakMap();
 
 const DARK_SCROLLBAR_CSS = `
@@ -82,10 +70,6 @@ function isPopupAllowedForOrigin(origin) {
   return Boolean(origin && allowedPopupOrigins.has(origin));
 }
 
-/**
- * Registrable domain (eTLD+1) for Chrome-style host highlighting.
- * @param {string} hostname
- */
 function registrableDomain(hostname) {
   return siteOf(hostname);
 }
@@ -95,25 +79,19 @@ function hostWindowForWebContents(wc) {
   try {
     const direct = BrowserWindow.fromWebContents(wc);
     if (direct && !direct.isDestroyed()) return direct;
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     if (wc.hostWebContents && !wc.hostWebContents.isDestroyed()) {
       const host = BrowserWindow.fromWebContents(wc.hostWebContents);
       if (host && !host.isDestroyed()) return host;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     if (typeof wc.getOwnerBrowserWindow === 'function') {
       const owner = wc.getOwnerBrowserWindow();
       if (owner && !owner.isDestroyed()) return owner;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return null;
 }
 
@@ -130,22 +108,17 @@ function trackPopupChild(openerWc, childWin) {
       for (const child of kids) {
         try {
           if (child && !child.isDestroyed()) child.close();
-        } catch {
-          /* */
-        }
+        } catch {}
       }
       kids.clear();
     });
   }
   set.add(childWin);
-  // A popup opened by a popup belongs to the same app window.
   childWin.__djxxrPopupHost = host.__djxxrPopupHost || host;
   childWin.once('closed', () => {
     try {
       set.delete(childWin);
-    } catch {
-      /* */
-    }
+    } catch {}
   });
 }
 
@@ -166,10 +139,6 @@ function ensureChromeIpc() {
   });
 }
 
-/**
- * @param {import('electron').BrowserWindow} win
- * @param {import('electron').WebContents} pageWc
- */
 async function readCertSummary(pageWc) {
   try {
     const url = pageWc.getURL();
@@ -186,13 +155,10 @@ async function readCertSummary(pageWc) {
     }
     try {
       await dbg.sendCommand('Network.enable');
-    } catch {
-      /* */
-    }
+    } catch {}
     try {
       const r = await dbg.sendCommand('Network.getCertificate', { origin });
       const table = r && (r.tableNames || r.certificates);
-      // Electron/CDP variants: { certificates: Certificate[] } or encoded
       const certs = Array.isArray(r?.certificates) ? r.certificates : null;
       if (certs && certs[0]) {
         const c = certs[0];
@@ -203,9 +169,7 @@ async function readCertSummary(pageWc) {
         };
       }
       void table;
-    } catch {
-      /* Network.getCertificate may be missing — fall through */
-    }
+    } catch {}
     try {
       const st = await dbg.sendCommand('Security.getDisplayedSecureOriginCertificateChain');
       const chain = st?.certificates || st?.certificateChain;
@@ -217,12 +181,8 @@ async function readCertSummary(pageWc) {
           validExpiry: c.validExpiry || '',
         };
       }
-    } catch {
-      /* */
-    }
-  } catch {
-    /* */
-  }
+    } catch {}
+  } catch {}
   return null;
 }
 
@@ -261,9 +221,7 @@ function pushChromeUpdate(win, pageWc) {
   try {
     const titleHost = payload.host || 'Vio';
     win.setTitle(titleHost);
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     const locale = require('./lib/locale.cjs');
     const strings = {};
@@ -271,25 +229,18 @@ function pushChromeUpdate(win, pageWc) {
       strings[k] = locale.t(`main.popup.${k}`);
     }
     chromeView.webContents.send('djxxr-popup-chrome-update', { ...payload, strings, lang: locale.getAppLocale() });
-  } catch {
-    /* */
-  }
+  } catch {}
   void readCertSummary(pageWc).then((cert) => {
     if (!cert || win.isDestroyed()) return;
     win.__djxxrPopupCert = cert;
     const next = chromePayloadFromUrl(url, cert);
     try {
       chromeView.webContents.send('djxxr-popup-chrome-update', next);
-    } catch {
-      /* */
-    }
+    } catch {}
   });
 }
 
-/**
- * Thin read-only URL bar above the guest page (WebContentsView).
- * @param {import('electron').BrowserWindow} childWin
- */
+// Thin read-only URL bar above the guest page (WebContentsView).
 function attachPopupUrlChrome(childWin) {
   if (!childWin || childWin.isDestroyed() || childWin.__djxxrPopupChrome) return;
   childWin.__djxxrPopupChrome = true;
@@ -349,53 +300,30 @@ function attachPopupUrlChrome(childWin) {
     refresh();
     try {
       void pageWc.insertCSS(DARK_SCROLLBAR_CSS);
-    } catch {
-      /* */
-    }
+    } catch {}
   });
   pageWc.on('did-finish-load', refresh);
   refresh();
 }
 
-/**
- * Track clicks / keys so we can approximate Chromium's user-activation for popups.
- * @param {import('electron').WebContents} wc
- */
+// Track clicks / keys so we can approximate Chromium's user-activation for popups.
 function attachGestureTracker(wc) {
   if (!wc || wc.isDestroyed() || wc.__djxxrPopupGesture) return;
   wc.__djxxrPopupGesture = true;
-  // Only real input counts. A finished page load used to count too, which let every page open
-  // popups for the first five seconds.
+  // Only real input counts.
   wc.on('before-input-event', (_e, input) => {
     if (input.type === 'keyDown') noteGesture(wc);
   });
-  // Also fires for frames of other sites (payment and sign-in buttons).
   wc.on('before-mouse-event', (_e, mouse) => {
     if (mouse?.type === 'mouseDown' || mouse?.type === 'mouseUp') noteGesture(wc);
   });
   wc.on('input-event', (_e, input) => {
     try {
       if (/^(mouseDown|rawKeyDown|gestureTap)$/.test(String(input?.type))) noteGesture(wc);
-    } catch {
-      /* */
-    }
+    } catch {}
   });
 }
 
-/**
- * @param {import('electron').WebContents} openerWc
- * @param {{
- *   url: string,
- *   disposition: string,
- *   features: string,
- *   torMode?: boolean,
- *   isAllowedNav: (url: string) => { ok: boolean|string },
- *   onOpenUrl?: (url: string, extra?: object) => void,
- *   onPopupBlocked?: (info: { url: string, origin: string, webContentsId: number }) => void,
- *   askExternal?: (url: string) => void,
- *   hostWindow?: import('electron').BrowserWindow | null,
- * }} ctx
- */
 function handleWindowOpen(openerWc, ctx) {
   const url = String(ctx.url || '');
   const disposition = String(ctx.disposition || 'default');
@@ -480,12 +408,7 @@ function handleWindowOpen(openerWc, ctx) {
 
 const BLANK_POPUP_CLOSE_MS = 15_000;
 
-/**
- * about:blank popups are allowed without a gesture (OAuth openers navigate them a moment
- * later). Scripts that open one and never navigate or write into it left a black empty
- * window behind — close it once it is still blank and empty after BLANK_POPUP_CLOSE_MS.
- * @param {import('electron').BrowserWindow} childWin
- */
+// about:blank popups are allowed without a gesture (OAuth openers navigate them a moment later).
 function closeIfStillBlank(childWin) {
   const timer = setTimeout(async () => {
     try {
@@ -511,11 +434,6 @@ function closeIfStillBlank(childWin) {
   childWin.once('closed', () => clearTimeout(timer));
 }
 
-/**
- * After allow, wire child for chrome + close + optional nav logging.
- * @param {import('electron').WebContents} openerWc
- * @param {(child: import('electron').BrowserWindow) => void} [onChild]
- */
 function attachDidCreateWindow(openerWc, onChild) {
   if (!openerWc || openerWc.isDestroyed() || openerWc.__djxxrDidCreateWin) return;
   openerWc.__djxxrDidCreateWin = true;
@@ -527,9 +445,7 @@ function attachDidCreateWindow(openerWc, onChild) {
     });
     try {
       childWin.setMenuBarVisibility(false);
-    } catch {
-      /* */
-    }
+    } catch {}
 
     trackPopupChild(openerWc, childWin);
     attachPopupUrlChrome(childWin);
@@ -564,9 +480,7 @@ function attachDidCreateWindow(openerWc, onChild) {
         onOpenUrl: (u) => {
           try {
             childWin.loadURL(u);
-          } catch {
-            /* */
-          }
+          } catch {}
         },
         hostWindow: childWin,
       }),

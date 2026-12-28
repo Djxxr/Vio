@@ -1,5 +1,3 @@
-/** Minimal HSV ↔ hex helpers for the in-app color picker. */
-
 export type Hsv = { h: number; s: number; v: number };
 
 export function normalizeHex(raw: string, fallback = '#6b9eff'): string {
@@ -24,7 +22,6 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   };
 }
 
-/** WCAG contrast ratio of two colors, 1–21. */
 export function contrast(a: string, b: string): number {
   const luminance = (hex: string) => {
     const { r, g, b: blue } = hexToRgb(hex);
@@ -38,7 +35,6 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Text on a button filled with the accent color: light accents need dark text. */
 export function textOn(background: string): string {
   const [light, dark] = ['#ffffff', '#101114'];
   return contrast(light, background) >= contrast(dark, background) ? light : dark;
@@ -52,7 +48,6 @@ export function rgbToHex(r: number, g: number, b: number): string {
   return `#${c(r)}${c(g)}${c(b)}`;
 }
 
-/** h in [0,360), s/v in [0,1] */
 export function hexToHsv(hex: string): Hsv {
   const { r, g, b } = hexToRgb(hex);
   const R = r / 255;

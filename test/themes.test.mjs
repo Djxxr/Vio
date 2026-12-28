@@ -1,7 +1,3 @@
-/**
- * Small text must stay readable in every theme.
- * Run: npx tsx test/themes.test.mjs
- */
 import assert from 'node:assert/strict';
 
 const { THEMES, ACCENT_SWATCHES } = await import('../src/store/constants.ts');

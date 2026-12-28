@@ -8,10 +8,6 @@ function hostOf(url: string): string {
   }
 }
 
-/**
- * Suggest a folder for a new bookmark: prefer a folder that already holds
- * bookmarks for the same domain (most common folder wins).
- */
 export function suggestFolderByDomain(
   url: string,
   bookmarks: Bookmark[],

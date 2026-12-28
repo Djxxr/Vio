@@ -33,7 +33,6 @@ type Props = {
   onRunBang: (fill: string) => void;
 };
 
-/** How many rows each group may show (Raycast-like: short, scannable). */
 const CAP: Record<Result['kind'], number> = {
   tab: 5,
   bookmark: 4,
@@ -260,7 +259,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
         return { label, items: items.slice(0, single ? 30 : CAP[kind]) };
       })
       .filter((g) => g.items.length);
-    // settings.uiLocale: titles come from i18n; recompute on language switch
   }, [
     body,
     mode,
@@ -277,7 +275,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
     t,
   ]);
 
-  // Arrow keys follow the visual order (groups top to bottom).
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
   useEffect(() => setIdx(0), [q]);
@@ -334,7 +331,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
       e.preventDefault();
       if (n) setIdx((i) => (i - 1 + n) % n);
     } else if (e.key === 'Tab' && groups.length > 1) {
-      // Tab / Shift+Tab jump between groups.
       e.preventDefault();
       let cur = 0;
       groupStarts.forEach((s, gi) => {

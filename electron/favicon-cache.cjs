@@ -1,7 +1,5 @@
 'use strict';
 
-/** Local favicon cache — no third-party CDN. Returns data: URLs (CSP-safe). */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -15,9 +13,7 @@ function keyFor(pageUrl) {
   let host = 'unknown';
   try {
     host = new URL(pageUrl).hostname.toLowerCase();
-  } catch {
-    /* */
-  }
+  } catch {}
   return crypto.createHash('sha1').update(host).digest('hex');
 }
 
@@ -60,12 +56,10 @@ function getCached(pageUrl) {
 
 const MAX_BYTES = 512 * 1024;
 const TIMEOUT_MS = 8000;
-/** Hosts whose icon could not be found, so a new tab does not search again every time. */
+// Hosts whose icon could not be found, so a new tab does not search again every time.
 const RETRY_MS = 60 * 60 * 1000;
-/** @type {Map<string, number>} */
 const notFound = new Map();
 
-/** Sites that answer with a sign-in page of another address when nobody is signed in. */
 const KNOWN_ICONS = {
   'calendar.google.com': [
     'https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico',
@@ -73,7 +67,6 @@ const KNOWN_ICONS = {
   ],
 };
 
-/** Type by content: many sites answer /favicon.ico with a web page and status 200. */
 function imageExt(buf) {
   const head = buf.subarray(0, 12);
   if (head.subarray(1, 4).toString() === 'PNG') return '.png';
@@ -88,7 +81,6 @@ function imageExt(buf) {
     : null;
 }
 
-/** @returns {Promise<{ buf: Buffer, ext: string, src: string } | null>} */
 async function fetchImage(fetchFn, url) {
   if (!/^https?:/i.test(url)) return null;
   try {
@@ -103,7 +95,6 @@ async function fetchImage(fetchFn, url) {
   }
 }
 
-/** Icon addresses from <link rel="icon">, best first: vector, then the largest. */
 function iconLinks(html, baseUrl) {
   const found = [];
   for (const [tag] of String(html).matchAll(/<link\b[^>]*>/gi)) {
@@ -116,20 +107,13 @@ function iconLinks(html, baseUrl) {
       const url = new URL(attr('href'), baseUrl).href;
       const svg = /svg/i.test(attr('type')) || /\.svg(\?|$)/i.test(url);
       found.push({ url, size: svg ? 1e6 : parseInt(attr('sizes'), 10) || 0 });
-    } catch {
-      /* broken address */
-    }
+    } catch {}
   }
   return found.sort((a, b) => b.size - a.size).map((f) => f.url);
 }
 
 const bareHost = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, '');
 
-/**
- * HTML of a page and the address it ended up at. Not `fetch`: Electron leaves `response.url`
- * empty there, so a redirect to a sign-in page would go unnoticed. Sends no cookies.
- * @returns {Promise<{ html: string, url: string } | null>}
- */
 function readPage(ses, pageUrl) {
   return new Promise((resolve) => {
     let url = pageUrl;
@@ -155,7 +139,6 @@ function readPage(ses, pageUrl) {
       res.on('data', (chunk) => {
         chunks.push(chunk);
         size += chunk.length;
-        // The icon links are in <head>.
         if (size > MAX_BYTES) {
           done();
           req.abort();
@@ -166,7 +149,7 @@ function readPage(ses, pageUrl) {
   });
 }
 
-/** Looks for the icon of a site that was not visited yet (shortcuts, side apps). */
+// Looks for the icon of a site that was not visited yet (shortcuts, side apps).
 async function findIcon(ses, fetchFn, pageUrl) {
   const host = bareHost(pageUrl);
   if (Date.now() - (notFound.get(host) || 0) < RETRY_MS) return null;
@@ -186,7 +169,7 @@ async function findIcon(ses, fetchFn, pageUrl) {
   return null;
 }
 
-/** Without an icon address the site is searched for one. `ses`: null = the normal session. */
+// Without an icon address the site is searched for one. `ses`: null = the normal session.
 function loadIcon(ses, pageUrl, faviconUrl) {
   const fetchFn = (url, init) => (ses || net).fetch(url, init);
   if (faviconUrl) return fetchImage(fetchFn, faviconUrl);
@@ -195,11 +178,6 @@ function loadIcon(ses, pageUrl, faviconUrl) {
 
 const dataUrl = (image) => `data:${mimeForExt(image.ext)};base64,${image.buf.toString('base64')}`;
 
-/**
- * Favicon for a private window: fetched with that window's own in-memory session and
- * returned as a data: URL. Nothing is written to disk.
- * @param {import('electron').Session} ses
- */
 async function fetchWithoutStoring(ses, pageUrl, faviconUrl) {
   if (!ses) return null;
   if (String(faviconUrl).startsWith('data:')) return faviconUrl;
@@ -228,9 +206,7 @@ async function storeFromUrl(pageUrl, faviconUrl) {
     fs.mkdirSync(dir(), { recursive: true });
     fs.writeFileSync(dest, image.buf);
     write({ file: dest, src: image.src });
-  } catch {
-    /* shown now, not kept */
-  }
+  } catch {}
   return dataUrl(image);
 }
 

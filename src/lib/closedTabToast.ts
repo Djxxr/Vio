@@ -1,7 +1,6 @@
 import { t } from '../i18n/core';
 import { toast } from './toast';
 
-/** Tabs closed in a quick row (a whole group) share one toast and come back together. */
 let streak = 0;
 
 export function toastClosedTab(reopen: () => void): void {

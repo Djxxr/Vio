@@ -1,5 +1,3 @@
-/** DuckDuckGo-style bangs (!g, trailing query !yt, …). */
-
 export type Bang = { key: string; label: string; url: string };
 
 export const DEFAULT_BANGS: Bang[] = [
@@ -42,7 +40,6 @@ export const DEFAULT_BANGS: Bang[] = [
   { key: 'onion', label: 'OnionLand', url: 'https://onionlandsearchengine.com/search?q=%s' },
 ];
 
-/** One-shot: migrate legacy !g → Gmail mistake to Google; add missing DDG-style bangs. */
 export function migrateBangsToDdg(bangs: Bang[]): Bang[] {
   if (!Array.isArray(bangs) || bangs.length === 0) return DEFAULT_BANGS.map((b) => ({ ...b }));
   const byKey = new Map(bangs.map((b) => [b.key.toLowerCase(), { ...b }]));
@@ -67,7 +64,6 @@ export function migrateBangsToDdg(bangs: Bang[]): Bang[] {
   return [...byKey.values()];
 }
 
-/** Resolve bang `!yt query`, trailing `query !g`, or plain `!g`. */
 export function resolveBang(raw: string, bangs: Bang[]): string | null {
   const t = raw.trim();
   if (!t) return null;

@@ -1,18 +1,9 @@
-/**
- * Make navigator.userAgent / userAgentData / sec-ch-ua look like desktop Google Chrome
- * (major from process.versions.chrome). Tor guests are skipped — Tor keeps its own UA.
- *
- * CDP Emulation.setUserAgentOverride sets userAgentMetadata, then we detach so pages
- * do not see an attached debugger (Google login blocks Electron / open DevTools).
- * If DevTools holds the debugger, fall back to session/webContents.setUserAgent +
- * HTTP Client Hints and retry when DevTools closes.
- */
 'use strict';
 
 const { app } = require('electron');
 const brands = require('./lib/ua-brands.cjs');
 
-/** Electron's stock UA before we overwrite with Chrome (needed for Google auth). */
+// Electron's stock UA before we overwrite with Chrome (needed for Google auth).
 let originalElectronUa = '';
 
 function buildStockElectronUa() {
@@ -24,7 +15,7 @@ function buildStockElectronUa() {
 function captureOriginalElectronUa(candidate) {
   if (originalElectronUa) return;
   const s = String(candidate || '').trim();
-  // Only keep a real Electron UA — never lock in our Chrome spoof
+  // Only keep a real Electron UA, never lock in our Chrome spoof
   if (!s || !/Electron\//i.test(s)) return;
   originalElectronUa = s;
 }
@@ -49,7 +40,6 @@ function buildChromeUa() {
   return brands.buildChromeUa(chromeFull());
 }
 
-/** Mobile Chrome UA — side-panel apps (Gmail) that need a narrow layout. */
 function buildMobileChromeUa() {
   const chrome = chromeFull();
   return `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Mobile Safari/537.36`;
@@ -60,7 +50,6 @@ function userAgentMetadata() {
 }
 
 function clientHintHeaders() {
-  // Lowercase keys only — Chromium HTTP/2; capitalized duplicates do not overwrite (Tandem).
   const full = chromeFull();
   const major = chromeMajor();
   const list = `"Not?A_Brand";v="24", "Chromium";v="${major}", "Google Chrome";v="${major}"`;
@@ -79,9 +68,7 @@ function clientHintHeaders() {
 function applyBootFallback() {
   try {
     captureOriginalElectronUa(app.userAgentFallback);
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     app.userAgentFallback = buildChromeUa();
   } catch (err) {
@@ -95,18 +82,13 @@ function applyBootFallback() {
   }
 }
 
-/**
- * @param {import('electron').Session} ses
- */
 function applyToSession(ses) {
   if (!ses) return;
   try {
     if (typeof ses.getUserAgent === 'function') {
       captureOriginalElectronUa(ses.getUserAgent());
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   const ua = buildChromeUa();
   try {
     if (typeof ses.setUserAgent === 'function') ses.setUserAgent(ua);
@@ -115,35 +97,24 @@ function applyToSession(ses) {
   }
 }
 
-/** @type {WeakSet<import('electron').WebContents>} */
 const wired = new WeakSet();
 
-/**
- * @param {import('electron').WebContents} wc
- * @param {{ tor?: boolean, persistDebugger?: boolean }} [opts]
- */
 async function applyToWebContents(wc, opts = {}) {
   if (!wc || wc.isDestroyed() || opts.tor) return;
   const ua = buildChromeUa();
   const persistDebugger = Boolean(opts.persistDebugger);
   try {
     wc.setUserAgent(ua);
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     const ses = wc.session;
     if (ses && typeof ses.setUserAgent === 'function') ses.setUserAgent(ua);
-  } catch {
-    /* */
-  }
+  } catch {}
 
   if (wired.has(wc)) return;
   wired.add(wc);
 
-  // One-shot CDP for navigator.userAgentData brands (YouTube miniplayer / feature
-  // detection). Re-attaching on every navigation crashed Electron on Windows —
-  // never wire did-navigate / dom-ready loops here.
+  // One-shot CDP for navigator.userAgentData brands (YouTube miniplayer / feature detection).
   const tryCdpOnce = async () => {
     if (wc.isDestroyed()) return;
     try {
@@ -156,9 +127,7 @@ async function applyToWebContents(wc, opts = {}) {
         }
       })();
       if (host === 'accounts.google.com' || host.endsWith('.accounts.google.com')) return;
-    } catch {
-      /* */
-    }
+    } catch {}
     let attachedHere = false;
     try {
       if (!wc.debugger.isAttached()) {
@@ -171,15 +140,11 @@ async function applyToWebContents(wc, opts = {}) {
         platform: 'Win32',
         userAgentMetadata: userAgentMetadata(),
       });
-    } catch {
-      /* */
-    } finally {
+    } catch {} finally {
       if (attachedHere && !persistDebugger) {
         try {
           if (wc.debugger.isAttached()) wc.debugger.detach();
-        } catch {
-          /* */
-        }
+        } catch {}
       }
     }
   };

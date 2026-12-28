@@ -64,6 +64,14 @@ type DetachedTab = {
 };
 
 declare global {
+  type UpdatePayload = {
+    status: string;
+    info?: { version?: string; percent?: number };
+    skipped?: boolean;
+    flatpak?: boolean;
+    error?: string;
+  };
+
   interface Window {
     shell?: {
       platform: () => Promise<string>;
@@ -102,16 +110,11 @@ declare global {
         message?: string;
       }>;
       updateCheck?: () => Promise<{ ok: boolean; error?: string; status?: string }>;
+      updateDownload?: () => Promise<{ ok: boolean; error?: string }>;
+      updateSkip?: (version: string) => Promise<{ ok: boolean }>;
       updateInstall?: () => Promise<{ ok: boolean; error?: string }>;
-      updateStatus?: () => Promise<{
-        ok: boolean;
-        status: string;
-        info?: unknown;
-        error?: string;
-      }>;
-      onUpdateStatus?: (
-        cb: (payload: { status: string; info?: unknown; error?: string }) => void,
-      ) => () => void;
+      updateStatus?: () => Promise<UpdatePayload>;
+      onUpdateStatus?: (cb: (payload: UpdatePayload) => void) => () => void;
       newWindow: (opts?: {
         boot?: 'private' | 'tor';
         restoreTabs?: {

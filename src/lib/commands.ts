@@ -56,7 +56,6 @@ export type CommandDef = {
   shortcut?: string;
   icon: LucideIcon;
   group: 'command' | 'settings' | 'theme' | 'search';
-  /** When false, hidden */
   when?: (ctx: CommandContext) => boolean;
   run: (ctx: CommandContext & { openInNewTab?: boolean }) => void | Promise<void>;
 };
@@ -361,7 +360,6 @@ export function getCommands(): CommandDef[] {
   ];
 }
 
-/** Lightweight fuzzy score — higher is better; -1 = no match */
 export function fuzzyScore(query: string, text: string): number {
   const q = query.trim().toLowerCase();
   const t = text.toLowerCase();
@@ -427,9 +425,7 @@ export function pushRecentCommand(id: string) {
       8,
     );
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 export function getRecentCommandIds(): string[] {

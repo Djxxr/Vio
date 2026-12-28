@@ -11,7 +11,6 @@ using System.Web.Script.Serialization;
 
 namespace VioSetup
 {
-    // An error whose message is already one plain sentence for people.
     class SetupError : Exception
     {
         public SetupError(string message) : base(message) { }
@@ -37,8 +36,6 @@ namespace VioSetup
             try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; }
             catch (NotSupportedException) { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; }
         }
-
-        // ── network ──────────────────────────────────────────────
 
         static HttpWebResponse Open(string url, bool api)
         {
@@ -89,8 +86,6 @@ namespace VioSetup
             }
         }
 
-        // ── release info ─────────────────────────────────────────
-
         public static Release Latest()
         {
             Dictionary<string, object> data = null;
@@ -125,7 +120,6 @@ namespace VioSetup
 
             if (sumsUrl != null) rel.Sha256Hex = Sha256From(Text(sumsUrl, false), rel.ExeName);
             if (rel.Sha256Hex == null && ymlUrl != null) rel.Sha512Base64 = Sha512From(Text(ymlUrl, false), rel.ExeName);
-            // No checksum means no install.
             if (rel.Sha256Hex == null && rel.Sha512Base64 == null) throw new SetupError(L.S("web.broken"));
 
             rel.Notes = NotesFrom(Str(data, "body"));
@@ -138,7 +132,6 @@ namespace VioSetup
             return d.TryGetValue(key, out v) ? v as string : null;
         }
 
-        // "<64 hex>  Vio-Setup-1.2.3.exe" (sha256sum format, "*" prefix allowed).
         static string Sha256From(string sums, string fileName)
         {
             foreach (var raw in sums.Split('\n'))
@@ -155,7 +148,6 @@ namespace VioSetup
             return null;
         }
 
-        // latest.yml: the sha512 that follows "url: <file>" (or the top-level "path: <file>").
         static string Sha512From(string yml, string fileName)
         {
             string current = null;
@@ -186,10 +178,6 @@ namespace VioSetup
             return notes;
         }
 
-        // ── download ─────────────────────────────────────────────
-
-        // Downloads to path and verifies it. Throws SetupError when anything is off;
-        // the caller deletes the file in that case.
         public static void Download(Release rel, string path, Action<long, long> progress)
         {
             using (var resp = Open(rel.ExeUrl, false))

@@ -1,7 +1,3 @@
-/* Final visual refresh layer — imported last in main.tsx.
-   Scoped with #root so it wins over older theme/glass overrides without !important. */
-
-/* —— A. Toolbar + omnibox —— */
 #root .bar {
   height: var(--bar-h);
   padding: 0 8px;
@@ -56,8 +52,7 @@
   color: var(--fg-2);
 }
 
-/* Soft filled field instead of a border; the fill + ring live on ::before so the
-   focus "lift" can scale without scaling the text or the suggestion list. */
+/* Soft filled field instead of a border; the fill + ring live on ::before so the focus "lift" can scale without scaling the text or the suggestion list. */
 #root .bar .omnibox,
 #root .bar .omnibox.glass {
   position: relative;
@@ -109,7 +104,6 @@
   color: var(--fg);
 }
 
-/* Idle URL: domain clear, rest of the address muted (overlay over the input). */
 #root .omnibox-input-stack.has-idle input {
   color: transparent;
 }
@@ -138,7 +132,6 @@
   min-width: 0;
 }
 
-/* Lock / Tor / home and the shield: one quiet tone and size. */
 #root .omnibox-sec,
 #root .omnibox-sec.ok,
 #root .omnibox-sec.tor {
@@ -171,7 +164,6 @@
   transform: none !important;
 }
 
-/* —— B. Menus, context menus, popovers: one material —— */
 #root
   :is(
     .app-menu-popover,
@@ -202,7 +194,6 @@
   -webkit-backdrop-filter: var(--menu-blur);
 }
 
-/* Rows: 30 px, quiet hover, shortcut muted on the right. */
 #root :is(.tab-ctx-menu button, .bookmarks-ctx button, .bookmarks-bar-subitem),
 #root .app-menu-item,
 .app-menu-submenu .app-menu-item {
@@ -270,7 +261,6 @@
   border-radius: var(--menu-row-radius);
 }
 
-/* Open: scale + fade from the anchor (transform-origin set by fitMenu / the trigger side). */
 #root
   .motion-on
   :is(.tab-ctx-menu, .bookmarks-ctx, .bookmarks-bar-submenu, .bookmarks-bar-overflow-menu) {
@@ -307,7 +297,6 @@
   white-space: nowrap;
 }
 
-/* App menu: sidebar mode sits in one row with its label; tighter separators. */
 #root .app-menu-sidebar {
   flex-direction: row;
   align-items: center;
@@ -364,13 +353,11 @@
   flex: 0 0 auto;
 }
 
-/* Pointer context menus open/close through motion (MENU_MOTION), not a CSS keyframe. */
 #root .motion-on :is(.tab-ctx-menu, .bookmarks-ctx),
 #root :is(.tab-ctx-menu, .bookmarks-ctx) {
   animation: none;
 }
 
-/* —— Downloads button: ring around the icon, drop-in when a file lands —— */
 #root .dl-btn {
   position: relative;
 }
@@ -407,7 +394,6 @@
   animation: none;
 }
 
-/* Popover rows like Safari: name, thin bar, size and time, quiet actions. */
 #root .dl-panel-row {
   align-items: center;
   gap: 10px;
@@ -440,7 +426,6 @@
   transition: transform var(--dur-base) var(--ease-out);
 }
 
-/* —— Tor and private windows: quiet tint on the top chrome and a hairline frame —— */
 #root .app.window-tor {
   --win-tint: var(--tint-tor);
 }
@@ -475,7 +460,6 @@
   filter: none;
 }
 
-/* Tab hover preview */
 .tab-hover-card {
   position: fixed;
   z-index: 9000;
@@ -561,7 +545,6 @@
   cursor: grabbing;
 }
 
-/* Tab groups */
 #root .tab.in-group::after {
   content: '';
   position: absolute;
@@ -662,7 +645,6 @@
   justify-content: flex-start;
 }
 
-/* Ctrl+Tab switcher */
 .tab-switcher-sink {
   position: fixed;
   width: 1px;
@@ -756,7 +738,6 @@
   color: var(--fg-2);
 }
 
-/* Command palette (Ctrl+K): one calm panel, motion handles open/close */
 #root .cmdk-root,
 #root .cmdk-panel {
   animation: none;
@@ -852,7 +833,6 @@
   color: var(--fg-3);
 }
 
-/* First run */
 .onb-root {
   position: fixed;
   inset: 0;
@@ -1043,7 +1023,6 @@
   background: color-mix(in srgb, var(--accent) 88%, var(--fg));
 }
 
-/* Tab tear-off */
 #root .tabs .tab.is-detaching {
   opacity: 0.4;
   box-shadow: none;
@@ -1090,7 +1069,6 @@ html.tab-dragging iframe {
   pointer-events: none;
 }
 
-/* ── Mini player (thin rail icon + Control Center style popover) ── */
 #root .side-rail-btn.mp-dock {
   padding: 0;
 }
@@ -1344,7 +1322,6 @@ html.tab-dragging iframe {
   transform: none;
 }
 
-/* ── Address bar: URL transition + loading line ── */
 @keyframes vio-url-in {
   from {
     opacity: 0.25;
@@ -1392,7 +1369,6 @@ html.tab-dragging iframe {
   transform: scaleX(1);
 }
 
-/* ── Site panel (lock icon) ── */
 #root .omnibox .omnibox-sec-btn {
   display: grid;
   place-items: center;
@@ -1485,7 +1461,6 @@ html.tab-dragging iframe {
   color: var(--danger);
 }
 
-/* ── Permission prompt under the address bar ── */
 .perm-pop {
   position: fixed;
   z-index: 9002;
@@ -1526,12 +1501,11 @@ html.tab-dragging iframe {
   margin-top: 12px;
 }
 
-/* ── Toasts (one component for every short message) ── */
 .vio-toasts {
   position: fixed;
   left: 50%;
   bottom: 20px;
-  z-index: 8900; /* under the mini player and site popovers */
+  z-index: 8900;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -1578,7 +1552,6 @@ html.tab-dragging iframe {
   background: var(--menu-hover);
 }
 
-/* ── Find on page: floating, right edge under the address bar ── */
 #root .find-bar {
   position: fixed;
   right: 14px;
@@ -1614,7 +1587,6 @@ html.tab-dragging iframe {
   font-size: var(--text-xs);
 }
 
-/* ── Zoom: magnifier in the address bar + small pill ── */
 #root .zoom-anchor {
   display: inline-flex;
 }
@@ -1672,7 +1644,6 @@ html.tab-dragging iframe {
   cursor: default;
 }
 
-/* ── Page context menu (shares .tab-ctx-menu look) ── */
 #root .page-ctx-menu {
   max-width: 320px;
   max-height: calc(100vh - 16px);

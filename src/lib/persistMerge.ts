@@ -1,6 +1,3 @@
-/**
- * Pure persist merge / settings migration helpers (no Zustand).
- */
 import { DEFAULT_BANGS, migrateBangsToDdg, type Bang } from './bangs';
 
 export type PersistStorageLike = {
@@ -8,15 +5,10 @@ export type PersistStorageLike = {
   setItem(key: string, value: string): void;
 };
 
-/** Dark entries of store THEMES (everything except Paper). */
 const DARK_THEME_IDS = ['midnight', 'graphite', 'ocean', 'forest', 'ember', 'violet', 'slate'];
 
-/** Matches store.HomeLayoutPreset (+ legacy 'search' input mapped to 'top'). */
 export type HomeLayoutPreset = 'centered' | 'top' | 'left' | 'custom';
 
-/**
- * Derive homeLayoutPreset from legacy homeAlign/homeLayout when missing.
- */
 export function deriveHomeLayoutPreset(settings: {
   homeLayoutPreset?: string;
   homeAlign?: string;
@@ -40,7 +32,6 @@ export function deriveHomeLayoutPreset(settings: {
   return 'centered';
 }
 
-/** Never allow history array to be treated as the source of truth in persist. */
 export function historyMustStayEphemeral<T>(persistedHistory: unknown): T[] {
   return (Array.isArray(persistedHistory) ? persistedHistory : []) as T[];
 }
@@ -56,9 +47,7 @@ export function applyOneShotLocalFlags(
       out.allowInspect = true;
       storage.setItem('djxxr-allow-inspect-default-v1', '1');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     if (!storage.getItem('djxxr-search-suggest-on-v1')) {
       out.privacySearchSuggest = true;
@@ -67,27 +56,19 @@ export function applyOneShotLocalFlags(
       out.newTabIsSearch = true;
       storage.setItem('djxxr-search-suggest-on-v1', '1');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     if (!storage.getItem('djxxr-spellcheck-default-v1')) {
       out.perfSpellcheck = true;
       storage.setItem('djxxr-spellcheck-default-v1', '1');
     }
-  } catch {
-    /* */
-  }
-  // Older builds stored 'pl' as the default; switch everyone to system detection once.
+  } catch {}
   try {
     if (!storage.getItem('djxxr-ui-locale-auto-v1')) {
       out.uiLocale = 'auto';
       storage.setItem('djxxr-ui-locale-auto-v1', '1');
     }
-  } catch {
-    /* */
-  }
-  // Previous ship defaulted bookmarks bar to "never" — enable once so it appears under omnibox.
+  } catch {}
   try {
     if (!storage.getItem('djxxr-bookmarks-bar-always-v1')) {
       if (out.bookmarksBarMode === 'never' || out.showBookmarksBar === false) {
@@ -96,11 +77,8 @@ export function applyOneShotLocalFlags(
       }
       storage.setItem('djxxr-bookmarks-bar-always-v1', '1');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   // One-shot: soft light (Paper) for installs still on the old midnight default.
-  // Do not override a theme the user already chose (ocean, violet, …).
   try {
     if (!storage.getItem('vio_light_start_v1')) {
       if (!out.theme || out.theme === 'midnight') {
@@ -114,10 +92,7 @@ export function applyOneShotLocalFlags(
       }
       storage.setItem('vio_light_start_v1', '1');
     }
-  } catch {
-    /* */
-  }
-  // iOS refresh: Paper + quieter home chrome (no greeting line).
+  } catch {}
   try {
     if (!storage.getItem('vio_ios_refresh_v1')) {
       if (!out.theme || out.theme === 'midnight') {
@@ -130,24 +105,16 @@ export function applyOneShotLocalFlags(
       out.homeShowGreeting = false;
       storage.setItem('vio_ios_refresh_v1', '1');
     }
-  } catch {
-    /* */
-  }
-  // Widget style picker is live again: start everyone on the glass look they already see.
+  } catch {}
   try {
     if (!storage.getItem('vio_widget_style_v2')) {
       out.homeWidgetStyle = 'glass';
       storage.setItem('vio_widget_style_v2', '1');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return out;
 }
 
-/**
- * Core settings field normalization (shared with store persist merge).
- */
 export function normalizeSettingsFields(merged: Record<string, unknown>): Record<string, unknown> {
   const s: Record<string, unknown> = { ...merged };
   if (!Array.isArray(s.homeTodos)) s.homeTodos = [];
@@ -192,7 +159,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     s.showSidebar = s.sidebarMode !== 'off';
   }
   if (typeof s.allowInspect !== 'boolean') s.allowInspect = true;
-  delete s.automationEnabled; // removed Soul API
+  delete s.automationEnabled;
   if (typeof s.privacySearchSuggest !== 'boolean') s.privacySearchSuggest = true;
   if (typeof s.privacyAllowAppNetwork !== 'boolean') s.privacyAllowAppNetwork = true;
   if (typeof s.newTabIsSearch !== 'boolean') s.newTabIsSearch = true;
@@ -207,7 +174,6 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   if (typeof s.perfDiscardKeepPinned !== 'boolean') s.perfDiscardKeepPinned = true;
   {
     const m = typeof s.perfDiscardMinutes === 'number' ? s.perfDiscardMinutes : 30;
-    // Snap legacy slider values to off/15/30/60 presets
     if (!s.perfDiscardTabs || m <= 0) {
       s.perfDiscardMinutes = 30;
     } else if (m <= 15) s.perfDiscardMinutes = 15;
@@ -228,7 +194,6 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     if (mode !== 'always' && mode !== 'newtab' && mode !== 'never') {
       s.bookmarksBarMode = s.showBookmarksBar ? 'always' : 'never';
     }
-    // Keep legacy boolean in sync for older UI readers
     s.showBookmarksBar = s.bookmarksBarMode === 'always' || s.bookmarksBarMode === 'newtab';
   }
   if (typeof s.darkPageScrollbars !== 'boolean') s.darkPageScrollbars = true;
@@ -237,10 +202,8 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     s.pageColorScheme !== 'light' &&
     s.pageColorScheme !== 'dark'
   ) {
-    // `system` = match Vio chrome theme (Paper → light pages)
     s.pageColorScheme = 'system';
   }
-  // Light chrome + forced dark pages = inconsistent (YouTube goes black with Paper)
   if (s.theme === 'paper' && s.pageColorScheme === 'dark') {
     s.pageColorScheme = 'light';
   }
@@ -271,7 +234,6 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
       peterlowe: true,
     };
   }
-  // Drop removed legacy keys from older persists
   delete s.torProxyEnabled;
   return s;
 }

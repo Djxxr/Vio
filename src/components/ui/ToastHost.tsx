@@ -9,7 +9,6 @@ function Pill({ item, motionOff }: { item: ToastItem; motionOff: boolean }) {
   const [hover, setHover] = useState(false);
   const left = useRef(item.duration ?? 3000);
 
-  // A replaced toast starts its countdown again.
   useEffect(() => {
     left.current = item.duration ?? 3000;
   }, [item.rev, item.duration]);
@@ -55,7 +54,6 @@ function Pill({ item, motionOff }: { item: ToastItem; motionOff: boolean }) {
 
 type Download = { id: string; filename: string; state: string; tor?: boolean };
 
-/** "Download finished" for every file that completes while this window is open. */
 function useDownloadToasts() {
   useEffect(() => {
     let states: Map<string, string> | null = null;

@@ -5,19 +5,11 @@ const path = require('node:path');
 const { app } = require('electron');
 const { mayWriteToDisk } = require('./lib/ephemeral-session.cjs');
 
-/**
- * Open warnings: webContents id → the certificate in question.
- * @type {Map<number, { callback: (proceed: boolean) => void, key: string, wc: import('electron').WebContents }>}
- */
 const pending = new Map();
 
-/**
- * "host fingerprint" pairs trusted after a warning (persisted). The exception covers that one
- * certificate: a different one for the same host (an attacker's, for example) warns again.
- */
 let trusted = new Set();
 
-/** Accepted without "remember": valid until Vio closes, per session (private stays private). */
+// Accepted without "remember": valid until Vio closes, per session (private stays private).
 const sessionTrusted = new WeakMap();
 
 function storePath() {
@@ -54,10 +46,6 @@ function init() {
   loadTrusted();
 }
 
-/**
- * @param {import('electron').WebContents} guestWc
- * @param {{ getMainWindow: () => import('electron').BrowserWindow | null, torMode?: boolean }} opts
- */
 function attachCertificateHandler(guestWc, opts = {}) {
   if (!guestWc || guestWc.isDestroyed() || guestWc.__djxxrCertHook) return;
   guestWc.__djxxrCertHook = true;
@@ -97,7 +85,6 @@ function attachCertificateHandler(guestWc, opts = {}) {
   guestWc.on('destroyed', () => settle(wcId, false));
 }
 
-/** Answer an open warning (at most once). */
 function settle(id, proceed) {
   const p = pending.get(id);
   if (!p) return null;

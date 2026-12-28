@@ -1,7 +1,3 @@
-/**
- * Bang list + resolveBang (DuckDuckGo-style).
- * Run: node --experimental-strip-types test/bangs.test.mjs
- */
 import assert from 'node:assert/strict';
 import {
   DEFAULT_BANGS,

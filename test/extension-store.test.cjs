@@ -11,7 +11,6 @@ const {
 const CWS = 'cmeakgjggjdlcpncigglobpjbkabhmjl';
 const DEV = 'lfoeajgcchlidpicbabpmckkejpckcfb';
 
-// The cws: source wins over an id derived from a developer key.
 assert.equal(storeIdOf({ id: DEV, chromeId: DEV, source: `cws:${CWS}` }), CWS);
 assert.equal(storeIdOf({ id: DEV, chromeId: DEV, source: 'crx' }), DEV);
 assert.equal(storeIdOf({ id: 'ext-123', source: 'folder' }), null);

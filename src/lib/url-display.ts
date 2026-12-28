@@ -27,7 +27,6 @@ function internalLabels(): Record<string, string> {
   };
 }
 
-/** Latin, Cyrillic, Greek, Common (digits/punctuation) for spoof detection */
 function scriptBucket(ch: string): string {
   const cp = ch.codePointAt(0)!;
   if (cp >= 0x30 && cp <= 0x39) return 'common';
@@ -304,7 +303,6 @@ export function formatUrlPlain(url: string, opts?: { maxLen?: number }): string 
   return formatUrlForDisplay(url, opts).text;
 }
 
-/** Legacy brand protocol — display only; do not rewrite stored history. */
 export function rewriteLegacyProtocol(url: string): string {
   if (/^djxxr:\/\//i.test(url)) return `vio://${url.slice(url.indexOf('://') + 3)}`;
   return url;
@@ -315,7 +313,6 @@ export function isSkippableSuggestUrl(url: string | undefined): boolean {
   return /^djxxr:\/\//i.test(url);
 }
 
-/** Host / short origin for suggest subtitles (gray domain). */
 export function suggestDomainLabel(url?: string): string | undefined {
   if (!url) return undefined;
   const display = rewriteLegacyProtocol(url);
@@ -330,9 +327,7 @@ export function suggestDomainLabel(url?: string): string | undefined {
   }
 }
 
-/**
- * Omnibox when not focused: search query or short host/path — never the raw URL.
- */
+/** Omnibox when not focused: search query or short host/path, never the raw URL. */
 export function formatOmniboxIdleDisplay(url: string, opts?: { maxLen?: number }): string {
   const trimmed = url.trim();
   if (!trimmed) return '';
@@ -347,7 +342,6 @@ export function formatOmniboxIdleDisplay(url: string, opts?: { maxLen?: number }
   return parts.text;
 }
 
-/** Idle omnibox: split the shown text into the domain (emphasised) and the rest (muted). */
 export function splitOmniboxIdle(url: string): { host: string; rest: string } | null {
   const trimmed = url.trim();
   if (!/^https?:\/\//i.test(trimmed)) return null;
@@ -357,7 +351,7 @@ export function splitOmniboxIdle(url: string): { host: string; rest: string } | 
   return { host: parts.host, rest: parts.text.slice(parts.host.length) };
 }
 
-/** Suggestion type labels from main (history.cjs), in both UI languages — shown as icons instead. */
+/** Suggestion type labels from main (history.cjs), in both UI languages, shown as icons instead. */
 const TYPE_ONLY_SUBTITLES = new Set(
   (['pl', 'en'] as const).flatMap((loc) =>
     ['main.query', 'main.switchTab', 'main.shortcut', 'main.suggest.history'].map((k) =>
@@ -366,14 +360,12 @@ const TYPE_ONLY_SUBTITLES = new Set(
   ),
 );
 
-/** Omnibox / suggest: shorten URL subtitles while keeping human labels. */
 export function formatSuggestSubtitle(
   subtitle: string | undefined,
   itemUrl?: string,
 ): string | undefined {
   if (!subtitle) return undefined;
   if (TYPE_ONLY_SUBTITLES.has(subtitle)) {
-    // Type labels are shown via icons — prefer domain when we have a URL.
     return itemUrl ? suggestDomainLabel(itemUrl) : undefined;
   }
   const candidate = itemUrl || subtitle;

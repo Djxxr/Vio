@@ -1,8 +1,3 @@
-/**
- * Persist hydrate: old localStorage JSON → same partialize keys + merge behavior.
- * Must set fixture BEFORE importing the store module.
- * Run: npx tsx test/store-persist-hydrate.test.mjs
- */
 import assert from 'node:assert/strict';
 
 const PERSIST_KEY = 'moja-przegladarka-v8';
@@ -20,7 +15,6 @@ globalThis.localStorage = {
 };
 globalThis.window = globalThis;
 
-/** Fixture shaped like a previous app version write (zustand persist v8). */
 const oldPersist = {
   state: {
     settings: {
@@ -55,7 +49,6 @@ const oldPersist = {
       { id: 'folder-bar', title: 'Bookmarks bar' },
       { id: 'folder-other', title: 'Other bookmarks' },
     ],
-    // Must never become Zustand browsing source of truth (ban) — merge keeps ephemeral array only
     history: [{ q: 'should-not-hydrate-as-truth', at: 1 }],
   },
   version: 0,
@@ -88,7 +81,6 @@ assert.ok(Array.isArray(s.history));
 assert.equal(s.history.length, 1);
 assert.equal(s.history[0].q, 'should-not-hydrate-as-truth');
 
-// tabs are session-only (not in partialize)
 assert.ok(s.tabs.length >= 1);
 assert.ok(s.tabs.every((t) => typeof t.id === 'string'));
 
@@ -112,7 +104,6 @@ assert.equal('tabs' in written.state, false);
 assert.equal(written.state.settings.omniboxPlaceholder, 'hydrate-test');
 assert.equal(written.state.settings.searchEngine, 'ddg');
 
-// Defaults still fill missing settings fields
 assert.equal(typeof s.settings.torProxyUrl, 'string');
 assert.equal(useStore.getState().settings.torProxyUrl, DEFAULT_SETTINGS.torProxyUrl);
 

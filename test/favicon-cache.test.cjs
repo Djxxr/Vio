@@ -1,6 +1,6 @@
 'use strict';
 
-/** Finding the icon of a site that was not visited yet. */
+// Finding the icon of a site that was not visited yet.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,7 +20,6 @@ const fetch = async (url) => {
   const body = Buffer.from(p.body);
   return { ok: true, arrayBuffer: async () => body };
 };
-/** Sessions used to read pages: null = the normal one. */
 const readWith = [];
 const request = ({ url, session = null }) => {
   asked.push(url);
@@ -65,7 +64,6 @@ const fav = require('../electron/favicon-cache.cjs');
   assert.ok(found.startsWith('data:image/png;base64,'), 'skips the broken one');
   assert.equal(fav.getCached('https://a.pl/other'), found, 'kept for the whole site');
 
-  // Nobody signed in: the page sends to a login page with an icon of its own.
   pages['https://kal.b.pl/'] = { url: 'https://konto.b.pl/login', body: '<link rel=icon href=/g.png>' };
   pages['https://konto.b.pl/g.png'] = { body: PNG };
   pages['https://kal.b.pl/favicon.ico'] = { body: '<html>404</html>' };

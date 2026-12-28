@@ -22,7 +22,7 @@ function placeNearCursor(x: number, y: number) {
   const PAD = 12;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  // Prefer right of cursor; if no room, left — never centered on the link.
+  // Prefer right of cursor; if no room, left, never centered on the link.
   let left = x + CURSOR_GAP;
   if (left + POP_W > vw - PAD) left = Math.max(PAD, x - POP_W - CURSOR_GAP);
   let top = y + CURSOR_GAP;
@@ -110,9 +110,7 @@ export function LinkPreviewPopover({
     const mute = () => {
       try {
         el.setAudioMuted?.(true);
-      } catch {
-        /* */
-      }
+      } catch {}
     };
     const register = () => {
       try {
@@ -121,9 +119,7 @@ export function LinkPreviewPopover({
           wcIdRef.current = id;
           void window.shell?.linkPreviewRegister?.(id);
         }
-      } catch {
-        /* */
-      }
+      } catch {}
       mute();
     };
     const onTitle = (raw: unknown) => {
@@ -141,7 +137,6 @@ export function LinkPreviewPopover({
         isMainFrame?: boolean;
       };
       if (ev.isMainFrame === false) return;
-      // -3 = aborted (redirect / supersede)
       if (ev.errorCode === -3) return;
       setStatus('error');
       setErrorText(
@@ -156,7 +151,6 @@ export function LinkPreviewPopover({
     el.addEventListener('did-finish-load', onFinish);
     el.addEventListener('did-fail-load', onFail);
     el.addEventListener('page-title-updated', onTitle);
-    // src is set via attribute — ensure mute even if events already fired
     mute();
     register();
   };
@@ -235,7 +229,6 @@ export function LinkPreviewPopover({
               className={`link-preview-webview${status === 'ready' ? ' is-ready' : ''}`}
               src={target.url}
               partition={target.partition}
-              // Custom attr → security will-attach-webview → claimPending (no history)
               {...({ 'data-djxxr-link-preview': '1' } as Record<string, string>)}
               webpreferences="contextIsolation=yes,sandbox=yes,nativeWindowOpen=no,spellcheck=no"
             />

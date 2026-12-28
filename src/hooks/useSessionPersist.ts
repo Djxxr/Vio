@@ -43,7 +43,7 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
   const [crashOffer, setCrashOffer] = useState(false);
   const navHistoryRef = useRef<Record<string, Tab['navHistory']>>({});
   const sessionBooted = useRef(false);
-  /** Boot snapshot — autosave must not overwrite it before the user clicks Restore. */
+  /** Boot snapshot, autosave must not overwrite it before the user clicks Restore. */
   const pendingCrashRef = useRef<SavedSession | null>(null);
   const crashOfferRef = useRef(false);
 
@@ -55,7 +55,6 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
   const restoreSessionTabs = useStore((s) => s.restoreSessionTabs);
   const setSessionReady = useStore((s) => s.setSessionReady);
 
-  // Session restore on boot
   useEffect(() => {
     if (sessionBooted.current) return;
     sessionBooted.current = true;
@@ -95,8 +94,8 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
           .filter(Boolean);
 
         if (status?.dirtyExit && saved?.tabs?.length && mode === 'session') {
-          // Freeze the snapshot and do NOT set sessionReady — otherwise the debounce
-          // overwrites session.json with an empty “New tab” before the user clicks Restore.
+          // Freeze the snapshot and do not set sessionReady, otherwise the debounce overwrites
+          // session.json with an empty “New tab” before the user clicks Restore.
           pendingCrashRef.current = saved;
           crashOfferRef.current = true;
           setCrashOffer(true);
@@ -124,7 +123,6 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
           return;
         }
 
-        // newtab / empty session
         if (saved?.closedTabs?.length) {
           useStore.getState().setClosedTabs(saved.closedTabs);
         }
@@ -143,7 +141,6 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
     if (crashOfferRef.current) return;
     const st = useStore.getState();
     if (!st.sessionReady) return;
-    // Refresh nav history for live guests
     const navMap = { ...navHistoryRef.current };
     await Promise.all(
       Object.entries(guestWc).map(async ([tabId, wcId]) => {
@@ -152,9 +149,7 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
         try {
           const nh = await window.shell?.sessionNavHistory?.(wcId);
           if (nh) navMap[tabId] = nh;
-        } catch {
-          /* */
-        }
+        } catch {}
       }),
     );
     navHistoryRef.current = navMap;
@@ -168,8 +163,8 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
     crashOfferRef.current = false;
     setCrashOffer(false);
     void window.shell?.sessionDismissCrash?.();
-    // Not sessionMarkClean — that is for a real clean quit; otherwise
-    // we weaken crash detection for this session.
+    // Not sessionMarkClean, that is for a real clean quit; otherwise we weaken crash detection for this
+    // session.
     if (saved?.tabs?.length) {
       restoreGroups(saved);
       restoreSessionTabs(tabsFromSaved(saved), saved.activeId, saved.closedTabs || []);
@@ -189,7 +184,6 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
     })();
   }, [setSessionReady]);
 
-  // Debounced session save
   useEffect(() => {
     if (!sessionReady || crashOffer) return;
     const t = setTimeout(() => {

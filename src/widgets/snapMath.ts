@@ -7,16 +7,12 @@ export type GuideLine = { axis: 'x' | 'y'; pos: number; kind: 'center' | 'edge' 
 export type CanvasMetrics = {
   width: number;
   height: number;
-  /** CSS pixel X of left edge of header column (centered 640 band) */
   headerLeft: number;
   headerWidth: number;
-  /** Bottom edge of header stack relative to canvas top (for default row layout) */
   headerBottom: number;
 };
 
-/** Left/right edge inset used by CSS `hw-place-left` / `hw-place-right` (10%). */
 export const EDGE_INSET_RATIO = 0.1;
-/** Padding from canvas edges when clamping / colliding. */
 const EDGE_PAD = 20;
 
 export function sizeToPx(size: HomeWidgetSize, type?: HomeWidget['type']) {
@@ -24,19 +20,12 @@ export function sizeToPx(size: HomeWidgetSize, type?: HomeWidget['type']) {
   return { w: sizePx(size), h: cells.h * HOME_GRID_PX };
 }
 
-/** Anchor axis X in canvas pixels — mirrors CSS place rules. */
 export function anchorX(anchor: HomeWidgetAnchor, metrics: CanvasMetrics) {
   if (anchor === 'left') return metrics.width * EDGE_INSET_RATIO;
   if (anchor === 'right') return metrics.width * (1 - EDGE_INSET_RATIO);
   return metrics.width / 2;
 }
 
-/**
- * Resting left edge from CSS formula (no JS layout needed for paint).
- * center: left = 50% + x*8 − w/2
- * left:   left = 10% + x*8 − w/2
- * right:  left = 90% + x*8 − w/2
- */
 export function placeLeftPx(
   anchor: HomeWidgetAnchor,
   xCells: number,
@@ -53,7 +42,7 @@ export function placeTopPx(yCells: number): number {
   return yCells * HOME_GRID_PX;
 }
 
-/** Convert stored grid coords → canvas pixel top-left (for drag / snap only). */
+/** Convert stored grid coords -> canvas pixel top-left (for drag / snap only). */
 export function widgetToPx(
   w: HomeWidget,
   metrics: CanvasMetrics,
@@ -87,7 +76,6 @@ export function anchorFor(centerX: number, metrics: CanvasMetrics): HomeWidgetAn
   return 'center';
 }
 
-/** Pixel center → stored grid relative to preferred anchor */
 export function pxToWidgetPos(
   left: number,
   top: number,
@@ -160,7 +148,6 @@ export function snapDrag(opts: {
     );
   }
 
-  // Grid 8px
   left = Math.round(left / HOME_GRID_PX) * HOME_GRID_PX;
   top = Math.round(top / HOME_GRID_PX) * HOME_GRID_PX;
 
@@ -224,11 +211,8 @@ export function resolveCollision(
   return { left: L, top: T };
 }
 
-/**
- * Flex fallback hysteresis on *canvas* width (offsetWidth of .hw-canvas / band),
- * not shell column and not raw window width alone.
- * On below 880, off above 920 — avoids flicker at the threshold.
- */
+// Flex fallback hysteresis on *canvas* width (offsetWidth of .hw-canvas / band), not shell column and
+// not raw window width alone.
 export function nextFlexFallback(prev: boolean, canvasWidth: number): boolean {
   if (canvasWidth < 880) return true;
   if (canvasWidth > 920) return false;
@@ -266,15 +250,11 @@ export function clampWidgetPos(w: HomeWidget, metrics: CanvasMetrics): HomeWidge
 }
 
 type Box = { left: number; top: number; width: number; height: number };
-/** Invisible wall around clock / search / shortcuts — widgets never enter it. */
+/** Invisible wall around clock / search / shortcuts, widgets never enter it. */
 export const CHROME_WALL_GAP = 24;
 const WIDGET_GAP = 12;
 
-/**
- * Nearest spot (to the requested one) inside the canvas that keeps `gap` clearance
- * from every obstacle. Candidates hug obstacle and canvas edges; widgets are tried
- * first against everything, then against the chrome wall only. Null if nothing fits.
- */
+/** Nearest spot (to the requested one) inside the canvas that keeps `gap` clearance from every obstacle. */
 export function findFreeSpot(
   box: Box,
   obstacles: { box: Box; gap: number }[],
@@ -322,11 +302,8 @@ export function findFreeSpot(
   return best;
 }
 
-/**
- * View-only layout for all widgets: stored coords → on-screen spot that stays inside
- * the canvas, outside the chrome wall and off earlier widgets. Deterministic for a given
- * canvas size, so resizing back restores the original layout. Never written to the store.
- */
+// View-only layout for all widgets: stored coords -> on-screen spot that stays inside the canvas,
+// outside the chrome wall and off earlier widgets.
 export function layoutWidgetsVisual(
   widgets: HomeWidget[],
   metrics: CanvasMetrics,

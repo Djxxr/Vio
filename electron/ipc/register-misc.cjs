@@ -4,10 +4,6 @@ const path = require('node:path');
 const fs = require('node:fs');
 const C = require('./channels.cjs');
 
-/**
- * Platform, Tor, privacy, favicon, search/weather, home-bg, perf, permissions, misc.
- * Tor daemon / bridges / fail-closed behavior unchanged — only IPC registration moved.
- */
 function register(deps) {
   const {
     ipcMain,
@@ -68,9 +64,7 @@ function register(deps) {
       const logs = path.join(app.getPath('userData'), 'logs');
       try {
         fs.mkdirSync(logs, { recursive: true });
-      } catch {
-        /* */
-      }
+      } catch {}
       await shell.openPath(logs);
       return { ok: true };
     }),
@@ -348,9 +342,7 @@ function register(deps) {
       if (mainWindow && opts && typeof opts.backgroundThrottling === 'boolean') {
         try {
           mainWindow.webContents.setBackgroundThrottling(opts.backgroundThrottling);
-        } catch {
-          /* */
-        }
+        } catch {}
       }
       return { ok: true, spellcheck: spellcheck.getUserEnabled() };
     }),

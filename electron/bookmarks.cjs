@@ -2,11 +2,6 @@
 
 const { t: tr } = require('./lib/locale.cjs');
 
-/**
- * Bookmarks + folders — JSON in userData/djxxr-bookmarks.json (main process).
- * Renderer keeps a Zustand RAM cache; mutations flush here (like notes/history).
- */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -24,16 +19,13 @@ const FLUSH_MS = 220;
 const BAR_ID = 'folder-bar';
 const OTHER_ID = 'folder-other';
 
-/** @type {string | null} */
 let rootOverride = null;
 
 function bookmarksDir() {
   if (rootOverride) return rootOverride;
   try {
     if (app && typeof app.getPath === 'function') return app.getPath('userData');
-  } catch {
-    /* */
-  }
+  } catch {}
   return path.join(os.tmpdir(), 'djxxr-bookmarks');
 }
 
@@ -41,13 +33,8 @@ function storePath() {
   return path.join(bookmarksDir(), 'djxxr-bookmarks.json');
 }
 
-/** @typedef {{ id: string, title: string, url: string, folderId?: string, createdAt: number, iconOnly?: boolean }} Bookmark */
-/** @typedef {{ id: string, title: string, parentId?: string }} Folder */
-
-/** @type {{ version: number, bookmarks: Bookmark[], folders: Folder[] } | null} */
 let store = null;
 let dirty = false;
-/** @type {ReturnType<typeof setTimeout> | null} */
 let flushTimer = null;
 
 function defaultFolders() {
@@ -108,10 +95,6 @@ function getAll() {
   return { ok: true, bookmarks: s.bookmarks, folders: s.folders };
 }
 
-/**
- * Replace full snapshot (from renderer after mutate).
- * @param {{ bookmarks?: Bookmark[], folders?: Folder[] }} payload
- */
 function replaceAll(payload) {
   const s = load();
   if (Array.isArray(payload?.bookmarks)) s.bookmarks = payload.bookmarks;
@@ -121,10 +104,6 @@ function replaceAll(payload) {
   return getAll();
 }
 
-/**
- * One-shot migrate from legacy Zustand / localStorage payload.
- * Only fills empty disk store.
- */
 function migrateFromLegacy(payload) {
   const s = load();
   const hasDisk = s.bookmarks.length > 0 || s.folders.some((f) => f.id !== BAR_ID && f.id !== OTHER_ID);

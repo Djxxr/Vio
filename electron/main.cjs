@@ -4,15 +4,12 @@ const fs = require('fs');
 
 // Keep profile at moja-przegladarka even when productName is Vio (before any userData use).
 app.setPath('userData', path.join(app.getPath('appData'), 'moja-przegladarka'));
-// Dev-only throwaway profile for measurements (fresh-install timings without touching
-// the real profile). Never honoured in packaged builds.
+// Dev-only throwaway profile for measurements (fresh-install timings without touching the real
+// profile).
 if (!app.isPackaged && process.env.VIO_USER_DATA_DIR) {
   app.setPath('userData', path.resolve(process.env.VIO_USER_DATA_DIR));
 }
 
-// One process per profile. A second launch (taskbar, "run after update") used to start a
-// second browser on the same userData: it read session.json with dirtyExit:true from the
-// running instance and showed a false "Vio closed unexpectedly" banner.
 const allowMultiInstance = !app.isPackaged && process.env.VIO_ALLOW_MULTI_INSTANCE === '1';
 if (!allowMultiInstance && !app.requestSingleInstanceLock()) {
   app.quit();
@@ -64,22 +61,18 @@ process.on('unhandledRejection', (reason) => {
   log.error('unhandledRejection', reason);
 });
 
-/** Boot switches MUST run before ready */
+// Boot switches must run before ready
 privacy.applyBootSwitches();
 uaChrome.applyBootFallback();
 const boot = perf.applyBootSwitches();
 const { setAppLocale, t } = require('./lib/locale.cjs');
 try {
   setAppLocale('auto');
-} catch {
-  /* */
-}
-// history/notes/downloads init runs after createWindow (setImmediate) so disk I/O
-// does not compete with first paint. First IPC use still ensureLoaded()-s safely.
+} catch {}
+// history/notes/downloads init runs after createWindow (setImmediate) so disk I/O does not compete with
+// first paint.
 
-/** @type {ReturnType<typeof createWindow> | null} */
 let mainWindow = null;
-/** @type {Set<BrowserWindow>} */
 const appWindows = new Set();
 let isAppQuitting = false;
 
@@ -145,7 +138,6 @@ function wrapPw(fn) {
   };
 }
 
-/** The app window the user is in, or the main one. */
 function activeAppWindow() {
   const focused = BrowserWindow.getFocusedWindow();
   if (focused && appWindows.has(focused)) return focused;
@@ -173,9 +165,7 @@ async function askExternalProtocol(url) {
   if (result.response === 1) {
     try {
       await shell.openExternal(url);
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 }
 
@@ -230,7 +220,6 @@ function guestWebContentsById(id) {
 }
 
 app.whenReady().then(async () => {
-  // FIRST: purge legacy Partitions/private before any session.fromPartition
   try {
     windowMode.purgeLegacyPrivatePartitionSync();
   } catch (err) {
@@ -240,15 +229,12 @@ app.whenReady().then(async () => {
   security.init();
   certificate.init();
 
-  // Backup: patch fanout BEFORE any guest listeners; then wire navigation
   app.on('web-contents-created', (_e, contents) => {
     try {
       require('./webcontents-events.cjs').patchWebContents(contents);
     } catch (err) {
       console.warn('[webcontents-events] patch', err && err.message);
     }
-    // Per-webContents bookkeeping (blocked list, net counters, preview ids) used to
-    // outlive closed tabs for the whole session.
     const wcId = contents.id;
     contents.once('destroyed', () => {
       try {
@@ -263,9 +249,7 @@ app.whenReady().then(async () => {
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
         try {
           require('./lib/link-preview-guests.cjs').claimPending(contents.id);
-        } catch {
-          /* */
-        }
+        } catch {}
         console.log('[ctx-menu] web-contents-created webview', contents.id);
         wireGuestNavigation(contents);
         adblock.protectEmbeds(contents);
@@ -279,11 +263,8 @@ app.whenReady().then(async () => {
   uaChrome.applyToSession(ses);
   try {
     uaChrome.applyToSession(session.defaultSession);
-  } catch {
-    /* */
-  }
+  } catch {}
   security.attachCsp(session.defaultSession, isDev);
-  // persist:main webRequest listeners share one slot per event — chain them via the hub.
   security.attachCsp(webRequestHub.sessionFacade(ses, 'csp'), false);
   security.attachPermissionHandlers(ses);
 
@@ -300,9 +281,6 @@ app.whenReady().then(async () => {
     activeAppWindow()?.webContents.send('shell:extensions-install-ask', req);
   });
 
-  // Show shell ASAP: createWindow, attach boot-gate (no engine yet), yield the
-  // event loop so ready-to-show can fire, THEN deserialize engine.bin.
-  // Boot-gate waits ≤1s once, then clears so guest traffic is never re-gated.
   metrics.init({
     onPush: (payload) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -314,7 +292,6 @@ app.whenReady().then(async () => {
 
   createWindow();
 
-  // Gate + session hooks without blocking on engine.bin (blocker still null).
   adblock.attachToSession(ses);
   downloads.attachToSession(ses, { tor: false });
   privacy.attachToSession(webRequestHub.sessionFacade(ses, 'privacy'), {
@@ -331,11 +308,9 @@ app.whenReady().then(async () => {
     console.warn('[updater] schedule', err && err.message);
   }
 
-  // Yield so ready-to-show can run, then deserialize + heavy boot.
   setImmediate(() => {
     const cacheLoad = adblock.loadCachedEngineSync();
     console.log('[adblock+] cache load', cacheLoad);
-    // Re-attach enables Ghostery now that blocker exists.
     adblock.attachToSession(ses);
     adblock.scheduleListRefresh();
     try {
@@ -346,8 +321,6 @@ app.whenReady().then(async () => {
     } catch (err) {
       console.warn('[boot] deferred data init', err && err.message);
     }
-    // The Spotify widget and the Soul API were removed: drop their saved tokens and logs
-    // from the profile.
     for (const name of [
       'spotify-auth.json',
       'spotify-auth.json.tmp',
@@ -384,7 +357,6 @@ app.whenReady().then(async () => {
         createWindow: (url) =>
           createWindow({ secondary: true, restoreTabs: url ? [{ url, title: '' }] : null }),
       });
-      // Load after chrome API so getAllExtensions + extension-loaded are wired
       void extensions.init().catch((err) => console.warn('[ext] init', err && err.message));
     } catch (err) {
       console.warn('[ext] initChromeApi', err);
@@ -405,8 +377,6 @@ app.whenReady().then(async () => {
     void ensureEngine.then((r) => {
       console.log('[adblock+] ensureEngine', r, 'ms', Date.now() - heavyStart);
       if (adblock.isReady()) {
-        // Avoid double-resident engines: only re-parse lists when meta is stale.
-        // Warm engine.bin already covers first guest request; refresh later if needed.
         if (cacheLoad && cacheLoad.ok) {
           if (adblock.listsNeedRefresh()) {
             setTimeout(() => {
@@ -436,9 +406,7 @@ app.whenReady().then(async () => {
           boot: adblock.getBootTiming(),
           at: Date.now(),
         });
-      } catch {
-        /* */
-      }
+      } catch {}
     }).catch((err) => log.error('adblock ensureEngine failed', err));
     void perf
       .applySessionPerf(ses, { cacheMb: boot.cacheMb })
@@ -463,7 +431,6 @@ function markSessionCleanExit(reason) {
   }
 }
 
-/** First http(s) URL passed on the command line (e.g. Vio set as the default browser). */
 function urlFromArgv(argv) {
   for (const a of Array.isArray(argv) ? argv.slice(1) : []) {
     const s = String(a || '');
@@ -482,21 +449,17 @@ app.on('second-instance', (_e, argv) => {
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
-  } catch {
-    /* */
-  }
+  } catch {}
   const url = urlFromArgv(argv);
   if (url) {
     try {
       win.webContents.send('shell:open-url', { url, background: false });
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 });
 
-// Windows logoff / shutdown skips before-quit and will-quit (documented Electron
-// behaviour), so the next launch saw dirtyExit:true and offered a crash restore.
+// Windows logoff / shutdown skips before-quit and will-quit (documented Electron behaviour), so the
+// next launch saw dirtyExit:true and offered a crash restore.
 app.on('browser-window-created', (_e, win) => {
   win.on('session-end', () => markSessionCleanExit('session-end'));
 });
@@ -537,7 +500,7 @@ app.on('before-quit', () => {
   void torDaemon.stop();
 });
 
-/** 'idle' → 'running' → 'done': "clear data on quit" is async, so the quit waits for it. */
+// 'idle' -> 'running' -> 'done': "clear data on quit" is async, so the quit waits for it.
 let quitCleanup = 'idle';
 const QUIT_CLEANUP_MAX_MS = 5000;
 
@@ -559,15 +522,12 @@ app.on('will-quit', (event) => {
   });
 });
 
-// Dev / taskkill: SIGTERM often skips a graceful window close path
 for (const sig of ['SIGINT', 'SIGTERM']) {
   try {
     process.on(sig, () => {
       markSessionCleanExit(sig);
     });
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function sanitizeDownloadBase(title, fallback) {
@@ -586,15 +546,11 @@ function suggestedSaveName(wc, ext) {
   try {
     title = wc.getTitle() || '';
     url = wc.getURL() || '';
-  } catch {
-    /* */
-  }
+  } catch {}
   let host = '';
   try {
     host = new URL(url).hostname.replace(/^www\./i, '');
-  } catch {
-    /* */
-  }
+  } catch {}
   const base = sanitizeDownloadBase(title, host || 'page');
   return `${base}.${ext}`;
 }

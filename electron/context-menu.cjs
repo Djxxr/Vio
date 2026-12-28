@@ -1,7 +1,3 @@
-/**
- * Native page context menu for guest webContents (webview tabs).
- * Prefer native Menu for reliability; React chrome menus stay in renderer.
- */
 const { Menu, clipboard, nativeImage, dialog, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -13,43 +9,24 @@ function ctxLog(...args) {
   if (CTX_LOG) console.log('[ctx-menu]', ...args);
 }
 
-/** @typedef {{
- *   getMainWindow: () => import('electron').BrowserWindow | null,
- *   isTor: (wc: Electron.WebContents) => boolean,
- *   isPrivate?: (wc: Electron.WebContents) => boolean,
- *   openUrl: (url: string, opts?: { tor?: boolean, private?: boolean, background?: boolean }) => void,
- *   askRenderer: (action: string, payload?: Record<string, unknown>) => void,
- *   canInspect?: () => boolean,
- * }} CtxDeps */
-
 function hostWindowForGuest(wc) {
   try {
     const host = typeof wc.getOwnerBrowserWindow === 'function' ? wc.getOwnerBrowserWindow() : null;
     if (host && !host.isDestroyed()) return host;
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     if (wc.hostWebContents && !wc.hostWebContents.isDestroyed()) {
       const w = BrowserWindow.fromWebContents(wc.hostWebContents);
       if (w && !w.isDestroyed()) return w;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     const w = BrowserWindow.fromWebContents(wc);
     if (w && !w.isDestroyed()) return w;
-  } catch {
-    /* */
-  }
+  } catch {}
   return BrowserWindow.getFocusedWindow();
 }
 
-/**
- * @param {Electron.WebContents} wc
- * @param {CtxDeps} deps
- */
 function attachContextMenu(wc, deps) {
   if (!wc || wc.isDestroyed()) return;
   if (wc.__djxxrCtxMenu) {
@@ -59,14 +36,12 @@ function attachContextMenu(wc, deps) {
   wc.__djxxrCtxMenu = true;
   ctxLog('attach', { id: wc.id, url: (() => { try { return wc.getURL(); } catch { return ''; } })() });
 
-  // Spellcheck for guest editing — Tor stays off (dictionary download risk)
+  // Spellcheck for guest editing, Tor stays off (dictionary download risk)
   try {
     const spellcheck = require('./spellcheck.cjs');
     const tor = Boolean(typeof deps?.isTor === 'function' && deps.isTor(wc));
     spellcheck.applyToWebContents(wc, { tor });
-  } catch {
-    /* */
-  }
+  } catch {}
 
   wc.on('context-menu', (event, params) => {
     ctxLog('handler fire', {
@@ -81,17 +56,11 @@ function attachContextMenu(wc, deps) {
     });
     try {
       event.preventDefault();
-    } catch {
-      /* */
-    }
+    } catch {}
     showGuestContextMenu(wc, params, deps);
   });
 }
 
-/**
- * Edit menu for chrome UI inputs (omnibox fallback / settings / passwords fields).
- * @param {Electron.WebContents} wc
- */
 function attachChromeEditMenu(wc) {
   if (!wc || wc.isDestroyed() || wc.__djxxrChromeEditMenu) return;
   wc.__djxxrChromeEditMenu = true;
@@ -103,9 +72,7 @@ function attachChromeEditMenu(wc) {
     if (!editable && !hasSelection) return;
     try {
       event.preventDefault();
-    } catch {
-      /* */
-    }
+    } catch {}
     ctxLog('chrome edit menu', { editable, hasSelection });
     const template = [];
     if (editable) {
@@ -136,11 +103,6 @@ function attachChromeEditMenu(wc) {
   });
 }
 
-/**
- * @param {Electron.WebContents} wc
- * @param {Electron.ContextMenuParams} params
- * @param {CtxDeps} deps
- */
 function showGuestContextMenu(wc, params, deps) {
   if (!wc || wc.isDestroyed()) return;
   const tor = Boolean(deps.isTor(wc));
@@ -164,7 +126,6 @@ function showGuestContextMenu(wc, params, deps) {
   const selection = (params.selectionText || '').trim();
   const lookLikeUrl = /^(https?:\/\/|www\.)/i.test(selection) || /^[\w.-]+\.[a-z]{2,}([/:?].*)?$/i.test(selection);
 
-  /** @type {Electron.MenuItemConstructorOptions[]} */
   const template = [];
 
   const pushSep = () => {
@@ -173,7 +134,6 @@ function showGuestContextMenu(wc, params, deps) {
     }
   };
 
-  // —— Link ——
   if (hasLink) {
     template.push(
       {
@@ -219,7 +179,6 @@ function showGuestContextMenu(wc, params, deps) {
     pushSep();
   }
 
-  // —— Image ——
   if (hasImg && params.srcURL) {
     const imgUrl = params.srcURL;
     template.push(
@@ -231,7 +190,6 @@ function showGuestContextMenu(wc, params, deps) {
         label: t('menu.saveImageAs'),
         click: () => {
           try {
-            // Same session/partition as this guest (Tor-safe)
             wc.session.downloadURL(imgUrl);
           } catch (err) {
             console.error('[ctx] save image', err);
@@ -265,7 +223,6 @@ function showGuestContextMenu(wc, params, deps) {
     pushSep();
   }
 
-  // —— Video / audio ——
   if (hasMedia) {
     const mediaUrl = params.srcURL || '';
     template.push(
@@ -345,7 +302,6 @@ function showGuestContextMenu(wc, params, deps) {
     pushSep();
   }
 
-  // —— Selection ——
   if (hasSelection && !isEditable) {
     template.push({
       label: t('menu.copySelection'),
@@ -369,7 +325,6 @@ function showGuestContextMenu(wc, params, deps) {
     pushSep();
   }
 
-  // —— Editable ——
   if (isEditable) {
     const suggestions = Array.isArray(params.dictionarySuggestions)
       ? params.dictionarySuggestions.slice(0, 6)
@@ -380,9 +335,7 @@ function showGuestContextMenu(wc, params, deps) {
         click: () => {
           try {
             wc.replaceMisspelling(word);
-          } catch {
-            /* */
-          }
+          } catch {}
         },
       });
     }
@@ -392,9 +345,7 @@ function showGuestContextMenu(wc, params, deps) {
         click: () => {
           try {
             wc.session.addWordToSpellCheckerDictionary(params.misspelledWord);
-          } catch {
-            /* */
-          }
+          } catch {}
         },
       });
     }
@@ -419,9 +370,7 @@ function showGuestContextMenu(wc, params, deps) {
           } catch {
             try {
               wc.paste();
-            } catch {
-              /* */
-            }
+            } catch {}
           }
         },
       },
@@ -435,7 +384,6 @@ function showGuestContextMenu(wc, params, deps) {
     pushSep();
   }
 
-  // —— Navigation / page ——
   template.push(
     {
       label: t('menu.goBack'),
@@ -494,9 +442,7 @@ function showGuestContextMenu(wc, params, deps) {
         let url = '';
         try {
           url = wc.getURL();
-        } catch {
-          /* */
-        }
+        } catch {}
         if (!url || url === 'about:blank') return;
         const src = url.startsWith('view-source:') ? url : `view-source:${url}`;
         openSame(src);
@@ -526,9 +472,7 @@ function showGuestContextMenu(wc, params, deps) {
       template.push({ type: 'separator' });
       for (const it of extItems) template.push(it);
     }
-  } catch {
-    /* */
-  }
+  } catch {}
 
   const menu = Menu.buildFromTemplate(template);
   const popupWin = win && !win.isDestroyed() ? win : undefined;
@@ -547,8 +491,7 @@ function showGuestContextMenu(wc, params, deps) {
     });
     return;
   }
-  // Do NOT pass guest-relative x/y as window coordinates — menu lands off-screen.
-  // Electron defaults to current cursor position when x/y omitted.
+  // Do not pass guest-relative x/y as window coordinates, menu lands off-screen.
   ctxLog('Menu.popup', { items: template.length, winId: popupWin?.id });
   try {
     menu.popup({ window: popupWin });
@@ -557,7 +500,6 @@ function showGuestContextMenu(wc, params, deps) {
   }
 }
 
-/** Last menu shown per app window: clicks are run against these real MenuItems. */
 const pendingMenus = new Map();
 let menuSeq = 0;
 
@@ -568,9 +510,7 @@ function serializeItems(items) {
       if (item.icon && typeof item.icon.resize === 'function' && !item.icon.isEmpty()) {
         icon = item.icon.resize({ width: 16, height: 16 }).toDataURL();
       }
-    } catch {
-      /* */
-    }
+    } catch {}
     return {
       index,
       type: item.type,
@@ -586,13 +526,6 @@ function serializeItems(items) {
   });
 }
 
-/**
- * Run a click made in the app-drawn menu.
- * @param {Electron.WebContents} sender app window that showed the menu
- * @param {number} token
- * @param {number[]} path item indexes (submenus nest)
- * @param {{x?: number, y?: number}} [offset] where the page starts inside the window
- */
 function runPageMenuItem(sender, token, path, offset) {
   const pending = pendingMenus.get(sender.id);
   if (!pending || pending.token !== token || !Array.isArray(path)) return { ok: false };
@@ -607,7 +540,6 @@ function runPageMenuItem(sender, token, path, offset) {
   if (!item || item.enabled === false || wc.isDestroyed()) return { ok: false };
   pendingMenus.delete(sender.id);
   try {
-    // params.x/y arrive in window coordinates; the click handlers read them as page ones.
     const { params } = pending;
     params.x = Math.max(0, Math.round(params.x - (Number(offset?.x) || 0)));
     params.y = Math.max(0, Math.round(params.y - (Number(offset?.y) || 0)));

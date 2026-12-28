@@ -1,4 +1,3 @@
-/** Which tabs are loading right now (webview did-start-loading / did-stop-loading). */
 import { useSyncExternalStore } from 'react';
 
 const loading = new Set<string>();

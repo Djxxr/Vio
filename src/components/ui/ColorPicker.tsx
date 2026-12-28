@@ -44,7 +44,6 @@ export function ColorPicker({
   const uid = useId();
   const [pos, setPos] = useState({ top: 0, left: 0 });
 
-  // Sync from outside when closed
   useEffect(() => {
     if (open) return;
     const next = hexToHsv(hex);

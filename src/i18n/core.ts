@@ -11,7 +11,7 @@ const CATALOGS: Record<UiLocale, Dict> = {
   en: en as Dict,
 };
 
-/** Polish system language → Polish UI; anything else → English. */
+/** Polish system language -> Polish UI; anything else -> English. */
 export function detectSystemLocale(): UiLocale {
   try {
     const langs =
@@ -24,7 +24,6 @@ export function detectSystemLocale(): UiLocale {
   }
 }
 
-/** Setting value ('auto' | 'pl' | 'en') → concrete UI locale. */
 export function resolveUiLocale(setting: UiLocaleSetting | string | null | undefined): UiLocale {
   if (setting === 'pl' || setting === 'en') return setting;
   return detectSystemLocale();

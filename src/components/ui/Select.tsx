@@ -89,9 +89,7 @@ export function Select({
   placeholder?: string;
   'aria-label'?: string;
   reduced?: boolean;
-  /** Custom trigger content (icon-only pickers etc.) */
   trigger?: ReactNode;
-  /** Floor for popover width (useful for icon triggers) */
   menuMinWidth?: number;
 }) {
   const motionOffFlag = useMotionOff();
@@ -172,7 +170,6 @@ export function Select({
 
   useEffect(() => {
     if (!open) return;
-    // Focus list for arrow keys after open
     requestAnimationFrame(() => menuRef.current?.focus());
   }, [open]);
 

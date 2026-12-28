@@ -410,10 +410,7 @@
       "devPullAuthors": " od: {{authors}}",
       "checkUpdatesBtn": "Sprawdź aktualizacje",
       "restartToInstall": "Uruchom ponownie",
-      "updateDownloaded": "Aktualizacja pobrana. Kliknij „Uruchom ponownie”, aby zainstalować.",
-      "updateAvailable": "Znaleziono aktualizację — pobieranie w tle…",
       "updateNotAvailable": "Brak nowszej wersji.",
-      "updateError": "Błąd aktualizacji",
       "updateCheckFail": "Nie udało się sprawdzić aktualizacji.",
       "updateInstallFail": "Instalacja nieudana.",
       "reset": "Reset",
@@ -1274,10 +1271,11 @@
     "bookmarksPathDenied": "Niedozwolona ścieżka profilu zakładek",
     "exportBookmarks": "Eksportuj zakładki",
     "upd": {
-      "flatpak": "W wersji Flatpak zainstaluj nowszy plik .flatpak z Releases.",
       "unavailable": "Updater niedostępny.",
       "noDevConfig": "Brak dev-app-update.yml (skopiuj z .example) — updater w trybie testowym.",
-      "notDownloaded": "Brak pobranej aktualizacji. Najpierw „Sprawdź aktualizacje”."
+      "notDownloaded": "Brak pobranej aktualizacji. Najpierw „Sprawdź aktualizacje”.",
+      "notFound": "Nie znaleziono aktualizacji. Najpierw „Sprawdź aktualizacje”.",
+      "flatpakManual": "Żaden program nie otworzył pliku. W folderze Pobrane wpisz w terminalu: {{cmd}}"
     },
     "ext": {
       "errNetwork": "Brak połączenia z Chrome Web Store. Sprawdź internet i spróbuj ponownie.",
@@ -1710,5 +1708,19 @@
     "updateFor": "Zaktualizować hasło dla",
     "unlockAndSave": "Odblokuj i zapisz",
     "saved": "Hasło zapisane w sejfie"
+  },
+  "update": {
+    "title": "Aktualizacja Vio",
+    "ask": "Jest nowa wersja Vio {{v}}. Zaktualizować?",
+    "yes": "Zaktualizuj",
+    "later": "Nie teraz",
+    "skip": "Pomiń tę wersję",
+    "hide": "Ukryj",
+    "downloading": "Pobieranie aktualizacji: {{n}}%",
+    "ready": "Aktualizacja pobrana. Uruchom Vio ponownie, żeby ją zainstalować.",
+    "restart": "Uruchom ponownie",
+    "readyFlatpak": "Aktualizacja pobrana. Otwórz ją, kliknij Zainstaluj, a potem włącz Vio od nowa.",
+    "open": "Otwórz",
+    "failed": "Nie udało się pobrać aktualizacji. Spróbuj później."
   }
 }

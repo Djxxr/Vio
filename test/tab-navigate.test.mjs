@@ -1,7 +1,3 @@
-/**
- * Omnibox / internal URL helpers.
- * Run: npx tsx test/tab-navigate.test.mjs
- */
 import assert from 'node:assert/strict';
 import {
   draftForUrl,
@@ -12,7 +8,6 @@ import {
 import { HOME_URL, HISTORY_URL, TOR_HOME_URL } from '../src/store/index.ts';
 import { setUiLocale } from '../src/i18n/core.ts';
 
-// The expected names are Polish, whatever the system language is.
 setUiLocale('pl');
 
 assert.equal(titleForInternalUrl(HISTORY_URL, false), 'Historia');

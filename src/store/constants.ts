@@ -1,7 +1,6 @@
 import { t as tr } from '../i18n/core';
 import type { BookmarkFolder, SearchEngine, Settings, Shortcut, SideApp, ThemeId } from './types';
 
-/** Accent presets — values applied to settings.accent; classes for UI swatches */
 export const ACCENT_SWATCHES: { id: string; className: string; value: string }[] = [
   { id: '1', className: 'ui-swatch-1', value: '#6b9eff' },
   { id: '2', className: 'ui-swatch-2', value: '#4db6e2' },
@@ -25,7 +24,6 @@ export const SETTINGS_URL = 'about:settings';
 export const ABOUT_URL = 'djxxr://about';
 export const ABOUT_URL_ALT = 'about:about';
 
-/** Default folder for the bookmarks bar */
 export const BOOKMARKS_BAR_FOLDER_ID = 'folder-bar';
 export const BOOKMARKS_OTHER_FOLDER_ID = 'folder-other';
 
@@ -174,7 +172,6 @@ export const THEMES: Record<
   },
   paper: {
     label: 'Paper',
-    /** Soft iOS-like light — warm gray + gentle Vio violet, never hard #fff base */
     bg: '#F3F3F7',
     elev: '#FBFBFD',
     side: '#F6F6FA',

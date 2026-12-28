@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 
-/** Polish system language → 'pl', anything else → 'en'. */
+// Polish system language -> 'pl', anything else -> 'en'.
 function detectSystemLocale() {
   try {
     if (!app) return 'en';
@@ -17,25 +17,20 @@ function detectSystemLocale() {
   }
 }
 
-/** @param {unknown} setting 'auto' | 'pl' | 'en' */
 function resolveLocale(setting) {
   if (setting === 'pl' || setting === 'en') return setting;
   return detectSystemLocale();
 }
 
-/** @type {'pl'|'en'} */
 let current = 'en';
 
-/** @type {Record<string, unknown>|null} */
 let catalog = null;
 
 function catalogsDir() {
   let appPath = '';
   try {
     appPath = app && typeof app.getAppPath === 'function' ? app.getAppPath() : '';
-  } catch {
-    /* plain node (tests): no app */
-  }
+  } catch {}
   const candidates = [path.join(__dirname, '..', '..', 'src', 'i18n', 'locales')];
   if (appPath) {
     candidates.push(path.join(appPath, 'src', 'i18n', 'locales'), path.join(appPath, 'dist', 'locales'));
@@ -44,17 +39,11 @@ function catalogsDir() {
   for (const dir of candidates) {
     try {
       if (dir && fs.existsSync(path.join(dir, 'en.json'))) return dir;
-    } catch {
-      /* */
-    }
+    } catch {}
   }
   return candidates[0];
 }
 
-/**
- * @param {Record<string, unknown>} dict
- * @param {string} key
- */
 function lookup(dict, key) {
   if (!key || !dict) return undefined;
   if (typeof dict[key] === 'string') return dict[key];
@@ -67,10 +56,6 @@ function lookup(dict, key) {
   return typeof cur === 'string' ? cur : undefined;
 }
 
-/**
- * @param {string} template
- * @param {Record<string, string|number>|undefined} params
- */
 function interpolate(template, params) {
   if (!params) return template;
   return template.replace(/\{\{(\w+)\}\}/g, (_, k) =>
@@ -89,17 +74,12 @@ function loadCatalog(locale) {
     if (lang !== 'en') {
       try {
         return JSON.parse(fs.readFileSync(path.join(catalogsDir(), 'en.json'), 'utf8'));
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     return {};
   }
 }
 
-/**
- * @param {'auto'|'pl'|'en'} locale
- */
 function setAppLocale(locale) {
   current = resolveLocale(locale);
   catalog = loadCatalog(current);
@@ -110,10 +90,6 @@ function getAppLocale() {
   return current;
 }
 
-/**
- * @param {string} key
- * @param {Record<string, string|number>} [params]
- */
 function t(key, params) {
   if (!catalog) catalog = loadCatalog(current);
   let s = lookup(catalog, key);

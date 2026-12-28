@@ -27,10 +27,7 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   sideApps: [...DEFAULT_SIDE_APPS],
 
   setView: (v) => set({ view: v }),
-  /**
-   * Settings are a tab like History or Bookmarks, so opening them never unloads the page.
-   * A Tor window has no ordinary tabs: there they stay a full-window view.
-   */
+  /** Settings are a tab like History or Bookmarks, so opening them never unloads the page. */
   setSettingsTab: (tab) => {
     const { tabs, activeId, newTab, setActive, updateTab } = get();
     const active = tabs.find((x) => x.id === activeId);

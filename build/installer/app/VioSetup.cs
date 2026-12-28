@@ -1,7 +1,3 @@
-// Vio installer front-end (WPF, .NET Framework 4.8 — built into Windows 10/11).
-// Shows its own animated UI and runs the embedded electron-builder NSIS installer silently,
-// so auto-updates and the uninstaller keep working exactly as before.
-// C# 5 on purpose: compiled by the csc.exe that ships with Windows (no SDK needed).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -44,7 +40,6 @@ namespace VioSetup
                 else if (a.Equals("/S", StringComparison.OrdinalIgnoreCase)) silent = true;
                 else if (a.StartsWith("/dir=", StringComparison.OrdinalIgnoreCase)) dir = a.Substring(5);
             }
-            // One code base, three builds: full installer, web installer, uninstaller.
             if (Config.Mode == "uninstall") uninstall = true;
             else if (!uninstall) dir = TargetFromCommandLine();
             // "/S": install without any window. Vio is never started afterwards.
@@ -120,7 +115,6 @@ namespace VioSetup
         bool repair;
         readonly bool uninstallOnly;
         bool removing;
-        // Choices frozen when the user clicks Install; nothing reads the toggles after that.
         bool wantLaunch, wantShortcut, wantDefault;
         // The only gate for starting Vio: the toggle (frozen above) or the "Open Vio" button.
         bool launchAllowed;
@@ -159,7 +153,6 @@ namespace VioSetup
             if (light) ApplyLightTheme();
             ApplyTexts();
 
-            // targetDir: "/D=" for the installer, "/dir=" for the uninstaller.
             var existing = ExistingInstallDir();
             installDir = !string.IsNullOrEmpty(targetDir) ? targetDir : existing ?? System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Vio");
@@ -173,7 +166,6 @@ namespace VioSetup
                 orb.StreamSource = s;
                 orb.EndInit();
             }
-            // Light theme: the same planet, a bit more pastel.
             var planet = light ? Tint(orb, 0.0, 0.25) : (BitmapSource)orb;
             El<Image>("Orb").Source = planet;
             El<Image>("OrbGray").Source = Tint(planet, 1.0, 0.0);
@@ -197,8 +189,6 @@ namespace VioSetup
                 EnterPage(currentPage, 0.25);
             };
         }
-
-        // ── helpers ──────────────────────────────────────────────
 
         static Stream Res(string name)
         {
@@ -233,7 +223,6 @@ namespace VioSetup
             UpdateBar();
         }
 
-        // Copy of a bitmap pushed towards grey (gray) and towards white (white), alpha kept.
         static BitmapSource Tint(BitmapSource src, double gray, double white)
         {
             var bgra = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
@@ -283,7 +272,6 @@ namespace VioSetup
             };
             El<Button>("DeleteBtn").Click += delegate { BeginUninstall(false); };
             El<Button>("BackBtn").Click += delegate { ShowPage(El<Grid>("PageUninstall")); };
-            // The reason is optional: pick one, or click it again to clear.
             var reasons = El<Panel>("Reasons");
             foreach (UIElement child in reasons.Children)
             {
@@ -308,8 +296,6 @@ namespace VioSetup
                 if (e.Key == Key.Escape && !installing && currentPage == El<Grid>("PageWelcome")) Close();
             };
         }
-
-        // ── language and theme ───────────────────────────────────
 
         void Say(string name, string key)
         {
@@ -392,7 +378,6 @@ namespace VioSetup
 
         void ApplyLightTheme()
         {
-            // Same composition on a warm light grey (Vio's "Paper" theme colours).
             Paint("BgBrush", "#F3F3F7");
             Paint("TextBrush", "#1C1C1E");
             Paint("SoftBrush", "#3A3A42");
@@ -406,7 +391,6 @@ namespace VioSetup
             Paint("WarnBrush", "#B45309");
             Paint("EdgeBrush", "#14000000");
 
-            // Weaker glow and aurora, stars barely visible.
             El<Rectangle>("Aurora1").Opacity = 0.35;
             El<Rectangle>("Aurora2").Opacity = 0.35;
             El<Canvas>("Particles").Opacity = 0.18;
@@ -422,7 +406,6 @@ namespace VioSetup
             El<Ellipse>("Dot").Fill = new SolidColorBrush(Hex("#8B7CF6"));
         }
 
-        // First page when Vio is already on this computer: update, repair or uninstall.
         void ShowInstalledChoices()
         {
             var installed = InstalledVersion();
@@ -439,7 +422,6 @@ namespace VioSetup
 
             if (targetVersion == null)
             {
-                // Web installer: ask GitHub which version is the newest first.
                 El<TextBlock>("WelcomeText").Text = L.S("web.checking");
                 El<Button>("InstallBtn").IsEnabled = false;
                 El<Button>("RepairBtn").IsEnabled = false;
@@ -465,7 +447,6 @@ namespace VioSetup
             latestInstalled = Web && installed == targetVersion;
             if (latestInstalled)
             {
-                // Newest already here: the main button repairs, nothing else to download.
                 El<TextBlock>("WelcomeTitle").Text = L.S("web.latest.title");
                 El<TextBlock>("WelcomeText").Text = L.F("web.latest.text", installed);
                 El<TextBlock>("InstalledNote").Visibility = Visibility.Collapsed;
@@ -499,7 +480,6 @@ namespace VioSetup
             return "?";
         }
 
-        // Points for this version from CHANGELOG.md (at most four), in the Windows language.
         List<string> NewsItems()
         {
             var items = new List<string>();
@@ -545,8 +525,6 @@ namespace VioSetup
             ShowPage(El<Grid>("PageNews"));
             return true;
         }
-
-        // ── uninstall ────────────────────────────────────────────
 
         void BeginUninstall(bool keepData)
         {
@@ -649,20 +627,16 @@ namespace VioSetup
             El<FrameworkElement>("LaunchBtn").Visibility = Visibility.Collapsed;
             if (progressTimer != null) progressTimer.Stop();
             ShowPage(El<Grid>("PageDone"));
-            // The planet goes out.
             Fade(El<Grid>("Planet"), 0.12, 1400);
             Fade(El<Grid>("GlowHost"), 0, 1400);
             Fade(El<Canvas>("DotLayer"), 0, 900);
             Fade(El<Ellipse>("Ring"), 0.25, 1400);
         }
 
-        // ── ambient animation ────────────────────────────────────
-
         void StartAmbient()
         {
             if (!motion) { PlaceDot(0); return; }
 
-            // At rest the planet breathes very slowly (5 s cycle); nothing else pulses.
             var breath = new ScaleTransform(1, 1);
             El<Grid>("Planet").RenderTransform = breath;
             var breathe = new DoubleAnimation(1.0, 1.02, Ms(2500))
@@ -674,11 +648,9 @@ namespace VioSetup
             breath.BeginAnimation(ScaleTransform.ScaleXProperty, breathe);
             breath.BeginAnimation(ScaleTransform.ScaleYProperty, breathe);
 
-            // Aurora drifts (transform only).
             Drift(El<Rectangle>("Aurora1"), 40, 26, 9000);
             Drift(El<Rectangle>("Aurora2"), -36, -22, 11000);
 
-            // Shimmer on the progress bar.
             var shimmer = (TranslateTransform)root.FindName("ShimmerMove");
             shimmer.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-90, 520, Ms(1600))
             {
@@ -743,13 +715,11 @@ namespace VioSetup
             if (now == lastFrame) return;
             double dt = lastFrame == TimeSpan.Zero ? 0 : (now - lastFrame).TotalSeconds;
             lastFrame = now;
-            // The moon speeds up a little as the work progresses.
             double boost = installing ? 0.6 * shownProgress / 100 : 0;
             dotAngle += dt * (2 * Math.PI / 9.0) * (1 + boost);
             PlaceDot(dotAngle);
         }
 
-        // A small moon circles the orb on a tilted ellipse, passing behind it.
         void PlaceDot(double t)
         {
             var dot = El<Ellipse>("Dot");
@@ -764,9 +734,6 @@ namespace VioSetup
             dot.Opacity = front ? 1 : 0.45;
         }
 
-        // ── planet states ────────────────────────────────────────
-
-        // The glow grows gently with the percentage.
         void SetGlow(double p)
         {
             var host = El<Grid>("GlowHost");
@@ -782,7 +749,6 @@ namespace VioSetup
             element.BeginAnimation(OpacityProperty, new DoubleAnimation(to, Ms(ms)) { EasingFunction = EaseOut() });
         }
 
-        // Error: the planet dims and loses some colour. No red, no blinking.
         void Dim()
         {
             Fade(El<Image>("OrbGray"), 0.75, 600);
@@ -798,7 +764,6 @@ namespace VioSetup
             SetGlow(0);
         }
 
-        // One soft flash when the work is done.
         void Flash()
         {
             if (!motion) return;
@@ -808,8 +773,6 @@ namespace VioSetup
             anim.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(400))));
             El<Ellipse>("Flash").BeginAnimation(OpacityProperty, anim);
         }
-
-        // ── pages ────────────────────────────────────────────────
 
         void ShowPage(Grid next)
         {
@@ -832,7 +795,6 @@ namespace VioSetup
             EnterPage(next, 0.08);
         }
 
-        // Children of the page's panel slide in one after another.
         void EnterPage(Grid page, double delaySec)
         {
             page.Visibility = Visibility.Visible;
@@ -891,8 +853,6 @@ namespace VioSetup
             }
         }
 
-        // ── install ──────────────────────────────────────────────
-
         static bool SameDir(string a, string b)
         {
             return string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
@@ -941,7 +901,6 @@ namespace VioSetup
             shake.BeginAnimation(TranslateTransform.XProperty, anim);
         }
 
-        // Smooth bar towards targetProgress; the planet's glow follows while installing.
         void StartProgress()
         {
             shownProgress = 0;
@@ -1004,7 +963,6 @@ namespace VioSetup
             tipTimer.Start();
         }
 
-        // Web installer: download finished and verified, now the same install as the full one.
         void BeginInstallPhase()
         {
             targetProgress = 0;
@@ -1031,7 +989,6 @@ namespace VioSetup
             return L.F("web.progress", Mb(done), Mb(Math.Max(total, done)), (bytesPerSec / 1048576.0).ToString("0.0"), left);
         }
 
-        // Downloads the newest release into tempDir (bar 0–100%, speed and time left), verified.
         string DownloadRelease(string tempDir)
         {
             var rel = release ?? WebRelease.Latest();
@@ -1083,7 +1040,6 @@ namespace VioSetup
             var track = El<Grid>("Track");
             var fill = El<Border>("Fill");
             double p = Math.Max(0, Math.Min(100, shownProgress));
-            // The full-width fill slides in from the left: transform only, no relayout.
             ((TranslateTransform)fill.RenderTransform).X = -track.ActualWidth * (1 - p / 100);
             fill.Opacity = track.ActualWidth > 0 && p > 0 ? 1 : 0;
             El<TextBlock>("PercentText").Text = ((int)Math.Round(p)) + "%";
@@ -1105,13 +1061,10 @@ namespace VioSetup
                 Directory.CreateDirectory(tempDir);
                 string payload = System.IO.Path.Combine(tempDir, "Vio-Setup.exe");
 
-                // 1. Web: download and verify first. Full: unpack the embedded installer (0–8%).
                 if (Web) payload = DownloadRelease(tempDir);
                 else ExtractPayload(payload, part => SetTarget(8 * part));
-                // Expected size on disk; the web build estimates it from the download.
                 long expected = !Web && Config.TotalBytes > 0 ? Config.TotalBytes : Math.Max(1, new FileInfo(payload).Length * 4);
 
-                // 2. Run it silently; progress = bytes written into the install folder (8–98%).
                 var started = DateTime.UtcNow.AddSeconds(-2);
                 var psi = new ProcessStartInfo(payload, PayloadArgs(dir))
                 {
@@ -1141,7 +1094,6 @@ namespace VioSetup
             }
             catch (Exception ex)
             {
-                // Web errors are one plain sentence already; ask GitHub again on retry.
                 bool plain = ex is SetupError;
                 var msg = plain || !Web ? ex.Message : L.S("web.server");
                 Dispatcher.BeginInvoke(new Action(() =>
@@ -1211,7 +1163,6 @@ namespace VioSetup
                 if (progressTimer != null) progressTimer.Stop();
                 if (wantLaunch)
                 {
-                    // Still show the done screen briefly, then hand over to the browser.
                     ShowDone();
                     var go = new DispatcherTimer { Interval = TimeSpan.FromSeconds(motion ? 2.2 : 0.8) };
                     go.Tick += delegate { go.Stop(); launchAllowed = true; Launch(); OfferDefaultBrowser(); Close(); };
@@ -1242,7 +1193,6 @@ namespace VioSetup
             ShowCheck();
         }
 
-        // The check mark eases in right after the flash.
         void ShowCheck()
         {
             var art = El<Canvas>("CheckArt");

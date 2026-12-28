@@ -6,7 +6,6 @@ type Props = {
   errorCode: number;
   description?: string;
   onRetry: () => void;
-  /** crash | network */
   kind?: 'crash' | 'network';
 };
 
@@ -38,7 +37,6 @@ export function classifyError(code: number, kind?: string, description?: string)
   return 'generic';
 }
 
-/** Kinds that usually fix themselves when the network comes back. */
 const NETWORK_KINDS = new Set<ErrorKind>(['offline', 'dns', 'timeout', 'refused', 'generic']);
 
 function hostOf(url: string): string {
@@ -58,7 +56,7 @@ export function ErrorPage({ url, errorCode, description, onRetry, kind }: Props)
   const retryRef = useRef(onRetry);
   retryRef.current = onRetry;
 
-  // Back online → reload by itself (never for certificate problems).
+  // Back online -> reload by itself (never for certificate problems).
   useEffect(() => {
     if (!NETWORK_KINDS.has(k)) return;
     const onOnline = () => {

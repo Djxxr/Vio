@@ -65,7 +65,6 @@ function barBookmarks(bookmarks: Bookmark[]): Bookmark[] {
   );
 }
 
-/** Anything to show on the bar (bookmarks or subfolders in the bar folder)? */
 export function hasBookmarksBarContent(bookmarks: Bookmark[], folders: BookmarkFolder[]): boolean {
   return (
     barBookmarks(bookmarks).length > 0 ||
@@ -277,9 +276,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
           try {
             const data = await window.shell?.faviconCacheGet?.(url);
             if (typeof data === 'string' && data.startsWith('data:')) next[url] = data;
-          } catch {
-            /* */
-          }
+          } catch {}
         }),
       );
       if (!cancelled) setFavicons((p) => ({ ...p, ...next }));
@@ -338,9 +335,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     let title = url;
     try {
       title = new URL(url).hostname.replace(/^www\./, '') || url;
-    } catch {
-      /* */
-    }
+    } catch {}
     addBookmarkWithToast({ title, url, folderId });
   }, []);
 

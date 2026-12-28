@@ -1,6 +1,3 @@
-/**
- * Pure helpers for omnibox / tab navigation titles (no React).
- */
 import { t } from '../i18n/core';
 import {
   ABOUT_URL,

@@ -1,7 +1,3 @@
-/**
- * Archive idle helpers (renderer lib).
- * Run: npx tsx test/tab-archive-logic.test.mjs
- */
 import assert from 'node:assert/strict';
 import {
   archiveIdleMs,

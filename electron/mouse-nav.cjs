@@ -1,22 +1,8 @@
-/**
- * Mouse X1/X2 navigation + diagnostics (DJXXR_DEBUG_MOUSE=1).
- *
- * Diagnosis (Windows / Electron 44):
- * - BrowserWindow 'app-command' does NOT fire for physical/SendInput XBUTTON.
- * - webContents 'before-mouse-event' DOES fire with button "back" | "forward"
- *   (guest = over page; host = over chrome UI).
- * - DOM mouseup/auxclick button 3/4 also fire when before-mouse does not preventDefault.
- *
- * All sources → shell:browser-nav → renderer navigateHistory(tabId, dir) with 150ms dedup.
- * Do NOT preventDefault — pages that handle X1/X2 still receive the event; dedup stops double nav.
- */
 'use strict';
 
 const { BrowserWindow } = require('electron');
 
-/** @type {WeakSet<object>} */
 const attached = new WeakSet();
-/** @type {WeakMap<object, import('electron').BrowserWindow>} */
 const guestHost = new WeakMap();
 let lastNavAt = 0;
 const DEDUP_MS = 150;
@@ -34,33 +20,21 @@ function resolveHost(wc) {
   try {
     const mapped = guestHost.get(wc);
     if (mapped && !mapped.isDestroyed()) return mapped;
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     const from = BrowserWindow.fromWebContents(wc);
     if (from && !from.isDestroyed()) return from;
-  } catch {
-    /* */
-  }
+  } catch {}
   try {
     if (typeof wc.getOwnerBrowserWindow === 'function') {
       const ow = wc.getOwnerBrowserWindow();
       if (ow && !ow.isDestroyed()) return ow;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   const all = BrowserWindow.getAllWindows();
   return all.find((w) => !w.isDestroyed()) || null;
 }
 
-/**
- * Soft IPC / direct guest nav dedup (renderer also dedups at 150ms).
- * @param {'back'|'forward'} dir
- * @param {string} source
- * @param {import('electron').WebContents} [fromWc]
- */
 function emitNav(dir, source, fromWc) {
   const now = Date.now();
   if (now - lastNavAt < DEDUP_MS) {
@@ -75,7 +49,6 @@ function emitNav(dir, source, fromWc) {
   }
   log('emit', { dir, source, hostId: host.id });
 
-  // Guest: navigate the webContents directly (reliable vs renderer goBack race).
   let handled = false;
   try {
     const typ = typeof fromWc?.getType === 'function' ? fromWc.getType() : '';
@@ -101,10 +74,6 @@ function emitNav(dir, source, fromWc) {
   return true;
 }
 
-/**
- * @param {import('electron').WebContents} wc
- * @param {{ host?: import('electron').BrowserWindow, label?: string }} [opts]
- */
 function attachSideButtons(wc, opts = {}) {
   if (!wc || wc.isDestroyed()) return;
   if (opts.host) guestHost.set(wc, opts.host);
@@ -126,7 +95,6 @@ function attachSideButtons(wc, opts = {}) {
       }
       if (typ !== 'mouseUp') return;
       if (btn !== 'back' && btn !== 'forward') return;
-      // No preventDefault — page handlers still run; renderer dedups duplicate sources.
       emitNav(btn === 'back' ? 'back' : 'forward', `before-mouse:${label}`, wc);
     });
   } catch (err) {
@@ -139,15 +107,10 @@ function attachSideButtons(wc, opts = {}) {
         if (input.type !== 'keyDown') return;
         log('before-input', label, { key: input.key, code: input.code });
       });
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 }
 
-/**
- * @param {import('electron').BrowserWindow} bw
- */
 function attachAppCommandFallback(bw) {
   bw.on('app-command', (e, cmd) => {
     log('app-command', { cmd, winId: bw.id });
@@ -164,6 +127,5 @@ module.exports = {
   attachSideButtons,
   attachAppCommandFallback,
   emitNav,
-  /** @deprecated use attachSideButtons */
   attachMouseListeners: attachSideButtons,
 };

@@ -187,7 +187,6 @@ export function WidgetStrip({
   locked: boolean;
   onExitEdit?: () => void;
   onOpenGallery?: () => void;
-  /** Live preview in Personalize — no suggest portals / autofocus */
   preview?: boolean;
 }) {
   const t = useT();
@@ -234,7 +233,6 @@ export function WidgetStrip({
     }
   }, [patchSettings, settings.homeLayoutPreset]);
 
-  /* Measure the zone (same box as the canvas, stable when the strip takes over). */
   useLayoutEffect(() => {
     const el = rootRef.current?.parentElement;
     if (!el) return;
@@ -253,7 +251,7 @@ export function WidgetStrip({
       };
       metricsRef.current = next;
       setMetrics(next);
-      // Compact strip under search is view-only — never rewrite stored x/y on resize
+      // Compact strip under search is view-only, never rewrite stored x/y on resize
       setFlexFallback((prev) => nextFlexFallback(prev, width));
     };
     measure();
@@ -284,7 +282,7 @@ export function WidgetStrip({
     ],
   );
 
-  // Too small to keep every widget clear of the chrome wall → stacked column instead of overlap
+  // Too small to keep every widget clear of the chrome wall -> stacked column instead of overlap
   const fitsCanvas = useMemo(
     () => !metrics || widgetsFitCanvas(widgets, metrics, chromeBoxes(metrics)),
     [metrics, widgets, chromeBoxes],
@@ -378,7 +376,6 @@ export function WidgetStrip({
     [onChange, widgets],
   );
 
-  /** On-screen boxes (after the chrome wall / resize relayout) of everything except `excludeKey`. */
   const allOtherBoxes = useCallback(
     (excludeKey: string, m: CanvasMetrics): PlaceBox[] => {
       const walls = chromeBoxes(m, excludeKey);
@@ -527,9 +524,7 @@ export function WidgetStrip({
       const target = e.currentTarget as HTMLElement;
       try {
         target.setPointerCapture(e.pointerId);
-      } catch {
-        /* ignore */
-      }
+      } catch {}
       const next: DragLive = {
         key,
         left: box.left,
@@ -552,9 +547,7 @@ export function WidgetStrip({
         if (ev.pointerId !== next.pointerId) return;
         try {
           if (target.hasPointerCapture?.(ev.pointerId)) target.releasePointerCapture(ev.pointerId);
-        } catch {
-          /* ignore */
-        }
+        } catch {}
         target.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointermove', onMove);
         target.removeEventListener('pointerup', onUp);
@@ -573,8 +566,8 @@ export function WidgetStrip({
     [editMode, locked, stripMode, applyDragFrame, endDrag],
   );
 
-  // FLIP: remember where every card was, then (after the new layout renders) play the
-  // offset back to zero with a transform — left/top/width/height never animate.
+  // FLIP: remember where every card was, then (after the new layout renders) play the offset back to
+  // zero with a transform, left/top/width/height never animate.
   const flipFromRef = useRef<Map<string, DOMRect> | null>(null);
   const recordFlip = () => {
     const m = new Map<string, DOMRect>();
@@ -641,7 +634,7 @@ export function WidgetStrip({
       headerBottom: 320,
     };
 
-  /** Stored coords → on-screen place (canvas + chrome wall + no stacking). Does not mutate store. */
+  /** Stored coords -> on-screen place (canvas + chrome wall + no stacking). Does not mutate store. */
   const restMetrics = metricsOrFallback();
   const visualWidgets = layoutWidgetsVisual(widgets, restMetrics, chromeBoxes(restMetrics));
 
@@ -762,7 +755,6 @@ export function WidgetStrip({
           const px = sizePx(w.size);
           const h = cells.h * HOME_GRID_PX;
           const resolvedStyle = (w.style || widgetStyle) as HomeWidgetStyle;
-          // List order in Personalize = stack order on page (later = higher)
           const stackZ = 2 + wi;
           let style: CSSProperties = { width: px, maxWidth: '100%', zIndex: stackZ };
           let box: PlaceBox = { left: 0, top: 0, width: px, height: h };

@@ -19,7 +19,6 @@ export type SettingsTarget =
 const POP_W = 268;
 const POP_H = 360;
 
-/** Flip / shift so popover stays in viewport and prefers not covering the widget. */
 export function placeFloatingPopover(
   anchor: DOMRect,
   popW = POP_W,
@@ -30,12 +29,12 @@ export function placeFloatingPopover(
   const PAD = 8;
 
   const candidates: { left: number; top: number }[] = [
-    { left: anchor.right + PAD, top: anchor.top }, // right of widget
-    { left: anchor.left - popW - PAD, top: anchor.top }, // left of widget
-    { left: anchor.left, top: anchor.bottom + PAD }, // below
-    { left: anchor.left, top: anchor.top - popH - PAD }, // above
-    { left: anchor.right + PAD, top: anchor.bottom - popH }, // right-bottom
-    { left: anchor.left - popW - PAD, top: anchor.bottom - popH }, // left-bottom
+    { left: anchor.right + PAD, top: anchor.top },
+    { left: anchor.left - popW - PAD, top: anchor.top },
+    { left: anchor.left, top: anchor.bottom + PAD },
+    { left: anchor.left, top: anchor.top - popH - PAD },
+    { left: anchor.right + PAD, top: anchor.bottom - popH },
+    { left: anchor.left - popW - PAD, top: anchor.bottom - popH },
   ];
 
   const overlaps = (left: number, top: number) =>
@@ -54,7 +53,6 @@ export function placeFloatingPopover(
     if (!overlaps(left, top) && inView(left, top)) return { left, top };
   }
 
-  // Fallback: clamp beside, even if partial overlap is inevitable on tiny screens
   let left = anchor.right + PAD;
   if (left + popW > vw - PAD) left = Math.max(PAD, anchor.left - popW - PAD);
   const top = Math.min(Math.max(PAD, anchor.top), vh - popH - PAD);
@@ -215,7 +213,7 @@ export function WidgetSettingsPopover({
               location={String(target.settings?.location || '')}
               onChange={(next) => {
                 onPatchWidgetSettings(next);
-                /* keep popover target in sync for controlled field */
+                // Keep popover target in sync for controlled field
               }}
             />
           )}

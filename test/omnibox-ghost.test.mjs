@@ -6,28 +6,22 @@ import {
   shouldShowOmniboxGhost,
 } from '../src/lib/omniboxGhost.ts';
 
-// normalize
 assert.equal(normalizeGhostFill('https://www.youtube.com/'), 'youtube.com');
 assert.equal(normalizeGhostFill('www.Google.com'), 'Google.com');
 
-// match: you → tube.com
 assert.equal(matchOmniboxGhost('you', 'youtube.com'), 'tube.com');
 assert.equal(matchOmniboxGhost('YOU', 'youtube.com'), 'tube.com');
 assert.equal(matchOmniboxGhost('you', 'https://www.youtube.com'), 'tube.com');
 
-// your → no match against youtube
 assert.equal(matchOmniboxGhost('your', 'youtube.com'), '');
 
-// yo → utube.com
 assert.equal(matchOmniboxGhost('yo', 'youtube.com'), 'utube.com');
 
-// empty / spaces / bangs / http typed
 assert.equal(matchOmniboxGhost('', 'youtube.com'), '');
 assert.equal(matchOmniboxGhost('you tube', 'youtube.com'), '');
 assert.equal(matchOmniboxGhost('!g', 'youtube.com'), '');
 assert.equal(matchOmniboxGhost('https://you', 'youtube.com'), '');
 
-// shouldShow: caret at end, no selection
 assert.equal(
   shouldShowOmniboxGhost({
     typed: 'you',
@@ -84,7 +78,6 @@ assert.equal(
   'list selection → no ghost',
 );
 
-// navigate
 assert.equal(ghostNavigateUrl('you', 'youtube.com'), 'https://youtube.com');
 assert.equal(ghostNavigateUrl('youtube.com', 'youtube.com'), 'https://youtube.com');
 

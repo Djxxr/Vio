@@ -76,11 +76,9 @@ import { createTabGroupsSlice } from './tabGroupsSlice';
 import { createUiSlice } from './uiSlice';
 import type { Settings } from './types';
 
-// Fill home defaults after helpers are available (same as former store.ts module init).
 DEFAULT_SETTINGS.homeWidgets = defaultHomeWidgets(DEFAULT_SETTINGS);
 DEFAULT_SETTINGS.homeChrome = defaultHomeChrome();
 
-/** Per-site zoom as last read from disk (see partialize). */
 let savedZoomFactors: Settings['zoomFactors'] = {};
 
 type PersistSnapshot = {
@@ -88,7 +86,6 @@ type PersistSnapshot = {
   version?: number;
 };
 
-/** Avoid white screen when localStorage JSON is corrupt — backup + reset. */
 const safePersistStorage = {
   getItem: (name: string): PersistSnapshot | null => {
     let raw: string | null;
@@ -104,9 +101,7 @@ const safePersistStorage = {
       try {
         localStorage.setItem(`${name}.corrupt-${Date.now()}`, raw);
         localStorage.removeItem(name);
-      } catch {
-        /* */
-      }
+      } catch {}
       console.warn(
         '[persist] corrupted localStorage — restored default settings (backup .corrupt-*)',
         err,
@@ -117,9 +112,7 @@ const safePersistStorage = {
             detail: { reason: 'corrupt-json', key: name },
           }),
         );
-      } catch {
-        /* */
-      }
+      } catch {}
       return null;
     }
   },
@@ -133,9 +126,7 @@ const safePersistStorage = {
   removeItem: (name: string) => {
     try {
       localStorage.removeItem(name);
-    } catch {
-      /* */
-    }
+    } catch {}
   },
 };
 
@@ -158,8 +149,6 @@ export const useStore = create<StoreState>()(
         bangs: s.bangs,
         shortcuts: s.shortcuts,
         sideApps: s.sideApps,
-        // history: ONLY electron/history.cjs
-        // bookmarks: ONLY electron/bookmarks.cjs (djxxr-bookmarks.json)
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
@@ -169,7 +158,6 @@ export const useStore = create<StoreState>()(
         mergedSettings = normalizeSettingsFields(
           mergedSettings as unknown as Record<string, unknown>,
         ) as unknown as Settings;
-        // Ensure derive path matches legacy when preset already set via normalizeSettingsFields
         if (!(p.settings as Settings | undefined)?.homeLayoutPreset) {
           mergedSettings.homeLayoutPreset = deriveHomeLayoutPreset(mergedSettings);
         }
@@ -221,10 +209,6 @@ export const useStore = create<StoreState>()(
   ),
 );
 
-/**
- * Every window has its own copy of the settings and saves all of them, so a second window used
- * to write its old copy over a change made in the first. Take over what another window saves.
- */
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
     if (e.key === PERSIST_KEY && e.newValue) void useStore.persist.rehydrate();
@@ -235,7 +219,6 @@ export type { StoreState };
 export type { TabGroup, TabGroupColor } from './tabGroupsSlice';
 export { TAB_GROUP_COLORS } from './tabGroupsSlice';
 
-// Re-export public API (same surface as former src/store.ts)
 export type {
   PasswordGeneratorOptions,
   Bang,

@@ -4,10 +4,6 @@ const { t: tr } = require('../lib/locale.cjs');
 
 const C = require('./channels.cjs');
 
-/**
- * Window / tab / session / page chrome IPC.
- * @param {object} deps
- */
 function register(deps) {
   const {
     ipcMain,
@@ -170,7 +166,7 @@ function register(deps) {
   );
 
   // Tab thumbnails: only guests hosted by the asking window, downscaled, never written to disk.
-  /** Tab torn off the strip: clean the payload (never trust the renderer blindly). */
+  // Tab torn off the strip: clean the payload (never trust the renderer blindly).
   function cleanDetachedTab(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const url = typeof raw.url === 'string' ? raw.url.trim() : '';
@@ -197,10 +193,8 @@ function register(deps) {
     return out;
   }
 
-  /**
-   * Back/forward entries can only be restored on a guest that has not loaded anything yet,
-   * so arm a one-shot hook for the next webview attached to the target window.
-   */
+  // Back/forward entries can only be restored on a guest that has not loaded anything yet, so arm a
+  // one-shot hook for the next webview attached to the target window.
   function armNavRestore(win, tab) {
     const nav = tab.navHistory;
     if (!win || win.isDestroyed() || !nav) return;
@@ -211,22 +205,19 @@ function register(deps) {
       if (timer) clearTimeout(timer);
       try {
         if (/^tor-/i.test(String((guest.session && guest.session.partitionName) || ''))) return;
-        // The webview loads the current page itself right after this, so restore only the
-        // entries before it (the current page then lands on top; forward entries are dropped).
+        // The webview loads the current page itself right after this, so restore only the entries
+        // before it (the current page then lands on top; forward entries are dropped).
         const back = nav.urlChain.slice(0, nav.index);
         if (!back.length) return;
         void guest.navigationHistory
           .restore({ index: back.length - 1, entries: back.map((url) => ({ url, title: '' })) })
           .catch(() => {});
-      } catch {
-        /* history is best effort */
-      }
+      } catch {}
     };
     wc.on('did-attach-webview', onAttach);
     timer = setTimeout(() => wc.removeListener('did-attach-webview', onAttach), 15000);
   }
 
-  /** Move a torn-off tab to a same-type window under the cursor, or open it in a new one. */
   ipcMain.handle(
     C.TAB_DETACH,
     wrapApp((event, payload) => {
@@ -235,7 +226,6 @@ function register(deps) {
       const tab = cleanDetachedTab(payload.tab);
       if (!tab) return { ok: false };
       const srcMeta = windowMode.getWindowMeta(src);
-      // Window type follows the tab: Tor tab -> Tor window, private window -> private (same partition).
       const mode = payload.tab && payload.tab.mode;
       const kind = mode === 'tor' ? 'tor' : srcMeta.mode === 'private' ? 'private' : 'normal';
       if (mode === 'private' && kind !== 'private') return { ok: false };
@@ -244,7 +234,6 @@ function register(deps) {
       const y = Number(payload.screenY);
       const hasPoint = Number.isFinite(x) && Number.isFinite(y);
 
-      // Dropped on another Vio window of the same type (and partition): hand the tab over.
       if (hasPoint && kind !== 'tor') {
         const target = BrowserWindow.getAllWindows().find((w) => {
           if (w === src || w.isDestroyed() || !w.isVisible() || w.isMinimized()) return false;

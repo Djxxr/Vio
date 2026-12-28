@@ -5,8 +5,8 @@ import { homeBgCssUrl } from '../lib/homeBg';
 import { WidgetStrip } from '../widgets/WidgetStrip';
 import { useT } from '../i18n';
 
-// Opened rarely — keep them out of the startup chunk; mounted on first open and kept
-// mounted afterwards so their exit animations still run.
+// Opened rarely, keep them out of the startup chunk; mounted on first open and kept mounted afterwards
+// so their exit animations still run.
 const PersonalizeSheet = lazy(() =>
   import('./personalize/PersonalizeSheet').then((m) => ({ default: m.PersonalizeSheet })),
 );
@@ -60,7 +60,6 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
     return () => window.removeEventListener('keydown', onKey);
   }, [customize, editMode]);
 
-  /* Drift wash on `.app` so the icon rail shares the NTP plane */
   useEffect(() => {
     const app = document.querySelector('.app');
     if (!app) return;

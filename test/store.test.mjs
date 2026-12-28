@@ -1,10 +1,5 @@
-/**
- * Store pure helpers + tab/session actions.
- * Run: npx tsx test/store.test.mjs
- */
 import assert from 'node:assert/strict';
 
-// Minimal localStorage for zustand persist during import
 const mem = new Map();
 globalThis.localStorage = {
   getItem: (k) => (mem.has(k) ? mem.get(k) : null),
@@ -96,7 +91,6 @@ assert.ok(
   }).length >= 1,
 );
 
-// --- tab / session actions ---
 {
   useStore.getState().restoreSessionTabs(
     [{ id: 'base', title: 'Home', url: HOME_URL, mode: 'normal' }],

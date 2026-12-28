@@ -25,9 +25,7 @@ function ShortcutIcon({ url, label }: { url: string; label: string }) {
       try {
         const put = await window.shell?.faviconCachePut?.(url, '');
         if (!cancelled && typeof put === 'string' && put.startsWith('data:')) setSrc(put);
-      } catch {
-        /* letter tile */
-      }
+      } catch {}
     })();
     return () => {
       cancelled = true;

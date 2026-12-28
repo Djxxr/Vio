@@ -6,13 +6,6 @@ import { useStore, type UiLocaleSetting } from '../../../store';
 import { HOME_URL } from '../../../store/constants';
 import { FieldRow, SettingsGroup, Toggle } from '../SettingsControls';
 
-/**
- * General options, split across categories:
- *  - general:   language, name, home page, startup, spell check
- *  - downloads: where files go
- *  - tabs:      picture-in-picture, link preview
- *  - search:    how searches open
- */
 export function GeneralSection({
   part = 'general',
 }: {

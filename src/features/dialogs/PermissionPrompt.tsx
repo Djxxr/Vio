@@ -89,7 +89,6 @@ function Card({ ask, onDone }: { ask: PermAsk; onDone: Props['onDone'] }) {
   );
 }
 
-/** "site wants to use your microphone", sliding out under the address bar. */
 export function PermissionPrompt({ ask, onDone }: Props) {
   return createPortal(
     <AnimatePresence>{ask && <Card key={ask.askId} ask={ask} onDone={onDone} />}</AnimatePresence>,

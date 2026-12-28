@@ -30,13 +30,12 @@ export function useOmniboxDraft({
   isInternalAbout,
 }: UseOmniboxDraftArgs): UseOmniboxDraftResult {
   const [draft, setDraft] = useState(isHome || isTorHome ? '' : (activeUrl ?? ''));
-  /** Omnibox: user is editing — ignore navigations / tab URL sync for draft */
   const omniEditingRef = useRef(false);
   const omniFocusedRef = useRef(false);
 
   useEffect(() => {
-    // Only block sync while the field is focused *and* dirty; otherwise adopt page URL
-    // so idle display (search query / short host) always tracks the real navigation.
+    // Only block sync while the field is focused *and* dirty; otherwise adopt page URL so idle display
+    // (search query / short host) always tracks the real navigation.
     if (omniEditingRef.current && omniFocusedRef.current) return;
     omniEditingRef.current = false;
     if (isHome || isTorHome || isInternalAbout) setDraft('');

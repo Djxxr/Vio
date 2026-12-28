@@ -1,15 +1,8 @@
-/**
- * The one place for short messages in Vio: `toast(text, { action, duration })`.
- * Rendered by <ToastHost />. No DOM access here, so store slices may call it.
- */
-
 export type ToastCloseReason = 'action' | 'timeout' | 'dismiss';
 
 export type ToastOptions = {
   action?: { label: string; run: () => void };
-  /** Milliseconds on screen; the countdown stops while the pointer is over it. */
   duration?: number;
-  /** A toast with the same id replaces the previous one. */
   id?: string;
   onClose?: (reason: ToastCloseReason) => void;
 };

@@ -1,12 +1,3 @@
-/**
- * In-memory per-tab back/forward chain (includes about:*).
- * Not browsing history — session chrome only; never persisted to disk/Zustand visits.
- */
-
-/**
- * `ok[i]` = the webview committed stack[i] (did-navigate). Entries recorded only from
- * the tab URL (navigation intent) that never committed are redirect hops.
- */
 type SessionEntry = { stack: string[]; index: number; ok: boolean[] };
 
 const byTab = new Map<string, SessionEntry>();
@@ -20,10 +11,6 @@ function entry(tabId: string): SessionEntry {
   return e;
 }
 
-/**
- * Record a navigation to `url` (new entry or sync after webview back/forward).
- * `committed` = reported by the webview after the navigation committed.
- */
 export function recordTabSessionUrl(tabId: string, url: string, committed = false): void {
   if (!tabId || !url) return;
   const e = entry(tabId);
@@ -77,12 +64,6 @@ export function tabSessionBack(tabId: string): string | null {
   return e.stack[e.index] ?? null;
 }
 
-/**
- * Back when the webview itself has nothing to go back to (redirect hop after an about:*
- * page, webview recreated after sleep). Skips entries that never committed — stepping
- * onto a redirect hop (x.com → www.x.com) just redirects forward again. Lands on the
- * closest earlier committed or internal (`isInternal`) entry, else the previous one.
- */
 export function tabSessionBackTo(
   tabId: string,
   isInternal: (url: string) => boolean,
@@ -118,14 +99,12 @@ export function pruneTabSessionHistory(liveIds: Iterable<string>): void {
   }
 }
 
-/** Snapshot for archive persistence (clone; empty → null). */
 export function exportTabSessionHistory(tabId: string): { stack: string[]; index: number } | null {
   const e = byTab.get(tabId);
   if (!e || e.stack.length === 0 || e.index < 0) return null;
   return { stack: e.stack.slice(), index: e.index };
 }
 
-/** Restore archive session onto a (possibly new) tab id. */
 export function importTabSessionHistory(
   tabId: string,
   session: { stack: string[]; index: number } | null | undefined,

@@ -44,16 +44,10 @@ html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner {
 `.trim();
 }
 
-/** Jasne motywy chrome Vio (Paper / Daylight). */
 export function isLightChromeTheme(theme: ThemeId): boolean {
   return theme === 'paper';
 }
 
-/**
- * Maps the page setting → Electron nativeTheme (prefers-color-scheme in webviews).
- * `system` = follow the Vio theme (not the OS) — Paper → light, the rest → dark.
- * `followOs` (Vio “System” theme) → `system`, so prefers-color-scheme reads the real OS.
- */
 export function nativeThemeSource(
   scheme: PageColorScheme,
   chromeTheme?: ThemeId,

@@ -1,8 +1,5 @@
-/**
- * Home widgets never land on clock / search / shortcuts (invisible wall), never stack,
- * and return to their spot when the window grows back.
- * Run: npx tsx test/widget-wall.test.mjs
- */
+// Home widgets never land on clock / search / shortcuts (invisible wall), never stack, and return to
+// their spot when the window grows back.
 import assert from 'node:assert/strict';
 import {
   CHROME_WALL_GAP,
@@ -39,7 +36,7 @@ const widgets = layoutWidgetsInCenteredRow([
 function check(width, height) {
   const m = metrics(width, height);
   const walls = defaultHomeChrome().map((c) => chromeToPx(c, m));
-  if (!widgetsFitCanvas(widgets, m, walls)) return null; // UI switches to the stacked strip
+  if (!widgetsFitCanvas(widgets, m, walls)) return null;
   const placed = layoutWidgetsVisual(widgets, m, walls).map((w) => widgetToPx(w, m));
   for (const [i, box] of placed.entries()) {
     for (const wall of walls) {
@@ -57,7 +54,6 @@ function check(width, height) {
   return placed;
 }
 
-// "Center all" in a short window used to clamp the row onto the search bar
 for (const [w, h] of [
   [1300, 760],
   [1300, 620],
@@ -72,7 +68,7 @@ for (const [w, h] of [
 assert.ok(check(1600, 900) && check(1300, 760) && check(1920, 1000), 'roomy windows stay free-placed');
 assert.equal(check(1100, 600), null, 'cramped window falls back to the stacked strip');
 
-// Resize down and back up → identical layout (view-only relayout, store untouched)
+// Resize down and back up -> identical layout (view-only relayout, store untouched)
 const big = JSON.stringify(check(1600, 900));
 check(1200, 700);
 assert.equal(JSON.stringify(check(1600, 900)), big, 'layout restores after resize');

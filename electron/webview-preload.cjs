@@ -2,8 +2,6 @@
 
 const { ipcRenderer } = require('electron');
 
-// Proof / diagnostics: one execution per document in the webview main frame.
-// will-attach-webview sets preload only on the guest main world — iframes must not load this file.
 const __djxxrPreloadRunId = `wv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 try {
   const frame = typeof window !== 'undefined' && window === window.top ? 'main' : 'subframe';
@@ -12,7 +10,6 @@ try {
   console.debug('[webview-preload] run', { id: __djxxrPreloadRunId });
 }
 
-// Fallback cosmetic CSS when Ghostery is down (getCosmeticCss returns '' while Ghostery session preload handles cosmetics).
 function injectLegacyCosmeticCss() {
   void ipcRenderer
     .invoke('shell:adblock-cosmetic')
@@ -27,9 +24,7 @@ function injectLegacyCosmeticCss() {
           style.textContent = css;
           const root = document.head || document.documentElement;
           if (root) root.appendChild(style);
-        } catch {
-          /* */
-        }
+        } catch {}
       };
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', apply, { once: true });
@@ -38,23 +33,17 @@ function injectLegacyCosmeticCss() {
       }
     })
     .catch(() => {
-      /* */
     });
 }
 injectLegacyCosmeticCss();
 
-/**
- * Chrome Web Store companion — MUST stay inlined (sandboxed preload cannot require local files).
- * Native "Dodaj do Chrome" needs chrome.webstorePrivate; we offer "Add to Vio" + CRX install.
- */
+// Chrome Web Store companion, must stay inlined (sandboxed preload cannot require local files).
 function isChromeWebStoreHost() {
   try {
     const host = String(location.hostname || '');
     if (host === 'chromewebstore.google.com') return true;
     if (host === 'chrome.google.com' && /\/webstore\b/i.test(String(location.pathname || ''))) return true;
-  } catch {
-    /* */
-  }
+  } catch {}
   return false;
 }
 
@@ -288,7 +277,6 @@ function startChromeWebStoreCompanion() {
         anchor.style.setProperty('display', 'none', 'important');
         if (banner) banner.setAttribute('data-vio-promo-hidden', '1');
       } else {
-        // Always visible fallback — store layout changes often
         btn = makeButton(true);
         (document.documentElement || document.body).appendChild(btn);
       }
@@ -299,9 +287,7 @@ function startChromeWebStoreCompanion() {
       if (Array.isArray(installed) && installed.includes(id) && btn) {
         setState(btn, L.added, 'ok');
       }
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 
   function tick() {
@@ -323,9 +309,7 @@ function startChromeWebStoreCompanion() {
       childList: true,
       subtree: true,
     });
-  } catch {
-    /* */
-  }
+  } catch {}
   setInterval(tick, 1500);
 }
 
@@ -343,7 +327,6 @@ try {
   console.warn('[webview-preload] cws companion', err && err.message);
 }
 
-/** Video presence / playback → chrome PiP button */
 let lastMediaSent = '';
 function reportMedia() {
   try {
@@ -366,9 +349,7 @@ function reportMedia() {
     if (key === lastMediaSent) return;
     lastMediaSent = key;
     ipcRenderer.sendToHost('djxxr-media', { hasVideo, playing });
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function wireVideo(v) {
@@ -382,9 +363,7 @@ function wireVideo(v) {
 function scanAndWire() {
   try {
     document.querySelectorAll('video').forEach(wireVideo);
-  } catch {
-    /* */
-  }
+  } catch {}
   reportMedia();
 }
 
@@ -393,9 +372,7 @@ function bootMediaWatch() {
   try {
     const mo = new MutationObserver(() => scanAndWire());
     mo.observe(document.documentElement || document.body, { childList: true, subtree: true });
-  } catch {
-    /* */
-  }
+  } catch {}
   setInterval(reportMedia, 2000);
 }
 
@@ -405,8 +382,6 @@ if (document.readyState === 'loading') {
   bootMediaWatch();
 }
 
-// PiP toggle runs in main via shell:picture-in-picture + executeJavaScript(..., userGesture=true).
-
 function isEditableTarget(el) {
   if (!el || el === document || el === document.documentElement) return false;
   try {
@@ -414,9 +389,7 @@ function isEditableTarget(el) {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
     if (el.isContentEditable) return true;
     if (el.closest && el.closest('[contenteditable="true"]')) return true;
-  } catch {
-    /* */
-  }
+  } catch {}
   return false;
 }
 
@@ -433,15 +406,13 @@ function logMouse(kind, e) {
       type: e.type,
       target: (e.target && e.target.tagName) || null,
     });
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function emitSideButtonNav(e) {
   if (e.button !== 3 && e.button !== 4) return false;
   logMouse('side-button', e);
-  // Do not preventDefault — page may handle X1/X2; chrome dedups via navigateHistory.
+  // Do not preventDefault, page may handle X1/X2; chrome dedups via navigateHistory.
   ipcRenderer.sendToHost('djxxr-mouse-nav', {
     dir: e.button === 3 ? 'back' : 'forward',
     source: 'guest-mouseup',
@@ -449,7 +420,7 @@ function emitSideButtonNav(e) {
   return true;
 }
 
-// Guest DOM path (mouseup only — pointerdown would race before-mouse and double-step).
+// Guest DOM path (mouseup only, pointerdown would race before-mouse and double-step).
 window.addEventListener('mousedown', (e) => logMouse('mousedown', e), true);
 window.addEventListener(
   'mouseup',
@@ -462,7 +433,7 @@ window.addEventListener(
 window.addEventListener('auxclick', (e) => logMouse('auxclick', e), true);
 window.addEventListener('pointerdown', (e) => logMouse('pointerdown', e), true);
 
-// Chrome: Backspace must NOT navigate history
+// Chrome: Backspace must not navigate history
 window.addEventListener(
   'keydown',
   (e) => {
@@ -473,7 +444,6 @@ window.addEventListener(
   true,
 );
 
-// Shift + hover link → host shows floating preview (Tor/private ignored in renderer).
 (function bootLinkPreview() {
   const SHOW_MS = 300;
   let shiftDown = false;
@@ -509,20 +479,15 @@ window.addEventListener(
         x: Math.round(x),
         y: Math.round(y),
       });
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 
   function emitLeave() {
     clearHoverTimer();
     lastHref = '';
     try {
-      // leave → host 200ms grace (popover hold); not hard hide
       ipcRenderer.sendToHost('djxxr-link-preview', { type: 'leave' });
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 
   function scheduleShow(href, x, y) {
@@ -597,13 +562,10 @@ window.addEventListener(
       const prev = httpHrefFromTarget(e.target);
       if (prev && next === prev) return;
       if (prev && next !== prev) {
-        // Leaving this link — host applies ~200 ms grace if cursor enters popover
         clearHoverTimer();
         try {
           ipcRenderer.sendToHost('djxxr-link-preview', { type: 'leave' });
-        } catch {
-          /* */
-        }
+        } catch {}
         lastHref = '';
       }
     },
@@ -611,16 +573,13 @@ window.addEventListener(
   );
 })();
 
-/* Auto-sidebar edge hover: guest pages steal HTML hit-testing, so notify the host. */
 (() => {
   const EDGE_PX = 8;
   let inside = false;
   const send = (type) => {
     try {
       ipcRenderer.sendToHost('djxxr-sidebar-edge', { type });
-    } catch {
-      /* */
-    }
+    } catch {}
   };
   window.addEventListener(
     'mousemove',

@@ -164,7 +164,6 @@ export function useShortcuts({
             reopenClosedTab();
             return true;
           case 'nextTab':
-            // Ctrl+Tab: recent-tabs switcher (hold Ctrl, Tab steps, release switches).
             advanceTabSwitcher(1);
             return true;
           case 'prevTab':
@@ -288,9 +287,7 @@ export function useShortcuts({
           case 'devtools':
             try {
               currentView()?.openDevTools?.();
-            } catch {
-              /* */
-            }
+            } catch {}
             return true;
           case 'pictureInPicture':
             togglePictureInPicture();
@@ -327,21 +324,16 @@ export function useShortcuts({
             setTaskMgrOpen((v) => !v);
             return true;
           case 'escape': {
-            // HTML video fullscreen: let Chromium handle Esc first
             if (htmlFullscreen) return false;
             const el = currentView();
             let loading = false;
             try {
               loading = Boolean(el?.isLoading?.());
-            } catch {
-              /* */
-            }
+            } catch {}
             if (loading) {
               try {
                 el?.stop?.();
-              } catch {
-                /* */
-              }
+              } catch {}
               return true;
             }
             if (taskMgrOpen) {

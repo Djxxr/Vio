@@ -21,7 +21,6 @@ import {
 } from '../features/suggest/suggestModel';
 import { useSuggestions } from '../features/suggest/useSuggestions';
 
-/** Home engine picker order — standard web engines first, then Tor / custom. */
 const ENGINE_GROUP_IDS: { labelKey: string; ids: SearchEngine[] }[] = [
   {
     labelKey: 'widgets.ui.enginesWeb',
@@ -85,7 +84,6 @@ function EngineIconSelect({
 
 const MAX_HOME_SUGGEST = 7;
 
-/** Suggestions open right under the field as one card with it (portal: widgets clip). */
 function SuggestCard({
   anchorEl,
   rows,
@@ -170,7 +168,6 @@ export function SearchWidget({
   onGo: (url: string, query?: string) => void;
   reduced: boolean;
   size?: 'S' | 'M' | 'L';
-  /** Personalize live preview or home edit mode — no focus, suggestions, or history */
   inert?: boolean;
 }) {
   const t = useT();
@@ -302,7 +299,6 @@ export function SearchWidget({
               e.preventDefault();
               moveTo(Math.max(-1, active - 1));
             } else if (e.key === 'Tab' && !e.shiftKey && rows.length) {
-              // Tab completes the field with the highlighted (or best) suggestion.
               const item = rows[Math.max(0, active)]?.item;
               const text = item ? itemDisplay(item) : '';
               if (text && text !== q) {

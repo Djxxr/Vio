@@ -1,4 +1,3 @@
-/** Pure helpers behind the History page: merging, grouping by time, counts per day. */
 import { formatUrlForDisplay } from './url-display';
 
 export type Visit = {
@@ -12,7 +11,6 @@ export type MergedVisit = Visit & { ids: string[] };
 
 export type HistoryRow =
   | { kind: 'day'; key: string; day: string; ts: number }
-  /** `time` is set on the first row of a sitting: it labels the rows under it too. */
   | {
       kind: 'visit';
       key: string;

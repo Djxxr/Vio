@@ -69,7 +69,6 @@ function OneTimeCode({ id }: { id: string }) {
   );
 }
 
-/** One account: add (id = null), view, change, delete. */
 export function EntryEditor({
   id,
   onDone,

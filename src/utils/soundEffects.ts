@@ -1,8 +1,3 @@
-/**
- * Synthesized UI sounds (Web Audio) — no external files.
- * Profiles: ios (soft), tactile (thock), minimal (micro-ticks).
- */
-
 export type SoundProfile = 'ios' | 'tactile' | 'minimal';
 
 export type SoundKind =
@@ -22,7 +17,6 @@ export type SoundKind =
 export type SoundConfig = {
   enabled: boolean;
   profile: SoundProfile;
-  /** 0–100 */
   volume: number;
   typing: boolean;
   tabs: boolean;
@@ -229,7 +223,6 @@ function playProfile(kind: SoundKind) {
     return;
   }
 
-  // minimal
   const micro = v * 0.12;
   if (kind === 'key' || kind === 'sample') {
     airClick(ac, bus, t0, micro, 0.8);
@@ -261,9 +254,7 @@ export function playSound(kind: SoundKind) {
   if (cfg.volume <= 0) return;
   try {
     playProfile(kind);
-  } catch {
-    /* ignore audio errors */
-  }
+  } catch {}
 }
 
 export function playTypingKey(key: string, code?: string) {
@@ -285,7 +276,7 @@ export function playTypingKey(key: string, code?: string) {
     playSound('keyEnter');
     return;
   }
-  // printable / compose keys only
+  // Printable / compose keys only
   if (k.length === 1 || code?.startsWith('Key') || code?.startsWith('Digit')) {
     playSound('key');
   }
@@ -294,7 +285,7 @@ export function playTypingKey(key: string, code?: string) {
 export function playSample() {
   const ac = ensureCtx();
   if (!ac) return;
-  // brief sequence so the profile is audible even when master toggle is off
+  // Brief sequence so the profile is audible even when master toggle is off
   const was = cfg.enabled;
   cfg = { ...cfg, enabled: true };
   playSound('sample');

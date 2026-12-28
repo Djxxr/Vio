@@ -140,7 +140,6 @@ export function TabContent({
     active?.mode !== 'private' &&
     active?.mode !== 'tor';
   const linkPreview = useLinkPreview(Boolean(linkPreviewOk));
-  /** Hold guest webviews until Ghostery is bound (boot-gate + enableBlockingInSession). */
   const [adblockReady, setAdblockReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -151,7 +150,6 @@ export function TabContent({
       if (st && (st as { ready?: boolean }).ready) mark();
     });
     const off = window.shell?.onServicesReady?.(mark);
-    // Fail-open after 2s so a stuck engine does not blank the browser forever.
     const t = window.setTimeout(mark, 2000);
     return () => {
       cancelled = true;
@@ -159,7 +157,7 @@ export function TabContent({
       off?.();
     };
   }, []);
-  // Opacity only — y/scale made about:* ↔ webview (and about↔about) feel like a jump.
+  // Opacity only, y/scale made about:* ↔ webview (and about↔about) feel like a jump.
   const aboutMotion = {
     initial: { opacity: 0 },
     animate: { opacity: 1 },
@@ -323,9 +321,6 @@ export function TabContent({
           !t.url.startsWith('about:') &&
           !t.url.startsWith('djxxr://') &&
           t.url !== ABOUT_URL &&
-          // Chrome-like: all non-discarded tabs keep a live <webview> (hidden via CSS).
-          // Lazy = session restore marks inactive as discarded; discard timer separately.
-          // Previously perfLazyTabs unmounted every inactive tab → killed YouTube/forms.
           (t.id === activeId || !t.discarded);
         return (
           <TabWebview
@@ -374,7 +369,6 @@ export function TabContent({
                 });
                 return;
               }
-              // hide = hard close; leave = 200ms grace (popover can hold)
               if (msg.type === 'hide') linkPreview.close();
               else linkPreview.scheduleClose();
             }}

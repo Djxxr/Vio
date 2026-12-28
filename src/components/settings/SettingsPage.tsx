@@ -24,7 +24,6 @@ import { SidebarSection } from './sections/SidebarSection';
 
 type Category = {
   render: () => ReactNode;
-  /** Rendered in search results (live panels are left out). */
   search?: () => ReactNode;
 };
 
@@ -41,7 +40,6 @@ export function SettingsPage() {
   const t = useT();
   const motionOff = useMotionOff();
   const sectionMotion = sectionTransition(motionOff);
-  // The command palette can open Settings already filtered to one option.
   const [query, setQuery] = useState(() => takePendingSettingsSearch() ?? '');
   useEffect(() => {
     const on = (e: Event) => {
@@ -149,7 +147,6 @@ export function SettingsPage() {
     bodyRef.current?.scrollTo({ top: 0 });
   }, [current, searching]);
 
-  // Opened via an old tab id → scroll to the group the options moved to.
   useEffect(() => {
     if (!target.anchor || searching) return;
     const id = requestAnimationFrame(() => {

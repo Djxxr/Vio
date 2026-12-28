@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../../i18n';
 import { useStore } from '../../../store';
+import { useUpdate } from '../../../features/update';
 import { useAppInfo } from '../../../hooks/useAppInfo';
 import { Row, SettingsGroup, Toggle } from '../SettingsControls';
 
@@ -29,8 +30,8 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
 
   const [updBusy, setUpdBusy] = useState(false);
   const [updMsg, setUpdMsg] = useState<string | null>(null);
-  const [updReady, setUpdReady] = useState(false);
-  const [updPct, setUpdPct] = useState<number | null>(null);
+  const upd = useUpdate();
+  const updPct = upd.status === 'downloading' ? (upd.percent ?? 0) : null;
   const appInfo = useAppInfo();
 
   useEffect(() => {
@@ -45,29 +46,6 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    const off = window.shell?.onUpdateStatus?.((p) => {
-      if (p.status === 'downloading') {
-        const pct = Number((p.info as { percent?: number } | undefined)?.percent);
-        setUpdPct(Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0);
-        setUpdMsg(t('settings.advanced.updateDownloading'));
-        return;
-      }
-      setUpdPct(null);
-      if (p.status === 'downloaded') {
-        setUpdReady(true);
-        setUpdMsg(t('settings.advanced.updateDownloaded'));
-      } else if (p.status === 'available') {
-        setUpdMsg(t('settings.advanced.updateAvailable'));
-      } else if (p.status === 'not-available') {
-        setUpdMsg(t('settings.advanced.updateNotAvailable'));
-      } else if (p.status === 'error') {
-        setUpdMsg(String(p.error || t('settings.advanced.updateError')));
-      }
-    });
-    return () => off?.();
-  }, [t]);
 
   const onDevCheck = useCallback(async () => {
     setDevBusy(true);
@@ -102,26 +80,31 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
     }
   }, [devCheck, t]);
 
-  const onUpdateCheck = useCallback(async () => {
+  const updText = {
+    downloading: t('settings.advanced.updateDownloading'),
+    downloaded: upd.flatpak ? t('update.readyFlatpak') : t('update.ready'),
+    available: t('update.ask', { v: upd.version ?? '' }),
+    'not-available': t('settings.advanced.updateNotAvailable'),
+    error: t('settings.advanced.updateCheckFail'),
+  }[upd.status];
+
+  const runUpdate = useCallback(async () => {
     setUpdBusy(true);
     setUpdMsg(null);
     try {
-      const r = await window.shell?.updateCheck?.();
-      if (!r?.ok) setUpdMsg(t('settings.advanced.updateCheckFail'));
+      if (upd.status === 'downloaded') {
+        const r = await window.shell?.updateInstall?.();
+        if (!r?.ok) setUpdMsg(r?.error || t('settings.advanced.updateInstallFail'));
+      } else if (upd.status === 'available') {
+        await window.shell?.updateDownload?.();
+      } else {
+        const r = await window.shell?.updateCheck?.();
+        if (!r?.ok) setUpdMsg(t('settings.advanced.updateCheckFail'));
+      }
     } finally {
       setUpdBusy(false);
     }
-  }, [t]);
-
-  const onUpdateInstall = useCallback(async () => {
-    setUpdBusy(true);
-    try {
-      const r = await window.shell?.updateInstall?.();
-      if (!r?.ok) setUpdMsg(r?.error || t('settings.advanced.updateInstallFail'));
-    } finally {
-      setUpdBusy(false);
-    }
-  }, [t]);
+  }, [t, upd.status]);
 
   return (
     <div className="settings-stack">
@@ -132,25 +115,22 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
             <h2>{settings.appName?.trim() || 'Vio'}</h2>
             <p>{appInfo ? t('settings.advanced.versionLabel', { v: appInfo.appVersion }) : ' '}</p>
           </div>
-          {updReady ? (
-            <button
-              type="button"
-              className="sbtn primary"
-              disabled={updBusy}
-              onClick={() => void onUpdateInstall()}
-            >
-              {t('settings.advanced.restartToInstall')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="sbtn"
-              disabled={updBusy || updPct != null}
-              onClick={() => void onUpdateCheck()}
-            >
-              {t('settings.advanced.checkUpdatesBtn')}
-            </button>
-          )}
+          <button
+            type="button"
+            className={
+              upd.status === 'available' || upd.status === 'downloaded' ? 'sbtn primary' : 'sbtn'
+            }
+            disabled={updBusy || updPct != null}
+            onClick={() => void runUpdate()}
+          >
+            {upd.status === 'downloaded'
+              ? upd.flatpak
+                ? t('update.open')
+                : t('settings.advanced.restartToInstall')
+              : upd.status === 'available'
+                ? t('update.yes')
+                : t('settings.advanced.checkUpdatesBtn')}
+          </button>
           {updPct != null && (
             <div
               className="about-vio-progress"
@@ -163,7 +143,7 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
             </div>
           )}
           <p className="about-vio-status" aria-live="polite">
-            {updMsg || ' '}
+            {updMsg || updText || ' '}
           </p>
         </div>
       )}

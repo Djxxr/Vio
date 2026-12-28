@@ -1,6 +1,5 @@
 'use strict';
 
-/** Vault, generator, strength, one-time codes, CSV and leak check (Electron is mocked). */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -245,7 +244,6 @@ async function csvFiles() {
 }
 
 function oneTimeCodes() {
-  // RFC 6238, appendix B
   const key = (s) => {
     const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     const bits = [...Buffer.from(s)].map((b) => b.toString(2).padStart(8, '0')).join('');

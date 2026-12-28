@@ -255,7 +255,6 @@ export function BrowserChrome({
             onFocusChange={(focused) => {
               omniFocusedRef.current = focused;
               if (!focused && !omniEditingRef.current) {
-                /* synced */
               }
             }}
             onSubmit={(raw, opts) => {
@@ -523,9 +522,7 @@ export function BrowserChrome({
                       const next = el.value.slice(0, start) + clip + el.value.slice(end);
                       setDraft(next);
                     }
-                  } catch {
-                    /* */
-                  }
+                  } catch {}
                   setOmniMenu(null);
                 }}
               >
@@ -538,9 +535,7 @@ export function BrowserChrome({
                   try {
                     const clip = (await navigator.clipboard.readText()).trim();
                     if (clip) go(clip, { typed: true });
-                  } catch {
-                    /* */
-                  }
+                  } catch {}
                   setOmniMenu(null);
                 }}
               >

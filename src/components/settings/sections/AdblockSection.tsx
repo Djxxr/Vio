@@ -23,7 +23,6 @@ type BuiltinRow = {
 
 type BuiltinGroupId = 'google' | 'access' | 'captcha' | 'payments' | 'other';
 
-/** Built-in allowlist meta: i18n label key (or brand string) + stable group id. */
 const BUILTIN_META: Record<string, { labelKey?: string; brand?: string; group: BuiltinGroupId }> = {
   'consent.google.com': { labelKey: 'settings.adblock.bConsentGoogle', group: 'google' },
   'consent.youtube.com': { labelKey: 'settings.adblock.bConsentYoutube', group: 'google' },

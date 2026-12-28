@@ -1,30 +1,12 @@
 'use strict';
 
-/**
- * Electron keeps ONE listener per webRequest event per session — a later
- * `ses.webRequest.onHeadersReceived(...)` silently replaces the earlier one, and
- * `onHeadersReceived(null)` removes whatever is there. On persist:main that meant:
- *   - privacy (third-party cookie stripping) was replaced by Ghostery's CSP listener, and
- *     wiped for good when adblock was turned off (Ghostery disable() passes null);
- *   - metrics' onCompleted (per-tab network) was replaced by adblock's first-request hook.
- *
- * This hub owns the real onHeadersReceived / onCompleted listener of a session and runs
- * every registered listener in a chain. Modules get a session *facade* whose webRequest
- * routes those two events into the hub under a key; everything else passes through.
- */
+// Electron keeps one listener per webRequest event per session, a later
+// `ses.webRequest.onHeadersReceived(...)` silently replaces the earlier one, and
+// `onHeadersReceived(null)` removes whatever is there.
 
-/** @typedef {{ urls?: string[] } | null | undefined} Filter */
-/** @typedef {{ key: string, re: RegExp | null, fn: Function }} Entry */
-
-/** @type {WeakMap<object, { headers: Entry[], completed: Entry[], wired: { headers: boolean, completed: boolean } }>} */
 const hubs = new WeakMap();
-/** @type {WeakMap<object, Map<string, object>>} */
 const facades = new WeakMap();
 
-/**
- * Chrome match pattern(s) → RegExp. null = every URL.
- * @param {Filter} filter
- */
 function filterRegExp(filter) {
   const urls = filter && Array.isArray(filter.urls) ? filter.urls : null;
   if (!urls || !urls.length || urls.includes('<all_urls>')) return null;
@@ -45,7 +27,6 @@ function hubFor(ses) {
   return h;
 }
 
-/** @param {Entry[]} list */
 function upsert(list, key, filter, fn) {
   const i = list.findIndex((e) => e.key === key);
   const entry = { key, re: filterRegExp(filter), fn };
@@ -62,13 +43,8 @@ function matches(entry, url) {
   return !entry.re || entry.re.test(String(url || ''));
 }
 
-/**
- * Run onHeadersReceived listeners in order; each sees the headers left by the previous.
- * A cancel stops the chain.
- */
 function runHeaders(list, details, callback) {
   const snapshot = list.slice();
-  /** @type {{ responseHeaders?: Record<string, string[]>, statusLine?: string }} */
   const acc = {};
   const step = (i) => {
     if (i >= snapshot.length) {
@@ -139,7 +115,6 @@ function ensureCompleted(ses) {
   });
 }
 
-/** Electron accepts (listener) or (filter, listener); null/undefined removes. */
 function splitArgs(a, b) {
   if (typeof a === 'function' || a === null) return { filter: null, fn: a };
   return { filter: a, fn: b };
@@ -167,15 +142,6 @@ function onCompleted(ses, key, a, b) {
   ensureCompleted(ses);
 }
 
-/**
- * Session stand-in for a module that registers webRequest listeners itself (privacy,
- * metrics, Ghostery). Same object per (session, key), so libraries that key state by
- * session (Ghostery's contexts Map) see a stable identity.
- * @template T
- * @param {T} ses
- * @param {string} key
- * @returns {T}
- */
 function sessionFacade(ses, key) {
   let byKey = facades.get(ses);
   if (!byKey) {

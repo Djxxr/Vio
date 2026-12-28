@@ -2,10 +2,6 @@
 
 const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 
-/**
- * Guest webview / popup navigation wiring (moved from main.cjs).
- * @param {object} deps
- */
 function createWireGuest(deps) {
   const {
     BrowserWindow,
@@ -25,10 +21,6 @@ function createWireGuest(deps) {
     shortcutsGuest,
   } = deps;
 
-  /**
-   * App window a guest belongs to. A popup window is not an app window (its page has no Vio
-   * UI to receive messages), so it answers with the window that opened it.
-   */
   function hostFor(guestWc) {
     const win = contextMenu.hostWindowForGuest(guestWc);
     const owner = win && win.__djxxrPopupHost ? win.__djxxrPopupHost : win;
@@ -55,22 +47,19 @@ function createWireGuest(deps) {
       if (!typing) return;
       try {
         hostFor(guestWc)?.webContents.send('shell:guest-key', { key, code });
-      } catch {
-        /* */
-      }
+      } catch {}
     });
   }
 
   function wireGuestChromeShortcuts(guestWc) {
     guestWc.on('before-input-event', (event, input) => {
-      // Ctrl/Meta release only (no other keys): lets the Ctrl+Tab switcher commit while a page has focus.
+      // Ctrl/Meta release only (no other keys): lets the Ctrl+Tab switcher commit while a page has
+      // focus.
       if (input.type === 'keyUp') {
         if (input.key === 'Control' || input.key === 'Meta') {
           try {
             hostFor(guestWc)?.webContents.send('shell:shortcut', { key: input.key, type: 'keyUp' });
-          } catch {
-            /* */
-          }
+          } catch {}
         }
         return;
       }
@@ -82,23 +71,17 @@ function createWireGuest(deps) {
         let trap = false;
         try {
           trap = Boolean(host?.__djxxrShortcutTrap);
-        } catch {
-          /* */
-        }
+        } catch {}
         let loading = false;
         try {
           loading = typeof guestWc.isLoading === 'function' && guestWc.isLoading();
-        } catch {
-          /* */
-        }
+        } catch {}
         if (!loading && !trap) return;
         event.preventDefault();
         if (loading) {
           try {
             guestWc.stop();
-          } catch {
-            /* */
-          }
+          } catch {}
         }
         host?.webContents.send('shell:shortcut', payload);
         return;
@@ -114,7 +97,6 @@ function createWireGuest(deps) {
     if (!guestWc || guestWc.isDestroyed?.()) return;
     if (guestWc.__djxxrGuestWired) return;
     guestWc.__djxxrGuestWired = true;
-    // The site panel's "blocked on this page" counter restarts with every navigation.
     const blockedKey = String(guestWc.id);
     guestWc.on('did-start-navigation', (details) => {
       if (details?.isMainFrame && !details.isSameDocument) adblock.resetTabBlockedCount(blockedKey);
@@ -163,8 +145,6 @@ function createWireGuest(deps) {
       },
       onPopupWindow: (childWin) => {
         try {
-          // Same guest wiring as a tab: nav guards, PPM, privacy harden, spellcheck, cert.
-          // Adblock already applies via opener.session. No webview-preload (not a <webview>).
           wireGuestNavigation(childWin.webContents);
         } catch (err) {
           console.warn('[popup] wire guest', err);
@@ -194,8 +174,7 @@ function createWireGuest(deps) {
       const linkPreviewGuests = require('../lib/link-preview-guests.cjs');
       const recordGuestVisit = (url, title, soft) => {
         try {
-          // Private windows never write history. The IPC path checks this too, but this one
-          // runs in main and has to check on its own (popups of private pages included).
+          // Private windows never write history.
           if (!mayWriteToDisk(guestWc)) return;
           // Shift+hover preview webviews must not pollute browsing history
           if (linkPreviewGuests.has(guestWc.id)) return;
@@ -211,7 +190,6 @@ function createWireGuest(deps) {
         }
       };
 
-      // Strip tracking + HTTPS upgrade for normal guests
       guestWc.on('will-navigate', (event, url) => {
         if (privacy.isException(url)) return;
         let next = privacy.stripTrackingParams(url);
@@ -259,16 +237,12 @@ function createWireGuest(deps) {
         privacy.hardenGuest(guestWc);
         try {
           recordGuestVisit(guestWc.getURL(), guestWc.getTitle() || '', true);
-        } catch {
-          /* */
-        }
+        } catch {}
       });
       guestWc.on('page-title-updated', (_e, title) => {
         try {
           recordGuestVisit(guestWc.getURL(), title, true);
-        } catch {
-          /* */
-        }
+        } catch {}
       });
     }
 

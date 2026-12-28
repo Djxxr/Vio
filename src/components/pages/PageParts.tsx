@@ -2,7 +2,6 @@ import type { ReactNode, Ref } from 'react';
 import { Search, X } from 'lucide-react';
 import { useT } from '../../i18n';
 
-/** One page of Vio's own: a title, its tools, and a scrolling body. */
 export function Page({
   title,
   tools,

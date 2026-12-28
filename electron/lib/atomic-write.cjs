@@ -21,9 +21,7 @@ function writeAtomicSync(filePath, data, encoding = 'utf8') {
   } catch (err) {
     try {
       fs.unlinkSync(tmp);
-    } catch {
-      /* */
-    }
+    } catch {}
     throw err;
   }
 }
@@ -37,14 +35,12 @@ async function writeAtomic(filePath, data) {
   } catch (err) {
     try {
       await fsp.unlink(tmp);
-    } catch {
-      /* */
-    }
+    } catch {}
     throw err;
   }
 }
 
-/** Keep an unreadable data file as `<name>.corrupt` before it gets overwritten. */
+// Keep an unreadable data file as `<name>.corrupt` before it gets overwritten.
 function keepCorruptCopy(filePath) {
   try {
     if (fs.existsSync(filePath)) fs.copyFileSync(filePath, `${filePath}.corrupt`);

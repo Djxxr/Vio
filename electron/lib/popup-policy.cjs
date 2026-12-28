@@ -1,10 +1,5 @@
-/**
- * Pure popup / window.open policy helpers (no Electron).
- * electron/popups.cjs acts on decideWindowOpen(); the unit tests check the same function.
- */
 'use strict';
 
-/** Sign-in providers. Their popups may open late (after a network round trip). */
 const OAUTH_PROVIDERS = [
   'accounts.google.com',
   'login.microsoftonline.com',
@@ -20,7 +15,7 @@ const OAUTH_PROVIDERS = [
 ];
 const SIGN_IN_HOST_RE = /^(accounts|login|signin|oauth|auth|sso)\./i;
 
-/** The provider itself or its subdomain — never a lookalike such as ads-x.com or x.com.evil.net. */
+// The provider itself or its subdomain, never a lookalike such as ads-x.com or x.com.evil.net.
 function isOauthProvider(url) {
   try {
     const host = new URL(url).hostname.toLowerCase();
@@ -42,32 +37,17 @@ function looksLikePopupFeatures(features) {
   return /(?:^|[,;\s])(width|height|popup)=/i.test(feat);
 }
 
-/** Shape of the window only (sign-in sized popup). Says nothing about trust. */
+// Shape of the window only (sign-in sized popup). Says nothing about trust.
 function looksLikeOauthUrl(url) {
   if (isOauthProvider(url)) return true;
   try {
     const u = new URL(url);
     if (SIGN_IN_HOST_RE.test(u.hostname)) return true;
     if (/\/(oauth|authorize|signin|login|sso)\b/i.test(u.pathname)) return true;
-  } catch {
-    /* */
-  }
+  } catch {}
   return false;
 }
 
-/**
- * What to do with window.open / target=_blank.
- * @param {{
- *   url?: string,
- *   disposition?: string,
- *   features?: string,
- *   torMode?: boolean,
- *   navOk?: boolean | 'prompt',
- *   hasGesture?: boolean,
- *   originAllowed?: boolean,
- * }} opts
- * @returns {'open-tab'|'allow-popup'|'block'|'deny'}
- */
 function decideWindowOpen(opts = {}) {
   const url = String(opts.url || '');
   const disposition = String(opts.disposition || 'default');
@@ -101,8 +81,6 @@ function decideWindowOpen(opts = {}) {
   }
 
   if (wantsRealPopup && (blank || (navOk === true && /^https?:/i.test(url)))) {
-    // Like Chrome: no click or key press → no popup. An empty window is no exception, because
-    // that is how ad scripts opened one and pointed it at an ad a moment later.
     const gestured =
       Boolean(opts.hasGesture) || Boolean(opts.originAllowed) || isOauthProvider(url);
     if (!gestured) return 'block';

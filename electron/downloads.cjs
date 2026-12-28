@@ -2,11 +2,6 @@
 
 const { t: tr } = require('./lib/locale.cjs');
 
-/**
- * Download manager — persist:main + Tor sessions.
- * Tor entries stay in-memory only (never written to downloads.json).
- */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -32,40 +27,14 @@ const RISKY_EXT = new Set([
   '.app',
 ]);
 
-/** @typedef {'progressing'|'completed'|'cancelled'|'interrupted'|'paused'} DlState */
-
-/** @typedef {{
- *   id: string,
- *   url: string,
- *   filename: string,
- *   savePath: string,
- *   partPath?: string,
- *   receivedBytes: number,
- *   totalBytes: number,
- *   state: DlState,
- *   startedAt: number,
- *   endedAt?: number,
- *   speedBps: number,
- *   canResume: boolean,
- *   tor: boolean,
- *   ephemeral?: boolean,
- *   mime?: string,
- *   risky?: boolean,
- * }} DownloadRecord */
-
-/** @type {Map<string, DownloadRecord>} */
 const records = new Map();
-/** @type {Map<string, import('electron').DownloadItem>} */
 const liveItems = new Map();
-/** Private-window downloads → their own session, so a retry never moves to persist:main.
- * @type {Map<string, import('electron').Session>} */
+// Private-window downloads -> their own session, so a retry never moves to persist:main.
 const ephemeralSessions = new Map();
-/** Final paths of running downloads: their files do not exist yet, so the disk cannot tell. */
+// Final paths of running downloads: their files do not exist yet, so the disk cannot tell.
 const reservedPaths = new Set();
-/** @type {(() => void) | null} */
 let pushHandler = null;
 
-/** @type {{ folder: string, askWhere: boolean }} */
 let config = {
   folder: '',
   askWhere: false,
@@ -84,7 +53,6 @@ function configPath() {
   return path.join(app.getPath('userData'), 'downloads-config.json');
 }
 
-/** Reads the file once: re-reading it before a save used to undo the change being saved. */
 function ensureConfig() {
   if (configLoaded) return;
   configLoaded = true;
@@ -101,9 +69,7 @@ function ensureConfig() {
       if (typeof raw.folder === 'string' && raw.folder) config.folder = raw.folder;
       if (typeof raw.askWhere === 'boolean') config.askWhere = raw.askWhere;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function saveConfig() {
@@ -136,9 +102,7 @@ function loadPersisted() {
         risky: Boolean(row.risky),
       });
     }
-  } catch {
-    /* */
-  }
+  } catch {}
 }
 
 function persistList() {
@@ -162,17 +126,12 @@ function enrichRecord(rec) {
   return row;
 }
 
-/**
- * A private window sees only its own downloads; every other window never sees private ones.
- * @param {DownloadRecord} rec
- * @param {import('electron').Session | null} privateSession session of the asking private window
- */
+// A private window sees only its own downloads; every other window never sees private ones.
 function visibleTo(rec, privateSession) {
   if (privateSession) return ephemeralSessions.get(rec.id) === privateSession;
   return !rec.ephemeral;
 }
 
-/** @param {import('electron').Session | null} [privateSession] */
 function list(privateSession = null) {
   return [...records.values()]
     .filter((rec) => visibleTo(rec, privateSession))
@@ -218,7 +177,6 @@ function isRiskyName(filename) {
   return RISKY_EXT.has(ext);
 }
 
-/** Mark file as from internet (Windows SmartScreen / MOTW) */
 function writeZoneIdentifier(filePath) {
   if (process.platform !== 'win32') return;
   try {
@@ -235,7 +193,6 @@ function torTempDir() {
   return dir;
 }
 
-/** @returns {boolean} the finished file is at finalPath */
 function finalizePart(part, finalPath) {
   try {
     if (fs.existsSync(part)) {
@@ -257,7 +214,6 @@ function finalizePart(part, finalPath) {
   return true;
 }
 
-/** Download folder, or the system one when the chosen folder is gone (unplugged drive…). */
 function usableFolder() {
   try {
     fs.mkdirSync(config.folder, { recursive: true });
@@ -275,10 +231,6 @@ function getMainWindow() {
   return wins.find((w) => !w.isDestroyed()) || null;
 }
 
-/**
- * @param {import('electron').Session} ses
- * @param {{ tor?: boolean }} opts
- */
 function attachToSession(ses, opts = {}) {
   const tor = Boolean(opts.tor);
   const ephemeral = Boolean(opts.ephemeral);
@@ -290,10 +242,7 @@ function attachToSession(ses, opts = {}) {
     item.pause();
     ensureConfig();
     const filename = item.getFilename() || 'download';
-    // Electron takes the save path only during this event. Setting it after a question
-    // ("risky file", "where to save") opened a second, native save dialog and left the
-    // download stuck, so download to a .part file now and move it when done.
-    // Tor: until the user agrees, only a nameless file in Vio's own temporary folder.
+    // Electron takes the save path only during this event.
     const folderPath = uniquePath(usableFolder(), filename);
     const partPath = tor ? path.join(torTempDir(), `${uid()}.part`) : `${folderPath}.part`;
     reservedPaths.add(folderPath);
@@ -304,7 +253,6 @@ function attachToSession(ses, opts = {}) {
     item.once('done', (_e, state) => {
       ended = state;
     });
-    /** The user said no: also remove what has been downloaded meanwhile. */
     const giveUp = () => {
       if (!ended) item.cancel();
       try {
@@ -313,7 +261,6 @@ function attachToSession(ses, opts = {}) {
         console.warn('[downloads] remove partial file', err && err.message);
       }
     };
-    // The item is gone once it ends, so read what the list needs first.
     const url = item.getURL() || '';
     const totalBytes = item.getTotalBytes() || 0;
     const mime = item.getMimeType?.() || undefined;
@@ -372,7 +319,6 @@ function attachToSession(ses, opts = {}) {
       if (ended === 'cancelled') return;
 
       const id = uid();
-      /** @type {DownloadRecord} */
       const rec = {
         id,
         url,
@@ -403,15 +349,12 @@ function attachToSession(ses, opts = {}) {
           rec.state = 'cancelled';
           try {
             if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
-          } catch {
-            /* */
-          }
+          } catch {}
         } else {
           rec.state = 'interrupted';
         }
         if (!tor && !ephemeral) persistList();
         else if (rec.state === 'cancelled') {
-          // keep tor completed briefly in memory; drop cancelled
           records.delete(id);
           ephemeralSessions.delete(id);
         }
@@ -492,7 +435,6 @@ function resume(id) {
       return { ok: false, error: String(err.message || err) };
     }
   }
-  // Interrupted / no live DownloadItem — re-fetch via session downloadURL when possible
   if (rec && !rec.tor && rec.url && /^https?:/i.test(rec.url)) {
     try {
       const { session } = require('electron');
@@ -519,9 +461,7 @@ function cancel(id) {
   if (item) {
     try {
       item.cancel();
-    } catch {
-      /* */
-    }
+    } catch {}
   }
   if (rec) {
     rec.state = 'cancelled';
@@ -544,7 +484,6 @@ function remove(id) {
   return { ok: true };
 }
 
-/** @param {import('electron').Session | null} [privateSession] */
 function clearCompleted(privateSession = null) {
   for (const [id, rec] of [...records.entries()]) {
     if (rec.tor || !visibleTo(rec, privateSession)) continue;
@@ -604,7 +543,6 @@ function startDrag(id) {
     });
     return { ok: true };
   } catch (err) {
-    // icon optional — retry without custom icon file by using empty
     try {
       const { nativeImage } = require('electron');
       win.webContents.startDrag({
@@ -624,16 +562,10 @@ function setPushHandler(fn) {
 
 function init() {
   ensureConfig();
-  // Unfinished Tor downloads from a crash.
   fs.rmSync(path.join(app.getPath('userData'), 'tor-downloads'), { recursive: true, force: true });
   loadPersisted();
 }
 
-/**
- * Last private window of a session closed: forget its downloads. Files stay on disk and a
- * download still running finishes on its own (the `done` handler does not need the record).
- * @param {import('electron').Session} ses
- */
 function forgetPrivateSession(ses) {
   for (const [id, owner] of [...ephemeralSessions]) {
     if (owner !== ses) continue;
@@ -649,9 +581,7 @@ function wipeTorEntries() {
       if (liveItems.has(id)) {
         try {
           liveItems.get(id)?.cancel();
-        } catch {
-          /* */
-        }
+        } catch {}
         liveItems.delete(id);
       }
       records.delete(id);

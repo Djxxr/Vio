@@ -6,10 +6,7 @@ import { useT } from '../../i18n';
 import { fold } from '../../lib/fold';
 import { DEFAULT_SETTINGS, useStore, type Settings } from '../../store';
 
-/**
- * Settings search: rows hide themselves when they do not match, matched text is
- * highlighted. A group whose title matches shows all of its rows.
- */
+/** Settings search: rows hide themselves when they do not match, matched text is highlighted. */
 type SearchState = { query: string; groupMatch: boolean };
 const SettingsSearchContext = createContext<SearchState>({ query: '', groupMatch: false });
 
@@ -62,7 +59,6 @@ export function SettingsGroup({
   children,
 }: {
   title: string;
-  /** Target for links that open a specific group (e.g. old "Passwords" tab). */
   anchor?: string;
   children: ReactNode;
 }) {
@@ -82,7 +78,6 @@ export function SettingsGroup({
   );
 }
 
-/** Collapsible block inside a settings group — use for long lists. */
 export function SettingsDisclosure({
   title,
   summary,
@@ -124,7 +119,6 @@ export function SettingsDisclosure({
   );
 }
 
-/** One-line toggle for dense lists (exceptions, filter lists). */
 export function CompactToggle({
   label,
   detail,
@@ -153,7 +147,6 @@ export function CompactToggle({
   );
 }
 
-/** "Restore" next to a value the user changed; `of` lists the settings the row controls. */
 function Restore({ of, label }: { of?: (keyof Settings)[]; label: string }) {
   const t = useT();
   const patchSettings = useStore((s) => s.patchSettings);
@@ -183,7 +176,6 @@ export function Row({
 }: {
   label: string;
   desc?: string;
-  /** Settings this row controls: shows "Restore" while they differ from the defaults. */
   of?: (keyof Settings)[];
   children: ReactNode;
 }) {

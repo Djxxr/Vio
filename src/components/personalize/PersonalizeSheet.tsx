@@ -30,7 +30,6 @@ export function PersonalizeSheet({
   const [top, setTop] = useState(56);
   const sectionMotion = sectionTransition(reduced);
 
-  /* Sit below the browser chrome (tabs + omnibox), whatever its current height. */
   useLayoutEffect(() => {
     if (!open) return;
     const measure = () => {

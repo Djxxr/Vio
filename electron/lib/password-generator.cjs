@@ -1,6 +1,5 @@
 'use strict';
 
-/** Random passwords and passphrases. All randomness comes from crypto.randomInt (no modulo bias). */
 const { randomInt } = require('node:crypto');
 
 const SETS = {
@@ -9,13 +8,11 @@ const SETS = {
   digits: '0123456789',
   symbols: '!@#$%^&*-_=+?.',
 };
-/** Easy to mix up when read from a screen or a sheet of paper. */
 const AMBIGUOUS = /[Il1O0o]/g;
 
 const LIMITS = { minLength: 8, maxLength: 128, minWords: 4, maxWords: 12 };
 
 let words = null;
-/** EFF large wordlist: 7776 words, 12.9 bits each. */
 function wordlist() {
   if (!words) words = require('./eff-large-wordlist.json').words.split(' ');
   return words;
@@ -32,7 +29,6 @@ function characterPassword(opts) {
   if (!kinds.length) kinds = ['lower', 'upper', 'digits'];
   const sets = kinds.map((k) => (opts.ambiguous ? SETS[k] : SETS[k].replace(AMBIGUOUS, '')));
   const alphabet = sets.join('');
-  // A site's maxlength may be shorter than our own minimum.
   const cap = clamp(opts.maxLength, sets.length, LIMITS.maxLength, LIMITS.maxLength);
   const length = Math.min(cap, clamp(opts.length, LIMITS.minLength, LIMITS.maxLength, 20));
   // Drawn again until every chosen kind is present: sites demand it, and the result stays uniform.
@@ -62,7 +58,6 @@ function passphrase(opts) {
   return { password: parts.join(separator), bits: Math.floor(bits) };
 }
 
-/** 0–5, same scale as the strength meter. */
 function scoreForBits(bits) {
   if (bits < 28) return 0;
   if (bits < 36) return 1;

@@ -1,4 +1,3 @@
-// All texts of the Linux installer, Polish and English (same keys as build/installer/app/Strings.cs).
 'use strict';
 
 window.VIO_STRINGS = {

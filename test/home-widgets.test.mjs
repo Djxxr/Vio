@@ -1,7 +1,3 @@
-/**
- * Home widgets: migration + snap + collision + CSS place + flex hysteresis.
- * Run: node test/home-widgets.test.mjs
- */
 import assert from 'node:assert/strict';
 
 const EXTRA = new Set(['weather', 'notes', 'todo', 'calendar', 'recent', 'downloads', 'resources']);
@@ -169,7 +165,6 @@ function shouldUseFlexFallback(canvasWidth) {
   return canvasWidth < 880;
 }
 
-// --- assertions ---
 {
   const n = normalize([
     { id: 'a', type: 'clock', size: 'L' },
@@ -194,7 +189,6 @@ function shouldUseFlexFallback(canvasWidth) {
 }
 
 {
-  // 0,0 weather migrates out of corner
   const n = normalize([
     { id: 'w', type: 'weather', size: 'M', anchor: 'center', x: 0, y: 0, settings: {} },
   ]);
@@ -213,11 +207,10 @@ function shouldUseFlexFallback(canvasWidth) {
 {
   assert.equal(shouldUseFlexFallback(720), true);
   assert.equal(shouldUseFlexFallback(1280), false);
-  // hysteresis
   assert.equal(nextFlexFallback(false, 870), true);
-  assert.equal(nextFlexFallback(true, 900), true); // stay on in dead band
+  assert.equal(nextFlexFallback(true, 900), true);
   assert.equal(nextFlexFallback(true, 930), false);
-  assert.equal(nextFlexFallback(false, 900), false); // stay off in dead band
+  assert.equal(nextFlexFallback(false, 900), false);
 }
 
 {
@@ -297,14 +290,12 @@ function shouldUseFlexFallback(canvasWidth) {
 }
 
 {
-  // Center anchor x=0 stays centered across canvas width changes (CSS formula)
   const width = 300;
   for (const canvasW of [1440, 1100, 1440]) {
     const left = placeLeftPx('center', 0, width, canvasW);
     const center = left + width / 2;
     assert.equal(center, canvasW / 2, `center must stay mid at canvas ${canvasW}`);
   }
-  // Left edge shared at 10% when x = half-width cells
   const searchW = 640;
   const xCells = Math.round(searchW / 2 / HOME_GRID_PX);
   for (const canvasW of [1440, 1100]) {

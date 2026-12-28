@@ -74,7 +74,7 @@ Also inside:
 
 Windows may warn about an unknown publisher, because the file isn't signed with a paid certificate.
 
-Vio updates itself on Windows and as an AppImage. The flatpak has to be updated by hand.
+When there is a new version, Vio asks: update, not now or skip it. Nothing gets downloaded without your click. In the flatpak version it downloads the new package, checks it and opens it, and you click Install.
 
 ## Good to know
 

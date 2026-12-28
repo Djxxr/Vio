@@ -11,7 +11,7 @@ type Props = {
   url: string;
   title: string;
   anchorRef?: React.RefObject<HTMLElement | null>;
-  /** Tor / private window — confirm before writing to disk */
+  /** Tor / private window, confirm before writing to disk */
   sensitiveSession?: boolean;
 };
 

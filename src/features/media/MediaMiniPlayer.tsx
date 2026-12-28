@@ -76,9 +76,7 @@ function Seek({ it }: { it: Item }) {
     if (!canSeek) return;
     try {
       ev.currentTarget.setPointerCapture(ev.pointerId);
-    } catch {
-      /* */
-    }
+    } catch {}
     setDrag(at(ev.clientX));
   };
   const onMove = (ev: RPE<HTMLDivElement>) => {

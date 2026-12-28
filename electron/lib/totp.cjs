@@ -1,6 +1,6 @@
 'use strict';
 
-/** One-time codes (RFC 6238): plain base32 keys and otpauth:// links, with SHA-1/256/512. */
+// One-time codes (RFC 6238): plain base32 keys and otpauth:// links, with SHA-1/256/512.
 const { createHmac } = require('node:crypto');
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -27,7 +27,6 @@ function base32(secret) {
   return bytes.length ? Buffer.from(bytes) : null;
 }
 
-/** @returns {{ key: Buffer, secret: string, algorithm: string, digits: number, period: number } | null} */
 function parse(input) {
   const raw = String(input || '').trim();
   let secret = raw;
@@ -58,7 +57,7 @@ function parse(input) {
   };
 }
 
-/** What gets stored: the bare key, or a short otpauth link when the settings are not the usual ones. */
+// What gets stored: the bare key, or a short otpauth link when the settings are not the usual ones.
 function normalize(input) {
   const p = parse(input);
   if (!p) return null;
@@ -66,7 +65,6 @@ function normalize(input) {
   return `otpauth://totp/?secret=${p.secret}&algorithm=${p.algorithm}&digits=${p.digits}&period=${p.period}`;
 }
 
-/** @returns {{ code: string, remaining: number, period: number } | null} */
 function code(input, now = Date.now()) {
   const p = parse(input);
   if (!p) return null;

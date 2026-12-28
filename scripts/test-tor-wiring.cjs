@@ -1,8 +1,5 @@
 'use strict';
 
-/**
- * Static wiring checks for isolated Tor mode (no live Tor required).
- */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -93,9 +90,7 @@ check('daemon downloads expert bundle', daemon.includes('tor-expert-bundle-windo
 check('daemon socks 19050', daemon.includes('19050'));
 check('tor.cjs uses embedded fallback', tor.includes('torDaemon.ensureRunning'));
 
-// parseProxy unit-ish without electron
 const { parseProxy, isTorPartition } = (() => {
-  // minimal extract: reimplement checks
   return {
     parseProxy(url) {
       const raw = String(url || '').trim();

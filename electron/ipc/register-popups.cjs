@@ -27,8 +27,8 @@ function register(deps) {
       } catch {
         opener = null;
       }
-      // An empty window is useless without the script that wanted it: the site is allowed now,
-      // so the next click opens it.
+      // An empty window is useless without the script that wanted it: the site is allowed now, so the
+      // next click opens it.
       if (u === 'about:blank') return { ok: true, via: 'allowed' };
       // Tor pages never get a separate popup window.
       if (opener && !opener.isDestroyed() && tor.isTorWebContents(opener)) {
@@ -74,7 +74,6 @@ function register(deps) {
         } catch (e) {
           console.warn('[popup] ua/google harden', e);
         }
-        // Same rules as a popup the page opened itself: address bar, guards, certificates.
         popups.trackPopupChild(opener, child);
         popups.attachPopupUrlChrome(child);
         wireGuestNavigation(child.webContents);

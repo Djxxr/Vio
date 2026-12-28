@@ -2,11 +2,6 @@
 
 const { t: tr } = require('./lib/locale.cjs');
 
-/**
- * Browsing history (main process) — JSONL + in-memory index.
- * Never records Tor / onion traffic. Queried via shell:history-* IPC.
- */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeAtomicSync } = require('./lib/atomic-write.cjs');
@@ -20,7 +15,6 @@ try {
   app = null;
 }
 
-/** @type {string | null} */
 let rootOverride = null;
 
 function historyDir() {
@@ -29,13 +23,10 @@ function historyDir() {
     if (app && typeof app.getPath === 'function') {
       return path.join(app.getPath('userData'), 'history');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return path.join(os.tmpdir(), 'djxxr-history');
 }
 
-/** Test helper — point storage at a temp dir */
 function _setRootForTests(dir) {
   rootOverride = dir || null;
   loaded = false;
@@ -44,26 +35,9 @@ function _setRootForTests(dir) {
   dirty = false;
 }
 
-/** @typedef {'7'|'30'|'90'|'always'|'off'} Retention */
-
-/** @type {Retention} */
 let retention = '90';
 
-/** @typedef {{
- *   id: string,
- *   url: string,
- *   title: string,
- *   faviconKey: string,
- *   lastVisit: number,
- *   visitCount: number,
- *   typedCount: number,
- * }} Visit */
-
-/** @typedef {{ q: string, at: number }} QueryItem */
-
-/** @type {Map<string, Visit>} url → visit */
 const visits = new Map();
-/** @type {QueryItem[]} */
 let queries = [];
 let loaded = false;
 let dirty = false;
@@ -84,9 +58,7 @@ function faviconKeyFor(pageUrl) {
   let host = 'unknown';
   try {
     host = new URL(pageUrl).hostname.toLowerCase();
-  } catch {
-    /* */
-  }
+  } catch {}
   return crypto.createHash('sha1').update(host).digest('hex');
 }
 
@@ -98,14 +70,13 @@ function normalizeUrl(raw) {
   try {
     const u = new URL(String(raw || '').trim());
     u.hash = '';
-    // Drop trivial trailing slash for http(s) roots only keep path as-is otherwise
     return u.href;
   } catch {
     return '';
   }
 }
 
-/** URLs that must never enter history */
+// URLs that must never enter history
 function isExcludedUrl(url) {
   const s = String(url || '').trim();
   if (!s) return true;
@@ -127,7 +98,6 @@ function isExcludedUrl(url) {
   try {
     const u = new URL(s);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
-    // Chromium error pages sometimes land as https://chromewebdata/ etc.
     if (u.hostname === 'chromewebdata' || u.hostname === 'chrome-error') return true;
   } catch {
     return true;
@@ -164,13 +134,9 @@ function ensureLoaded() {
           visitCount: Math.max(1, Number(row.visitCount) || 1),
           typedCount: Math.max(0, Number(row.typedCount) || 0),
         });
-      } catch {
-        /* skip bad line */
-      }
+      } catch {}
     }
-  } catch {
-    /* missing file */
-  }
+  } catch {}
   try {
     const q = JSON.parse(fs.readFileSync(queriesPath(), 'utf8'));
     if (Array.isArray(q)) {
@@ -200,7 +166,6 @@ function scheduleFlush() {
 
 function flushSync() {
   if (!dirty && loaded) {
-    /* still allow force compact */
   }
   ensureLoaded();
   dirty = false;
@@ -236,10 +201,6 @@ function pruneExpired(persist = true) {
   if (changed && persist) scheduleFlush();
 }
 
-/**
- * Firefox-like frecency: visitCount * recencyBucket * typedBonus
- * Recency buckets roughly match Places: 4d / 14d / 31d / 90d / older
- */
 function frecencyScore(visitCount, typedCount, lastVisit, now = Date.now()) {
   const age = Math.max(0, now - (lastVisit || 0));
   let recency = 10;
@@ -271,9 +232,6 @@ function getConfig() {
   return { retention, count: visits.size, queries: queries.length };
 }
 
-/**
- * @param {{ url: string, title?: string, typed?: boolean, tor?: boolean, soft?: boolean }} opts
- */
 function recordVisit(opts) {
   ensureLoaded();
   if (!opts || opts.tor) return { ok: false, reason: 'tor' };
@@ -329,11 +287,6 @@ function recordVisit(opts) {
   return { ok: true };
 }
 
-/**
- * Search / omnibox query strings (max 80) — same suggest pipeline.
- * @param {string} q
- * @param {{ tor?: boolean }} [opts]
- */
 function recordQuery(q, opts) {
   ensureLoaded();
   if (opts?.tor) return { ok: false, reason: 'tor' };
@@ -346,10 +299,6 @@ function recordQuery(q, opts) {
   return { ok: true };
 }
 
-/**
- * One-shot migration from renderer Zustand localStorage queries.
- * @param {{ q: string, at?: number }[]} items
- */
 function importQueries(items) {
   ensureLoaded();
   if (!Array.isArray(items) || !items.length) return { ok: true, imported: 0 };
@@ -380,19 +329,6 @@ function matchText(hay, needle) {
     .includes(String(needle || '').toLowerCase());
 }
 
-/**
- * Ranked suggestions for omnibox.
- * @param {string} q
- * @param {{
- *   openTabs?: { id: string, title: string, url: string }[],
- *   shortcuts?: { id: string, label: string, url: string }[],
- *   bangs?: { key: string, label: string }[],
- *   suggestHistory?: boolean,
- *   suggestBangs?: boolean,
- *   limit?: number,
- *   tor?: boolean,
- * }} [opts]
- */
 function suggest(q, opts = {}) {
   ensureLoaded();
   if (opts.tor) return { completion: null, groups: [] };
@@ -402,13 +338,11 @@ function suggest(q, opts = {}) {
   const t = raw.trim().toLowerCase();
   const now = Date.now();
 
-  /** @type {{ kind: string, title: string, subtitle?: string, url?: string, fill?: string, id?: string, tabId?: string, faviconKey?: string, score?: number }[]} */
   const items = [];
 
   let completion = null;
   if (t && !t.includes(' ') && !t.startsWith('!') && !/^https?:/i.test(t) && opts.suggestHistory !== false) {
-    // Inline autocomplete: ONLY host/URL prefix (never mid-string). Frecency + bookmarks + shortcuts.
-    /** @type {{ fill: string, score: number }[]} */
+    // Inline autocomplete: only host/URL prefix (never mid-string). Frecency + bookmarks + shortcuts.
     const candidates = [];
     const considerHost = (hostRaw, scoreBase) => {
       const host = String(hostRaw || '')
@@ -434,9 +368,7 @@ function suggest(q, opts = {}) {
         if (!b?.url) continue;
         try {
           considerHost(new URL(b.url).hostname, 600);
-        } catch {
-          /* */
-        }
+        } catch {}
       }
     }
     if (Array.isArray(opts.shortcuts)) {
@@ -444,12 +376,9 @@ function suggest(q, opts = {}) {
         if (!s?.url) continue;
         try {
           considerHost(new URL(s.url).hostname, 550);
-        } catch {
-          /* */
-        }
+        } catch {}
       }
     }
-    // Popular topsites boost for common prefixes
     for (const top of [
       'youtube.com',
       'google.com',
@@ -599,12 +528,10 @@ function suggest(q, opts = {}) {
     bang: 'Bangs',
   };
 
-  /** @type {{ label: string, items: typeof items }[]} */
   const groups = [];
   const used = new Set();
   let remaining = limit;
 
-  // Reserve 1 slot for completion row if present (rendered separately client-side)
   if (completion) remaining = Math.max(1, remaining - 0);
 
   for (const kind of kindOrder) {
@@ -620,9 +547,6 @@ function suggest(q, opts = {}) {
   return { completion, groups, tookMs: 0 };
 }
 
-/**
- * @param {{ q?: string, limit?: number, offset?: number }} [opts]
- */
 function list(opts = {}) {
   ensureLoaded();
   pruneExpired(true);
@@ -697,9 +621,6 @@ function deleteDomain(host) {
   return { ok: true, removed };
 }
 
-/**
- * @param {{ range?: 'hour'|'day'|'week'|'all'|number }} [opts]
- */
 function clear(opts = {}) {
   ensureLoaded();
   const range = opts.range ?? 'all';
@@ -736,7 +657,6 @@ function removeQuery(q) {
   return { ok: true };
 }
 
-// Eager load after app ready is preferred; safe if called early once paths exist
 function init() {
   if (!app || typeof app.isReady !== 'function') {
     ensureLoaded();

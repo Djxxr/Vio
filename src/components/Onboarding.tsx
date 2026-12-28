@@ -19,10 +19,7 @@ const THEME_CHOICES: { id: ThemeId; key: 'light' | 'dark' }[] = [
   { id: 'midnight', key: 'dark' },
 ];
 
-/**
- * First run (fresh profile only): theme, search engine, bookmarks from another browser.
- * "Skip" is always there; finishing or skipping sets settings.onboardingDone.
- */
+/** First run (fresh profile only): theme, search engine, bookmarks from another browser. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const t = useT();
   const settings = useStore((s) => s.settings);

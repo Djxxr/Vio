@@ -1,4 +1,3 @@
-/* —— Tab strip —— */
 .tabs .tab {
   gap: 6px;
   padding: 0 6px 0 10px;
@@ -22,7 +21,7 @@
 [data-theme='paper'] .tabs .tab.active {
   background: color-mix(in srgb, var(--bg-elev) 85%, #fff 15%);
 }
-/* × only on hover / keyboard focus — including the active tab. */
+/* × only on hover / keyboard focus, including the active tab. */
 .tabs .tab .tab-x,
 .tabs .tab.active .tab-x {
   opacity: 0;

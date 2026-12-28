@@ -4,11 +4,6 @@ import { Globe } from 'lucide-react';
 import { getTabThumb, useTabThumbsVersion } from '../../lib/tabThumbs';
 import { useStore } from '../../store';
 
-/**
- * Small preview that follows the cursor while a tab is being torn off.
- * Uses the hover-preview thumbnail when there is one, otherwise favicon + title.
- * Position is written straight to the element (transform) by the drag handler.
- */
 export function TabDragGhost({
   tabId,
   ghostRef,

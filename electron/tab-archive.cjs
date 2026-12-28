@@ -1,10 +1,5 @@
 'use strict';
 
-/**
- * Archived tabs — JSON in userData/tab-archive.json (not browsing history, not Zustand).
- * Never stores Tor / private entries.
- */
-
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -23,33 +18,17 @@ const MAX_ENTRIES = 200;
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const FLUSH_MS = 200;
 
-/** @type {string | null} */
 let rootOverride = null;
 
-/** @typedef {{
- *   id: string,
- *   url: string,
- *   title: string,
- *   favicon?: string,
- *   archivedAt: number,
- *   scrollY?: number,
- *   session?: { stack: string[], index: number },
- *   navHistory?: object | null,
- * }} ArchiveEntry */
-
-/** @type {{ version: number, entries: ArchiveEntry[] } | null} */
 let store = null;
 let dirty = false;
-/** @type {ReturnType<typeof setTimeout> | null} */
 let flushTimer = null;
 
 function archiveDir() {
   if (rootOverride) return rootOverride;
   try {
     if (app && typeof app.getPath === 'function') return app.getPath('userData');
-  } catch {
-    /* */
-  }
+  } catch {}
   return path.join(os.tmpdir(), 'djxxr-tab-archive');
 }
 
@@ -135,9 +114,6 @@ function list() {
   return { ok: true, entries: data.entries.slice() };
 }
 
-/**
- * @param {Partial<ArchiveEntry> & { url: string }} raw
- */
 function add(raw) {
   if (!raw || typeof raw.url !== 'string') return { ok: false, error: 'bad_url' };
   if (isForbiddenUrl(raw.url)) return { ok: false, error: 'forbidden' };

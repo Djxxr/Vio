@@ -16,7 +16,6 @@ export type ExtInstallAsk = {
   askId: string;
   extensionId: string;
   sourceUrl?: string;
-  /** Extension name from the Web Store page title. */
   name?: string;
 };
 
@@ -57,7 +56,6 @@ export function useIpcEvents({
   setCertRemember,
 }: UseIpcEventsArgs) {
   const [blockedToday, setBlockedToday] = useState(0);
-  // Several asks wait in line; the first one is on screen.
   const [permQueue, setPermQueue] = useState<PermAsk[]>([]);
   const permAsk = permQueue[0] ?? null;
   const dismissPermAsk = useCallback(
@@ -141,14 +139,11 @@ export function useIpcEvents({
     };
   }, [guestWc, setActive, closeTab]);
 
-  // Secondary window close → push closed-window stack for Ctrl+Shift+T
   useEffect(() => {
     const off = window.shell?.onWindowClosing?.(() => {
       try {
         useStore.getState().pushClosedWindow();
-      } catch {
-        /* */
-      }
+      } catch {}
       void window.shell?.windowClosingAck?.();
     });
     return () => off?.();
@@ -229,7 +224,6 @@ export function useIpcEvents({
         clearOnQuitKeep: shellSettings.privacyClearOnQuitKeep,
       })
       .then((cfg) => {
-        // Main drops invalid entries (older versions saved `com.pl`); show the list it uses.
         const used = cfg?.siteExceptions as string[] | undefined;
         const st = useStore.getState();
         if (Array.isArray(used) && used.length < st.settings.privacySiteExceptions.length) {
@@ -298,7 +292,6 @@ export function useIpcEvents({
   }, []);
 
   useEffect(() => {
-    // Re-apply optional Tor daemon autostart after migration removed Startup shortcuts
     if (shellSettings.torDaemonAutostart) {
       void window.shell?.torDaemonAutostart?.(true);
     }
@@ -318,17 +311,14 @@ export function useIpcEvents({
       setWindowBoot({ mode: m, partition: payload.partition });
       if (applied || m === 'normal') return;
       applied = true;
-      // Ephemeral windows: discard restored/normal tabs
       useStore.setState({ tabs: [], activeId: '', closedTabs: [] });
       setSessionReady(true);
-      // A torn-off tab arrives as restoreTabs (private: same partition as its old window).
       const handed = (Array.isArray(payload.restoreTabs) ? payload.restoreTabs : []).filter(
         (t) => t && typeof t.url === 'string' && t.url,
       );
       if (m === 'private') {
         document.title = tr('windows.privateTitle');
         if (handed.length) {
-          // Back/forward history is restored by main when the webview attaches.
           const list = handed.map((t) =>
             tabFromDetached({ url: t.url, title: t.title, favicon: t.favicon }),
           );
@@ -418,7 +408,6 @@ export function useIpcEvents({
   useEffect(() => {
     const off = window.shell?.onBrowserNav?.((payload) => {
       if (payload?.dir === 'back' || payload?.dir === 'forward') {
-        // Main already navigated guest WC — skip duplicate goBack in renderer
         if (payload.handled) return;
         doBrowserNav(payload.dir, payload.source || 'app-command');
       }

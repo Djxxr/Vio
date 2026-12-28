@@ -17,7 +17,6 @@ function hostOf(url: string) {
   }
 }
 
-/** Stands in for a missing site icon: a sign, or the first letter of the name. */
 export function SiteGlyph({ url, label, size }: { url: string; label: string; size: number }) {
   const Glyph = GLYPHS[hostOf(url)];
   if (Glyph) return <Glyph size={size} strokeWidth={1.6} aria-hidden />;

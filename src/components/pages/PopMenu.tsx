@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MENU_MOTION } from '../../lib/motionPresets';
 import { fitMenu } from '../../lib/fitMenu';
 
-/** A button that opens a menu under itself (same look as the right-click menus). */
 export function MenuButton({
   className = 'pg-btn',
   label,
@@ -47,7 +46,6 @@ export function MenuButton({
   );
 }
 
-/** Menu at a point: right click, or under a MenuButton. */
 export function PointMenu({
   at,
   onClose,

@@ -1,5 +1,3 @@
-/* Personalize — floating glass studio on the right; the real home page stays live behind it */
-
 .pz-studio {
   --pz-bg: rgba(30, 30, 36, 0.74);
   --pz-border: rgba(255, 255, 255, 0.08);
@@ -72,7 +70,6 @@ body:has(.pz-studio) .home .home-fab.home-fab {
   filter: brightness(1.06);
 }
 
-/* iOS segmented control — raised pill for the active item, no borders */
 .pz-studio .ui-seg {
   display: flex;
   width: 100%;
@@ -142,7 +139,6 @@ body:has(.pz-studio) .home .home-fab.home-fab {
   gap: 20px;
 }
 
-/* Sections + grouped rows */
 .pz-sec {
   display: flex;
   flex-direction: column;
@@ -188,7 +184,6 @@ body:has(.pz-studio) .home .home-fab.home-fab {
   color: var(--fg-3);
 }
 
-/* Look — theme swatches */
 .pz-themes {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -271,7 +266,6 @@ body:has(.pz-studio) .home .home-fab.home-fab {
   color: var(--fg);
 }
 
-/* Look — wallpaper tiles */
 .pz-bgs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -357,7 +351,6 @@ html[data-theme='paper'] .pz-bg-tile-vignette {
   color: var(--fg-2);
 }
 
-/* Small capsule buttons */
 .pz-chip {
   display: inline-flex;
   align-items: center;
@@ -384,7 +377,6 @@ html[data-theme='paper'] .pz-bg-tile-vignette {
   color: #ff453a;
 }
 
-/* Look — accent dots */
 .pz-accents {
   display: flex;
   flex-wrap: wrap;
@@ -434,7 +426,6 @@ html[data-theme='paper'] .pz-bg-tile-vignette {
   height: 28px;
 }
 
-/* Widgets — card style tiles */
 .pz-wstyles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -515,7 +506,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   color: var(--fg);
 }
 
-/* Widgets */
 .pz-arrange {
   display: flex;
   align-items: center;
@@ -608,7 +598,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   opacity: 0.55;
 }
 
-/* Layout */
 .pz-wide-btn {
   display: flex;
   align-items: center;
@@ -641,7 +630,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   color: #ff453a;
 }
 
-/* Sounds */
 .pz-sounds-body {
   display: flex;
   flex-direction: column;
@@ -666,7 +654,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   transform: none;
 }
 
-/* Custom home background — separate layers under content (never force children to position:relative) */
 .home.home-bg-custom {
   background-color: var(--bg);
   background-image: none;
@@ -701,7 +688,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   z-index: 6;
 }
 
-/* Density */
 .home-density-compact .hw-strip {
   gap: 10px;
   margin-top: 8px;
@@ -711,7 +697,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   margin-top: 16px;
 }
 
-/* Clock typography styles */
 .hw-clock-style-thin .home-clock {
   font-weight: 200;
   letter-spacing: -0.04em;
@@ -727,7 +712,6 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   font-size: 0.85em;
 }
 
-/* Backgrounds: all five tiles in one even row. */
 .pz-bgs {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px 8px;

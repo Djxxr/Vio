@@ -1,7 +1,4 @@
-/**
- * History page helpers: merging, grouping by time, counts, calendar cells.
- * Run: npx tsx test/history-view.test.mjs
- */
+// History page helpers: merging, grouping by time, counts, calendar cells.
 import assert from 'node:assert/strict';
 import {
   countByDay,
@@ -48,7 +45,6 @@ const visit = (url, ts, visitCount = 1) => ({ id: `v${n++}`, url, title: url, la
   );
 }
 
-// Counts per day and per site.
 {
   const items = [
     visit('https://www.a.example/1', at(28, 10, 0), 3),
@@ -62,7 +58,6 @@ const visit = (url, ts, visitCount = 1) => ({ id: `v${n++}`, url, title: url, la
   );
 }
 
-// 1 December 2026 is a Tuesday; February 2027 starts on a Monday and has 28 days.
 assert.deepEqual(monthCells(2026, 11).slice(0, 3), [null, 1, 2]);
 assert.equal(monthCells(2026, 11).length, 32);
 assert.equal(monthCells(2027, 1).length, 28);

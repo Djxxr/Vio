@@ -18,12 +18,11 @@ export type TabsSlice = {
     url?: string,
     opts?: { background?: boolean; besideId?: string; private?: boolean },
   ) => void;
-  /** Create a Tor-mode tab bound to ephemeral partition from main */
   newTorTab: (opts: { url?: string; partition: string; background?: boolean }) => void;
   newPrivateTab: (url?: string) => void;
   newTabBeside: (besideId: string, url?: string) => void;
   muteTab: (id: string, muted?: boolean) => void;
-  /** skipClosedStack: archive close — do not push Ctrl+Shift+T stack */
+  /** skipClosedStack: archive close, do not push Ctrl+Shift+T stack */
   closeTab: (id: string, opts?: { skipClosedStack?: boolean }) => void;
   setActive: (id: string) => void;
   updateTab: (id: string, patch: Partial<Tab>) => void;
@@ -162,9 +161,8 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
         }
       }
       if (tabs.length <= 1) {
-        // Closing last tab: if pinned-only policy — still replace; keep closed stack
+        // Closing last tab: if pinned-only policy, still replace; keep closed stack
         if (closing?.pinned && tabs.length === 1) {
-          // allow closing last pinned → new home
         }
         const nid = uid();
         const fields = newTabMode(tabs);
@@ -242,7 +240,7 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
       const extras = tabs.filter((t) => t.id !== id && !t.pinned);
       const added: ClosedTab[] = [];
       extras.forEach((t) => {
-        if (isTorTab(t)) return; // close Tor tabs without stacking
+        if (isTorTab(t)) return;
         const c = toClosedTab(t, tabs.indexOf(t));
         if (c) added.push(c);
       });

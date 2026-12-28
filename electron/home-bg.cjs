@@ -1,8 +1,4 @@
 const { t: tr } = require('./lib/locale.cjs');
-/**
- * Home wallpaper — pick image, copy into userData/home-bg.
- * Served via vio-bg: so Vite (http) and packaged (file) can both paint it.
- */
 const { app, dialog, BrowserWindow, protocol, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +20,6 @@ function toFileUrl(filePath) {
   return `file://${normalized}`;
 }
 
-/** Public CSS/URL for a stored absolute path (or already-vio-bg / file URL). */
 function toDisplayUrl(stored) {
   if (!stored || typeof stored !== 'string') return null;
   if (stored.startsWith('data:')) return null;
@@ -77,7 +72,6 @@ function registerProtocol() {
       console.warn('[home-bg] protocol', err && err.message);
     }
   };
-  // protocol.handle requires app ready — register-misc runs at require-time before whenReady.
   if (app.isReady()) attach();
   else void app.whenReady().then(attach);
 }
@@ -105,9 +99,7 @@ function clear() {
   for (const name of fs.readdirSync(dir)) {
     try {
       fs.unlinkSync(path.join(dir, name));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }
   return { ok: true };
 }

@@ -1,9 +1,3 @@
-/*
- * Sidebar — "On" (docked) and "Auto" share one slab under the toolbar.
- * Docked reserves its width on the stage; auto floats as a glass card over it.
- * Loaded last: older rail rules in styles.css / visual-refresh.css use !important.
- */
-
 .app.sidebar-docked .sidebar-ctx-host,
 .app.sidebar-auto .sidebar-ctx-host {
   display: block;
@@ -18,7 +12,6 @@
   padding-bottom: 10px;
 }
 
-/* —— Docked —— */
 .app.sidebar-docked .sidebar-ctx-host {
   width: var(--side-total);
   z-index: 30;
@@ -26,7 +19,7 @@
 .app.sidebar-docked .sidebar-ctx-host > .side-shell {
   height: 100%;
   background: color-mix(in srgb, var(--bg) 92%, transparent) !important;
-  /* No hairline on the rail edge — the background step separates it from the page. */
+
   box-shadow: none !important;
 }
 .app.sidebar-docked .stage {
@@ -39,7 +32,6 @@ html.side-panel-resizing .app.sidebar-docked .stage {
   margin-left: 0;
 }
 
-/* —— Auto: floating glass card —— */
 .app.sidebar-auto.sidebar-auto-open .sidebar-ctx-host {
   width: calc(var(--rail-w, 52px) + var(--panel-w, 0px) + 16px);
   max-width: 100vw;
@@ -70,13 +62,11 @@ html:not([data-theme='paper']) .app.sidebar-auto.sidebar-auto-open .sidebar-ctx-
   border-left: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
 }
 
-/* Home widgets keep clear of the auto card (8px inset + rail + 8px) when it slides out */
 .app.sidebar-auto .home-widgets-band {
   padding-left: calc(var(--rail-w, 52px) + 16px);
   padding-right: calc(var(--rail-w, 52px) + 16px);
 }
 
-/* —— Rail items —— */
 .app .side-rail-btn.is-current {
   color: var(--fg);
   background: color-mix(in srgb, var(--fg) 7%, transparent);

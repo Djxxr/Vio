@@ -9,7 +9,6 @@ const roundTrip = ['#6b9eff', '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000
 for (const hex of roundTrip) {
   const { h, s, v } = hexToHsv(hex);
   const back = hsvToHex(h, s, v);
-  // Allow ±1 on channels from float rounding
   const a = parseInt(hex.slice(1), 16);
   const b = parseInt(back.slice(1), 16);
   const dr = Math.abs(((a >> 16) & 255) - ((b >> 16) & 255));

@@ -1,6 +1,5 @@
 'use strict';
 
-/** Extensions: package unpacking, stable id and install events, `browser` in extension pages. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const Module = require('node:module');
@@ -36,7 +35,6 @@ Module._load = function patched(id, ...rest) {
 const { unzip } = require('../electron/lib/unzip.cjs');
 const extensions = require('../electron/extensions.cjs');
 
-/** Minimal ZIP writer. */
 function zip(files) {
   const locals = [];
   const central = [];
@@ -78,7 +76,6 @@ const manifest = (version, more = {}) =>
 const stored = () =>
   JSON.parse(fs.readFileSync(path.join(root, 'djxxr-extensions.json'), 'utf8')).extensions;
 
-/** Run extension-preload.cjs + a stand-in for the library's preload in a page. */
 function extensionPage(manifestVersion, event) {
   const native = { runtime: { id: 'x' }, alarms: { native: true } };
   const page = vm.createContext({ console, queueMicrotask, location: { href: 'chrome-extension://abc/bg.html' } });
@@ -95,7 +92,6 @@ function extensionPage(manifestVersion, event) {
 }
 
 (async () => {
-  // Unpacking
   await unzip(pack('a.zip', { 'x/manifest.json': '{}', 'x/deep/a.txt': 'zażółć'.repeat(500) }), path.join(root, 'a'));
   assert.equal(fs.readFileSync(path.join(root, 'a/x/deep/a.txt'), 'utf8'), 'zażółć'.repeat(500));
   await assert.rejects(unzip(pack('evil.zip', { '../evil.txt': 'x' }), path.join(root, 'b')), /Unsafe path/);
@@ -103,7 +99,6 @@ function extensionPage(manifestVersion, event) {
   fs.writeFileSync(path.join(root, 'bad.zip'), 'not a zip at all, really not a zip');
   await assert.rejects(unzip(path.join(root, 'bad.zip'), path.join(root, 'c')), /Not a zip/);
 
-  // A newer zip of the same extension replaces the old copy under the same id
   const blocker = { permissions: ['webRequest', 'webRequestBlocking'] };
   const one = await extensions.installFromArchive(pack('v1.zip', { 'manifest.json': manifest('1.0', blocker) }));
   assert.equal(one.ok, true, one.error);
@@ -116,7 +111,6 @@ function extensionPage(manifestVersion, event) {
   assert.deepEqual(stored()[0].installEvent, { reason: 'update', previousVersion: '1.0' });
   assert.deepEqual(fs.readdirSync(extensions.unpackedRoot()), [one.extension.id]);
 
-  // Damaged package: the working version stays
   const bad = await extensions.installFromArchive(pack('v3.zip', { 'manifest.json': '{oops' }));
   assert.equal(bad.ok, false);
   assert.equal(extensions.list()[0].version, '2.0');
@@ -131,7 +125,6 @@ function extensionPage(manifestVersion, event) {
   assert.equal(loaded.size, 0);
   assert.deepEqual(stored(), []);
 
-  // `browser` in Manifest V3 has everything `chrome` has; the library's APIs are locked
   let run = extensionPage(3, { reason: 'install' });
   assert.equal(run('browser.permissions.from'), 'library');
   assert.equal(run('browser.alarms.native'), true);

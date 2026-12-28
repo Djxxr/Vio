@@ -3,7 +3,6 @@ import type { LucideIcon } from 'lucide-react';
 import { useT } from '../i18n';
 import type { HomeWidgetSize } from '../store';
 
-/** Lucide icons or custom SVGs that accept the same size/className props. */
 export type WidgetFrameIcon = ComponentType<{
   size?: number;
   strokeWidth?: number;
@@ -34,12 +33,11 @@ export function WidgetFrame({
   size?: HomeWidgetSize;
   onRemove?: () => void;
   onOpenSettings?: (anchor: HTMLElement) => void;
-  /** Legacy cycle — preferred: onSetSize */
   onCycleSize?: () => void;
   onSetSize?: (size: HomeWidgetSize) => void;
   children: ReactNode;
   className?: string;
-  /** No card chrome — only for clock/search/shortcuts outside edit outlines */
+  /** No card chrome, only for clock/search/shortcuts outside edit outlines */
   bare?: boolean;
 }) {
   const t = useT();

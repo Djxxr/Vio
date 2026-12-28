@@ -1,4 +1,3 @@
-// All texts of the installer, Polish and English. The language follows Windows.
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -8,7 +7,6 @@ namespace VioSetup
     {
         public static readonly bool Pl = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pl";
 
-        // key -> { Polish, English }
         static readonly Dictionary<string, string[]> Map = new Dictionary<string, string[]>
         {
             { "window", new[] { "Instalator Vio", "Vio Setup" } },

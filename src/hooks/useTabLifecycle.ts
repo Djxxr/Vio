@@ -59,7 +59,6 @@ export function useTabLifecycle({
     taskMgrOpen ||
     ((view === 'settings' || isSettings) && settingsTab === 'resources') ||
     (isHome && settings.homeShowStats);
-  // CPU hot-tab hints: sample slowly when discard is on and nobody watches the UI
   const metricsDiscardActive = Boolean(settings.perfDiscardTabs) && !metricsActive;
   const metricsData = useMetrics(
     metricsActive || metricsDiscardActive,
@@ -108,7 +107,6 @@ export function useTabLifecycle({
     });
   }, []);
 
-  // Auto-discard inactive tabs (unmount webview) — skips Tor/private/audio/forms/pinned.
   useEffect(() => {
     if (!settings.perfDiscardTabs) return;
     const idleMs = discardIdleMs(settings.perfDiscardMinutes);
@@ -157,7 +155,6 @@ export function useTabLifecycle({
     };
   }, [settings.perfDiscardTabs, settings.perfDiscardMinutes, settings.perfDiscardKeepPinned]);
 
-  // Auto-archive long-idle tabs (close + persist). Sleeping tabs eligible; Tor/private skipped.
   useEffect(() => {
     const hours = settings.tabArchiveHours;
     if (!hours || hours <= 0) return;
@@ -216,7 +213,6 @@ export function useTabLifecycle({
   };
 }
 
-/** Sync mic/cam badges from permission store — runs after useIpcEvents (needs permAsk). */
 export function useTabMediaFlags(
   activeUrl: string | undefined,
   permAsk: unknown,

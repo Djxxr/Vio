@@ -3,10 +3,6 @@ import { useT, useUiLocale } from '../../i18n';
 import { useStore } from '../../store';
 import { sentenceCase } from '../../lib/dates';
 
-/**
- * A small Vio window drawn with the live theme variables: it follows the theme, accent,
- * density, bookmarks bar and sidebar the moment they change.
- */
 export function LookPreview() {
   const t = useT();
   const locale = useUiLocale() === 'en' ? 'en-US' : 'pl-PL';

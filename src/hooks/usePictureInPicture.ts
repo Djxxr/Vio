@@ -82,7 +82,7 @@ export function usePictureInPicture({
     runPictureInPictureOnTab(useStore.getState().activeId);
   }, [runPictureInPictureOnTab]);
 
-  // Document PiP is OS-level — do not exit when the tab webview is hidden (tab switch / minimize).
+  // Document PiP is OS-level, do not exit when the tab webview is hidden (tab switch / minimize).
   useEffect(() => {
     const prevId = prevActiveIdRef.current;
     prevActiveIdRef.current = activeId;

@@ -1,14 +1,12 @@
-/**
- * Pure omnibox ghost-text matching (no DOM).
- * Ghost = host/URL suffix after what the user typed; never mutates typed value.
- */
+// Pure omnibox ghost-text matching (no DOM). Ghost = host/URL suffix after what the user typed; never
+// mutates typed value.
 
 /** Normalize candidate to host-like string without scheme / leading www. */
 export function normalizeGhostFill(fill: string): string {
   let s = String(fill || '').trim();
   s = s.replace(/^https?:\/\//i, '');
   s = s.replace(/^www\./i, '');
-  // strip trailing slash on host-only
+  // Strip trailing slash on host-only
   if (!s.includes('/') || /^[^/]+\/$/.test(s)) {
     s = s.replace(/\/$/, '');
     s = s.split(/[?#]/)[0] || '';
@@ -16,14 +14,9 @@ export function normalizeGhostFill(fill: string): string {
   return s;
 }
 
-/**
- * Return ghost suffix to show after `typed`, or '' if no match.
- * Prefers fills that are host/URL prefixes (case-insensitive).
- */
 export function matchOmniboxGhost(typed: string, fill: string | null | undefined): string {
   if (!fill) return '';
   if (typed.length < 1) return '';
-  // Spaces / bangs / full URLs: no ghost
   if (/\s/.test(typed) || typed.startsWith('!')) return '';
   if (/^https?:\/\//i.test(typed)) return '';
 
@@ -51,7 +44,6 @@ export type GhostShowOpts = {
   caretEnd: number;
 };
 
-/** Whether ghost UI should render (pure). */
 export function shouldShowOmniboxGhost(opts: GhostShowOpts): boolean {
   if (!opts.focused || opts.composing || opts.dismissed) return false;
   if (opts.listActive >= 0) return false;
@@ -60,7 +52,6 @@ export function shouldShowOmniboxGhost(opts: GhostShowOpts): boolean {
   return matchOmniboxGhost(opts.typed, opts.fill).length > 0;
 }
 
-/** Full completed address for navigation (https + fill host). */
 export function ghostNavigateUrl(typed: string, fill: string): string {
   const suffix = matchOmniboxGhost(typed, fill);
   const host = normalizeGhostFill(fill);

@@ -6,7 +6,6 @@ import { FieldRow, SettingsGroup, Toggle, useSettingsSearching } from '../Settin
 
 type Preset = Settings['privacyPreset'];
 
-/** What the two ready-made levels set. */
 const LEVELS = {
   standard: {
     privacyPreset: 'standard',
@@ -124,7 +123,6 @@ const COLUMNS: { id: Preset; name: string; desc: string }[] = [
   { id: 'custom', name: 'presetCustom', desc: 'colCustom' },
 ];
 
-/** The three protection levels side by side; the "custom" column is where values change. */
 export function ProtectionTable() {
   const t = useT();
   const settings = useStore((s) => s.settings);
@@ -150,7 +148,6 @@ export function ProtectionTable() {
     />
   );
 
-  // Search results list single options, so there the table falls apart into plain rows.
   if (searching) {
     return (
       <SettingsGroup title={t('settings.privacy.presetLevel')}>
@@ -175,7 +172,6 @@ export function ProtectionTable() {
   const ownCell = (row: RowDef): ReactNode => {
     const value = settings[row.key];
     if (level !== 'custom') return labelOf(row, value);
-    // Blocking has its own page, with lists and exceptions.
     if (row.key === 'adblockEnabled') {
       return (
         <button

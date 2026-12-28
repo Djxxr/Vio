@@ -55,7 +55,6 @@ function importRoot(node: ChromeNode | undefined, rootFolderId: string, acc: Chr
   walkFolder(node, rootFolderId, acc, rootFolderId);
 }
 
-/** Parse Chromium Bookmarks JSON (Chrome / Brave / Edge). */
 export function parseChromeBookmarksJson(text: string): ChromeImportResult {
   let data: ChromeBookmarksFile;
   try {

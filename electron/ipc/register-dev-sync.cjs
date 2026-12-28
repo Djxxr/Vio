@@ -4,9 +4,6 @@ const { ipcMain, app } = require('electron');
 const C = require('./channels.cjs');
 const devSync = require('../dev-sync.cjs');
 
-/**
- * @param {{ wrapApp: Function }} deps
- */
 function register({ wrapApp }) {
   ipcMain.handle(
     C.DEV_SYNC_AVAILABLE,

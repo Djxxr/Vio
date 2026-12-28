@@ -18,7 +18,6 @@ import { useSuggestions } from '../features/suggest/useSuggestions';
 
 const MAX_SUGGEST = 8;
 
-/** Same topsites as history.cjs — snappy ghost before IPC returns */
 const TOP_SITE_HOSTS = [
   'youtube.com',
   'google.com',
@@ -134,7 +133,6 @@ export function OmniboxSuggest({
     }
   }, [pageCanonical, focused]);
 
-  // bangs / shortcuts / tabs props are kept for callers; the shared hook reads the store.
   void bangs;
   void shortcuts;
   void tabs;
@@ -192,7 +190,6 @@ export function OmniboxSuggest({
     requestAnimationFrame(() => inputRef.current?.blur());
   }, []);
 
-  /** Accept ghost into the field (Tab / →) — value becomes completed host */
   const acceptGhost = useCallback(() => {
     if (!effectiveFill || !ghostSuffix) return false;
     const next = value + ghostSuffix;
@@ -261,7 +258,6 @@ export function OmniboxSuggest({
       e.stopPropagation();
     }
 
-    // Shift+Enter → search exactly what was typed (ignore ghost)
     if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       e.stopPropagation();
@@ -272,7 +268,6 @@ export function OmniboxSuggest({
       return;
     }
 
-    // Ctrl+Backspace with ghost → ignore ghost, search typed
     if ((e.ctrlKey || e.metaKey) && e.key === 'Backspace' && ghostVisible) {
       e.preventDefault();
       e.stopPropagation();
@@ -334,9 +329,7 @@ export function OmniboxSuggest({
       try {
         const wv = document.querySelector('webview:not(.hidden)') as HTMLElement | null;
         wv?.focus?.();
-      } catch {
-        /* */
-      }
+      } catch {}
       return;
     }
 
@@ -487,7 +480,6 @@ export function OmniboxSuggest({
             onFocusChange?.(true);
             escArmedRef.current = false;
             setGhostDismissed(false);
-            // Always expand to the real page URL when focusing a clean (non-dirty) field.
             if (pageCanonical && !dirtyRef.current) {
               onChange(pageCanonical);
             }

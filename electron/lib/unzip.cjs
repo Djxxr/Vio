@@ -8,16 +8,8 @@ const { promisify } = require('node:util');
 const inflateRaw = promisify(zlib.inflateRaw);
 const MAX_ENTRY = 256 * 1024 * 1024;
 
-/**
- * Unpack a ZIP (stored / deflated entries, which is what extensions use). Replaces
- * PowerShell's Expand-Archive: that blocked the whole browser for seconds per extension.
- * Entries that point outside `destDir` are refused.
- * @param {string} zipPath
- * @param {string} destDir
- */
 async function unzip(zipPath, destDir) {
   const buf = await fs.promises.readFile(zipPath);
-  // End of central directory: the last 22 bytes plus an optional comment.
   let end = buf.length - 22;
   const lowest = Math.max(0, end - 0xffff);
   while (end >= lowest && buf.readUInt32LE(end) !== 0x06054b50) end--;

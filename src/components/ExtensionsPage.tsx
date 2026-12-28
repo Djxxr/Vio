@@ -49,7 +49,6 @@ export function ExtensionsPage() {
 
   useEffect(() => {
     void reload();
-    // Background updates and changes from the toolbar refresh this page too.
     return window.shell?.onExtensionsChanged?.(() => void reload());
   }, [reload]);
 

@@ -8,6 +8,7 @@ import { AnimatePresence } from 'motion/react';
 import { PermissionPrompt } from './PermissionPrompt';
 import type { SaveOffer } from '../tabs';
 import { SaveOfferBar } from '../passwords';
+import { UpdateBar } from '../update';
 import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
 
 export type AboutInfo = {
@@ -40,7 +41,6 @@ export type ChromeOverlaysProps = {
   setAboutInfo: Dispatch<SetStateAction<AboutInfo | null>>;
 };
 
-/** Dialogs / bars rendered above the stage (find, cert, QR, clear data, about). */
 export function ChromeOverlays({
   findOpen,
   findQuery,
@@ -240,7 +240,6 @@ export type StageOverlaysProps = {
   activeIsTor: boolean;
 };
 
-/** Permission ask + save-password prompts (after Tor banners in stage). */
 export function StageOverlays({
   permAsk,
   dismissPermAsk,
@@ -287,8 +286,10 @@ export function StageOverlays({
         </div>
       )}
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />
-      {saveOffer && saveOffer.tabId === activeId && !activeIsTor && (
+      {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />
+      ) : (
+        <UpdateBar />
       )}
     </>
   );

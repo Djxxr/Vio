@@ -5,7 +5,6 @@ import { useT } from '../i18n';
 type Props = {
   name?: string;
   children: ReactNode;
-  /** Show a retry control that remounts children (default true). */
   retry?: boolean;
 };
 

@@ -35,7 +35,6 @@ async function ensurePushChannel() {
     }) ?? null;
 }
 
-/** Serialize IPC so StrictMode unsub/sub cannot desync main watchers. */
 let ipcGate: Promise<void> = Promise.resolve();
 let liveSubscribed = false;
 let discardSubscribed = false;
@@ -101,11 +100,6 @@ async function releaseDiscard() {
   await enqueueIpc(syncDiscardSub);
 }
 
-/**
- * Shared metrics.
- * mode 'live' = task mgr / widgets (≈2s); 'discard' = hot-tab hints (≈15s).
- * UI setState only when rounded values change.
- */
 export function useMetrics(active: boolean, lowPower = false, mode: 'live' | 'discard' = 'live') {
   const [data, setData] = useState<MetricsPayload | null>(() => (active ? latest : null));
   const activeRef = useRef(active);
@@ -162,13 +156,10 @@ export async function metricsOnce(): Promise<MetricsPayload | null> {
       emit(snap as MetricsPayload);
       return snap as MetricsPayload;
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return null;
 }
 
-/** Force re-subscribe + snapshot (task manager retry). */
 export async function metricsRetry(): Promise<MetricsPayload | null> {
   await enqueueIpc(async () => {
     if (liveRefCount > 0) {

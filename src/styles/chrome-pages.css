@@ -1,12 +1,9 @@
-/* Content panel + empty state */
 .extensions-list {
   border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   border-radius: 14px;
   background: color-mix(in srgb, var(--bg-elev, var(--elev)) 55%, transparent);
   overflow: hidden;
 }
-
-/* Extensions */
 
 .extensions-list {
   list-style: none;
@@ -16,8 +13,6 @@
   flex-direction: column;
   gap: 4px;
 }
-
-/* About */
 
 .about-hero {
   display: flex;

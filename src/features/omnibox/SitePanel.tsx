@@ -23,7 +23,6 @@ type Props = {
   tor: boolean;
   isPrivate: boolean;
   className: string;
-  /** The lock / warning / onion icon of the address bar. */
   children: ReactNode;
 };
 
@@ -43,9 +42,7 @@ export function SitePanel({ url, webContentsId, tor, isPrivate, className, child
   let host = '';
   try {
     host = new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    /* */
-  }
+  } catch {}
 
   const refresh = () => {
     void window.shell?.siteInfo?.(webContentsId).then((v) => setInfo(v));

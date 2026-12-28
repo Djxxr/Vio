@@ -1,12 +1,4 @@
 'use strict';
-/**
- * Builds the Linux installer (build/installer/linux/app, Electron) as an AppImage.
- * - Default: release-linux/Vio-Setup-Linux-<version>.AppImage with Vio's AppImage inside.
- *   Needs release-linux/Vio-<version>*.AppImage (npm run electron:build:linux:installer does both).
- * - With --web: release-linux/Vio-Setup-Web-Linux.AppImage, which downloads the newest release
- *   from GitHub (WEB_REPO) and checks its hash first.
- * Run on Linux (or WSL): AppImage tooling does not work on Windows.
- */
 const fs = require('fs');
 const path = require('path');
 const { build, Platform, Arch } = require('electron-builder');
@@ -37,7 +29,6 @@ async function main() {
     process.exit(1);
   }
 
-  // Stage the app with its generated files, so nothing generated lands in the repo.
   fs.rmSync(staging, { recursive: true, force: true });
   fs.cpSync(src, staging, { recursive: true });
   const assets = path.join(staging, 'assets');
@@ -45,7 +36,6 @@ async function main() {
   fs.copyFileSync(path.join(root, 'build', 'vio-512.png'), path.join(assets, 'orb.png'));
   fs.copyFileSync(path.join(root, 'CHANGELOG.md'), path.join(assets, 'changelog.md'));
   const fonts = path.join(root, 'node_modules', '@fontsource', 'instrument-sans', 'files');
-  // Vio's font (Instrument Sans): basic Latin plus the Polish letters.
   for (const subset of ['latin', 'latin-ext']) {
     for (const weight of ['400', '600']) {
       const file = path.join(fonts, `instrument-sans-${subset}-${weight}-normal.woff2`);

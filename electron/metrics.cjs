@@ -10,33 +10,23 @@ const DEFAULT_INTERVAL_MS = 2000;
 const LOW_POWER_INTERVAL_MS = 5000;
 const DISCARD_INTERVAL_MS = 15_000;
 
-/** @typedef {{ id: string, kind: 'tab'|'side'|'browser'|'gpu'|'utility'|'unknown', title?: string, url?: string, favicon?: string, webContentsId?: number|null }} GuestInfo */
-
-/** @type {Map<number, number>} webContentsId → bytes (down+up cumulative since attach) */
 const netBytes = new Map();
-/** @type {Map<number, number>} bytes since last sample (delta) */
 const netDelta = new Map();
 
-/** @type {GuestInfo[]} */
 let guests = [];
-/** @type {ReturnType<typeof setInterval> | null} */
 let timer = null;
 let intervalMs = DEFAULT_INTERVAL_MS;
 let subscribers = 0;
-/** Live UI watchers (task mgr / widgets) vs discard-only sampling */
+// Live UI watchers (task mgr / widgets) vs discard-only sampling
 let liveWatchers = 0;
 let discardWatchers = 0;
 let windowVisible = true;
-/** @type {((payload: object) => void) | null} */
 let pushFn = null;
 let lastPushKey = '';
 
-/** @type {object[]} */
 const history = [];
 
-/** previous CPU times for system */
 let prevCpu = null;
-/** previous per-pid cpu for Electron processes: pid → { cpu, ts } */
 const prevProcCpu = new Map();
 
 const startedAt = Date.now();
@@ -57,12 +47,10 @@ function attachNetwork(ses) {
             if (u?.bytes) n += u.bytes.byteLength || u.bytes.length || 0;
           }
         }
-        if (!n) n = 512; // minimum unit of network activity
+        if (!n) n = 512;
         netBytes.set(wcId, (netBytes.get(wcId) || 0) + n);
         netDelta.set(wcId, (netDelta.get(wcId) || 0) + n);
-      } catch {
-        /* */
-      }
+      } catch {}
     });
   } catch (err) {
     console.warn('[metrics] network attach', err);
@@ -102,7 +90,6 @@ function setLowPower(on) {
   return intervalMs;
 }
 
-/** Debounce stop so StrictMode mount→unmount→mount does not leave liveWatchers at 0. */
 let stopTimer = null;
 
 function recomputeSampling() {
@@ -219,9 +206,7 @@ function sampleSync() {
   let sysMemInfo = null;
   try {
     sysMemInfo = process.getSystemMemoryInfo?.() || null;
-  } catch {
-    /* */
-  }
+  } catch {}
 
   const metrics = app.getAppMetrics();
   const pidMap = new Map();
@@ -243,7 +228,6 @@ function sampleSync() {
     browserMemKb += memKb;
   }
 
-  /** @type {Map<number, number>} wcId → os pid */
   const wcPid = new Map();
   for (const g of guests) {
     if (g.webContentsId == null) continue;
@@ -253,9 +237,7 @@ function sampleSync() {
         const pid = wc.getOSProcessId();
         if (pid) wcPid.set(g.webContentsId, pid);
       }
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 
   const rows = [];
@@ -282,7 +264,6 @@ function sampleSync() {
     });
   }
 
-  // Remaining Electron processes
   for (const [pid, proc] of pidMap) {
     if (assignedPids.has(pid)) continue;
     rows.push({
@@ -300,7 +281,6 @@ function sampleSync() {
     });
   }
 
-  // reset deltas after the sample
   netDelta.clear();
 
   const snap = {
@@ -384,12 +364,10 @@ function stop() {
   }
 }
 
-/** @deprecated prefer subscribeLive / subscribeDiscard */
 function subscribe() {
   return subscribeLive();
 }
 
-/** @deprecated prefer unsubscribeLive / unsubscribeDiscard */
 function unsubscribe() {
   return unsubscribeLive();
 }
@@ -413,7 +391,7 @@ function getSnapshot() {
   };
 }
 
-/** Drop per-webContents counters once a tab/guest is destroyed (ids are never reused). */
+// Drop per-webContents counters once a tab/guest is destroyed (ids are never reused).
 function forgetWebContents(id) {
   netBytes.delete(id);
   netDelta.delete(id);

@@ -1,9 +1,6 @@
 'use strict';
 
-/**
- * Window session persistence — tabs, closed stack, window bounds.
- * Tor tabs are never written to disk.
- */
+// Window session persistence, tabs, closed stack, window bounds. Tor tabs are never written to disk.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,7 +17,6 @@ const VERSION = 1;
 const MAX_CLOSED = 25;
 const MAX_CLOSED_WINDOWS = 5;
 
-/** @type {string | null} */
 let rootOverride = null;
 
 function sessionDir() {
@@ -29,9 +25,7 @@ function sessionDir() {
     if (app && typeof app.getPath === 'function') {
       return app.getPath('userData');
     }
-  } catch {
-    /* */
-  }
+  } catch {}
   return path.join(os.tmpdir(), 'djxxr-session');
 }
 
@@ -44,52 +38,10 @@ function _setRootForTests(dir) {
   dirty = false;
 }
 
-/** @typedef {{
- *   url: string,
- *   title?: string,
- *   urlChain?: string[],
- *   index?: number,
- * }} NavHistory */
-
-/** @typedef {{
- *   id: string,
- *   url: string,
- *   title: string,
- *   favicon?: string,
- *   pinned?: boolean,
- *   index?: number,
- *   navHistory?: NavHistory | null,
- * }} SessionTab */
-
-/** @typedef {{
- *   id: string,
- *   url: string,
- *   title: string,
- *   favicon?: string,
- *   pinned?: boolean,
- *   index: number,
- *   navHistory?: NavHistory | null,
- *   closedAt: number,
- * }} ClosedTab */
-
-/** @typedef {{
- *   version: number,
- *   dirtyExit: boolean,
- *   savedAt: number,
- *   activeId: string | null,
- *   tabs: SessionTab[],
- *   closedTabs: ClosedTab[],
- *   closedWindows: { tabs: ClosedTab[], closedAt: number }[],
- *   window: { x?: number, y?: number, width: number, height: number, isMaximized?: boolean },
- * }} SessionData */
-
-/** @type {SessionData | null} */
 let cached = null;
 let dirty = false;
-/** @type {ReturnType<typeof setTimeout> | null} */
 let flushTimer = null;
 let cleanExitMarked = false;
-/** Snapshot of dirtyExit at first load — for crash restore banner */
 let crashOffer = false;
 let crashOfferReady = false;
 
@@ -128,20 +80,13 @@ function isTorLike(tab) {
   return false;
 }
 
-/**
- * Strip Tor / unsafe fields from a tab snapshot.
- * @param {Record<string, unknown>} tab
- * @returns {SessionTab | null}
- */
 function sanitizeTab(tab) {
   if (isTorLike(tab)) return null;
   const url = String(tab.url || '').trim();
   if (!url) return null;
   const favicon = typeof tab.favicon === 'string' ? tab.favicon : undefined;
-  // Prefer data: favicons; allow http(s) URLs as display hints only
   const safeFav =
     favicon && (favicon.startsWith('data:') || /^https?:/i.test(favicon)) ? favicon.slice(0, 200_000) : undefined;
-  /** @type {SessionTab} */
   const out = {
     id: String(tab.id || Math.random().toString(36).slice(2, 10)),
     url,
@@ -176,10 +121,6 @@ function sanitizeClosed(tab) {
   };
 }
 
-/**
- * @param {Partial<SessionData> & { tabs?: unknown[], closedTabs?: unknown[] }} raw
- * @returns {SessionData}
- */
 function normalize(raw) {
   const base = defaultSession();
   if (!raw || typeof raw !== 'object') return base;
@@ -215,7 +156,6 @@ function normalize(raw) {
         .filter(Boolean)
         .slice(0, MAX_CLOSED_WINDOWS)
     : [];
-  // Pinned first, then by index
   tabs.sort((a, b) => {
     if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
     return (a.index ?? 0) - (b.index ?? 0);
@@ -275,9 +215,7 @@ function writeAtomic(data) {
     if (fs.existsSync(dest)) {
       try {
         fs.copyFileSync(dest, prev);
-      } catch {
-        /* */
-      }
+      } catch {}
     }
     fs.renameSync(tmp, dest);
   } catch (err) {
@@ -288,15 +226,12 @@ function writeAtomic(data) {
     }
     try {
       fs.unlinkSync(tmp);
-    } catch {
-      /* */
-    }
+    } catch {}
   }
 }
 
 function flushSync() {
   if (!dirty && cached) {
-    // still allow forced clean-exit write
   }
   const data = cached || defaultSession();
   data.savedAt = Date.now();
@@ -322,10 +257,6 @@ function scheduleFlush(ms = 1000) {
   }, ms);
 }
 
-/**
- * Replace session snapshot from renderer (Tor already filtered client-side; we filter again).
- * @param {Partial<SessionData>} patch
- */
 function saveSnapshot(patch) {
   const cur = load();
   const next = normalize({
@@ -349,12 +280,6 @@ function saveSnapshot(patch) {
   return { ok: true, count: next.tabs.length, closed: next.closedTabs.length };
 }
 
-/**
- * session.json holds one window's tabs. Every normal window used to write it, so opening a
- * second window replaced the first one's saved tabs. Now only the main window writes; the
- * others wait here and become "recently closed windows" when Vio quits (Ctrl+Shift+T).
- * @type {Map<number, Partial<SessionData>>}
- */
 const secondary = new Map();
 
 function saveSecondary(windowId, patch) {
@@ -366,7 +291,6 @@ function dropSecondary(windowId) {
   secondary.delete(windowId);
 }
 
-/** The main window closed and this one takes over. */
 function promoteSecondary(windowId) {
   const patch = secondary.get(windowId);
   secondary.delete(windowId);
@@ -398,7 +322,7 @@ function markCleanExit() {
 }
 
 function markDirtyOnBoot() {
-  // This run is dirty until clean quit — so a crash is detected next launch
+  // This run is dirty until clean quit, so a crash is detected next launch
   const cur = load();
   if (!cleanExitMarked) {
     cur.dirtyExit = true;
@@ -435,10 +359,6 @@ function clearSession() {
   return { ok: true };
 }
 
-/**
- * Read navigation history from a guest WebContents if API exists.
- * @param {Electron.WebContents} wc
- */
 function readNavHistory(wc) {
   try {
     if (!wc || wc.isDestroyed()) return null;

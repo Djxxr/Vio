@@ -1,8 +1,4 @@
 'use strict';
-/**
- * electron-builder afterPack hook: puts Vio's own uninstall window (vio-uninstall.exe)
- * next to Vio.exe, so NSIS installs, updates and removes it like any program file.
- */
 const path = require('path');
 const { compile } = require('./build-custom-installer.cjs');
 

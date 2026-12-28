@@ -26,7 +26,7 @@ import { PageContextMenu } from './components/PageContextMenu';
 import { PageNav } from './components/pages/PageNav';
 import { pageForTab } from './components/pages/nav';
 
-/** Heavy routes / dialogs — not needed for first paint */
+/** Heavy routes / dialogs, not needed for first paint */
 const SettingsPage = lazy(() =>
   import('./components/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -191,7 +191,6 @@ export function App() {
 
   useTabMediaFlags(active?.url, permAsk, setMediaFlags);
 
-  // Clear blocked-popup badge when navigating away
   useEffect(() => {
     setPopupBlocked(null);
     setPageHasVideo(false);

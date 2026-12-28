@@ -349,7 +349,6 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   );
 }
 
-/** Month calendar (shade = how many pages) and the sites opened most often. */
 function HistoryAside({
   items,
   locale,
@@ -376,7 +375,6 @@ function HistoryAside({
     setMonth({ y: Math.floor(next / 12), m: next % 12 });
   };
 
-  // Scrolling the list into another month turns the calendar page too.
   useEffect(() => {
     if (!currentDay) return;
     const [y, m] = currentDay.split('-').map(Number);
@@ -386,7 +384,6 @@ function HistoryAside({
   const weekdays = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) =>
-        // 1 January 2024 was a Monday.
         new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }),
       ),
     [locale],

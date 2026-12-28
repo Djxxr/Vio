@@ -1,7 +1,3 @@
-/**
- * Chrome Client Hints brand lists (no Electron).
- * Reduced UA uses Chrome/<major>.0.0.0 (like desktop Chrome); full version stays in CH.
- */
 'use strict';
 
 function chromeMajor(full) {
@@ -12,10 +8,6 @@ function reducedChromeVersion(full) {
   return `${chromeMajor(full)}.0.0.0`;
 }
 
-/**
- * Grease + brands aligned with Chromium 131+ desktop Chrome
- * (Electron without override only exposes Chromium — Google login checks for Google Chrome).
- */
 function brandList(full) {
   const major = chromeMajor(full);
   return [

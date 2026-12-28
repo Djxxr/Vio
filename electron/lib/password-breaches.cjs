@@ -1,10 +1,5 @@
 'use strict';
 
-/**
- * Leaked passwords, checked against Have I Been Pwned. Only the first 5 characters of the SHA-1
- * hash leave the computer; the service answers with every hash that starts with them (padded with
- * fakes), and the comparison happens here.
- */
 const { createHash } = require('node:crypto');
 
 const API = 'https://api.pwnedpasswords.com/range/';
@@ -14,7 +9,7 @@ function sha1(password) {
   return createHash('sha1').update(String(password), 'utf8').digest('hex').toUpperCase();
 }
 
-/** "SUFFIX:count" lines → Map; padding entries have count 0. */
+// "SUFFIX:count" lines -> Map; padding entries have count 0.
 function parseRange(text) {
   const out = new Map();
   for (const line of String(text).split(/\r?\n/)) {
@@ -24,13 +19,7 @@ function parseRange(text) {
   return out;
 }
 
-/**
- * @param {string[]} passwords
- * @param {(url: string, init: object) => Promise<Response>} fetchFn
- * @returns {Promise<Map<string, number>>} leaked password → how many times it was seen
- */
 async function findLeaked(passwords, fetchFn) {
-  /** @type {Map<string, { password: string, suffix: string }[]>} */
   const byPrefix = new Map();
   for (const password of new Set(passwords.filter(Boolean))) {
     const hash = sha1(password);

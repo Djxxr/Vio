@@ -1,6 +1,5 @@
 import { useCallback, useRef } from 'react';
 
-/** Custom slider — no native range. */
 export function Slider({
   value,
   min,

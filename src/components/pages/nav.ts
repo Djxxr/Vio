@@ -10,7 +10,6 @@ import {
 import { t } from '../../i18n/core';
 import { requestSettingsSearch } from '../../lib/settingsJump';
 
-/** Everything the side list of Vio's own pages can open. */
 export type LibraryId = 'bookmarks' | 'history' | 'downloads' | 'extensions' | 'passwords';
 export type SettingsId =
   | 'general'
@@ -46,10 +45,8 @@ export const SETTINGS: { id: SettingsId; label: string }[] = [
   { id: 'about', label: 'settings.nav.about' },
 ];
 
-/** Settings live under the older tab names, which menus and shortcuts also use. */
 const TAB_OF: Partial<Record<PageId, SettingsTab>> = { 'downloads-settings': 'downloads' };
 
-/** Old tab names → the page (and the group on it) that holds the options today. */
 const FROM_TAB: Partial<Record<SettingsTab, { page: PageId; anchor?: string }>> = {
   downloads: { page: 'downloads-settings' },
   extensions: { page: 'general' },
@@ -74,7 +71,6 @@ export function openPage(id: PageId) {
     st.setView('browser');
     return;
   }
-  // Picking a page ends a search that was open in Settings.
   requestSettingsSearch('');
   st.setSettingsTab(TAB_OF[id] ?? (id as SettingsTab));
 }

@@ -3,7 +3,6 @@
 const assert = require('node:assert/strict');
 const hub = require('../electron/lib/web-request-hub.cjs');
 
-/** Fake Electron session: one listener slot per event, like the real webRequest. */
 function fakeSession() {
   const slots = {};
   const webRequest = {
@@ -29,18 +28,14 @@ function fire(ses, details) {
   const privacy = hub.sessionFacade(ses, 'privacy');
   const ghostery = hub.sessionFacade(ses, 'ghostery');
 
-  // Facade identity is stable per (session, key) — Ghostery keys contexts by session.
   assert.equal(hub.sessionFacade(ses, 'ghostery'), ghostery);
-  // Non-webRequest members pass through, bound to the real session.
   assert.equal(ghostery.ping(), 'persist:test');
 
-  // privacy strips Set-Cookie on third-party responses
   privacy.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {
     const h = { ...d.responseHeaders };
     delete h['set-cookie'];
     cb({ responseHeaders: h });
   });
-  // Ghostery registers later (used to replace privacy) and adds a CSP header
   ghostery.webRequest.onHeadersReceived({ urls: ['<all_urls>'] }, (d, cb) => {
     cb({ responseHeaders: { ...d.responseHeaders, 'content-security-policy': ['x'] } });
   });
@@ -51,7 +46,7 @@ function fire(ses, details) {
   });
   assert.deepEqual(out.responseHeaders, { 'x-a': ['1'], 'content-security-policy': ['x'] });
 
-  // Ghostery disable() passes null — must only remove Ghostery, not privacy.
+  // Ghostery disable() passes null, must only remove Ghostery, not privacy.
   ghostery.webRequest.onHeadersReceived(null);
   out = await fire(ses, { url: 'https://tracker.example/p', responseHeaders: { 'set-cookie': ['a=1'] } });
   assert.deepEqual(out.responseHeaders, {});
@@ -60,12 +55,10 @@ function fire(ses, details) {
   out = await fire(ses, { url: 'file:///x', responseHeaders: { 'set-cookie': ['a=1'] } });
   assert.deepEqual(out, {});
 
-  // A cancel stops the chain.
   ghostery.webRequest.onHeadersReceived((d, cb) => cb({ cancel: true }));
   out = await fire(ses, { url: 'https://a.example/', responseHeaders: {} });
   assert.deepEqual(out, { cancel: true });
 
-  // onCompleted: metrics and adblock both receive events.
   const seen = [];
   hub.sessionFacade(ses, 'metrics').webRequest.onCompleted((d) => seen.push(`m:${d.url}`));
   hub.onCompleted(ses, 'adblock', { urls: ['https://*/*'] }, (d) => seen.push(`a:${d.url}`));
@@ -73,7 +66,6 @@ function fire(ses, details) {
   ses.slots.completed({ url: 'http://b.example/' });
   assert.deepEqual(seen, ['m:https://a.example/', 'a:https://a.example/', 'm:http://b.example/']);
 
-  // Other webRequest events still go straight to the real session.
   const fn = () => {};
   privacy.webRequest.onBeforeSendHeaders({ urls: ['<all_urls>'] }, fn);
   assert.equal(ses.slots.beforeSend, fn);

@@ -4,11 +4,6 @@ const C = require('./channels.cjs');
 const popups = require('../popups.cjs');
 const contextMenu = require('../context-menu.cjs');
 
-/**
- * Site panel (lock icon): per-tab info, permissions, clear site data.
- * Origin and session always come from the guest itself, never from the renderer.
- * @param {object} deps
- */
 function register(deps) {
   const { ipcMain, wrapApp, security, adblock, privacy, guestWebContentsById } = deps;
   const PANEL_PERMISSIONS = ['camera', 'microphone', 'geolocation', 'notifications'];

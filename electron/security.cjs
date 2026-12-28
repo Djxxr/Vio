@@ -1,17 +1,13 @@
 'use strict';
 
-/**
- * Security hardening: CSP, webview attach, permissions, navigation.
- */
 const fs = require('node:fs');
 const path = require('node:path');
 const { session, app } = require('electron');
 const { t: tr } = require('./lib/locale.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:side']);
-/** Ephemeral Tor sessions: tor-<uuid> (no persist: prefix) */
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
-/** Ephemeral private windows: private-<uuid> — never persist:private */
+// Ephemeral private windows: private-<uuid>, never persist:private
 const PRIVATE_PARTITION_RE = /^private-[0-9a-f-]{8,}$/i;
 const NAV_OK = /^(https?:|about:home$)/i;
 const NAV_EXTERNAL_PROMPT = /^(mailto:|tel:|sms:|zoommtg:|slack:|spotify:|discord:|steam:|ms-)/i;
@@ -25,13 +21,10 @@ function isAllowedPartition(partition) {
   return false;
 }
 
-/** @type {Map<string, Record<string, 'allow'|'deny'>>} origin → permission → decision */
 let permissionStore = new Map();
 const storePath = () => path.join(app.getPath('userData'), 'djxxr-permissions.json');
 
-/** @type {((req: object, host: import('electron').WebContents | null) => void) | null} */
 let onPermissionAsk = null;
-/** @type {Map<string, { settle: (allow: boolean) => void, origin: string, keys: string[], ses: import('electron').Session }>} */
 const pendingAsks = new Map();
 
 function loadPermissions() {
@@ -56,13 +49,12 @@ function setPermissionAskHandler(fn) {
   onPermissionAsk = fn;
 }
 
-/** Answer from the prompt. Origin and permission come from the pending ask, not the caller. */
+// Answer from the prompt. Origin and permission come from the pending ask, not the caller.
 function respondPermission(askId, allow, remember) {
   const p = pendingAsks.get(askId);
   if (!p) return { ok: false };
   if (remember) {
     for (const key of p.keys) setSitePermission(p.ses, p.origin, key, Boolean(allow));
-    // Queued asks for the same thing get the same remembered answer.
     for (const other of [...pendingAsks.values()]) {
       if (
         other !== p &&
@@ -96,10 +88,7 @@ function revokePermission(origin, permission) {
   return { ok: true };
 }
 
-/**
- * Decisions for private (non-persistent) sessions live here, in memory only.
- * @type {WeakMap<import('electron').Session, Map<string, Record<string, 'allow'|'deny'>>>}
- */
+// Decisions for private (non-persistent) sessions live here, in memory only.
 const ephemeralStores = new WeakMap();
 
 function savedDecision(ses, origin, key) {
@@ -130,7 +119,7 @@ function isWebAuthnPermission(perm) {
 
 function mapPermission(perm) {
   const p = String(perm || '');
-  // Exact / anchored matches — avoid substring traps (e.g. /media/ vs publickey-…)
+  // Exact / anchored matches, avoid substring traps (e.g. /media/ vs publickey-…)
   if (isWebAuthnPermission(p)) return 'webauthn';
   if (/^(media|microphone|audioCapture)$/i.test(p)) return 'microphone';
   if (/^(video|camera|videoCapture)$/i.test(p)) return 'camera';
@@ -142,10 +131,6 @@ function mapPermission(perm) {
   return p || 'unknown';
 }
 
-/**
- * Permission keys of a request: camera and microphone are separate decisions,
- * even though Electron asks for both as "media".
- */
 function permissionKeys(permission, details) {
   if (permission === 'media' && Array.isArray(details?.mediaTypes)) {
     const keys = [];
@@ -156,7 +141,6 @@ function permissionKeys(permission, details) {
   return [mapPermission(permission)];
 }
 
-/** Ask the window hosting the page. Closing, navigating away or 60 s of silence means "no". */
 function askUser(ses, wc, origin, keys) {
   return new Promise((resolve) => {
     if (!onPermissionAsk) {
@@ -176,9 +160,7 @@ function askUser(ses, wc, origin, keys) {
       try {
         wc?.removeListener('did-start-navigation', onNavigate);
         wc?.removeListener('destroyed', onDestroyed);
-      } catch {
-        /* */
-      }
+      } catch {}
       onPermissionAsk({ askId, cancel: true }, host);
       resolve(allow);
     }
@@ -189,14 +171,13 @@ function askUser(ses, wc, origin, keys) {
   });
 }
 
-/** @type {WeakSet<import('electron').Session>} */
 const webauthnWired = new WeakSet();
 
 function attachWebAuthnAccountPicker(ses) {
   if (!ses || webauthnWired.has(ses)) return;
   webauthnWired.add(ses);
-  // Without this listener Electron cancels multi-credential WebAuthn with NotAllowedError
-  // → Google shows /signin/challenge/pk/error
+  // Without this listener Electron cancels multi-credential WebAuthn with NotAllowedError -> Google
+  // shows /signin/challenge/pk/error
   ses.on('select-webauthn-account', (_event, details, callback) => {
     try {
       const accounts = Array.isArray(details?.accounts) ? details.accounts : [];
@@ -208,7 +189,6 @@ function attachWebAuthnAccountPicker(ses) {
         callback(accounts[0].credentialId);
         return;
       }
-      // Several passkeys for this site: the user picks one (the first used to win silently).
       const { dialog, BrowserWindow } = require('electron');
       const shown = accounts.slice(0, 8);
       const parent = BrowserWindow.getFocusedWindow();
@@ -234,9 +214,7 @@ function attachWebAuthnAccountPicker(ses) {
       console.warn('[security] select-webauthn-account', err && err.message);
       try {
         callback();
-      } catch {
-        /* */
-      }
+      } catch {}
     }
   });
 }
@@ -252,7 +230,6 @@ function attachPermissionHandlers(ses) {
       } catch {
         origin = details?.requestingUrl ? new URL(details.requestingUrl).origin : '';
       }
-      // Installed Chrome extensions (chrome-extension://) — allow like Chrome after install
       if (/^chrome-extension:/i.test(origin)) {
         callback(true);
         return;
@@ -261,12 +238,10 @@ function attachPermissionHandlers(ses) {
         callback(false);
         return;
       }
-      // Passkeys / security keys: Chrome-like auto-allow on HTTPS; OS (Win Hello) prompts
       if (isWebAuthnPermission(permission)) {
         callback(true);
         return;
       }
-      // YouTube / site PiP + miniplayer probes
       if (/^picture-in-picture$/i.test(String(permission || ''))) {
         callback(true);
         return;
@@ -281,7 +256,6 @@ function attachPermissionHandlers(ses) {
         callback(false);
         return;
       }
-      // Sensitive permissions need prompt; others deny by default
       const promptable = new Set([
         'microphone',
         'camera',
@@ -305,10 +279,9 @@ function attachPermissionHandlers(ses) {
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     try {
       if (/^chrome-extension:/i.test(requestingOrigin || '')) return true;
-      // Electron passes "https://site/" here; decisions are saved under "https://site".
       const origin = new URL(requestingOrigin).origin;
       if (!/^https:/i.test(origin)) return false;
-      // Must allow check — Chromium denies WebAuthn before Request if check is false
+      // Must allow check, Chromium denies WebAuthn before Request if check is false
       if (isWebAuthnPermission(permission)) return true;
       if (/^picture-in-picture$/i.test(String(permission || ''))) return true;
       const key = details?.mediaType === 'video' ? 'camera' : mapPermission(permission);
@@ -329,7 +302,6 @@ function cspForSession(isDev) {
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:5173 http://localhost:5173",
       "style-src 'self' 'unsafe-inline' http://127.0.0.1:5173 http://localhost:5173",
       "font-src 'self' data: http://127.0.0.1:5173 http://localhost:5173",
-      // crx: = extension action icons (electron-chrome-extensions <browser-action-list>)
       "img-src 'self' data: blob: https: http: file: vio-bg: crx:",
       "connect-src 'self' ws://127.0.0.1:5173 ws://localhost:5173 http://127.0.0.1:5173 http://localhost:5173",
       "media-src 'self' blob:",
@@ -354,7 +326,6 @@ function cspForSession(isDev) {
 function attachCsp(ses, isDev) {
   const csp = cspForSession(isDev);
   ses.webRequest.onHeadersReceived((details, callback) => {
-    // Only harden the app chrome (file:// or Vite), not guest websites
     const url = details.url || '';
     const isApp =
       url.startsWith('file://') ||
@@ -371,7 +342,6 @@ function attachCsp(ses, isDev) {
 }
 
 function attachWebviewGuard(ses, preloadPath) {
-  // Host BrowserWindow webContents — attach on each window
   void ses;
   return function bindWillAttach(wc) {
     wc.on('will-attach-webview', (event, webPreferences, params) => {
@@ -383,7 +353,6 @@ function attachWebviewGuard(ses, preloadPath) {
           /^file:\/\//i.test(src) ||
           src === 'about:blank' ||
           src.startsWith('data:text/html');
-        // allow empty / about:blank for init; block file/javascript primary navigations handled elsewhere
         if (!okSrc && src && !src.startsWith('about:')) {
           event.preventDefault();
           return;
@@ -393,13 +362,10 @@ function attachWebviewGuard(ses, preloadPath) {
           event.preventDefault();
           return;
         }
-        // Shift+hover preview: mark next webview guest so wire-guest skips history
         if (String(params['data-djxxr-link-preview'] || '') === '1') {
           try {
             require('./lib/link-preview-guests.cjs').expectAttach();
-          } catch {
-            /* */
-          }
+          } catch {}
         }
         require('./autofill.cjs').registerAutofill(partition);
         webPreferences.nodeIntegration = false;
@@ -410,17 +376,14 @@ function attachWebviewGuard(ses, preloadPath) {
         webPreferences.allowRunningInsecureContent = false;
         webPreferences.preload = preloadPath;
         delete webPreferences.preloadURL;
-        // webview has its own UA — set before first navigation (session alone is not enough).
-        // Marker from host <webview useragent="VioSideCompact"> → mobile Chrome for narrow panels.
+        // webview has its own UA, set before first navigation (session alone is not enough).
         try {
           const uaChrome = require('./ua-chrome.cjs');
           const wantCompact = /VioSideCompact/i.test(String(params.useragent || ''));
           params.useragent = wantCompact
             ? uaChrome.buildMobileChromeUa()
             : uaChrome.buildChromeUa();
-        } catch {
-          /* */
-        }
+        } catch {}
       } catch (err) {
         console.warn('[security] will-attach-webview', err);
         event.preventDefault();

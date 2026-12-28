@@ -7,7 +7,6 @@ import { useT } from '../../i18n';
 
 type Props = {
   percent: number;
-  /** Set for a moment after every zoom change (keyboard, wheel, menu). */
   flash: number | null;
   onReset: () => void;
 };

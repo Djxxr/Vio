@@ -1,7 +1,3 @@
-/**
- * Per-tab session back/forward (about:* ↔ www).
- * Run: npx tsx test/tab-session-history.test.mjs
- */
 import assert from 'node:assert/strict';
 import {
   dropTabSessionHistory,
@@ -40,10 +36,9 @@ assert.equal(tabSessionPeekBack(id), 'about:history');
 assert.equal(tabSessionBack(id), 'about:history');
 assert.equal(tabSessionBack(id), 'https://a.example/');
 
-// Webview-style sync: landing on previous entry decrements index
 recordTabSessionUrl(id, 'https://a.example/');
 recordTabSessionUrl(id, 'https://c.example/');
-recordTabSessionUrl(id, 'https://a.example/'); // mimics goBack
+recordTabSessionUrl(id, 'https://a.example/');
 assert.equal(tabSessionCanForward(id), true);
 assert.equal(tabSessionPeekForward(id), 'https://c.example/');
 
@@ -60,9 +55,6 @@ assert.equal(tabSessionCanBack(id), true);
 assert.equal(tabSessionPeekBack(id), 'https://x.example/');
 dropTabSessionHistory(id);
 
-// Redirect hop after an about:* page: x.example (intent) → www.x.example (committed).
-// The webview has no entry to go back to; back must land on about:history, not on the
-// hop (which would redirect forward again).
 const isInternal = (u) => u.startsWith('about:');
 const r = 'tab-redirect';
 dropTabSessionHistory(r);

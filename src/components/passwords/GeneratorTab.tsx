@@ -9,7 +9,6 @@ import { StrengthMeter } from './shared';
 
 const SEPARATORS = ['-', '.', '_', ' '];
 
-/** Digits and symbols in their own color: easier to read when typing the password elsewhere. */
 function Colored({ text }: { text: string }) {
   return (
     <output className="pw-out">
