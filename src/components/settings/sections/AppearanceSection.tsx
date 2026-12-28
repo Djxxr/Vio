@@ -128,6 +128,37 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
           </Row>
         </SettingsGroup>
 
+        <SettingsGroup title={t('settings.look.sidebar')}>
+          <Row of={['sidebarMode']} label={t('settings.look.sidebarMode')}>
+            <Segmented
+              value={settings.sidebarMode}
+              options={[
+                { id: 'on', label: t('settings.look.sidebarOn') },
+                { id: 'auto', label: t('settings.look.sidebarAuto') },
+                { id: 'off', label: t('settings.look.sidebarOff') },
+              ]}
+              onChange={(v) => patchSettings({ sidebarMode: v as Settings['sidebarMode'] })}
+            />
+          </Row>
+          {settings.sidebarMode === 'auto' && (
+            <>
+              <Toggle
+                label={t('settings.look.sidebarPush')}
+                on={!!settings.sidebarPush}
+                onChange={(v) => patchSettings({ sidebarPush: v })}
+              />
+              <SliderRow
+                label={t('settings.look.sidebarOpacity')}
+                value={`${settings.sidebarOpacity ?? 100}%`}
+                valueNum={settings.sidebarOpacity ?? 100}
+                min={40}
+                max={100}
+                onChange={(v) => patchSettings({ sidebarOpacity: v })}
+              />
+            </>
+          )}
+        </SettingsGroup>
+
         <SettingsGroup title={t('settings.look.pages')}>
           <Row
             of={['pageColorScheme']}
@@ -148,6 +179,11 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
             label={t('settings.look.darkScrollbars')}
             on={settings.darkPageScrollbars}
             onChange={(v) => patchSettings({ darkPageScrollbars: v })}
+          />
+          <Toggle
+            label={t('settings.look.youtubeGlow')}
+            on={!!settings.youtubeGlow}
+            onChange={(v) => patchSettings({ youtubeGlow: v })}
           />
         </SettingsGroup>
 

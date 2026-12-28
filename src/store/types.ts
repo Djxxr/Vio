@@ -211,6 +211,10 @@ export type Settings = {
   sidebarCollapsed: boolean;
   showSidebar: boolean;
   sidebarMode: 'on' | 'auto' | 'off';
+  /** Hidden sidebar: when it slides out, the page moves aside instead of lying under it. */
+  sidebarPush: boolean;
+  /** Hidden sidebar: how solid it is when it slides out, in percent. */
+  sidebarOpacity: number;
   sidePanelOpen: boolean;
   sidePanelWidth: number;
   activeSideAppId: string | null;
@@ -290,6 +294,7 @@ export type Settings = {
   showBookmarksBar: boolean;
   bookmarksBarMode: BookmarksBarMode;
   darkPageScrollbars: boolean;
+  youtubeGlow: boolean;
   pageColorScheme: PageColorScheme;
   uiSoundsEnabled: boolean;
   soundProfile: SoundProfile;

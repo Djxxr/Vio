@@ -9,6 +9,7 @@ import { noteTabMedia } from '../media/mediaPlayers';
 import { noteTabLoading } from '../omnibox/tabLoading';
 import { closeAutofillMenu, onAutofillMessage, sendAutofillConfig } from '../passwords';
 import type { SaveOffer } from '../../lib/saveOffer';
+import { applyCinemaGlow } from '../../lib/cinemaGlow';
 import { HOME_URL, TOR_HOME_URL, ABOUT_URL, useStore, type Tab, type ThemeId } from '../../store';
 
 type AutofillMessage = Parameters<typeof onAutofillMessage>[2];
@@ -136,6 +137,7 @@ function TabWebviewInner({
   onLoadFailed,
   onHtmlFullscreen,
   darkPageScrollbars,
+  youtubeGlow,
   appTheme,
   onMediaState,
   onBrowserNav,
@@ -158,6 +160,7 @@ function TabWebviewInner({
   }) => void;
   onHtmlFullscreen?: (active: boolean) => void;
   darkPageScrollbars: boolean;
+  youtubeGlow: boolean;
   appTheme: ThemeId;
   onMediaState?: (state: { hasVideo: boolean; playing: boolean }) => void;
   onBrowserNav?: (dir: 'back' | 'forward', source?: string) => void;
@@ -248,6 +251,13 @@ function TabWebviewInner({
     [tab.mode, darkPageScrollbars, appTheme],
   );
 
+  const glowRef = useRef(youtubeGlow);
+  useEffect(() => {
+    const changed = glowRef.current !== youtubeGlow;
+    glowRef.current = youtubeGlow;
+    if (changed && ref.current) applyCinemaGlow(ref.current, tab, youtubeGlow);
+  }, [youtubeGlow, tab]);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -331,6 +341,7 @@ function TabWebviewInner({
     };
 
     const onReady = () => {
+      if (glowRef.current) applyCinemaGlow(el, tab, true);
       reportGuest();
       applyStoredZoom();
       const gen = docGenRef.current;
@@ -530,8 +541,16 @@ function TabWebviewInner({
     el.addEventListener('leave-html-full-screen', onLeaveFs);
     el.addEventListener('wheel', onWheel as EventListener, { passive: false });
     el.addEventListener('page-favicon-updated', onFavicon);
-    const onMediaStart = () => noteTabMedia(tab.id, true);
-    const onMediaPause = () => noteTabMedia(tab.id, false);
+    // A film stops for a moment on every jump along its bar, which is no news for the rest of Vio.
+    let pauseTimer: number | undefined;
+    const onMediaStart = () => {
+      window.clearTimeout(pauseTimer);
+      noteTabMedia(tab.id, true);
+    };
+    const onMediaPause = () => {
+      window.clearTimeout(pauseTimer);
+      pauseTimer = window.setTimeout(() => noteTabMedia(tab.id, false), 700);
+    };
     el.addEventListener('media-started-playing', onMediaStart);
     el.addEventListener('media-paused', onMediaPause);
     const onLoadStop = () => {
@@ -570,6 +589,7 @@ function TabWebviewInner({
       el.removeEventListener('page-favicon-updated', onFavicon);
       el.removeEventListener('media-started-playing', onMediaStart);
       el.removeEventListener('media-paused', onMediaPause);
+      window.clearTimeout(pauseTimer);
       el.removeEventListener('did-stop-loading', onLoadStop);
       el.removeEventListener('ipc-message', onIpc);
     };
@@ -661,6 +681,7 @@ export const TabWebview = memo(TabWebviewInner, (prev, next) => {
     prev.active === next.active &&
     prev.alive === next.alive &&
     prev.darkPageScrollbars === next.darkPageScrollbars &&
+    prev.youtubeGlow === next.youtubeGlow &&
     prev.appTheme === next.appTheme &&
     prev.zoomFactors === next.zoomFactors &&
     a.id === b.id &&

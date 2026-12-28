@@ -248,7 +248,8 @@ function DownloadMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
       {canRetry(rec) &&
         !rec.tor &&
         entry(t('internal.dlRetry'), () => void shell?.downloadsResume?.(rec.id))}
-      {/^https?:/i.test(rec.url) && entry(t('internal.dlCopyLink'), () => copyLinkWithToast(rec.url))}
+      {/^https?:/i.test(rec.url) &&
+        entry(t('internal.dlCopyLink'), () => copyLinkWithToast(rec.url))}
       <hr />
       {busy
         ? entry(t('common.cancel'), () => void shell?.downloadsCancel?.(rec.id), true)

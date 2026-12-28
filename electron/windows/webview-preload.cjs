@@ -320,7 +320,8 @@ try {
 }
 
 let lastMediaSent = '';
-function reportMedia() {
+let stopTimer = null;
+function reportMedia(sure) {
   try {
     const videos = Array.from(document.querySelectorAll('video'));
     const hasVideo = videos.some((v) => {
@@ -338,7 +339,13 @@ function reportMedia() {
       }
     });
     const key = `${hasVideo ? 1 : 0}:${playing ? 1 : 0}`;
+    clearTimeout(stopTimer);
     if (key === lastMediaSent) return;
+    // A jump along the film stops it for a moment: tell only when it stays stopped.
+    if (lastMediaSent === '1:1' && key === '1:0' && sure !== true) {
+      stopTimer = setTimeout(() => reportMedia(true), 700);
+      return;
+    }
     lastMediaSent = key;
     watchVideos();
     ipcRenderer.sendToHost('djxxr-media', { hasVideo, playing });

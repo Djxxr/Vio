@@ -378,6 +378,7 @@ export function AppChrome({
         settings.sidebarMode === 'on' && settings.showSidebar ? 'sidebar-docked' : '',
         settings.sidebarMode === 'auto' ? 'sidebar-auto' : '',
         settings.sidebarMode === 'auto' && sidebarAutoOpen ? 'sidebar-auto-open' : '',
+        settings.sidebarMode === 'auto' && settings.sidebarPush ? 'sidebar-push' : '',
         (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') && settings.sidePanelOpen
           ? 'side-panel-open'
           : '',
@@ -397,6 +398,7 @@ export function AppChrome({
         {
           // Icon rail, icons only (~52px); labels via title tooltip
           ['--rail-w' as string]: '52px',
+          ['--side-opacity' as string]: (settings.sidebarOpacity ?? 100) / 100,
           ['--panel-w' as string]:
             (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') &&
             settings.sidePanelOpen

@@ -630,6 +630,13 @@
 #root :is(.dls, .exts) .pg-body > * {
   max-width: 1080px;
 }
+#root .bmk-bar-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+}
 #root .dls section + section {
   margin-top: 28px;
 }

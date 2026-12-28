@@ -45,7 +45,11 @@ html.side-panel-resizing .app.sidebar-docked .stage {
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   transform: translateX(calc(-100% - 12px));
 }
+.app.sidebar-push.sidebar-auto-open:not(.html-fullscreen) .stage {
+  margin-left: calc(var(--rail-w, 52px) + var(--panel-w, 0px) + 16px);
+}
 .app.sidebar-auto.sidebar-auto-open .sidebar-ctx-host > .side-shell {
+  opacity: var(--side-opacity, 1);
   transform: translateX(0);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--fg) 7%, transparent),

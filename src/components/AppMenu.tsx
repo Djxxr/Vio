@@ -25,6 +25,7 @@ import {
   History,
   Info,
   KeyRound,
+  Languages,
   Menu as MenuIcon,
   Minus,
   Plus,
@@ -71,6 +72,8 @@ export type AppMenuActions = {
   savePdf?: () => void;
   copyLink: () => void;
   showQr: () => void;
+  /** Missing where a translator could not open the page. */
+  translatePage?: () => void;
   openTaskManager: () => void;
   openTabArchive: () => void;
   openDevtools: () => void;
@@ -265,6 +268,14 @@ export function AppMenu({ actions }: Props) {
       },
       {
         kind: 'action',
+        id: 'translate',
+        label: t('chrome.translatePage'),
+        icon: <Languages size={16} strokeWidth={1.75} />,
+        disabled: !hasPage || !actions.translatePage,
+        run: () => actions.translatePage?.(),
+      },
+      {
+        kind: 'action',
         id: 'copy',
         label: t('chrome.copyLink'),
         icon: <ClipboardCopy size={16} strokeWidth={1.75} />,
@@ -377,7 +388,16 @@ export function AppMenu({ actions }: Props) {
 
   // Without a real page (new tab, internal pages) page actions are hidden, not greyed out.
   const items: Item[] = useMemo(() => {
-    const pageOnly = new Set(['print', 'find', 'save', 'save-pdf', 'copy', 'qr', 'source']);
+    const pageOnly = new Set([
+      'print',
+      'find',
+      'save',
+      'save-pdf',
+      'translate',
+      'copy',
+      'qr',
+      'source',
+    ]);
     const keep = (it: Item) => hasPage || !(it.kind === 'action' && pageOnly.has(it.id));
     const out: Item[] = [];
     for (const it of allItems) {

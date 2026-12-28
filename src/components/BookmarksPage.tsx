@@ -39,6 +39,7 @@ import {
   type BookmarkFolder,
 } from '../store';
 import { useT } from '../i18n';
+import { Switch } from './ui';
 import { Page, PageEmpty, PageSearch } from './pages/PageParts';
 import { openPage } from './pages/nav';
 import { MenuButton, PointMenu } from './pages/PopMenu';
@@ -230,6 +231,8 @@ const collide: CollisionDetection = (args) => {
 export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
   const t = useT();
   const bookmarks = useStore((s) => s.bookmarks);
+  const barAlways = useStore((s) => s.settings.bookmarksBarMode === 'always');
+  const patchSettings = useStore((s) => s.patchSettings);
   const folders = useStore((s) => s.bookmarkFolders);
   const addFolder = useStore((s) => s.addBookmarkFolder);
   const updateFolder = useStore((s) => s.updateBookmarkFolder);
@@ -359,6 +362,19 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
       tools={
         empty ? null : (
           <>
+            <label className="bmk-bar-switch">
+              <Switch
+                on={barAlways}
+                onChange={(on) =>
+                  patchSettings({
+                    bookmarksBarMode: on ? 'always' : 'newtab',
+                    showBookmarksBar: true,
+                  })
+                }
+                aria-label={t('internal.barAlways')}
+              />
+              <span>{t('internal.barAlways')}</span>
+            </label>
             <PageSearch value={q} onChange={setQ} placeholder={t('internal.searchBookmarks')} />
             {newFolder}
             <MenuButton label={t('internal.bookmarksTransfer')}>

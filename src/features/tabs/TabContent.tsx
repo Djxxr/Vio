@@ -384,6 +384,7 @@ export function TabContent({
               else linkPreview.scheduleClose();
             }}
             darkPageScrollbars={settings.darkPageScrollbars}
+            youtubeGlow={!!settings.youtubeGlow}
             appTheme={settings.theme}
           />
         );

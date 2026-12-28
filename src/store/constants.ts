@@ -254,6 +254,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarCollapsed: false,
   showSidebar: true,
   sidebarMode: 'on',
+  sidebarPush: false,
+  sidebarOpacity: 100,
   sidePanelOpen: false,
   sidePanelWidth: 420,
   activeSideAppId: null,
@@ -343,6 +345,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // New profiles: only on the new-tab page. Stored user choices are never rewritten.
   bookmarksBarMode: 'newtab' as const,
   darkPageScrollbars: true,
+  youtubeGlow: false,
   pageColorScheme: 'system',
   uiSoundsEnabled: false,
   soundProfile: 'ios',
