@@ -62,3 +62,31 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: linux, path: state.json.*.png, retention-days: 3 }
+
+  rpm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: npm ci
+      - run: npm run build && npx electron-builder --linux rpm --publish never
+      - name: Update the released rpm to the new one on Fedora
+        run: |
+          mkdir rpms
+          url=$(curl -sSf "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/v$FROM" | jq -r '.assets[].browser_download_url | select(endswith(".rpm"))')
+          curl -sSfL -o rpms/old.rpm "$url"
+          ls release/*.rpm
+          cp release/Vio-*.rpm rpms/new.rpm
+          docker run --rm -v "$PWD/rpms:/rpms" fedora:latest bash -exc '
+            dnf install -y -q --nogpgcheck /rpms/old.rpm
+            rpm -qa | grep -iE "^(vio|moja)"
+            dnf install -y -q --nogpgcheck /rpms/new.rpm
+            test "$(rpm -qa | grep -ciE "^(vio|moja)")" = 1
+            rpm -q vio
+            test "$(readlink -f /usr/bin/vio)" = /opt/Vio/vio
+            test -x /opt/Vio/vio
+            ls /usr/share/applications/vio.desktop'
+        env:
+          FROM: ${{ inputs.from }}

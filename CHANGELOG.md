@@ -3,6 +3,18 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.1
+
+### PL
+
+- Naprawione: kwadrat wokół skrótu na stronie głównej po najechaniu myszką
+- Pakiet rpm nazywa się teraz Vio (zastępuje stary sam, dane zostają)
+
+### EN
+
+- Fixed: a square around a shortcut on the home page when the mouse is over it
+- The rpm package is now called Vio (it replaces the old one by itself, your data stays)
+
 ## 0.3.0
 
 ### PL

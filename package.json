@@ -1,6 +1,6 @@
 {
   "name": "moja-przegladarka",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Vio — a private desktop web browser.",
   "homepage": "https://github.com/Djxxr/Vio",
@@ -200,6 +200,14 @@
     },
     "appImage": {
       "executableArgs": []
+    },
+    "rpm": {
+      "packageName": "vio",
+      "artifactName": "Vio-${version}.${arch}.${ext}",
+      "fpm": [
+        "--replaces=moja-przegladarka",
+        "--rpm-posttrans=build/linux/rpm-posttrans.sh"
+      ]
     }
   },
   "overrides": {
