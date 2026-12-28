@@ -3,6 +3,32 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.4
+
+### PL
+
+- Dodatek Claude działa: panel z boku, klikanie i pisanie na stronach, własna grupa kart. Gdy dodatek steruje kartą, Vio to pokazuje i daje przycisk „Zatrzymaj”
+- Pełny ekran działa na YouTube i innych stronach
+- Pobrane: kliknięcie otwiera plik, działają przyciski folderu i usuwania, jest menu pod prawym przyciskiem i ikony plików
+- Przesunięcie karty na pasku nie przeładowuje już strony
+- „Przetłumacz stronę” w menu Vio
+- Poświata wokół filmu w trybie kinowym YouTube (Ustawienia, Wygląd)
+- Wysuwany pasek boczny może odsuwać stronę albo być przezroczysty (Ustawienia, Wygląd)
+- Włącznik paska zakładek na stronie Zakładki
+- Dodatki łączą się z programami na komputerze także na Windowsie po polsku
+
+### EN
+
+- The Claude extension works: its side panel, clicking and typing on pages, its own tab group. While an extension drives a tab, Vio shows it with a Stop button
+- Full screen works on YouTube and other sites
+- Downloads: a click opens the file, the folder and remove buttons work, with a right-click menu and file icons
+- Moving a tab on the bar no longer reloads its page
+- "Translate page" in the Vio menu
+- A glow around the video in YouTube theater mode (Settings, Appearance)
+- The sliding sidebar can move the page aside or be see-through (Settings, Appearance)
+- A switch for the bookmarks bar on the Bookmarks page
+- Extensions reach desktop apps on Windows in any language
+
 ## 0.3.3
 
 ### PL
