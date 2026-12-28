@@ -11,6 +11,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Ty decydujesz, na których stronach działa dodatek: na wszystkich albo tylko na wybranych
 - Panel boczny dodatków i ich skróty klawiszowe (zmienisz je w Rozszerzeniach)
 - Nowa wersja dodatku, która chce więcej niż poprzednia, czeka na Twoją zgodę
+- Karta przeniesiona do innego okna: film i strona zostają w tym samym miejscu, ostatnią kartę też można przenieść
 - Zrzuty całej strony i regulacja głośności karty z dodatków
 - Rozszerzenia pokazują prostym językiem, co dodatek może, i jego ostatnie błędy
 - Gdy nowa wersja dodatku nie działa, zostaje poprzednia
@@ -22,6 +23,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - You decide where an extension works: on all sites or only on the ones you choose
 - Side panel of extensions and their keyboard shortcuts (change them in Extensions)
 - A new version of an extension that wants more than the last one waits for your consent
+- A tab moved to another window keeps the place in the video and on the page, and the last tab can be moved too
 - Full page pictures and tab volume from extensions
 - Extensions show in plain words what each one can do, and its recent errors
 - When a new version of an extension does not work, the previous one stays
