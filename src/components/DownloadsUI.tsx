@@ -6,6 +6,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
@@ -33,6 +34,9 @@ import { Page, PageEmpty, PageSearch } from './pages/PageParts';
 import { useMotionOff } from '../hooks/useMotionOff';
 import { sentenceCase } from '../lib/dates';
 import { fold } from '../lib/fold';
+import { fitMenu } from '../lib/fitMenu';
+import { copyLinkWithToast } from '../lib/copyLink';
+import { toast } from '../lib/toast';
 
 export type DownloadRow = {
   id: string;
@@ -159,6 +163,103 @@ function FileTypeIcon({ filename, size = 16 }: { filename: string; size?: number
   return <File {...props} />;
 }
 
+const iconMemo = new Map<string, string | null>();
+/** The icon of the system for this file, or a drawn one until it is known. */
+function RowIcon({ rec, size }: { rec: DownloadRow; size: number }) {
+  const ready = rec.state === 'completed' && !rec.tor && !rec.fileMissing;
+  const [icon, setIcon] = useState<string | null>(iconMemo.get(rec.id) ?? null);
+  useEffect(() => {
+    if (!ready || iconMemo.has(rec.id)) return;
+    let gone = false;
+    void window.shell?.downloadsIcon?.(rec.id).then((v) => {
+      iconMemo.set(rec.id, v);
+      if (!gone) setIcon(v);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [rec.id, ready]);
+  if (icon) return <img src={icon} alt="" width={size} height={size} draggable={false} />;
+  return <FileTypeIcon filename={rec.filename} size={size} />;
+}
+
+const canOpen = (rec: DownloadRow) => rec.state === 'completed' && !rec.tor && !rec.fileMissing;
+
+const report = (answer?: Promise<{ ok: boolean; error?: string }>) =>
+  void answer?.then((r) => {
+    if (!r.ok && r.error) toast(r.error, { duration: 6000 });
+  });
+
+type MenuAt = { x: number; y: number; rec: DownloadRow };
+
+function DownloadMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
+  const t = useT();
+  const { rec } = at;
+  const busy = rec.state === 'progressing' || rec.state === 'paused';
+  const shell = window.shell;
+  useEffect(() => {
+    const away = (e: Event) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('.dl-menu')) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('blur', onClose);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', onClose);
+    };
+  }, [onClose]);
+  const entry = (label: string, run: () => void, danger = false) => (
+    <button
+      type="button"
+      role="menuitem"
+      className={danger ? 'danger' : undefined}
+      onClick={() => {
+        run();
+        onClose();
+      }}
+    >
+      {label}
+    </button>
+  );
+  return createPortal(
+    <div
+      ref={fitMenu}
+      className="tab-ctx-menu dl-menu"
+      role="menu"
+      style={{ left: at.x, top: at.y }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {canOpen(rec) && entry(t('common.open'), () => report(shell?.downloadsOpen?.(rec.id)))}
+      {!rec.tor &&
+        !busy &&
+        rec.state === 'completed' &&
+        entry(t('internal.dlShowInFolder'), () => report(shell?.downloadsShow?.(rec.id)))}
+      {rec.state === 'progressing' &&
+        entry(t('internal.dlPause'), () => void shell?.downloadsPause?.(rec.id))}
+      {rec.state === 'paused' &&
+        entry(t('internal.dlResume'), () => void shell?.downloadsResume?.(rec.id))}
+      {canRetry(rec) &&
+        !rec.tor &&
+        entry(t('internal.dlRetry'), () => void shell?.downloadsResume?.(rec.id))}
+      {/^https?:/i.test(rec.url) && entry(t('internal.dlCopyLink'), () => copyLinkWithToast(rec.url))}
+      <hr />
+      {busy
+        ? entry(t('common.cancel'), () => void shell?.downloadsCancel?.(rec.id), true)
+        : entry(t('internal.dlRemoveFromList'), () => void shell?.downloadsRemove?.(rec.id))}
+      {canOpen(rec) &&
+        entry(t('internal.dlTrash'), () => report(shell?.downloadsTrash?.(rec.id)), true)}
+    </div>,
+    document.getElementById('root') || document.body,
+  );
+}
+
 function stateHint(rec: DownloadRow) {
   switch (rec.state) {
     case 'progressing':
@@ -225,11 +326,11 @@ function canRetry(rec: DownloadRow) {
   return rec.state === 'interrupted' || (rec.state === 'cancelled' && rec.canResume);
 }
 
-function RowActions({ rec, compact }: { rec: DownloadRow; compact?: boolean }) {
+function RowActions({ rec }: { rec: DownloadRow }) {
   const t = useT();
   const busy = rec.state === 'progressing' || rec.state === 'paused';
   const done = rec.state === 'completed' && !rec.tor && !rec.fileMissing;
-  const btn = compact ? 'icon-btn sm' : 'icon-btn sm';
+  const btn = 'icon-btn sm';
 
   return (
     <div className="dl-actions">
@@ -317,10 +418,34 @@ function RowActions({ rec, compact }: { rec: DownloadRow; compact?: boolean }) {
   );
 }
 
-function onDragMouseDown(e: ReactMouseEvent, rec: DownloadRow) {
-  if (e.button !== 0 || rec.state !== 'completed' || rec.tor || rec.fileMissing) return;
-  e.preventDefault();
-  void window.shell?.downloadsDrag?.(rec.id);
+/** A click opens the file; pulling the row takes the file out of the window. */
+function rowEvents(rec: DownloadRow, openMenu: (at: MenuAt) => void) {
+  return {
+    onMouseDown: (e: ReactMouseEvent) => {
+      if (e.button !== 0 || !canOpen(rec) || (e.target as HTMLElement).closest('.dl-actions'))
+        return;
+      const { clientX: x, clientY: y } = e;
+      const stop = () => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', stop);
+      };
+      const move = (m: MouseEvent) => {
+        if (Math.hypot(m.clientX - x, m.clientY - y) < 6) return;
+        stop();
+        void window.shell?.downloadsDrag?.(rec.id);
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', stop);
+    },
+    onClick: (e: ReactMouseEvent) => {
+      if ((e.target as HTMLElement).closest('.dl-actions') || !canOpen(rec)) return;
+      report(window.shell?.downloadsOpen?.(rec.id));
+    },
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault();
+      openMenu({ x: e.clientX, y: e.clientY, rec });
+    },
+  };
 }
 
 type ButtonProps = {
@@ -343,6 +468,8 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
   );
   const [rows, setRows] = useState<DownloadRow[]>([]);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const motionOffFlag = useMotionOff();
   const motionOff = motionOffFlag;
   const popMotion = popupTransition(motionOff);
@@ -360,7 +487,8 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const el = e.target as HTMLElement;
+      if (!wrapRef.current?.contains(el) && !el.closest?.('.dl-menu')) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -431,16 +559,6 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
           >
             <div className="chrome-flyout-head chrome-flyout-head-clean">
               <strong>{t('pages.downloads')}</strong>
-              <button
-                type="button"
-                className="sbtn text"
-                onClick={() => {
-                  setOpen(false);
-                  onOpenAll();
-                }}
-              >
-                {t('internal.all')}
-              </button>
             </div>
             {!recent.length ? (
               <div className="chrome-flyout-empty">
@@ -452,13 +570,17 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
                   const pct = progressPct(r);
                   const hint = stateHint(r);
                   return (
-                    <li key={r.id} className="dl-panel-row">
+                    <li
+                      key={r.id}
+                      className={`dl-panel-row${canOpen(r) ? ' can-open' : ''}`}
+                      {...rowEvents(r, setMenu)}
+                    >
                       <div className="dl-panel-icon">
-                        <FileTypeIcon filename={r.filename} size={15} />
+                        <RowIcon rec={r} size={18} />
                       </div>
                       <div className="grow">
                         <div className={`dl-name ${r.fileMissing ? 'dl-missing' : ''}`}>
-                          {r.filename}
+                          <span title={r.filename}>{r.filename}</span>
                           {r.tor ? <em className="dl-tor">Tor</em> : null}
                           {r.risky ? <em className="dl-risk">!</em> : null}
                         </div>
@@ -475,20 +597,39 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
                               : `${fmtBytes(r.receivedBytes)}${hint ? ` · ${hint}` : ''}`}
                         </div>
                       </div>
-                      <RowActions rec={r} compact />
+                      <RowActions rec={r} />
                     </li>
                   );
                 })}
               </ul>
             )}
+            <button
+              type="button"
+              className="dl-panel-all"
+              onClick={() => {
+                setOpen(false);
+                onOpenAll();
+              }}
+            >
+              {t('internal.dlAll')}
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
+      {menu && <DownloadMenu at={menu} onClose={closeMenu} />}
     </div>
   );
 }
 
-function DownloadItem({ rec, time }: { rec: DownloadRow; time: string }) {
+function DownloadItem({
+  rec,
+  time,
+  openMenu,
+}: {
+  rec: DownloadRow;
+  time: string;
+  openMenu: (at: MenuAt) => void;
+}) {
   const t = useT();
   const busy = rec.state === 'progressing' || rec.state === 'paused';
   const pct = progressPct(rec);
@@ -496,7 +637,6 @@ function DownloadItem({ rec, time }: { rec: DownloadRow; time: string }) {
   const eta = fmtEta(rec);
   const gone = rec.state === 'cancelled' || rec.fileMissing;
   const failed = gone || rec.state === 'interrupted';
-  const canOpen = rec.state === 'completed' && !rec.fileMissing;
 
   let detail = `${size}, ${sourceLabel(rec.url)}`;
   if (failed) detail = `${stateHint(rec)}, ${sourceLabel(rec.url)}`;
@@ -511,17 +651,11 @@ function DownloadItem({ rec, time }: { rec: DownloadRow; time: string }) {
 
   return (
     <li
-      className={`dls-row pg-hover${busy ? ' busy' : ''}${gone ? ' gone' : ''}`}
-      draggable={canOpen}
-      onMouseDown={(e) => {
-        if (!(e.target as HTMLElement).closest('.dl-actions')) onDragMouseDown(e, rec);
-      }}
-      onDoubleClick={() => {
-        if (canOpen) void window.shell?.downloadsOpen?.(rec.id);
-      }}
+      className={`dls-row pg-hover${busy ? ' busy' : ''}${gone ? ' gone' : ''}${canOpen(rec) ? ' can-open' : ''}`}
+      {...rowEvents(rec, openMenu)}
     >
       <span className="dls-time">{time}</span>
-      <FileTypeIcon filename={rec.filename} size={18} />
+      <RowIcon rec={rec} size={20} />
       <div className="dls-main">
         <div className="dls-name">
           <span className="pg-ellipsis" title={rec.filename}>
@@ -556,6 +690,8 @@ export function DownloadsPage() {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<DownloadRow[]>([]);
   const [ready, setReady] = useState(false);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   const take = (list: unknown) => {
     if (Array.isArray(list)) setRows((list as DownloadRow[]).filter((r) => !r.tor));
@@ -587,7 +723,12 @@ export function DownloadsPage() {
   }, [rows, needle]);
 
   const item = (r: DownloadRow) => (
-    <DownloadItem key={r.id} rec={r} time={fmtTime(r.endedAt || r.startedAt, uiLocale)} />
+    <DownloadItem
+      key={r.id}
+      rec={r}
+      time={fmtTime(r.endedAt || r.startedAt, uiLocale)}
+      openMenu={setMenu}
+    />
   );
   const finished = rows.length > running.length || Boolean(needle);
 
@@ -636,6 +777,7 @@ export function DownloadsPage() {
           ))}
         </>
       )}
+      {menu && <DownloadMenu at={menu} onClose={closeMenu} />}
     </Page>
   );
 }

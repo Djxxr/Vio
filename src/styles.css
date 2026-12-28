@@ -2460,9 +2460,6 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   display: flex;
   gap: 2px;
   flex-shrink: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
 }
 .dl-tor,
 .dl-risk {

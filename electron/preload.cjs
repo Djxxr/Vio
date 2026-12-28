@@ -76,6 +76,8 @@ contextBridge.exposeInMainWorld('shell', {
   downloadsClear: () => ipcRenderer.invoke('shell:downloads-clear'),
   downloadsOpen: (id) => ipcRenderer.invoke('shell:downloads-open', id),
   downloadsShow: (id) => ipcRenderer.invoke('shell:downloads-show', id),
+  downloadsTrash: (id) => ipcRenderer.invoke('shell:downloads-trash', id),
+  downloadsIcon: (id) => ipcRenderer.invoke('shell:downloads-icon', id),
   downloadsDrag: (id) => ipcRenderer.invoke('shell:downloads-drag', id),
   onDownloadsChanged: (cb) => {
     const handler = (_e, list) => cb(list);

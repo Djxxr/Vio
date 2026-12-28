@@ -555,6 +555,36 @@ function showInFolder(id) {
   return { ok: true };
 }
 
+/** The file itself goes to the bin of the system, and its row off the list. */
+async function trashFile(id) {
+  const rec = records.get(String(id));
+  if (!rec || rec.tor || rec.state !== 'completed')
+    return { ok: false, error: tr('main.dl.unavailable') };
+  if (!fs.existsSync(rec.savePath)) return { ok: false, error: tr('main.dl.fileMissing') };
+  try {
+    await shell.trashItem(rec.savePath);
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+  return remove(id);
+}
+
+const icons = new Map();
+/** The icon the system shows for this kind of file. */
+async function fileIcon(id) {
+  const rec = records.get(String(id));
+  if (!rec || rec.tor || !fs.existsSync(rec.savePath)) return null;
+  const ext = path.extname(rec.savePath).toLowerCase();
+  const own = /^\.(exe|lnk|ico|msi|appimage)$/.test(ext);
+  const key = own ? rec.savePath : ext;
+  if (!icons.has(key)) {
+    const icon = await app.getFileIcon(rec.savePath, { size: 'normal' }).catch(() => null);
+    if (icons.size > 200) icons.clear();
+    icons.set(key, icon && !icon.isEmpty() ? icon.toDataURL() : null);
+  }
+  return icons.get(key);
+}
+
 async function startDrag(id) {
   const rec = records.get(String(id));
   if (!rec || rec.tor || rec.state !== 'completed') return { ok: false };
@@ -622,6 +652,8 @@ module.exports = {
   clearCompleted,
   openFile,
   showInFolder,
+  trashFile,
+  fileIcon,
   startDrag,
   wipeTorEntries,
   forgetPrivateSession,

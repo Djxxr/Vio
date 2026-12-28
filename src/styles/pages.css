@@ -707,10 +707,9 @@
 #root .dls .dl-actions {
   display: flex;
   gap: 2px;
-  opacity: 0;
 }
-#root .dls-row:is(:hover, :focus-within, .busy) .dl-actions {
-  opacity: 1;
+#root .dls-row.can-open {
+  cursor: pointer;
 }
 
 #root .exts-list > li {

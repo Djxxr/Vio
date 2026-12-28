@@ -385,6 +385,40 @@
   padding: 8px 10px;
   border-radius: var(--menu-row-radius);
 }
+#root .dl-panel.chrome-flyout {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#root .dl-panel-list {
+  min-height: 0;
+  overflow: hidden auto;
+}
+#root .dl-panel-row > .grow {
+  flex: 1;
+  min-width: 0;
+}
+#root .dl-panel-row.can-open {
+  cursor: pointer;
+}
+#root .dl-panel-row .dl-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#root .dl-panel-all {
+  flex-shrink: 0;
+  min-height: 40px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+#root .dl-panel-all:hover,
+#root .dl-panel-all:focus-visible {
+  outline: none;
+  background: var(--menu-hover);
+}
 #root .dl-panel-row:hover {
   background: var(--menu-hover);
 }

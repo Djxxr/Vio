@@ -696,6 +696,8 @@ declare global {
       downloadsClear: () => Promise<{ ok: boolean }>;
       downloadsOpen: (id: string) => Promise<{ ok: boolean; error?: string }>;
       downloadsShow: (id: string) => Promise<{ ok: boolean; error?: string }>;
+      downloadsTrash: (id: string) => Promise<{ ok: boolean; error?: string }>;
+      downloadsIcon: (id: string) => Promise<string | null>;
       downloadsDrag: (id: string) => Promise<{ ok: boolean; error?: string }>;
       onDownloadsChanged: (cb: (list: unknown[]) => void) => () => void;
       defaultBrowserStatus?: () => Promise<{ supported: boolean; isDefault: boolean }>;
