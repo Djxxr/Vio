@@ -277,6 +277,14 @@ const askLocalNetwork = (ses, wc, origin) => askOncePerSite(ses, wc, origin, 'lo
 /** A page that saves one file after another without a click. */
 const askManyDownloads = (ses, wc, origin) => askOncePerSite(ses, wc, origin, 'downloads');
 
+function fromOtherSite(details, pageOrigin) {
+  try {
+    return siteOrigin(details.requestingUrl) !== pageOrigin;
+  } catch {
+    return false;
+  }
+}
+
 function attachPermissionHandlers(ses) {
   attachWebAuthnAccountPicker(ses);
   screenShare.attachScreenShare(ses);
@@ -322,6 +330,12 @@ function attachPermissionHandlers(ses) {
         return;
       }
       const keys = permissionKeys(permission, details);
+      // A frame of another site gets devices only when the page lets it; for notifications nothing asks
+      // the page, so the frame would speak in its name.
+      if (keys.includes('notifications') && fromOtherSite(details, origin)) {
+        callback(false);
+        return;
+      }
       const saved = keys.map((key) => savedDecision(ses, origin, key));
       if (saved.every((d) => d === 'allow')) {
         callback(true);

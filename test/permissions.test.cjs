@@ -63,6 +63,16 @@ const request = (permission, details, url = 'https://film.pl/') =>
     normal.request(page, permission, resolve, details);
     setTimeout(() => resolve('asked'), 50);
   });
+for (const [requestingUrl, expected] of [
+  ['https://chat.pl/room', true],
+  ['https://ads.net/frame', false],
+]) {
+  let answer = null;
+  const page = { getURL: () => 'https://chat.pl/' };
+  void normal.request(page, 'notifications', (v) => (answer = v), { requestingUrl });
+  assert.equal(answer, expected, `notifications for ${requestingUrl} in a page that may send them`);
+}
+
 // A page may ask to open a mail program, never a troubleshooter or a file on this computer.
 const { isAllowedNavigation, isAllowedFrom } = security;
 assert.equal(isAllowedNavigation('mailto:a@b.pl').ok, 'prompt');
