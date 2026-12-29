@@ -148,6 +148,14 @@ export function PerformanceSection({ part = 'advanced' }: { part?: 'tabs' | 'adv
               }}
             />
           )}
+          {settings.perfHardwareAcceleration && (
+            <Toggle
+              label={t('settings.perf.cardFilms')}
+              hint={t('settings.perf.cardFilmsHint')}
+              on={settings.perfCardFilms !== false}
+              onChange={(v) => patchSettings({ perfCardFilms: v })}
+            />
+          )}
           <Toggle
             label={t('settings.perf.bgThrottle')}
             on={settings.perfBackgroundThrottling}

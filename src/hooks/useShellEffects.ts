@@ -1,3 +1,4 @@
+import { av1BurdensProcessor } from '../lib/videoDecoding';
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { SaveOffer } from '../features/tabs';
 import { resolveUiLocale, setUiLocale } from '../i18n/core';
@@ -104,6 +105,17 @@ export function useShellEffects({
     settings.perfMode,
     settings.perfSpellcheck,
   ]);
+
+  useEffect(() => {
+    let gone = false;
+    const wanted = settings.perfCardFilms !== false;
+    void (wanted ? av1BurdensProcessor() : Promise.resolve(false)).then((skipAv1) => {
+      if (!gone) void window.shell?.perfBoot?.({ skipAv1 });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [settings.perfCardFilms]);
 
   const offerTabRef = useRef(activeId);
   useEffect(() => {

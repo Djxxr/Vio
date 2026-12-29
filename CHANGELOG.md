@@ -3,6 +3,18 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.7
+
+### PL
+
+- YouTube: poświata idzie razem z filmem, bez opóźnienia i skoków
+- YouTube: gdy karta graficzna nie obsługuje AV1, Vio prosi o format, który karta dekoduje sama (Ustawienia, Zaawansowane)
+
+### EN
+
+- YouTube: the glow follows the film at once, with no lag or steps
+- YouTube: when the graphics card has no AV1, Vio asks for a format the card can decode (Settings, Advanced)
+
 ## 0.3.6
 
 ### PL

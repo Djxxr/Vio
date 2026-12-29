@@ -10,6 +10,20 @@ for (const slow of [/mixBlendMode/, /maskImage/, /clipPath/, /filter:/])
   assert.ok(!slow.test(glow), `the glow composes the whole page anew: ${slow}`);
 assert.match(glow, /failIfMajorPerformanceCaveat: true/);
 
+assert.match(glow, /requestVideoFrameCallback/, 'the light goes with the frames of the film');
+
+assert.match(
+  read('electron/system/films-preload.cjs'),
+  /youtube\\\.com\$\/\.test\(location\.hostname\)/,
+  'AV1 is hidden on YouTube only',
+);
+const perf = read('electron/system/perf.cjs');
+assert.deepEqual(
+  [...new Set(perf.match(/fromPartition\([^)]*\)/g))],
+  ["fromPartition('persist:main')"],
+  'Tor and private tabs learn nothing about the graphics card',
+);
+
 assert.match(
   read('src/styles.css'),
   /\.app\.html-fullscreen \.main \{\s*grid-template-rows: minmax\(0, 1fr\);/,

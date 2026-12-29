@@ -396,6 +396,8 @@
       "cpuRender": "Processor and graphics",
       "linuxVideo": "Films on the graphics card (experimental)",
       "linuxVideoHint": "Helps when a film stops on every jump. Turn it off if the picture breaks. Takes effect after a restart.",
+      "cardFilms": "YouTube films the graphics card can decode",
+      "cardFilmsHint": "When the card has no AV1, Vio asks YouTube for VP9 or H.264. Takes effect after the page is reloaded.",
       "hwAccel": "Hardware acceleration",
       "hwAccelHint": "Takes effect after a restart.",
       "bgThrottle": "Slow down background tabs",

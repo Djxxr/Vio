@@ -309,6 +309,7 @@ export const DEFAULT_SETTINGS: Settings = {
   perfMode: 'balanced',
   perfHardwareAcceleration: true,
   perfLinuxVideoDecode: false,
+  perfCardFilms: true,
   perfBackgroundThrottling: true,
   perfLazyTabs: true,
   perfDiscardTabs: true,

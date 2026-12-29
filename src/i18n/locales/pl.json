@@ -396,6 +396,8 @@
       "cpuRender": "Procesor i grafika",
       "linuxVideo": "Filmy na karcie graficznej (próbne)",
       "linuxVideoHint": "Pomaga, gdy film staje przy przewijaniu. Gdy obraz się psuje, wyłącz. Działa po ponownym uruchomieniu.",
+      "cardFilms": "Filmy z YouTube w formacie dla karty graficznej",
+      "cardFilmsHint": "Gdy karta nie obsługuje AV1, Vio prosi YouTube o VP9 lub H.264. Działa po odświeżeniu strony.",
       "hwAccel": "Przyspieszanie sprzętowe",
       "hwAccelHint": "Działa po ponownym uruchomieniu.",
       "bgThrottle": "Zwalniaj karty w tle",

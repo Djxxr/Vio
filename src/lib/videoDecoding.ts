@@ -19,3 +19,9 @@ export async function cardDecodes(): Promise<string[]> {
   );
   return found.filter(Boolean);
 }
+
+/** Would films in AV1 fall on the processor, while the card can play the same ones in VP9? */
+export async function av1BurdensProcessor(): Promise<boolean> {
+  const kinds = await cardDecodes();
+  return kinds.includes('VP9') && !kinds.includes('AV1');
+}

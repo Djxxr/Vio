@@ -312,6 +312,7 @@ app.whenReady().then(async () => {
     sessionCookies.restore(ses).catch((err) => log.warn('session cookies', err)),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]);
+  perf.syncFilms(boot.skipAv1);
   createWindow();
 
   adblock.attachToSession(ses);

@@ -7,6 +7,7 @@ const { app, session } = require('electron');
 const DEFAULT_BOOT = {
   hardwareAcceleration: true,
   linuxVideoDecode: false,
+  skipAv1: false,
   smoothScrolling: true,
   backgroundThrottling: true,
   cacheMb: 256,
@@ -27,8 +28,24 @@ function loadBoot() {
   }
 }
 
+let filmsPreload = '';
+/** Pages of ordinary tabs learn that films in AV1 would fall on the processor. */
+function syncFilms(skip) {
+  const ses = session.fromPartition('persist:main');
+  if (skip && !filmsPreload) {
+    filmsPreload = ses.registerPreloadScript({
+      type: 'frame',
+      filePath: path.join(__dirname, 'films-preload.cjs'),
+    });
+  } else if (!skip && filmsPreload) {
+    ses.unregisterPreloadScript(filmsPreload);
+    filmsPreload = '';
+  }
+}
+
 function saveBoot(partial) {
   const next = { ...loadBoot(), ...partial };
+  if (app.isReady()) syncFilms(next.skipAv1);
   try {
     fs.writeFileSync(bootPath(), JSON.stringify(next, null, 2), 'utf8');
   } catch (e) {
@@ -137,6 +154,7 @@ async function getMemoryInfo() {
 }
 
 module.exports = {
+  syncFilms,
   loadBoot,
   saveBoot,
   applyBootSwitches,
