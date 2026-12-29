@@ -10,6 +10,7 @@ const googleAuth = require('./google-auth.cjs');
 const site = require('../lib/site.cjs');
 const { reachesLocal } = require('./local-network.cjs');
 const { fingerprintNoise } = require('./fingerprint-noise.cjs');
+const { cleanLinks } = require('./clean-links.cjs');
 
 function chromeVersion() {
   return uaChrome.chromeMajor();
@@ -290,6 +291,14 @@ function attachToSession(ses, opts) {
 
   attached.add(ses);
   syncNoisePreload(ses);
+
+  ses.webRequest.onBeforeRequest?.(
+    { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] },
+    (details, callback) => {
+      const to = cleanLinks.target(details);
+      callback(to ? { redirectURL: to } : {});
+    },
+  );
 
   ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
     let local = false;

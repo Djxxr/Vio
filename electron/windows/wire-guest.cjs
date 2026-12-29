@@ -4,6 +4,7 @@ const { session } = require('electron');
 const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 const extensions = require('../extensions/extensions.cjs');
 const { isPanel } = require('../extensions/side-panel.cjs');
+const { cleanLinks } = require('../privacy/clean-links.cjs');
 
 function createWireGuest(deps) {
   const {
@@ -198,25 +199,29 @@ function createWireGuest(deps) {
         }
       };
 
-      guestWc.on('will-navigate', (event, url) => {
+      const guestId = guestWc.id;
+      guestWc.once('destroyed', () => cleanLinks.forget(guestId));
+      guestWc.on('will-navigate', (_event, url) => {
+        cleanLinks.forget(guestId);
         if (privacy.isException(url)) return;
-        let next = privacy.stripTrackingParams(url);
-        const st = privacy.getConfig();
-        let httpOriginal = null;
-        if (
-          /^http:\/\//i.test(next) &&
-          !/^http:\/\/(localhost|127\.|\[::1\])/i.test(next) &&
-          (st.httpsOnly === 'upgrade' || st.httpsOnly === 'block')
-        ) {
-          httpOriginal = next;
-          next = next.replace(/^http:\/\//i, 'https://');
-        }
-        if (next !== url) {
-          event.preventDefault();
-          if (httpOriginal) guestWc.__djxxrHttpsUpgrade = httpOriginal;
-          // Failures are shown by did-fail-load.
-          guestWc.loadURL(next).catch(() => {});
-        }
+        const mode = privacy.getConfig().httpsOnly;
+        const secure =
+          /^http:\/\//i.test(url) &&
+          !/^http:\/\/(localhost|127\.|\[::1\])/i.test(url) &&
+          (mode === 'upgrade' || mode === 'block');
+        const upgraded = (address) =>
+          secure ? address.replace(/^http:\/\//i, 'https://') : address;
+        const next = upgraded(privacy.stripTrackingParams(url));
+        if (next === url) return;
+        cleanLinks.expect(
+          guestId,
+          url,
+          // The address a form is sent to stays as it is: a site may need every part of it.
+          (method) => (method === 'GET' ? next : mode === 'block' && secure ? upgraded(url) : ''),
+          () => {
+            if (secure) guestWc.__djxxrHttpsUpgrade = privacy.stripTrackingParams(url);
+          },
+        );
       });
       guestWc.on('did-fail-load', (_e, errorCode, _desc, validatedURL, isMainFrame) => {
         if (!isMainFrame || errorCode === -3) return;
@@ -285,7 +290,9 @@ function createWireGuest(deps) {
     try {
       const host =
         BrowserWindow.fromWebContents(guestWc) ||
-        (typeof guestWc.getOwnerBrowserWindow === 'function' ? guestWc.getOwnerBrowserWindow() : null);
+        (typeof guestWc.getOwnerBrowserWindow === 'function'
+          ? guestWc.getOwnerBrowserWindow()
+          : null);
       mouseNav.attachSideButtons(guestWc, {
         host: host && !host.isDestroyed() ? host : undefined,
         label: `guest:${guestWc.id}`,

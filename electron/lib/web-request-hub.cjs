@@ -21,7 +21,7 @@ function filterRegExp(filter) {
 function hubFor(ses) {
   let h = hubs.get(ses);
   if (!h) {
-    h = { headers: [], completed: [], wired: { headers: false, completed: false } };
+    h = { before: [], headers: [], completed: [], wired: { headers: false, completed: false } };
     hubs.set(ses, h);
   }
   return h;
@@ -29,7 +29,7 @@ function hubFor(ses) {
 
 function upsert(list, key, filter, fn) {
   const i = list.findIndex((e) => e.key === key);
-  const entry = { key, re: filterRegExp(filter), fn };
+  const entry = { key, filter, re: filterRegExp(filter), types: filter?.types, fn };
   if (i >= 0) list[i] = entry;
   else list.push(entry);
 }
@@ -86,6 +86,49 @@ function runHeaders(list, details, callback) {
   step(0);
 }
 
+/** Asks one after another; the first that stops or moves the request decides. */
+function runBefore(list, details, callback) {
+  const step = (i) => {
+    const entry = list[i];
+    if (!entry) return callback({});
+    if (
+      !matches(entry, details.url) ||
+      (entry.types && !entry.types.includes(details.resourceType))
+    )
+      return step(i + 1);
+    let done = false;
+    const next = (res) => {
+      if (done) return;
+      done = true;
+      if (res && (res.cancel || res.redirectURL)) callback(res);
+      else step(i + 1);
+    };
+    try {
+      entry.fn(details, next);
+    } catch (err) {
+      console.warn('[web-request-hub] onBeforeRequest', entry.key, err && err.message);
+      next({});
+    }
+  };
+  step(0);
+}
+
+/** Electron calls Vio only for the requests that somebody asked about: each call costs time. */
+function wireBefore(ses) {
+  const list = hubFor(ses).before.slice();
+  if (!list.length) {
+    ses.webRequest.onBeforeRequest(null);
+    return;
+  }
+  const filter = {
+    urls: list.some((e) => !e.re)
+      ? ['<all_urls>']
+      : [...new Set(list.flatMap((e) => e.filter.urls))],
+  };
+  if (list.every((e) => e.types)) filter.types = [...new Set(list.flatMap((e) => e.types))];
+  ses.webRequest.onBeforeRequest(filter, (details, callback) => runBefore(list, details, callback));
+}
+
 function ensureHeaders(ses) {
   const h = hubFor(ses);
   if (h.wired.headers) return;
@@ -118,6 +161,15 @@ function ensureCompleted(ses) {
 function splitArgs(a, b) {
   if (typeof a === 'function' || a === null) return { filter: null, fn: a };
   return { filter: a, fn: b };
+}
+
+function onBeforeRequest(ses, key, a, b) {
+  const { filter, fn } = splitArgs(a, b);
+  const h = hubFor(ses);
+  if (typeof fn === 'function') upsert(h.before, key, filter, fn);
+  else if (h.before.some((e) => e.key === key)) remove(h.before, key);
+  else return;
+  wireBefore(ses);
 }
 
 function onHeadersReceived(ses, key, a, b) {
@@ -153,6 +205,7 @@ function sessionFacade(ses, key) {
   const real = ses.webRequest;
   const webRequest = new Proxy(real, {
     get(target, prop) {
+      if (prop === 'onBeforeRequest') return (a, b) => onBeforeRequest(ses, key, a, b);
       if (prop === 'onHeadersReceived') return (a, b) => onHeadersReceived(ses, key, a, b);
       if (prop === 'onCompleted') return (a, b) => onCompleted(ses, key, a, b);
       const v = Reflect.get(target, prop, target);
@@ -172,6 +225,7 @@ function sessionFacade(ses, key) {
 
 module.exports = {
   sessionFacade,
+  onBeforeRequest,
   onHeadersReceived,
   onCompleted,
   filterRegExp,

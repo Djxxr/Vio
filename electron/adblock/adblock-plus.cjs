@@ -777,14 +777,14 @@ function wireBlockerEvents() {
   installCosmeticDedupe(blocker);
 }
 
-// Electron allows only one session.webRequest.onBeforeRequest listener.
+// The blocker takes over this place of the gate in web-request-hub.cjs.
 function clearBootGate(ses) {
   if (!bootGateInstalled) return;
   bootGateInstalled = false;
   const targets = ses ? [ses] : [...attached];
   for (const s of targets) {
     try {
-      s.webRequest.onBeforeRequest(null);
+      ghosteryFacade(s).webRequest.onBeforeRequest(null);
     } catch {}
   }
 }
@@ -797,7 +797,7 @@ function installBootGate(ses) {
   // Shared wait so parallel first requests don't each start a full timeout.
   let waitPromise = null;
   try {
-    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+    ghosteryFacade(ses).webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
       if (blocker) {
         try {
           clearBootGate(ses);
@@ -985,7 +985,7 @@ function enableGhostery(ses) {
     const msg = String(e.message || e);
     if (msg.includes('second handler')) {
       try {
-        ses.webRequest.onBeforeRequest(null);
+        ghosteryFacade(ses).webRequest.onBeforeRequest(null);
         bootGateInstalled = false;
         ghosteryOn.delete(ses);
         tryEnable();
