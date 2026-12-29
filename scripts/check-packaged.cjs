@@ -223,6 +223,27 @@ async function verify() {
     JSON.stringify(lists),
   );
   check('password strength works', (await shell(page, "passwordsStrength('abc')")).score === 0);
+  // The translator lives in a process of its own and gets its language from the network.
+  const id = await page.ev(
+    "[...document.querySelectorAll('webview')].find((w) => /example\\.com/.test(w.getURL())).getWebContentsId()",
+  );
+  const words = 'document.body.innerText';
+  const original = await site.ev(words);
+  const started = await shell(page, `translateStart(${id}, { from: 'en', to: 'pl' })`);
+  let translated = original;
+  for (let i = 0; i < 60 && !/[ąęłżśćóź]/.test(translated); i++) {
+    await cdp.sleep(500);
+    translated = await site.ev(words);
+  }
+  check('translates a page', /[ąęłżśćóź]/.test(translated), JSON.stringify([started, translated]));
+  await shell(page, `translateStop(${id})`);
+  check('the original comes back', (await site.ev(words)) === original);
+  const picture = await shell(page, `pageShotTake(${id}, true)`);
+  check(
+    'takes a picture of a page',
+    picture?.ok !== false && Boolean(picture),
+    Object.keys(picture || {}),
+  );
   if (windows) await shareScreen(page);
   await shot(page, 'window');
   check('no errors in the interface', app.errors.length === 0, app.errors.join('\n'));

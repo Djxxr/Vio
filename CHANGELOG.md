@@ -3,6 +3,28 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.0
+
+### PL
+
+- Dwie strony obok siebie: przeciągnij kartę na bok strony albo wybierz to w menu linku; szerokość zmienisz myszką, a para wraca po ponownym otwarciu Vio
+- Drugie konto na tej samej stronie: z menu karty otworzysz ją jeszcze raz, z osobnym logowaniem
+- Tłumaczenie stron na Twoim komputerze: treść strony nigdzie nie jest wysyłana, a język pobiera się raz
+- Zrzut strony (Ctrl+Shift+X): fragment, widoczna część albo cała strona, z rozmyciem, strzałką i ramką
+- Zaszyfrowana kopia całego Vio w jednym pliku: zakładki, hasła, notatki, ustawienia i lista dodatków; przed przywróceniem widzisz, co jest w środku, i możesz je cofnąć
+- Strony bez własnego tła są czytelne w ciemnych motywach
+- „Wklej jako zwykły tekst” znowu działa
+
+### EN
+
+- Two pages side by side: drag a tab to the side of a page or pick it in the menu of a link; drag the edge to resize, and the pair comes back when you open Vio again
+- A second account on the same site: open it once more from the menu of the tab, with a separate sign-in
+- Pages translated on your computer: their text is not sent anywhere, and a language is downloaded once
+- Screenshot of a page (Ctrl+Shift+X): an area, the visible part or the whole page, with blur, an arrow and a frame
+- An encrypted copy of the whole Vio in one file: bookmarks, passwords, notes, settings and the list of extensions; you see what is inside before restoring, and can undo it
+- Pages without a background of their own are readable in dark themes
+- "Paste as plain text" works again
+
 ## 0.3.9
 
 ### PL

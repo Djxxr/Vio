@@ -64,6 +64,10 @@ Also inside:
 - **Import:** bookmarks, history and extensions from Chrome, Edge, Brave, Opera, Vivaldi, Firefox and more
 - **Chrome extensions:** install them from the Chrome Web Store, choose the sites each one works on, use their side panels and shortcuts
 - **Tabs:** groups, a switcher with thumbnails, sleeping and archiving of tabs you don't use
+- **Two pages side by side**, and a second account on the same site with its own sign-in
+- **Translation on your computer:** the text of a page is not sent anywhere
+- **Screenshots:** an area, the visible part or the whole page, with blur and arrows
+- **Encrypted copy:** bookmarks, passwords, notes and settings in one file, for a new computer
 - **Side panel:** messengers, mail and other sites next to the page
 
 <sub>The screenshots show example data.</sub>
