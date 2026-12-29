@@ -298,6 +298,11 @@ export function BrowserChrome({
             tabs={tabs}
           />
           <div className="omnibox-actions">
+            {active?.second && (
+              <span className="second-chip" title={t('tabs.secondAccountHint')}>
+                {t('tabs.secondAccount')}
+              </span>
+            )}
             {!isHome && !isTorHome && !isInternalAbout && (
               <ZoomIndicator percent={zoomPercent} flash={zoomFlash} onReset={() => applyZoom(1)} />
             )}
@@ -405,7 +410,7 @@ export function BrowserChrome({
         )}
 
         <div className="bar-actions">
-          {extensionsHere ? (
+          {extensionsHere && !active?.second ? (
             <>
               <Suspense fallback={null}>
                 <ExtToolbarActions partition="persist:main" tab={guestWc[activeId] || undefined} />

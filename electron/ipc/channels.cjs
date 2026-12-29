@@ -148,6 +148,7 @@ module.exports = Object.freeze({
   PAGE_MENU: 'shell:page-menu',
   PAGE_MENU_RUN: 'shell:page-menu-run',
   SITE_SET_PERMISSION: 'shell:site-set-permission',
+  SECOND_ACCOUNT_CLEAR: 'shell:second-account-clear',
   SITE_CLEAR_DATA: 'shell:site-clear-data',
   PERMISSIONS_LIST: 'shell:permissions-list',
   PERMISSIONS_RESPOND: 'shell:permissions-respond',

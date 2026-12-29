@@ -60,6 +60,7 @@ type DetachedTab = {
   title?: string;
   favicon?: string;
   pinned?: boolean;
+  second?: boolean;
   navHistory?: { urlChain: string[]; index: number } | null;
 };
 
@@ -123,6 +124,7 @@ declare global {
           title?: string;
           favicon?: string;
           pinned?: boolean;
+          second?: boolean;
           navHistory?: unknown;
         }[];
       }) => Promise<{ ok: boolean }>;
@@ -136,6 +138,7 @@ declare global {
               title?: string;
               favicon?: string;
               pinned?: boolean;
+              second?: boolean;
               navHistory?: unknown;
             }[]
           | null;
@@ -443,7 +446,16 @@ declare global {
       onServicesReady: (cb: (payload?: { adblock?: unknown; at?: number }) => void) => () => void;
       onOpenUrl: (
         cb: (
-          payload: { url: string; tor?: boolean; private?: boolean; background?: boolean; beside?: boolean } | string,
+          payload:
+            | {
+                url: string;
+                tor?: boolean;
+                private?: boolean;
+                background?: boolean;
+                beside?: boolean;
+                second?: boolean;
+              }
+            | string,
         ) => void,
       ) => () => void;
       onPopupBlocked: (
@@ -598,6 +610,7 @@ declare global {
           title: string;
           favicon?: string;
           pinned?: boolean;
+          second?: boolean;
           groupId?: string;
           index?: number;
           navHistory?: {
@@ -615,6 +628,7 @@ declare global {
           title: string;
           favicon?: string;
           pinned?: boolean;
+          second?: boolean;
           index: number;
           navHistory?: {
             url?: string;
@@ -633,6 +647,7 @@ declare global {
         savedAt: number;
         hasSession: boolean;
       }>;
+      secondAccountClear: () => Promise<{ ok: boolean }>;
       sessionSave: (
         snapshot: Record<string, unknown>,
       ) => Promise<{ ok: boolean; count?: number; closed?: number }>;
@@ -646,6 +661,7 @@ declare global {
           title?: string;
           favicon?: string;
           pinned?: boolean;
+          second?: boolean;
           index?: number;
           navHistory?: unknown;
           closedAt?: number;
@@ -658,6 +674,7 @@ declare global {
           title: string;
           favicon?: string;
           pinned?: boolean;
+          second?: boolean;
           index: number;
           navHistory?: unknown;
           closedAt: number;
@@ -906,6 +923,7 @@ declare global {
           version: string;
           enabled: boolean;
           pinned?: boolean;
+          second?: boolean;
           permissions?: string[];
           loaded?: boolean;
           manifestVersion?: number;

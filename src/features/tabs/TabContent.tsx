@@ -403,7 +403,9 @@ export function TabContent({
                     ? t.partition
                     : t.mode === 'private'
                       ? t.partition || ''
-                      : 'persist:main';
+                      : t.second
+                        ? 'persist:second'
+                        : 'persist:main';
                 if (!partition || t.mode === 'tor' || t.mode === 'private') return;
                 linkPreview.show({
                   url: msg.url,

@@ -20,6 +20,8 @@ export type Tab = {
   pinned?: boolean;
   groupId?: string;
   muted?: boolean;
+  /** Its sign-ins are those of the second account. */
+  second?: boolean;
   navHistory?: {
     url?: string;
     title?: string;
@@ -34,6 +36,7 @@ export type ClosedTab = {
   title: string;
   favicon?: string;
   pinned?: boolean;
+  second?: boolean;
   index: number;
   navHistory?: Tab['navHistory'];
   closedAt: number;

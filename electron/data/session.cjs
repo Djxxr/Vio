@@ -92,6 +92,7 @@ function sanitizeTab(tab) {
     pinned: Boolean(tab.pinned),
   };
   if (safeFav) out.favicon = safeFav;
+  if (tab.second === true) out.second = true;
   if (typeof tab.groupId === 'string' && tab.groupId && !out.pinned) out.groupId = tab.groupId.slice(0, 40);
   if (typeof tab.index === 'number') out.index = tab.index;
   if (tab.navHistory && typeof tab.navHistory === 'object') {

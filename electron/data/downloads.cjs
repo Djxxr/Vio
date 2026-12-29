@@ -438,6 +438,7 @@ function attachToSession(ses, opts = {}) {
         canResume: false,
         tor,
         ephemeral,
+        ...(opts.second ? { second: true } : {}),
         mime,
         risky: isRiskyName(filename),
       };
@@ -546,7 +547,9 @@ function resume(id) {
       const { session } = require('electron');
       const ses = rec.ephemeral
         ? ephemeralSessions.get(String(id))
-        : session.fromPartition('persist:main');
+        : rec.second
+          ? require('../lib/second-account.cjs').open()
+          : session.fromPartition('persist:main');
       if (!ses) return { ok: false, error: tr('main.dl.noResume') };
       records.delete(String(id));
       ephemeralSessions.delete(String(id));

@@ -13,7 +13,7 @@ const PRELOAD = path.join(__dirname, 'autofill-preload.cjs');
 const done = new WeakSet();
 
 function registerAutofill(partition) {
-  if (partition !== 'persist:main' && !isPrivatePartition(partition)) return;
+  if (!/^persist:(main|second)$/.test(partition) && !isPrivatePartition(partition)) return;
   const ses = session.fromPartition(partition);
   if (done.has(ses)) return;
   done.add(ses);

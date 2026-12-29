@@ -79,6 +79,7 @@ export function TabStrip({
     splits,
     openSplit,
     endSplit,
+    openOnOtherAccount,
   } = useStore(
     useShallow((s) => ({
       tabs: s.tabs,
@@ -98,6 +99,7 @@ export function TabStrip({
       splits: s.splits,
       openSplit: s.openSplit,
       endSplit: s.endSplit,
+      openOnOtherAccount: s.openOnOtherAccount,
     })),
   );
 
@@ -533,6 +535,18 @@ export function TabStrip({
                     >
                       {tab && sideOf(tab.id) ? tr('tabs.splitEnd') : tr('tabs.splitOpen')}
                     </button>
+                    {!tor && !priv && (
+                      <button
+                        type="button"
+                        disabled={!tab || !/^https?:/i.test(tab.url)}
+                        onClick={() => {
+                          openOnOtherAccount(tabMenu.tabId);
+                          setTabMenu(null);
+                        }}
+                      >
+                        {tab?.second ? tr('tabs.openOnMain') : tr('tabs.openOnSecond')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={tor}

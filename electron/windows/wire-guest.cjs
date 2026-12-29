@@ -1,6 +1,7 @@
 'use strict';
 
 const { session } = require('electron');
+const secondAccount = require('../lib/second-account.cjs');
 const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 const extensions = require('../extensions/extensions.cjs');
 const { isPanel } = require('../extensions/side-panel.cjs');
@@ -150,6 +151,7 @@ function createWireGuest(deps) {
           tor: torMode,
           private: privateMode || windowMode.getWindowMeta(host).mode === 'private',
           background: Boolean(extra.background),
+          second: secondAccount.isSecond(guestWc.session),
         });
       },
       onPopupBlocked: (info) => {
@@ -281,6 +283,7 @@ function createWireGuest(deps) {
           private: Boolean(opts.private),
           background: Boolean(opts.background),
           beside: Boolean(opts.beside),
+          second: !opts.tor && secondAccount.isSecond(guestWc.session),
         });
       },
       askRenderer: (action, payload = {}) => {

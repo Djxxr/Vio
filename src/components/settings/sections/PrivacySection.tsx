@@ -220,6 +220,28 @@ export function PrivacySection() {
             {t('settings.privacy.clearHistory')}
           </button>
         </Row>
+        <Row
+          label={t('settings.privacy.secondAccount')}
+          desc={t('settings.privacy.secondAccountDesc')}
+        >
+          <button
+            type="button"
+            className="sbtn danger-text"
+            onClick={() => {
+              if (!confirm(t('settings.privacy.secondAccountConfirm'))) return;
+              void window.shell?.secondAccountClear?.().then(() => {
+                for (const tab of useStore.getState().tabs.filter((x) => x.second)) {
+                  const page = document.querySelector(
+                    `webview[data-tab-id="${CSS.escape(tab.id)}"]`,
+                  );
+                  (page as unknown as { reload?: () => void } | null)?.reload?.();
+                }
+              });
+            }}
+          >
+            {t('settings.privacy.secondAccountClear')}
+          </button>
+        </Row>
       </SettingsGroup>
 
       <SitePermissionsSection />

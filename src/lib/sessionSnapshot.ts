@@ -22,6 +22,7 @@ export function buildSessionSnapshot(
       title: t.title,
       favicon: t.favicon,
       pinned: Boolean(t.pinned),
+      ...(t.second ? { second: true } : {}),
       ...(t.groupId && !t.pinned && !groups.some((g) => g.byExtension && g.id === t.groupId)
         ? { groupId: t.groupId }
         : {}),

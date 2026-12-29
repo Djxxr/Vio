@@ -55,6 +55,7 @@ const { createWireGuest } = require('./windows/wire-guest.cjs');
 const { createCreateWindow } = require('./windows/create-window.cjs');
 const webRequestHub = require('./lib/web-request-hub.cjs');
 const sessionCookies = require('./data/session-cookies.cjs');
+const secondAccount = require('./lib/second-account.cjs');
 const screenShare = require('./security/screen-share.cjs');
 const { guardLocalPages } = require('./security/local-pages.cjs');
 const { readLaunchArgs } = require('./system/launch-args.cjs');
@@ -313,7 +314,7 @@ app.whenReady().then(async () => {
 
   // The tabs of the last session must find their sign-ins, but a slow keyring must not hold the window.
   await Promise.race([
-    sessionCookies.restore(ses).catch((err) => log.warn('session cookies', err)),
+    Promise.all([sessionCookies.restore(ses), secondAccount.restored()]).catch((err) => log.warn('session cookies', err)),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]);
   perf.syncFilms(boot.skipAv1);
@@ -593,11 +594,11 @@ app.on('will-quit', (event) => {
   event.preventDefault();
   if (quitCleanup === 'running') return;
   quitCleanup = 'running';
-  const ses = session.fromPartition('persist:main');
-  const clear = privacy
-    .clearOnQuitIfNeeded(ses)
-    .then(() => ses.cookies.flushStore())
-    .catch((err) => log.warn('clear on quit failed', err));
+  const clear = Promise.all(
+    secondAccount
+      .ordinarySessions()
+      .map((ses) => privacy.clearOnQuitIfNeeded(ses).then(() => ses.cookies.flushStore())),
+  ).catch((err) => log.warn('clear on quit failed', err));
   const limit = new Promise((resolve) => setTimeout(resolve, QUIT_CLEANUP_MAX_MS));
   void Promise.race([clear, limit]).then(() => {
     quitCleanup = 'done';

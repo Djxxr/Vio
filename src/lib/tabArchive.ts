@@ -13,6 +13,7 @@ export type ArchivedTabEntry = {
   url: string;
   title: string;
   favicon?: string;
+  second?: boolean;
   archivedAt: number;
   scrollY?: number;
   session?: { stack: string[]; index: number };
@@ -111,6 +112,7 @@ export async function archiveTabNow(
     url: tab.url,
     title: tab.title || t('tabs.untitled'),
     favicon: tab.favicon,
+    second: tab.second,
     archivedAt: Date.now(),
     scrollY,
     session,
@@ -134,6 +136,7 @@ export async function restoreArchivedTab(entry: ArchivedTabEntry): Promise<strin
     title: entry.title || t('tabs.untitled'),
     favicon: entry.favicon,
     pinned: false,
+    second: entry.second,
     navHistory: entry.navHistory || null,
     lastActiveAt: Date.now(),
     discarded: true,

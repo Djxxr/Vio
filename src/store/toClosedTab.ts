@@ -10,6 +10,7 @@ export function toClosedTab(tab: Tab, index: number): ClosedTab | null {
     title: tab.title || t('tabs.untitled'),
     favicon: tab.favicon,
     pinned: Boolean(tab.pinned),
+    second: tab.second,
     index,
     navHistory: tab.navHistory || null,
     closedAt: Date.now(),

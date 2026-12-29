@@ -1804,3 +1804,25 @@ html.tab-dragging iframe {
   border-top-left-radius: 0;
   border-left: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
 }
+
+/* The second account: its own sign-ins. */
+#root .tabs .tab.second-account::before {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: 2px;
+  left: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--group-orange);
+  pointer-events: none;
+}
+.second-chip {
+  padding: 2px 8px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--bg);
+  background: var(--group-orange);
+  border-radius: 6px;
+}

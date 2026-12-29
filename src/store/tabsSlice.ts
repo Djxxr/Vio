@@ -17,7 +17,7 @@ export type TabsSlice = {
 
   newTab: (
     url?: string,
-    opts?: { background?: boolean; besideId?: string; private?: boolean },
+    opts?: { background?: boolean; besideId?: string; private?: boolean; second?: boolean },
   ) => void;
   newTorTab: (opts: { url?: string; partition: string; background?: boolean }) => void;
   newPrivateTab: (url?: string) => void;
@@ -31,6 +31,8 @@ export type TabsSlice = {
   closeOtherTabs: (id: string) => void;
   closeTabsToRight: (id: string) => void;
   duplicateTab: (id: string) => void;
+  /** The same page next to it, with the sign-ins of the other account. */
+  openOnOtherAccount: (id: string) => void;
 };
 
 export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set, get) => {
@@ -67,6 +69,7 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
           ...fields,
           pinned: false,
           muted: false,
+          ...(opts?.second && fields.mode === 'normal' ? { second: true } : {}),
         };
         const tabs = [...st.tabs];
         if (besideId) {
@@ -290,6 +293,10 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
       next.splice(idx + 1, 0, copy);
       set({ tabs: sortTabsPinnedFirst(next), activeId: nid, view: 'browser' });
       get().setActive(nid);
+    },
+    openOnOtherAccount: (id) => {
+      const src = get().tabs.find((t) => t.id === id);
+      if (src) get().newTab(src.url, { besideId: id, second: !src.second });
     },
   };
 };

@@ -123,6 +123,7 @@ function add(raw) {
     url: String(raw.url),
     title: String(raw.title || raw.url).slice(0, 200),
     favicon: typeof raw.favicon === 'string' ? raw.favicon : undefined,
+    ...(raw.second === true ? { second: true } : {}),
     archivedAt: typeof raw.archivedAt === 'number' ? raw.archivedAt : Date.now(),
     scrollY: typeof raw.scrollY === 'number' ? raw.scrollY : undefined,
     session:

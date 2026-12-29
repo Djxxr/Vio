@@ -6,7 +6,7 @@ const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 
-const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:side']);
+const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:second', 'persist:side']);
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
 // Ephemeral private windows: private-<uuid>, never persist:private
 const PRIVATE_PARTITION_RE = /^private-[0-9a-f-]{8,}$/i;
@@ -477,6 +477,15 @@ function attachWebviewGuard(ses, preloadPath) {
           try {
             require('../windows/link-preview-guests.cjs').expectAttach();
           } catch {}
+        }
+        const second = require('../lib/second-account.cjs');
+        if (partition === second.PARTITION) {
+          const { mode } = require('../windows/window-mode.cjs').getMetaForWebContents(wc);
+          if (mode !== 'normal') {
+            event.preventDefault();
+            return;
+          }
+          second.open();
         }
         require('../passwords/autofill.cjs').registerAutofill(partition);
         webPreferences.nodeIntegration = false;

@@ -180,6 +180,7 @@ function register(deps) {
       favicon:
         typeof raw.favicon === 'string' && raw.favicon.length < 200000 ? raw.favicon : undefined,
       pinned: false,
+      ...(raw.second === true ? { second: true } : {}),
     };
     const nh = raw.navHistory;
     if (nh && typeof nh === 'object' && Array.isArray(nh.urlChain)) {

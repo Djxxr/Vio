@@ -475,7 +475,7 @@ export function useIpcEvents({
       const background = typeof payload === 'object' && Boolean(payload?.background);
       if (!url) return;
       if (typeof payload === 'object' && payload?.beside) {
-        void openBeside(url);
+        void openBeside(url, Boolean(payload.second));
         return;
       }
       if (viaTor) {
@@ -488,7 +488,10 @@ export function useIpcEvents({
         newTab(url, { private: true, background });
         return;
       }
-      newTab(url, { background });
+      newTab(url, {
+        background,
+        second: typeof payload === 'object' && Boolean(payload?.second),
+      });
     });
     return () => off?.();
   }, [newTab, newTorTab, tabs, openTorTab]);

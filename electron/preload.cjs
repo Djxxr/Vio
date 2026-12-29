@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld('shell', {
   spellcheckConfig: (next) => ipcRenderer.invoke('shell:spellcheck-config', next || {}),
   sessionLoad: () => ipcRenderer.invoke('shell:session-load'),
   sessionStatus: () => ipcRenderer.invoke('shell:session-status'),
+  secondAccountClear: () => ipcRenderer.invoke('shell:second-account-clear'),
   sessionSave: (snapshot) => ipcRenderer.invoke('shell:session-save', snapshot || {}),
   sessionClear: () => ipcRenderer.invoke('shell:session-clear'),
   sessionDismissCrash: () => ipcRenderer.invoke('shell:session-dismiss-crash'),
@@ -220,6 +221,7 @@ contextBridge.exposeInMainWorld('shell', {
           private: Boolean(payload.private),
           background: Boolean(payload.background),
           beside: Boolean(payload.beside),
+          second: Boolean(payload.second),
         });
       }
     };

@@ -778,6 +778,7 @@ export const TabWebview = memo(TabWebviewInner, (prev, next) => {
     a.title === b.title &&
     a.favicon === b.favicon &&
     a.mode === b.mode &&
+    a.second === b.second &&
     a.partition === b.partition &&
     a.muted === b.muted &&
     a.discarded === b.discarded &&

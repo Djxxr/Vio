@@ -29,18 +29,22 @@ function loadBoot() {
   }
 }
 
-let filmsPreload = '';
+let skipFilms = false;
+/** @type {Map<import('electron').Session, string>} */
+const filmsPreloads = new Map();
 /** Pages of ordinary tabs learn that films in AV1 would fall on the processor. */
-function syncFilms(skip) {
-  const ses = session.fromPartition('persist:main');
-  if (skip && !filmsPreload) {
-    filmsPreload = ses.registerPreloadScript({
-      type: 'frame',
-      filePath: path.join(__dirname, 'films-preload.cjs'),
-    });
-  } else if (!skip && filmsPreload) {
-    ses.unregisterPreloadScript(filmsPreload);
-    filmsPreload = '';
+function syncFilms(skip = skipFilms) {
+  skipFilms = Boolean(skip);
+  const second = require('../lib/second-account.cjs').opened();
+  for (const ses of [session.fromPartition('persist:main'), second]) {
+    if (!ses) continue;
+    if (skipFilms && !filmsPreloads.has(ses)) {
+      const filePath = path.join(__dirname, 'films-preload.cjs');
+      filmsPreloads.set(ses, ses.registerPreloadScript({ type: 'frame', filePath }));
+    } else if (!skipFilms && filmsPreloads.has(ses)) {
+      ses.unregisterPreloadScript(filmsPreloads.get(ses));
+      filmsPreloads.delete(ses);
+    }
   }
 }
 
@@ -113,11 +117,12 @@ async function applySessionPerf(ses, opts = {}) {
 }
 
 async function clearBrowsingCache() {
-  const ses = session.fromPartition('persist:main');
-  await ses.clearCache();
-  await ses.clearStorageData({
-    storages: ['shadercache', 'serviceworkers', 'cachestorage'],
-  });
+  for (const ses of require('../lib/second-account.cjs').ordinarySessions()) {
+    await ses.clearCache();
+    await ses.clearStorageData({
+      storages: ['shadercache', 'serviceworkers', 'cachestorage'],
+    });
+  }
   return { ok: true };
 }
 

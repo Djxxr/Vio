@@ -2,6 +2,7 @@
 
 const path = require('node:path');
 const sessionCookies = require('../data/session-cookies.cjs');
+const secondAccount = require('../lib/second-account.cjs');
 const fs = require('node:fs');
 const C = require('./channels.cjs');
 
@@ -385,12 +386,14 @@ function register(deps) {
   ipcMain.handle(
     C.PERF_APPLY_SESSION,
     wrapApp(async (_e, opts) => {
-      const ses = session.fromPartition('persist:main');
-      await perf.applySessionPerf(ses, opts && typeof opts === 'object' ? opts : {});
+      const sessions = [session.fromPartition('persist:main'), secondAccount.opened()].filter(Boolean);
+      for (const ses of sessions) {
+        await perf.applySessionPerf(ses, opts && typeof opts === 'object' ? opts : {});
+      }
       if (opts && typeof opts.spellcheck === 'boolean') {
         spellcheck.setUserEnabled(opts.spellcheck);
       }
-      spellcheck.applyToSession(ses, { tor: false });
+      for (const ses of sessions) spellcheck.applyToSession(ses, { tor: false });
       const mainWindow = getMainWindow();
       if (mainWindow && opts && typeof opts.backgroundThrottling === 'boolean') {
         try {
@@ -407,12 +410,17 @@ function register(deps) {
       if (next && typeof next.enabled === 'boolean') {
         spellcheck.setUserEnabled(next.enabled);
       }
-      const ses = session.fromPartition('persist:main');
-      spellcheck.applyToSession(ses, { tor: false });
+      for (const ses of [session.fromPartition('persist:main'), secondAccount.opened()]) {
+        if (ses) spellcheck.applyToSession(ses, { tor: false });
+      }
       return { ok: true, enabled: spellcheck.getUserEnabled(), langs: spellcheck.LANGS };
     }),
   );
 
+  ipcMain.handle(
+    C.SECOND_ACCOUNT_CLEAR,
+    wrapApp(() => secondAccount.clear()),
+  );
   ipcMain.handle(
     C.PERF_CLEAR_CACHE,
     wrapApp(async () => perf.clearBrowsingCache()),

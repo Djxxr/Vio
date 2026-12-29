@@ -39,6 +39,7 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
         title: entry.title || t('tabs.untitled'),
         favicon: entry.favicon,
         pinned: Boolean(entry.pinned),
+        second: entry.second,
         navHistory: entry.navHistory || null,
         lastActiveAt: Date.now(),
         discarded: true,
@@ -63,6 +64,7 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
           title: t.title,
           favicon: t.favicon,
           pinned: t.pinned,
+          second: t.second,
           navHistory: t.navHistory as Tab['navHistory'],
         })),
       });

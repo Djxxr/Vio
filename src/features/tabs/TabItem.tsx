@@ -75,7 +75,7 @@ export function TabItem({
         })
       : t.mode === 'tor'
         ? tr('tabs.torTabTitle')
-        : t.title || (t.url ? formatUrlPlain(t.url) : undefined);
+        : `${t.title || (t.url ? formatUrlPlain(t.url) : '')}${t.second ? ` (${tr('tabs.secondAccount')})` : ''}`;
 
   return (
     <motion.button
@@ -86,7 +86,7 @@ export function TabItem({
       {...listeners}
       aria-label={label}
       data-tab-id={t.id}
-      className={`tab ${active ? 'active' : ''} ${t.mode === 'tor' ? 'tor-tab' : ''} ${t.mode === 'private' ? 'private-tab' : ''} ${t.pinned ? 'pinned' : ''} ${t.muted ? 'muted-tab' : ''} ${t.discarded && !active ? 'is-discarded' : ''} ${groupColor ? 'in-group' : ''} ${isDragging ? 'is-dragging' : ''} ${detaching ? 'is-detaching' : ''} ${side ? `in-split split-${side}` : ''}`}
+      className={`tab ${active ? 'active' : ''} ${t.mode === 'tor' ? 'tor-tab' : ''} ${t.mode === 'private' ? 'private-tab' : ''} ${t.pinned ? 'pinned' : ''} ${t.muted ? 'muted-tab' : ''} ${t.discarded && !active ? 'is-discarded' : ''} ${groupColor ? 'in-group' : ''} ${isDragging ? 'is-dragging' : ''} ${detaching ? 'is-detaching' : ''} ${side ? `in-split split-${side}` : ''} ${t.second ? 'second-account' : ''}`}
       onClick={() => onActivate(t.id)}
       onPointerEnter={(e) => {
         if (e.pointerType === 'mouse') onHoverEnter(t.id, e.currentTarget);
