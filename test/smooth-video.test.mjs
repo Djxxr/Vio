@@ -39,4 +39,16 @@ assert.match(
 assert.match(adblock, /watch: !isYouTubeHost\(hostname\)/, 'nothing to look for on YouTube');
 assert.match(adblock, /\[\.\.\.new Set\(r\.scripts\)\]/, 'each script once');
 
+const watcher = read('electron/adblock/adblock-document-start-preload.cjs');
+assert.match(
+  watcher,
+  /if \(change\.type === 'attributes'\) read\(change\.target\)/,
+  'a changed element is read alone, without everything under it',
+);
+assert.match(
+  read('src/styles/refresh.css'),
+  /max-width: var\(--tab-hold, 200px\)/,
+  'tabs hold their width',
+);
+
 console.log('smooth-video: ok');

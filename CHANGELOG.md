@@ -7,13 +7,15 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 
 ### PL
 
-- Adblock na YouTube nie przegląda już całej strony przy każdym powiększeniu i najechaniu, a reklamy blokuje jak wcześniej
-- Skrypty adblocka, które były na kilku listach, działają raz zamiast kilka razy
+- Adblock sprawdza tylko to, co zmieniło się na stronie, zamiast całej strony: koniec ścinek przy najeżdżaniu i powiększaniu na słabszych komputerach
+- YouTube: adblock nie obciąża już filmu, a reklamy blokuje jak wcześniej
+- Zamykanie kilku kart myszką: następny krzyżyk sam podjeżdża pod kursor
 
 ### EN
 
-- The adblock no longer goes through the whole YouTube page on every resize and hover, and blocks ads as before
-- Adblock scripts found on several lists run once instead of several times
+- The adblock checks only what changed on a page instead of all of it: no more stutter on hover and resize on slower computers
+- YouTube: the adblock no longer weighs on the film, and blocks ads as before
+- Closing several tabs with the mouse: the next cross comes under the cursor by itself
 
 ## 0.3.7
 
