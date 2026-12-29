@@ -71,6 +71,9 @@ function normalizeUrl(raw) {
   try {
     const u = new URL(String(raw || '').trim());
     u.hash = '';
+    // A name and password in the address are nobody's business later on.
+    u.username = '';
+    u.password = '';
     return u.href;
   } catch {
     return '';

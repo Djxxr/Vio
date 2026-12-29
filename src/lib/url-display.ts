@@ -86,7 +86,8 @@ function stripWww(host: string): string {
 
 function hostFromRawUrl(url: string): string | null {
   const m = url.match(/^([a-z][a-z0-9+.-]*):\/\/([^/?#]+)/i);
-  return m ? m[2] : null;
+  // `https://bank.pl@evil.org/` leads to evil.org; the part before @ is only a user name.
+  return m ? m[2].slice(m[2].lastIndexOf('@') + 1) : null;
 }
 
 function detectSearch(u: URL): { engine: string; query: string } | null {

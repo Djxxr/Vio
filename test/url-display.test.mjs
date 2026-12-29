@@ -102,4 +102,7 @@ setUiLocale('pl');
   assert.match(p.text, /example\.com\/app/);
 }
 
+for (const url of ['https://bank.pl@evil.org/a', 'https://user:pass@evil.org/a', 'https://a@bank.pl@evil.org/a'])
+  assert.equal(formatUrlForDisplay(url).text, 'evil.org/a', url);
+
 console.log('url-display.test.mjs: ok');
