@@ -231,11 +231,17 @@ async function verify() {
   const original = await site.ev(words);
   const started = await shell(page, `translateStart(${id}, { from: 'en', to: 'pl' })`);
   let translated = original;
-  for (let i = 0; i < 60 && !/[ąęłżśćóź]/.test(translated); i++) {
+  for (let i = 0; i < 60 && translated.includes('This domain'); i++) {
     await cdp.sleep(500);
     translated = await site.ev(words);
   }
-  check('translates a page', /[ąęłżśćóź]/.test(translated), JSON.stringify([started, translated]));
+  check(
+    'translates a page',
+    original.includes('This domain') &&
+      !translated.includes('This domain') &&
+      /domen/i.test(translated),
+    JSON.stringify([started, translated.slice(0, 200)]),
+  );
   await shell(page, `translateStop(${id})`);
   check('the original comes back', (await site.ev(words)) === original);
   const picture = await shell(page, `pageShotTake(${id}, true)`);
