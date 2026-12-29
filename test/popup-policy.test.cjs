@@ -113,4 +113,16 @@ assert.equal(
   'open-tab',
 );
 
+for (const [more, expected] of [
+  [{ hasGesture: false }, 'block'],
+  [{ hasGesture: true }, 'open-tab'],
+  [{ hasGesture: false, originAllowed: true }, 'open-tab'],
+  [{ hasGesture: false, torMode: true }, 'block'],
+])
+  assert.equal(
+    decideWindowOpen({ url: 'https://example.com/', disposition: 'foreground-tab', navOk: true, ...more }),
+    expected,
+    JSON.stringify(more),
+  );
+
 console.log('popup-policy.test.mjs: ok');

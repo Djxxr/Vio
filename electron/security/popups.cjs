@@ -11,9 +11,12 @@ const {
 const { siteOf } = require('../lib/site.cjs');
 
 const GESTURE_MS = 5000;
+// Some sites open two or three pages for one click; more is spam.
+const TABS_PER_GESTURE = 3;
 const TOOLBAR_H = 36;
 
 const lastGestureAt = new WeakMap();
+const openedSinceGesture = new WeakMap();
 
 // Origin -> allow popups without gesture
 const allowedPopupOrigins = new Set();
@@ -43,11 +46,12 @@ let chromeIpcWired = false;
 function noteGesture(wc) {
   if (!wc || wc.isDestroyed()) return;
   lastGestureAt.set(wc, Date.now());
+  openedSinceGesture.set(wc, 0);
 }
 
 function hasRecentGesture(wc) {
   const t = lastGestureAt.get(wc) || 0;
-  return Date.now() - t < GESTURE_MS;
+  return Date.now() - t < GESTURE_MS && (openedSinceGesture.get(wc) || 0) < TABS_PER_GESTURE;
 }
 
 function originOf(url) {
@@ -354,6 +358,9 @@ function handleWindowOpen(openerWc, ctx) {
     originAllowed: isPopupAllowedForOrigin(openerOrigin),
   });
 
+  if (decision === 'open-tab' || decision === 'allow-popup') {
+    openedSinceGesture.set(openerWc, (openedSinceGesture.get(openerWc) || 0) + 1);
+  }
   if (decision === 'open-tab') {
     if (!blank && ctx.onOpenUrl) {
       ctx.onOpenUrl(url, { background, opener: openerUrl, referrer: ctx.referrer, post: ctx.post });

@@ -48,7 +48,14 @@ function looksLikeOauthUrl(url) {
   return false;
 }
 
+/** A tab, like a window, needs a click or a key: without one a page opened a hundred of them at once. */
 function decideWindowOpen(opts = {}) {
+  const decision = kindOfWindow(opts);
+  const invited = opts.hasGesture !== false || opts.originAllowed || isOauthProvider(opts.url);
+  return decision === 'open-tab' && !invited ? 'block' : decision;
+}
+
+function kindOfWindow(opts) {
   const url = String(opts.url || '');
   const disposition = String(opts.disposition || 'default');
   const features = String(opts.features || '');
