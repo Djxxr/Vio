@@ -78,15 +78,16 @@ function saveSiteExceptions() {
   }
 }
 
-function hostOf(url) {
+const hostOf = site.remember((url) => {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
-}
+}, 256);
 
 function registrableHint(host) {
   return site.siteOf(host);
 }
 
 function isException(urlOrHost) {
+  if (!cfg.siteExceptions.length) return false;
   const h = urlOrHost.includes('://') ? hostOf(urlOrHost) : String(urlOrHost || '').toLowerCase();
   if (!h) return false;
   const base = registrableHint(h);

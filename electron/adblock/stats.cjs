@@ -64,12 +64,22 @@ function rollDay() {
   }
 }
 
+let tellTimer = null;
+/** The number on screen follows a few times a second, not with a message for every blocked request. */
+function tellSoon() {
+  if (!onBlocked || tellTimer) return;
+  tellTimer = setTimeout(() => {
+    tellTimer = null;
+    onBlocked?.(blockedToday);
+  }, 200);
+}
+
 function bump() {
   rollDay();
   blockedCount += 1;
   blockedToday += 1;
   scheduleStatsSave();
-  if (onBlocked) onBlocked(blockedToday);
+  tellSoon();
 }
 
 function pushBlocked(tabKey, url) {
@@ -117,7 +127,6 @@ function clearStats() {
 function setBlockedListener(fn) {
   onBlocked = typeof fn === 'function' ? fn : null;
 }
-
 
 /** What was blocked today and in all. */
 function counts() {

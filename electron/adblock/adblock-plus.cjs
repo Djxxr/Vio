@@ -6,7 +6,7 @@ const { FILTER_LISTS, LIST_URLS, BUILTIN_EXCEPTIONS } = require('./lists.cjs');
 const { COSMETIC_CSS, YOUTUBE_PAGE_SCRIPT } = require('./fallback.cjs');
 const stats = require('./stats.cjs');
 const { app, net } = require('electron');
-const { siteOf, pageUrlOf, isPublicSuffix } = require('../lib/site.cjs');
+const { hostOf, siteOf, pageUrlOf, isPublicSuffix, remember } = require('../lib/site.cjs');
 const { applyConditions } = require('./filter-conditions.cjs');
 
 let config = {
@@ -46,12 +46,17 @@ let customFilterIds = new Set();
 let customHosts = new Set();
 
 let appliedBuiltinNetwork = [];
+const plainHost = remember(
+  (host) =>
+    host
+      .toLowerCase()
+      .replace(/^\*\./, '')
+      .replace(/^www\./, '')
+      .trim(),
+  2000,
+);
 function normalizeHost(host) {
-  return String(host || '')
-    .toLowerCase()
-    .replace(/^\*\./, '')
-    .replace(/^www\./, '')
-    .trim();
+  return plainHost(String(host || ''));
 }
 
 function etld1(host) {
@@ -60,7 +65,9 @@ function etld1(host) {
 
 function hostMatchesPattern(host, pattern) {
   const h = normalizeHost(host);
-  const raw = String(pattern || '').toLowerCase().trim();
+  const raw = String(pattern || '')
+    .toLowerCase()
+    .trim();
   if (!h || !raw) return false;
   if (raw.startsWith('*.')) {
     const base = normalizeHost(raw.slice(2));
@@ -92,7 +99,9 @@ function isAllowlistedUrl(url) {
 
 function matchesUserException(host, pathname) {
   for (const ex of config.exceptions || []) {
-    const e = String(ex || '').trim().toLowerCase();
+    const e = String(ex || '')
+      .trim()
+      .toLowerCase();
     if (!e) continue;
     if (e.includes('/')) {
       try {
@@ -143,7 +152,9 @@ function buildAllowlistRules() {
   // Always keep consent hosts (consent loop) even if somehow missing above
   rules.push('@@||consent.google.com^', '@@||consent.youtube.com^', '@@||consent.google.pl^');
   for (const ex of config.exceptions || []) {
-    const e = String(ex || '').trim().toLowerCase();
+    const e = String(ex || '')
+      .trim()
+      .toLowerCase();
     if (!e) continue;
     if (e.includes('/')) {
       try {
@@ -304,7 +315,7 @@ function shouldSkipNetworkMatch(details) {
   const rt = String(details?.resourceType || '');
   if (rt === 'media' || rt === 'video' || rt === 'audio') return true;
   try {
-    const h = new URL(String(details.url || '')).hostname.toLowerCase();
+    const h = hostOf(details.url);
     if (!h) return false;
     if (h === 'googlevideo.com' || h.endsWith('.googlevideo.com')) {
       const expire = Number(/[?&]expire=(\d+)/.exec(String(details.url))?.[1]);
@@ -319,7 +330,7 @@ function shouldSkipNetworkMatch(details) {
 function matchCacheKey(url, sourceUrl, type) {
   let site = '';
   try {
-    site = etld1(new URL(sourceUrl).hostname);
+    if (sourceUrl) site = etld1(new URL(sourceUrl).hostname);
   } catch {}
   return `${type || 'other'}|${site}|${url}`;
 }
@@ -346,7 +357,11 @@ function rememberMatchDecision(key, decision) {
       if (++n > Math.floor(MATCH_CACHE_MAX / 10)) break;
     }
   }
-  matchDecisionCache.set(key, { at: Date.now(), cancel: Boolean(decision.cancel), redirect: decision.redirect });
+  matchDecisionCache.set(key, {
+    at: Date.now(),
+    cancel: Boolean(decision.cancel),
+    redirect: decision.redirect,
+  });
 }
 
 function refreshCustom() {
@@ -357,11 +372,7 @@ function refreshCustom() {
       .toLowerCase();
     if (!line || line.startsWith('!') || line.startsWith('#')) continue;
     if (line.startsWith('||')) {
-      const host = line
-        .slice(2)
-        .replace(/\^.*$/, '')
-        .replace(/\/.*$/, '')
-        .replace(/^\*\./, '');
+      const host = line.slice(2).replace(/\^.*$/, '').replace(/\/.*$/, '').replace(/^\*\./, '');
       if (host) customHosts.add(host);
       continue;
     }
@@ -423,7 +434,8 @@ const ENGINE_BUILD = 2;
 function readRulesSidecar(engineFile = engineCachePath()) {
   try {
     const raw = JSON.parse(fs.readFileSync(rulesSidecarFor(engineFile), 'utf8'));
-    if (raw?.build === ENGINE_BUILD && Array.isArray(raw.allow) && typeof raw.custom === 'string') return raw;
+    if (raw?.build === ENGINE_BUILD && Array.isArray(raw.allow) && typeof raw.custom === 'string')
+      return raw;
   } catch {}
   return null;
 }
@@ -467,7 +479,9 @@ function whenReady(timeoutMs = 1000) {
     new Promise((resolve) => {
       setTimeout(() => {
         if (!blocker) {
-          console.warn(`[adblock+] whenReady timed out after ${ms}ms — guest may load before engine`);
+          console.warn(
+            `[adblock+] whenReady timed out after ${ms}ms — guest may load before engine`,
+          );
         }
         resolve(Boolean(blocker));
       }, ms);
@@ -602,7 +616,8 @@ function parseHost(url) {
 // Scriptlets that edit inline scripts before they run.
 const ISOLATED_SCRIPTLET = /;\(function (?:replaceNodeText|removeNodeText)\(/;
 
-const isYouTubeHost = (hostname) => /(?:^|\.)youtube(?:-nocookie)?\.com$/i.test(String(hostname || ''));
+const isYouTubeHost = (hostname) =>
+  /(?:^|\.)youtube(?:-nocookie)?\.com$/i.test(String(hostname || ''));
 
 function getDocumentStartCosmetics(event, url) {
   const empty = { styles: '', scripts: [], isolated: [] };
@@ -682,31 +697,36 @@ function installCosmeticDedupe(b) {
 // Session preloads do not run in frames, so an embedded YouTube player on another site got no
 // scriptlets at all.
 function protectEmbeds(contents) {
-  contents.on('did-frame-navigate', (_event, url, _code, _status, isMainFrame, processId, routingId) => {
-    if (isMainFrame) return;
-    try {
-      const { hostname, domain } = parseHost(url);
-      if (!isYouTubeHost(hostname) || !config.enabled || !config.cosmetic) return;
-      if (!blocker || !docStartPreloadIds.has(contents.session)) return;
-      if (isAllowlistedUrl(url) || isExceptedPage(contents.getURL())) return;
-      const frame = require('electron').webFrameMain.fromId(processId, routingId);
-      const r = blocker.getCosmeticsFilters({
-        domain,
-        hostname,
-        url,
-        getBaseRules: false,
-        getInjectionRules: true,
-        getExtendedRules: false,
-        getRulesFromHostname: true,
-        getRulesFromDOM: false,
-      });
-      if (!frame || !r || r.active === false || !r.scripts?.length) return;
-      const code = r.scripts.map((x) => `try { (function () {\n${x}\n})(); } catch {}`).join('\n');
-      frame.executeJavaScript(code).catch(() => {});
-    } catch (err) {
-      console.warn('[adblock+] embed', err && err.message);
-    }
-  });
+  contents.on(
+    'did-frame-navigate',
+    (_event, url, _code, _status, isMainFrame, processId, routingId) => {
+      if (isMainFrame) return;
+      try {
+        const { hostname, domain } = parseHost(url);
+        if (!isYouTubeHost(hostname) || !config.enabled || !config.cosmetic) return;
+        if (!blocker || !docStartPreloadIds.has(contents.session)) return;
+        if (isAllowlistedUrl(url) || isExceptedPage(contents.getURL())) return;
+        const frame = require('electron').webFrameMain.fromId(processId, routingId);
+        const r = blocker.getCosmeticsFilters({
+          domain,
+          hostname,
+          url,
+          getBaseRules: false,
+          getInjectionRules: true,
+          getExtendedRules: false,
+          getRulesFromHostname: true,
+          getRulesFromDOM: false,
+        });
+        if (!frame || !r || r.active === false || !r.scripts?.length) return;
+        const code = r.scripts
+          .map((x) => `try { (function () {\n${x}\n})(); } catch {}`)
+          .join('\n');
+        frame.executeJavaScript(code).catch(() => {});
+      } catch (err) {
+        console.warn('[adblock+] embed', err && err.message);
+      }
+    },
+  );
 }
 
 // Ghostery registers its frame preload in enableBlockingInSession, but on an engine swap the new
@@ -726,7 +746,8 @@ function dropStaleGhosteryPreloads(ses) {
 }
 
 function registerDocumentStartPreload(ses) {
-  if (!ses || docStartPreloadIds.has(ses) || typeof ses.registerPreloadScript !== 'function') return;
+  if (!ses || docStartPreloadIds.has(ses) || typeof ses.registerPreloadScript !== 'function')
+    return;
   try {
     const id = ses.registerPreloadScript({
       type: 'frame',
@@ -793,9 +814,7 @@ function installBootGate(ses) {
       if (!waitPromise) {
         const t0 = Date.now();
         waitPromise = whenReady(1000).then((ok) => {
-          console.log(
-            `[adblock+] boot-gate released after ${Date.now() - t0}ms ready=${ok}`,
-          );
+          console.log(`[adblock+] boot-gate released after ${Date.now() - t0}ms ready=${ok}`);
           return ok;
         });
       }
@@ -841,8 +860,7 @@ function getBootTiming() {
     firstGuestRequestAt,
     readyBeforeFirstRequest:
       engineReadyAt > 0 && firstGuestRequestAt > 0 ? engineReadyAt <= firstGuestRequestAt : null,
-    deltaMs:
-      engineReadyAt && firstGuestRequestAt ? firstGuestRequestAt - engineReadyAt : null,
+    deltaMs: engineReadyAt && firstGuestRequestAt ? firstGuestRequestAt - engineReadyAt : null,
   };
 }
 
@@ -999,7 +1017,13 @@ async function init(opts = {}) {
   if (typeof opts.updateLists === 'boolean') updateLists = opts.updateLists;
   // Warm engine.bin already resident, do not re-parse lists unless forced or stale.
   if (blocker && !opts.force && !listsNeedRefresh()) {
-    return { ok: true, engine: 'ghostery', lists: activeListUrls().length, fromCache: true, skipped: true };
+    return {
+      ok: true,
+      engine: 'ghostery',
+      lists: activeListUrls().length,
+      fromCache: true,
+      skipped: true,
+    };
   }
   if (initPromise && !opts.force) {
     return initPromise;
@@ -1055,7 +1079,8 @@ async function init(opts = {}) {
         enableCompression: true,
       });
       // Offline: an engine without lists would be worse than the one already running.
-      if (failed.length && failed.length === urls.length) throw new Error('No list could be downloaded');
+      if (failed.length && failed.length === urls.length)
+        throw new Error('No list could be downloaded');
       if (run !== initRun) return { ok: Boolean(blocker), superseded: true };
       blocker = next;
       blocker.__djxxrWired = false;
@@ -1092,7 +1117,11 @@ async function init(opts = {}) {
           readyResolve = null;
         }
       }
-      return { ok: Boolean(blocker), error: lastInitError, engine: blocker ? 'ghostery' : 'fallback-cosmetic' };
+      return {
+        ok: Boolean(blocker),
+        error: lastInitError,
+        engine: blocker ? 'ghostery' : 'fallback-cosmetic',
+      };
     }
   })();
   const current = initPromise;
@@ -1106,9 +1135,12 @@ let refreshTimer = null;
 // Vio may stay open for days; without this the lists were refreshed only at start.
 function scheduleListRefresh() {
   if (refreshTimer) return;
-  refreshTimer = setInterval(() => {
-    if (updateLists && config.enabled && listsNeedRefresh()) void init({ force: true });
-  }, 60 * 60 * 1000);
+  refreshTimer = setInterval(
+    () => {
+      if (updateLists && config.enabled && listsNeedRefresh()) void init({ force: true });
+    },
+    60 * 60 * 1000,
+  );
   refreshTimer.unref?.();
 }
 
@@ -1128,7 +1160,8 @@ function setConfig(next) {
       config.listsEnabled = { ...config.listsEnabled, ...next.listsEnabled };
       listsChanged = prev !== JSON.stringify(config.listsEnabled);
     }
-    if (typeof next.trackers === 'boolean' && next.trackers !== config.trackers) listsChanged = true;
+    if (typeof next.trackers === 'boolean' && next.trackers !== config.trackers)
+      listsChanged = true;
     const { listsEnabled: _le, updateLists: _ul, forceLists: _fl, ...rest } = next;
     if (Array.isArray(rest.exceptions)) {
       // `com.pl` is not a site: older versions saved it and it covered every .com.pl page.
@@ -1313,4 +1346,3 @@ module.exports = {
   BUILTIN_EXCEPTIONS,
   COSMETIC_CSS,
 };
-

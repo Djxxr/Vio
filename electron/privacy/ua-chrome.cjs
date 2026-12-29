@@ -36,8 +36,10 @@ function chromeMajor() {
   return brands.chromeMajor(chromeFull());
 }
 
+let chromeUa = '';
 function buildChromeUa() {
-  return brands.buildChromeUa(chromeFull());
+  chromeUa ||= brands.buildChromeUa(chromeFull());
+  return chromeUa;
 }
 
 function buildMobileChromeUa() {
@@ -132,7 +134,8 @@ async function applyToWebContents(wc, opts = {}) {
         platform: brands.system(process.platform).js,
         userAgentMetadata: userAgentMetadata(),
       });
-    } catch {} finally {
+    } catch {
+    } finally {
       if (attachedHere && !persistDebugger) {
         try {
           const { isHeld } = require('../extensions/tab-debugger.cjs');

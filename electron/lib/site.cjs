@@ -4,20 +4,39 @@ const { getDomain } = require('tldts-experimental');
 
 const OPTS = { allowPrivateDomains: true };
 
-function hostOf(urlOrHost) {
-  const s = String(urlOrHost || '').trim();
+/** Remembers the last answers: every request asks about the same few addresses many times over. */
+function remember(fn, max) {
+  const known = new Map();
+  return (key) => {
+    const hit = known.get(key);
+    if (hit !== undefined) return hit;
+    const answer = fn(key);
+    if (key.length > 2000) return answer;
+    if (known.size >= max) known.clear();
+    known.set(key, answer);
+    return answer;
+  };
+}
+
+const parsedHost = remember((s) => {
   try {
     return new URL(s.includes('://') ? s : `https://${s}`).hostname.toLowerCase();
   } catch {
     return '';
   }
+}, 256);
+
+function hostOf(urlOrHost) {
+  return parsedHost(String(urlOrHost || '').trim());
 }
+
+const domainOf = remember((host) => getDomain(host, OPTS) || host, 2000);
 
 // Site of a URL or host: `www.sklep.com.pl` -> `sklep.com.pl`. IPs and localhost stay as they are.
 function siteOf(urlOrHost) {
   const host = hostOf(urlOrHost).replace(/\.$/, '');
   if (!host) return '';
-  return getDomain(host, OPTS) || host;
+  return domainOf(host);
 }
 
 // `com.pl`, `github.io`…: not a site, so it must never be an exception.
@@ -42,4 +61,4 @@ function pageUrlOf(details) {
   return '';
 }
 
-module.exports = { hostOf, siteOf, isPublicSuffix, pageUrlOf };
+module.exports = { remember, hostOf, siteOf, isPublicSuffix, pageUrlOf };
