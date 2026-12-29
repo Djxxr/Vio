@@ -61,6 +61,17 @@ contextBridge.exposeInMainWorld('shell', {
   sessionLoad: () => ipcRenderer.invoke('shell:session-load'),
   sessionStatus: () => ipcRenderer.invoke('shell:session-status'),
   secondAccountClear: () => ipcRenderer.invoke('shell:second-account-clear'),
+  translateDetect: (id, to) => ipcRenderer.invoke('shell:translate-detect', id, to),
+  translateStart: (id, pair) => ipcRenderer.invoke('shell:translate-start', id, pair),
+  translateStop: (id) => ipcRenderer.invoke('shell:translate-stop', id),
+  translateCancel: (pair) => ipcRenderer.invoke('shell:translate-cancel', pair),
+  translateList: () => ipcRenderer.invoke('shell:translate-list'),
+  translateRemove: (key) => ipcRenderer.invoke('shell:translate-remove', key),
+  onTranslateState: (cb) => {
+    const handler = (_e, payload) => cb(payload);
+    ipcRenderer.on('shell:translate-state', handler);
+    return () => ipcRenderer.removeListener('shell:translate-state', handler);
+  },
   sessionSave: (snapshot) => ipcRenderer.invoke('shell:session-save', snapshot || {}),
   sessionClear: () => ipcRenderer.invoke('shell:session-clear'),
   sessionDismissCrash: () => ipcRenderer.invoke('shell:session-dismiss-crash'),

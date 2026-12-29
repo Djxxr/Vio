@@ -9,3 +9,4 @@ package-lock.json
 *.jpg
 *.pdf
 *.html
+electron/translate/bergamot

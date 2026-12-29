@@ -297,6 +297,11 @@ export type Settings = {
   zoomFactors: Record<string, number>;
   /** Hosts shown in the light look although Vio is dark. */
   lightSites: string[];
+  translateOffer: boolean;
+  /** Languages translated without a click. */
+  translateAlways: string[];
+  /** Hosts where Vio does not offer it. */
+  translateNever: string[];
   closeWindowWithLastTab: boolean;
   showBookmarksBar: boolean;
   bookmarksBarMode: BookmarksBarMode;

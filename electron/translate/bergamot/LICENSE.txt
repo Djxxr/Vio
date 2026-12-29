@@ -1,0 +1,4 @@
+Bergamot Translator 0.4.9 (https://github.com/browsermt/bergamot-translator), unchanged files of the npm
+package @browsermt/bergamot-translator. The translation models that Vio downloads on request are made by
+Mozilla (https://github.com/mozilla/translations). Both are available under the Mozilla Public License 2.0:
+https://www.mozilla.org/MPL/2.0/

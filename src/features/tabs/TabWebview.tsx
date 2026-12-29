@@ -8,6 +8,7 @@ import { letterFavicon } from '../../lib/favicon';
 import { registerDiscardGuest, restoreTabScrollY } from '../../lib/tabDiscard';
 import { noteTabMedia } from '../media/mediaPlayers';
 import { noteTabLoading } from '../omnibox/tabLoading';
+import { forgetPageLanguage, lookAtLanguage } from '../translate/state';
 import { closeAutofillMenu, onAutofillMessage, sendAutofillConfig } from '../passwords';
 import type { SaveOffer } from '../../lib/saveOffer';
 import { applyCinemaGlow } from '../../lib/cinemaGlow';
@@ -238,6 +239,7 @@ function TabWebviewInner({
     return () => {
       registerDiscardGuest(tab.id, null);
       noteTabLoading(tab.id, false);
+      forgetPageLanguage(tab.id);
     };
   }, [tab.id]);
   const onNavRef = useRef(onNav);
@@ -346,8 +348,14 @@ function TabWebviewInner({
       if (tab.mode !== 'tor') recordVisitFromTab(tab, page.url, page.title);
     };
 
+    let looked = -1;
     const onFinish = () => {
       void layGround(el, pageUrl());
+      const wcId = el.getWebContentsId?.();
+      if (tab.mode !== 'tor' && wcId && looked !== docGenRef.current) {
+        looked = docGenRef.current;
+        void lookAtLanguage(tab.id, wcId, pageUrl());
+      }
       try {
         if (tab.mode !== 'tor') {
           // Catches navigations that finished before did-navigate listener was attached
@@ -370,6 +378,7 @@ function TabWebviewInner({
       docGenRef.current += 1;
       pageLoadingRef.current = true;
       noteTabLoading(tab.id, true);
+      forgetPageLanguage(tab.id);
       scrollbarsGenRef.current = -1;
       pageScriptsGenRef.current = -1;
     };

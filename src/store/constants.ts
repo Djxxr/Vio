@@ -342,6 +342,9 @@ export const DEFAULT_SETTINGS: Settings = {
   allowInspect: true,
   zoomFactors: {},
   lightSites: [],
+  translateOffer: true,
+  translateAlways: [],
+  translateNever: [],
   closeWindowWithLastTab: true,
   showBookmarksBar: true,
   // New profiles: only on the new-tab page. Stored user choices are never rewritten.

@@ -42,6 +42,7 @@ import { fitMenu } from '../../lib/fitMenu';
 import { toast } from '../../lib/toast';
 import { setSiteProtection } from '../../lib/siteProtection';
 import { hostnameOf, usePagesDark } from './pagesDark';
+import { TranslateButton } from '../translate/TranslateButton';
 
 const ShieldPanel = lazy(() =>
   import('../../components/ShieldPanel').then((m) => ({ default: m.ShieldPanel })),
@@ -321,6 +322,9 @@ export function BrowserChrome({
                 <AppWindow size={16} strokeWidth={1.75} />
               </button>
             ) : null}
+            {!isHome && !isTorHome && !isInternalAbout && !activeIsTor && (
+              <TranslateButton tabId={activeId} isPrivate={windowMode === 'private'} />
+            )}
             {pagesDark && pageHost && !activeIsTor ? (
               <button
                 type="button"

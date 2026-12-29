@@ -12,6 +12,7 @@ export default tseslint.config(
       'tmp-verify/**',
       'node_modules/**',
       'build/**',
+      'electron/translate/bergamot/**',
       'scripts/**',
       'test/**',
       '*.cjs',
@@ -53,7 +54,7 @@ export default tseslint.config(
         (
           'process Buffer console setTimeout clearTimeout setInterval clearInterval setImmediate queueMicrotask ' +
           'URL URLSearchParams AbortController AbortSignal Response Request Headers TextDecoder TextEncoder ' +
-          'fetch performance Blob Element ShadowRoot InputEvent HTMLFormElement HTMLVideoElement structuredClone __dirname __filename window document location navigator ' +
+          'WebAssembly fetch performance Blob Element ShadowRoot InputEvent HTMLFormElement HTMLVideoElement structuredClone __dirname __filename window document location navigator ' +
           'MutationObserver Event KeyboardEvent HTMLInputElement getComputedStyle requestAnimationFrame'
         )
           .split(' ')
@@ -69,6 +70,17 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: true }],
       'no-useless-assignment': 'off',
       'no-control-regex': 'off',
+    },
+  },
+  {
+    // Run in pages.
+    files: ['electron/translate/*-script.js'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        'document window location Element HTMLInputElement getComputedStyle innerHeight setTimeout clearTimeout Node NodeFilter IntersectionObserver MutationObserver'
+          .split(' ')
+          .map((name) => [name, 'readonly']),
+      ),
     },
   },
   {

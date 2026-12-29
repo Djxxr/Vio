@@ -5,6 +5,7 @@ import { useT } from '../../../i18n';
 import { useStore, type UiLocaleSetting } from '../../../store';
 import { HOME_URL } from '../../../store/constants';
 import { useDefaultBrowser } from '../../../features/default-browser';
+import { TranslateSettings } from './TranslateSettings';
 import { FieldRow, SettingsGroup, Toggle } from '../SettingsControls';
 
 export function GeneralSection({
@@ -146,6 +147,8 @@ export function GeneralSection({
           onChange={(v) => patchSettings({ perfSpellcheck: v })}
         />
       </SettingsGroup>
+
+      <TranslateSettings />
 
       <SettingsGroup title={t('settings.general.behavior')}>
         <FieldRow of={['startupMode']} label={t('settings.general.onStartup')}>

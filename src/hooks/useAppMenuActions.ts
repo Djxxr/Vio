@@ -12,6 +12,7 @@ import {
   type Tab,
 } from '../store';
 import { resolveUiLocale } from '../i18n/core';
+import { pageLanguage, startTranslation } from '../features/translate/state';
 import { canTranslate, translatedUrl } from '../lib/translatePage';
 import { copyLinkWithToast } from '../lib/copyLink';
 import { closeTabOrWindow } from '../lib/closeTabOrWindow';
@@ -174,6 +175,10 @@ export function useAppMenuActions({
     },
     translatePage: canTranslate(pageUrlForShare)
       ? () => {
+          if (active && pageLanguage(active.id)) {
+            startTranslation(active.id);
+            return;
+          }
           const url = translatedUrl(pageUrlForShare, resolveUiLocale(settings.uiLocale));
           if (activeIsTor && active?.partition) newTorTab({ url, partition: active.partition });
           else newTab(url, { besideId: active?.id });

@@ -648,6 +648,26 @@ declare global {
         hasSession: boolean;
       }>;
       secondAccountClear: () => Promise<{ ok: boolean }>;
+      translateDetect?: (
+        webContentsId: number,
+        to: string,
+      ) => Promise<{ from: string; to: string; bytes: number } | null>;
+      translateStart?: (
+        webContentsId: number,
+        pair: { from: string; to: string },
+      ) => Promise<{ ok: boolean; error?: string }>;
+      translateStop?: (webContentsId: number) => Promise<{ ok: boolean }>;
+      translateCancel?: (pair: { from: string; to: string }) => Promise<{ ok: boolean }>;
+      translateList?: () => Promise<{ key: string; bytes: number }[]>;
+      translateRemove?: (key: string) => Promise<{ ok: boolean }>;
+      onTranslateState?: (
+        cb: (ev: {
+          id: number;
+          state: 'downloading' | 'on' | 'error';
+          done?: number;
+          total?: number;
+        }) => void,
+      ) => () => void;
       sessionSave: (
         snapshot: Record<string, unknown>,
       ) => Promise<{ ok: boolean; count?: number; closed?: number }>;
