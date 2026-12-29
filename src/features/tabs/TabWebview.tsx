@@ -3,6 +3,7 @@ import { t } from '../../i18n/core';
 import { hostFromPageUrl, zoomFactorForHost } from '../../lib/pageHost';
 import { tabPartition } from '../../lib/tabPartition';
 import { pageScrollbarCss } from '../../lib/page-scrollbars';
+import { atMost } from '../../lib/atMost';
 import { letterFavicon } from '../../lib/favicon';
 import { registerDiscardGuest, restoreTabScrollY } from '../../lib/tabDiscard';
 import { noteTabMedia } from '../media/mediaPlayers';
@@ -111,6 +112,12 @@ function isGoogleAccountsPage(url: string) {
     return false;
   }
 }
+
+const SHOW_EVERY_MS = 200;
+const TITLE_MAX = 300;
+/** A bigger picture is no icon, and every one of them is saved with the session. */
+const ICON_MAX = 300_000;
+const shortTitle = (title: unknown) => String(title || '').slice(0, TITLE_MAX);
 
 async function injectPageScripts(el: WebviewEl, pageUrl: string) {
   try {
@@ -292,15 +299,16 @@ function TabWebviewInner({
     const sync = () => {
       try {
         page.url = el.getURL();
-        page.title = el.getTitle();
+        page.title = shortTitle(el.getTitle());
       } catch {
         return;
       }
       show(true);
     };
+    const showTitle = atMost<string>(SHOW_EVERY_MS, () => show(false));
     const onTitle = (raw: unknown) => {
-      page.title = String((raw as { title?: string }).title || '');
-      show(false);
+      page.title = shortTitle((raw as { title?: string }).title);
+      showTitle(page.title);
     };
 
     const onCommitted = () => {
@@ -457,18 +465,20 @@ function TabWebviewInner({
       onZoomWheelRef.current?.(ev.deltaY, url);
     };
 
-    const onFavicon = (raw: unknown) => {
+    const onFavicon = atMost<unknown>(SHOW_EVERY_MS, (raw) => {
       if (tab.mode === 'tor') {
         // Only accept data: from the page itself (loaded via Tor). Never clearnet CDN.
         const favs = (raw as { favicons?: string[] }).favicons;
-        const src = favs?.find((f) => typeof f === 'string' && f.startsWith('data:'));
+        const src = favs?.find(
+          (f) => typeof f === 'string' && f.startsWith('data:') && f.length < ICON_MAX,
+        );
         const next = src || letterFavicon(pageUrl() || 'tor');
         const cur = useStore.getState().tabs.find((t) => t.id === tab.id);
         if (cur?.favicon !== next) updateTab(tab.id, { favicon: next });
         return;
       }
       const favs = (raw as { favicons?: string[] }).favicons;
-      const src = favs?.find((f) => typeof f === 'string' && f.length > 0);
+      const src = favs?.find((f) => typeof f === 'string' && f.length > 0 && f.length < ICON_MAX);
       if (!src) return;
       try {
         const from = pageUrl();
@@ -488,7 +498,7 @@ function TabWebviewInner({
           }
         });
       } catch {}
-    };
+    });
 
     const onIpc = (raw: unknown) => {
       const e = raw as { channel?: string; args?: unknown[] };
@@ -591,6 +601,8 @@ function TabWebviewInner({
       el.removeEventListener('did-navigate', onCommitted);
       el.removeEventListener('did-navigate', onNavigateZoom);
       el.removeEventListener('did-navigate-in-page', sync);
+      showTitle.stop();
+      onFavicon.stop();
       el.removeEventListener('page-title-updated', onTitle);
       el.removeEventListener('did-start-navigation', onStartNavigation);
       el.removeEventListener('dom-ready', onReady);

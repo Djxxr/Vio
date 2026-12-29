@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { app, net } = require('electron');
+const { isLocalAddress } = require('../privacy/local-network.cjs');
 
 function dir() {
   return path.join(app.getPath('userData'), 'favicon-cache');
@@ -40,7 +41,10 @@ function toDataUrl(file, ext) {
 }
 
 const pageKeyFor = (pageUrl) =>
-  crypto.createHash('sha1').update(`page ${String(pageUrl)}`).digest('hex');
+  crypto
+    .createHash('sha1')
+    .update(`page ${String(pageUrl)}`)
+    .digest('hex');
 
 function readIcon(key) {
   try {
@@ -78,6 +82,7 @@ function importIcons(icons) {
 }
 
 const MAX_BYTES = 512 * 1024;
+const DATA_MAX = 300_000;
 const TIMEOUT_MS = 8000;
 // Hosts whose icon could not be found, so a new tab does not search again every time.
 const RETRY_MS = 60 * 60 * 1000;
@@ -104,18 +109,60 @@ function imageExt(buf) {
     : null;
 }
 
-async function fetchImage(fetchFn, url) {
-  if (!/^https?:/i.test(url)) return null;
-  try {
-    const res = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!res.ok) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length < 12 || buf.length > MAX_BYTES) return null;
-    const ext = imageExt(buf);
-    return ext ? { buf, ext, src: url } : null;
-  } catch {
-    return null;
-  }
+/**
+ * Reads an address that a page may have chosen. The request leaves from Vio itself, past the question about
+ * the home network, so an address there is only for pages that are there too, also after a redirect.
+ */
+function download(ses, address, pageUrl) {
+  const allowed = (url) =>
+    /^https?:/i.test(url) && (isLocalAddress(pageUrl) || !isLocalAddress(url));
+  if (!allowed(address)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let url = address;
+    const chunks = [];
+    let size = 0;
+    const req = net.request({ url: address, redirect: 'manual', ...(ses ? { session: ses } : {}) });
+    const finish = (result) => {
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const stop = (result) => {
+      finish(result);
+      req.abort();
+    };
+    const done = (whole) => ({ body: Buffer.concat(chunks), url, whole });
+    const timer = setTimeout(() => stop(null), TIMEOUT_MS);
+    req.on('redirect', (_status, _method, next) => {
+      if (!allowed(next)) {
+        stop(null);
+        return;
+      }
+      url = next;
+      req.followRedirect();
+    });
+    req.on('error', () => finish(null));
+    req.on('response', (res) => {
+      if (res.statusCode >= 400) {
+        stop(null);
+        return;
+      }
+      res.on('error', () => finish(null));
+      res.on('end', () => finish(done(true)));
+      res.on('data', (chunk) => {
+        chunks.push(chunk);
+        size += chunk.length;
+        if (size > MAX_BYTES) stop(done(false));
+      });
+    });
+    req.end();
+  });
+}
+
+async function fetchImage(ses, url, pageUrl) {
+  const file = await download(ses, url, pageUrl);
+  if (!file?.whole || file.body.length < 12) return null;
+  const ext = imageExt(file.body);
+  return ext ? { buf: file.body, ext, src: url } : null;
 }
 
 function iconLinks(html, baseUrl) {
@@ -137,55 +184,21 @@ function iconLinks(html, baseUrl) {
 
 const bareHost = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, '');
 
-function readPage(ses, pageUrl) {
-  return new Promise((resolve) => {
-    let url = pageUrl;
-    const chunks = [];
-    let size = 0;
-    const req = net.request({ url: pageUrl, ...(ses ? { session: ses } : {}) });
-    const finish = (result) => {
-      clearTimeout(timer);
-      resolve(result);
-    };
-    const done = () => finish({ html: Buffer.concat(chunks).toString('utf8'), url });
-    const timer = setTimeout(() => {
-      req.abort();
-      finish(null);
-    }, TIMEOUT_MS);
-    req.on('redirect', (_status, _method, next) => {
-      url = next;
-    });
-    req.on('error', () => finish(null));
-    req.on('response', (res) => {
-      res.on('error', () => finish(null));
-      res.on('end', done);
-      res.on('data', (chunk) => {
-        chunks.push(chunk);
-        size += chunk.length;
-        if (size > MAX_BYTES) {
-          done();
-          req.abort();
-        }
-      });
-    });
-    req.end();
-  });
-}
-
 // Looks for the icon of a site that was not visited yet (shortcuts, side apps).
-async function findIcon(ses, fetchFn, pageUrl) {
+async function findIcon(ses, pageUrl) {
   const host = bareHost(pageUrl);
   if (Date.now() - (notFound.get(host) || 0) < RETRY_MS) return null;
-  const page = await readPage(ses, pageUrl);
+  const page = await download(ses, pageUrl, pageUrl);
   // A sign-in or consent page has its own icon, not the icon of this site.
-  const links = page && bareHost(page.url) === host ? iconLinks(page.html, page.url) : [];
+  const links =
+    page && bareHost(page.url) === host ? iconLinks(page.body.toString('utf8'), page.url) : [];
   const candidates = [
     ...(KNOWN_ICONS[host] || []),
     ...links.slice(0, 3),
     `${new URL(pageUrl).origin}/favicon.ico`,
   ];
   for (const url of candidates) {
-    const image = await fetchImage(fetchFn, url);
+    const image = await fetchImage(ses, url, pageUrl);
     if (image) return image;
   }
   notFound.set(host, Date.now());
@@ -194,16 +207,17 @@ async function findIcon(ses, fetchFn, pageUrl) {
 
 // Without an icon address the site is searched for one. `ses`: null = the normal session.
 function loadIcon(ses, pageUrl, faviconUrl) {
-  const fetchFn = (url, init) => (ses || net).fetch(url, init);
-  if (faviconUrl) return fetchImage(fetchFn, faviconUrl);
-  return /^https?:/i.test(pageUrl) ? findIcon(ses, fetchFn, pageUrl) : null;
+  if (faviconUrl) return fetchImage(ses, faviconUrl, pageUrl);
+  return /^https?:/i.test(pageUrl) ? findIcon(ses, pageUrl) : null;
 }
 
 const dataUrl = (image) => `data:${mimeForExt(image.ext)};base64,${image.buf.toString('base64')}`;
 
 async function fetchWithoutStoring(ses, pageUrl, faviconUrl) {
   if (!ses) return null;
-  if (String(faviconUrl).startsWith('data:')) return faviconUrl;
+  if (String(faviconUrl).startsWith('data:')) {
+    return faviconUrl.length > DATA_MAX ? null : faviconUrl;
+  }
   const image = await loadIcon(ses, pageUrl, faviconUrl);
   return image && dataUrl(image);
 }
@@ -222,6 +236,7 @@ async function storeFromUrl(pageUrl, faviconUrl, own = false) {
     }
   };
   if (faviconUrl.startsWith('data:')) {
+    if (faviconUrl.length > DATA_MAX) return null;
     write(() => ({ file: faviconUrl, src: 'data' }));
     return faviconUrl;
   }
@@ -235,4 +250,12 @@ async function storeFromUrl(pageUrl, faviconUrl, own = false) {
   return dataUrl(image);
 }
 
-module.exports = { importIcons, getCached, storeFromUrl, fetchWithoutStoring, iconLinks, imageExt, dir };
+module.exports = {
+  importIcons,
+  getCached,
+  storeFromUrl,
+  fetchWithoutStoring,
+  iconLinks,
+  imageExt,
+  dir,
+};

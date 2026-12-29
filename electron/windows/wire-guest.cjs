@@ -193,7 +193,7 @@ function createWireGuest(deps) {
           if (linkPreviewGuests.has(guestWc.id)) return;
           history.recordVisit({
             url: String(url || ''),
-            title: String(title || ''),
+            title: String(title || '').slice(0, 499),
             soft: Boolean(soft),
             typed: false,
             tor: false,
