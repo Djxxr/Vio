@@ -1070,7 +1070,8 @@ async function init(opts = {}) {
       // Offline: an engine without lists would be worse than the one already running.
       if (failed.length && failed.length === urls.length)
         throw new Error('No list could be downloaded');
-      const bytes = await buildEngine({ lists, resources });
+      const rules = currentRulesSnapshot();
+      const bytes = await buildEngine({ lists, resources, rules });
       if (run !== initRun) return { ok: Boolean(blocker), superseded: true };
       const next = ElectronBlocker.deserialize(bytes);
       blocker = next;
@@ -1087,9 +1088,11 @@ async function init(opts = {}) {
         'utf8',
       );
 
-      setAppliedRules(parseRules(NO_RULES));
+      setAppliedRules(parseRules(rules));
+      appliedRulesKey = JSON.stringify(rules);
       refreshCustom();
-      applyRulesToBlocker();
+      // The user may have changed a rule in the meantime.
+      if (JSON.stringify(currentRulesSnapshot()) !== appliedRulesKey) applyRulesToBlocker();
       // Serialize after rules are applied so the next boot can skip engine.update().
       saveEngineCache();
 
