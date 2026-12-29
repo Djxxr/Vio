@@ -13,44 +13,44 @@ const openers = createOpeners({ now: () => time });
 const main = (url, more) => ({ id: 1, resourceType: 'mainFrame', method: 'GET', url, ...more });
 const opener = 'https://evil.pl/a';
 
-openers.note({ url: 'http://shop.pl/x?utm_source=1', opener, referrer: 'https://evil.pl/' });
+openers.note({ url: 'http://sklepik.pl/x?utm_source=1', opener, referrer: 'https://evil.pl/' });
 assert.equal(openers.senderOf(main('https://other.pl/x')), null);
-assert.equal(openers.senderOf(main('https://shop.pl/x', { resourceType: 'image' })), null);
+assert.equal(openers.senderOf(main('https://sklepik.pl/x', { resourceType: 'image' })), null);
 assert.equal(
-  openers.senderOf(main('https://shop.pl/x')).opener,
+  openers.senderOf(main('https://sklepik.pl/x')).opener,
   opener,
   'also after a change of the address',
 );
 assert.equal(
-  openers.senderOf(main('https://shop.pl/moved')).opener,
+  openers.senderOf(main('https://sklepik.pl/moved')).opener,
   opener,
   'the same request, moved on',
 );
 assert.equal(
-  openers.senderOf(main('https://shop.pl/x', { id: 2 })),
+  openers.senderOf(main('https://sklepik.pl/x', { id: 2 })),
   null,
   'only the first request',
 );
 
 const raw = { type: 'rawData', bytes: Buffer.from('a=1') };
 openers.note({
-  url: 'https://shop.pl/pay',
+  url: 'https://sklepik.pl/pay',
   opener,
   post: { data: [raw], contentType: 'multipart/form-data', boundary: 'B' },
 });
-const form = openers.takePost(main('https://shop.pl/pay', { id: 3 }));
+const form = openers.takePost(main('https://sklepik.pl/pay', { id: 3 }));
 assert.deepEqual(form.postData, [raw]);
 assert.equal(form.extraHeaders, 'Content-Type: multipart/form-data; boundary=B');
-assert.equal(openers.takePost(main('https://shop.pl/pay', { id: 4 })), null, 'sent once');
-assert.ok(openers.senderOf(main('https://shop.pl/pay', { id: 4, method: 'POST' })));
+assert.equal(openers.takePost(main('https://sklepik.pl/pay', { id: 4 })), null, 'sent once');
+assert.ok(openers.senderOf(main('https://sklepik.pl/pay', { id: 4, method: 'POST' })));
 
 openers.note({
-  url: 'https://shop.pl/up',
+  url: 'https://sklepik.pl/up',
   opener,
   post: { data: [{ type: 'file', filePath: '/etc/passwd' }] },
 });
 assert.equal(
-  openers.takePost(main('https://shop.pl/up', { id: 5 })),
+  openers.takePost(main('https://sklepik.pl/up', { id: 5 })),
   null,
   'no files named by a page',
 );
@@ -71,7 +71,7 @@ const ses = {
     ],
   },
 };
-const request = (method, url = 'https://shop.pl/x') => ({
+const request = (method, url = 'https://sklepik.pl/x') => ({
   url,
   method,
   requestHeaders: { Cookie: 's=1; l=1; u=1; n=1', 'Sec-Fetch-Site': 'none' },
@@ -83,7 +83,7 @@ const request = (method, url = 'https://shop.pl/x') => ({
   assert.equal(h.Referer, 'https://evil.pl/');
   h = await headersFrom({ opener }, request('POST'), ses);
   assert.equal(h.Cookie, 'n=1');
-  h = await headersFrom({ opener: 'https://www.shop.pl/' }, request('POST'), ses);
+  h = await headersFrom({ opener: 'https://www.sklepik.pl/' }, request('POST'), ses);
   assert.equal(h.Cookie, 's=1; l=1; u=1; n=1', 'the same site keeps its cookies');
   assert.equal(h['Sec-Fetch-Site'], 'same-site');
   console.log('opened-by-page.test.cjs: ok');

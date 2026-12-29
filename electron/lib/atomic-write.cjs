@@ -12,12 +12,30 @@ function tempPath(filePath) {
   return path.join(dir, `.${base}.${tag}.tmp`);
 }
 
-function writeAtomicSync(filePath, data, encoding = 'utf8') {
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/** A reader sees the old file or the new one, also after the power goes off in the middle. */
+function writeAtomicSync(filePath, data, options = 'utf8') {
+  const { mode, encoding = 'utf8' } =
+    typeof options === 'string' ? { encoding: options } : options || {};
   const tmp = tempPath(filePath);
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   try {
-    fs.writeFileSync(tmp, data, encoding);
-    fs.renameSync(tmp, filePath);
+    const fd = fs.openSync(tmp, 'w', mode);
+    try {
+      fs.writeFileSync(fd, data, encoding);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    try {
+      fs.renameSync(tmp, filePath);
+    } catch (err) {
+      // An antivirus or a backup may hold the old file on Windows; writing into it still works.
+      if (!BUSY.has(err.code)) throw err;
+      fs.copyFileSync(tmp, filePath);
+      fs.unlinkSync(tmp);
+    }
   } catch (err) {
     try {
       fs.unlinkSync(tmp);
@@ -30,7 +48,13 @@ async function writeAtomic(filePath, data) {
   const tmp = tempPath(filePath);
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
   try {
-    await fsp.writeFile(tmp, data);
+    const file = await fsp.open(tmp, 'w');
+    try {
+      await file.writeFile(data);
+      await file.sync();
+    } finally {
+      await file.close();
+    }
     await fsp.rename(tmp, filePath);
   } catch (err) {
     try {

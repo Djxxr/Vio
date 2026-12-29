@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { app, dialog, shell, BrowserWindow } = require('electron');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 
 const RISKY_EXT = new Set([
   '.exe',
@@ -25,7 +26,47 @@ const RISKY_EXT = new Set([
   '.dmg',
   '.pkg',
   '.app',
+  '.com',
+  '.pif',
+  '.cpl',
+  '.msc',
+  '.hta',
+  '.reg',
+  '.scf',
+  '.url',
+  '.jar',
+  '.ws',
+  '.wsc',
+  '.chm',
+  '.msix',
+  '.msixbundle',
+  '.appx',
+  '.appxbundle',
+  '.appinstaller',
+  '.application',
+  '.img',
+  '.vhd',
+  '.vhdx',
+  '.xll',
+  '.desktop',
+  '.library-ms',
+  '.search-ms',
+  '.settingcontent-ms',
 ]);
+
+/** A name as the system will really write it: "a.exe." ends up as a.exe, and "a.txt:b" as a hidden part. */
+function safeName(name) {
+  const clean = path
+    .basename(String(name || '').replace(/\\/g, '/'))
+    .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/[<>:"|?*]/g, '_')
+    .replace(/[. ]+$/, '')
+    .trim();
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean)) return `_${clean}`;
+  if (clean.length <= 200) return clean || 'download';
+  const ext = path.extname(clean).slice(0, 20);
+  return clean.slice(0, 200 - ext.length) + ext;
+}
 
 const records = new Map();
 const liveItems = new Map();
@@ -75,7 +116,7 @@ function ensureConfig() {
 function saveConfig() {
   ensureConfig();
   fs.mkdirSync(path.dirname(configPath()), { recursive: true });
-  fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8');
+  writeAtomicSync(configPath(), JSON.stringify(config, null, 2));
 }
 
 function loadPersisted() {
@@ -92,7 +133,10 @@ function loadPersisted() {
         savePath: String(row.savePath || ''),
         receivedBytes: Number(row.receivedBytes) || 0,
         totalBytes: Number(row.totalBytes) || 0,
-        state: row.state === 'completed' || row.state === 'cancelled' || row.state === 'interrupted' ? row.state : 'interrupted',
+        state:
+          row.state === 'completed' || row.state === 'cancelled' || row.state === 'interrupted'
+            ? row.state
+            : 'interrupted',
         startedAt: Number(row.startedAt) || Date.now(),
         endedAt: row.endedAt ? Number(row.endedAt) : undefined,
         speedBps: 0,
@@ -111,7 +155,7 @@ function persistList() {
     .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
     .slice(0, 200);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
-  fs.writeFileSync(storePath(), JSON.stringify(list, null, 2), 'utf8');
+  writeAtomicSync(storePath(), JSON.stringify(list, null, 2));
 }
 
 const updateListeners = new Set();
@@ -126,7 +170,14 @@ const asked = [];
 /** Starts a download for an extension. Resolves with its id once it is on the list. */
 function start(ses, url, { filename, askWhere } = {}) {
   return new Promise((resolve, reject) => {
-    const entry = { ses, url, filename: path.basename(String(filename || '')), askWhere, resolve, reject };
+    const entry = {
+      ses,
+      url,
+      filename: filename ? safeName(filename) : '',
+      askWhere,
+      resolve,
+      reject,
+    };
     asked.push(entry);
     setTimeout(() => {
       const i = asked.indexOf(entry);
@@ -262,9 +313,11 @@ function attachToSession(ses, opts = {}) {
     item.pause();
     ensureConfig();
     const chain = item.getURLChain?.() || [];
-    const i = asked.findIndex((a) => a.ses === ses && (a.url === item.getURL() || chain.includes(a.url)));
+    const i = asked.findIndex(
+      (a) => a.ses === ses && (a.url === item.getURL() || chain.includes(a.url)),
+    );
     const wanted = i < 0 ? null : asked.splice(i, 1)[0];
-    const filename = wanted?.filename || item.getFilename() || 'download';
+    const filename = safeName(wanted?.filename || item.getFilename());
     // Electron takes the save path only during this event.
     const folderPath = uniquePath(usableFolder(), filename);
     const partPath = tor ? path.join(torTempDir(), `${uid()}.part`) : `${folderPath}.part`;
@@ -299,8 +352,7 @@ function attachToSession(ses, opts = {}) {
           cancelId: 0,
           title: tr('main.dl.torTitle'),
           message: tr('main.dl.torQuestion'),
-          detail:
-            tr('main.dl.torDetail', { name: filename }),
+          detail: tr('main.dl.torDetail', { name: filename }),
         });
         if (ask.response !== 1) {
           giveUp();
@@ -546,8 +598,7 @@ function showInFolder(id) {
   if (!assertManagedPath(rec.savePath) && rec.state === 'completed') {
     return { ok: false, error: tr('main.dl.pathOutside') };
   }
-  const target =
-    rec.state === 'completed' ? rec.savePath : rec.partPath || `${rec.savePath}.part`;
+  const target = rec.state === 'completed' ? rec.savePath : rec.partPath || `${rec.savePath}.part`;
   if (!fs.existsSync(target) && !fs.existsSync(rec.savePath)) {
     return { ok: false, error: tr('main.dl.fileMissing') };
   }
@@ -657,6 +708,7 @@ module.exports = {
   startDrag,
   wipeTorEntries,
   forgetPrivateSession,
+  safeName,
   isRiskyName,
   RISKY_EXT,
 };

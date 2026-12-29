@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app, session } = require('electron');
 
 const DEFAULT_BOOT = {
@@ -47,7 +48,7 @@ function saveBoot(partial) {
   const next = { ...loadBoot(), ...partial };
   if (app.isReady()) syncFilms(next.skipAv1);
   try {
-    fs.writeFileSync(bootPath(), JSON.stringify(next, null, 2), 'utf8');
+    writeAtomicSync(bootPath(), JSON.stringify(next, null, 2));
   } catch (e) {
     console.error('[perf] saveBoot', e);
   }

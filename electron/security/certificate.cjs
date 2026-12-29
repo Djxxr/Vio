@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 
@@ -28,7 +29,7 @@ function loadTrusted() {
 
 function saveTrusted() {
   try {
-    fs.writeFileSync(storePath(), JSON.stringify({ certificates: [...trusted] }, null, 2), { mode: 0o600 });
+    writeAtomicSync(storePath(), JSON.stringify({ certificates: [...trusted] }, null, 2), { mode: 0o600 });
   } catch (e) {
     console.warn('[cert] save', e);
   }

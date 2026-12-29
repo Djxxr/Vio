@@ -3,6 +3,7 @@ const { t: tr, getAppLocale } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { keepCorruptCopy, writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app, session, dialog } = require('electron');
 const {
   publicKeyDerToExtensionId,
@@ -136,6 +137,8 @@ function loadStore() {
     }
     if (dirty) saveStore();
   } catch {
+    // The next save would replace the whole list with an empty one.
+    keepCorruptCopy(storeFile());
     records = [];
   }
 }
@@ -144,7 +147,7 @@ function saveStore() {
   commandsNow = null;
   try {
     fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
-    fs.writeFileSync(storeFile(), JSON.stringify({ extensions: records }, null, 2), { mode: 0o600 });
+    writeAtomicSync(storeFile(), JSON.stringify({ extensions: records }, null, 2), { mode: 0o600 });
   } catch (err) {
     console.warn('[ext] save', err);
   }

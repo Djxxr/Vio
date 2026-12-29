@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { isSite, isBroad, covers, narrow, matchesUrl } = require('./match-patterns.cjs');
 
 // Chromium takes the access of an extension from its manifest, and Electron has no other way to change
@@ -82,7 +83,7 @@ function applyAccess(dir, access) {
   const plain = JSON.stringify(next) === JSON.stringify(raw);
   if (plain && !fs.existsSync(kept)) return;
   if (!fs.existsSync(kept)) fs.copyFileSync(file, kept);
-  fs.writeFileSync(file, JSON.stringify(next, null, 2));
+  writeAtomicSync(file, JSON.stringify(next, null, 2));
 }
 
 // What the user allowed a running extension just now: its manifest has it from the next load on.

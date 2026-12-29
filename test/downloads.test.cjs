@@ -81,14 +81,20 @@ function start(ses, name) {
   a.finish();
   b.finish();
   assert.deepEqual(fs.readdirSync(chosen).sort(), ['a (1).zip', 'a.zip', 'setup.exe']);
-  assert.equal(downloads.list().every((r) => r.state === 'completed'), true);
+  assert.equal(
+    downloads.list().every((r) => r.state === 'completed'),
+    true,
+  );
 
   // The file is complete before the question is answered.
   const quick = start(ses, 'quick.exe');
   quick.finish();
   await tick();
   assert.equal(fs.existsSync(path.join(chosen, 'quick.exe')), true);
-  assert.equal(downloads.list().every((r) => r.state === 'completed'), true);
+  assert.equal(
+    downloads.list().every((r) => r.state === 'completed'),
+    true,
+  );
 
   // Tor downloads never reach downloads.json, also when a normal one is saved later.
   const torSes = new EventEmitter();
@@ -100,7 +106,10 @@ function start(ses, name) {
   torItem.finish();
   start(ses, 'after.zip').finish();
   await tick();
-  assert.equal(downloads.list().some((r) => r.tor && r.state === 'completed'), true);
+  assert.equal(
+    downloads.list().some((r) => r.tor && r.state === 'completed'),
+    true,
+  );
   assert.equal(fs.existsSync(path.join(chosen, 'tor.pdf')), true);
   assert.deepEqual(fs.readdirSync(path.join(root, 'tor-downloads')), []);
   const list = fs.readFileSync(path.join(root, 'downloads.json'), 'utf8');
@@ -110,12 +119,35 @@ function start(ses, name) {
   answer = 0;
   start(ses, 'bad.exe').finish();
   await tick();
-  assert.equal(fs.readdirSync(chosen).some((f) => f.startsWith('bad')), false);
-  assert.equal(downloads.list().some((r) => r.filename === 'bad.exe'), false);
+  assert.equal(
+    fs.readdirSync(chosen).some((f) => f.startsWith('bad')),
+    false,
+  );
+  assert.equal(
+    downloads.list().some((r) => r.filename === 'bad.exe'),
+    false,
+  );
 
   start(torSes, 'no.pdf').finish();
   await tick();
   assert.deepEqual(fs.readdirSync(path.join(root, 'tor-downloads')), [], 'refused → nothing left');
+
+  for (const [name, saved] of [
+    ['faktura.exe.', 'faktura.exe'],
+    ['faktura.exe  ', 'faktura.exe'],
+    ['a\\..\\b.txt', 'b.txt'],
+    ['../../b.txt', 'b.txt'],
+    ['notatka.txt:evil.exe', 'notatka.txt_evil.exe'],
+    ['zdj\u202egpj.exe', 'zdjgpj.exe'],
+    ['CON.txt', '_CON.txt'],
+    ['', 'download'],
+    ['...', 'download'],
+  ])
+    assert.equal(downloads.safeName(name), saved, name);
+  const long = downloads.safeName(`${'a'.repeat(500)}.exe`);
+  assert.ok(long.length <= 200 && long.endsWith('.exe'));
+  assert.ok(downloads.isRiskyName(downloads.safeName('faktura.exe.')));
+  assert.ok(downloads.isRiskyName('x.hta') && !downloads.isRiskyName('x.pdf'));
 
   fs.rmSync(root, { recursive: true, force: true });
   console.log('downloads.test.cjs OK');

@@ -208,7 +208,13 @@ function writeAtomic(data) {
   const tmp = tmpPath();
   const dest = sessionPath();
   const prev = prevPath();
-  fs.writeFileSync(tmp, json, 'utf8');
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeFileSync(fd, json, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   try {
     if (fs.existsSync(dest)) {
       try {

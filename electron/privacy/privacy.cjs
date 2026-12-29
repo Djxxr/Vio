@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const uaChrome = require('./ua-chrome.cjs');
 const uaBrands = require('./ua-brands.cjs');
@@ -74,7 +75,7 @@ function loadSiteExceptions() {
 
 function saveSiteExceptions() {
   try {
-    fs.writeFileSync(storePath(), JSON.stringify({ siteExceptions: cfg.siteExceptions }, null, 2), { mode: 0o600 });
+    writeAtomicSync(storePath(), JSON.stringify({ siteExceptions: cfg.siteExceptions }, null, 2), { mode: 0o600 });
   } catch (e) {
     console.warn('[privacy] save', e);
   }

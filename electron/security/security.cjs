@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 
@@ -42,7 +43,7 @@ function loadPermissions() {
 function savePermissions() {
   const obj = Object.fromEntries(permissionStore);
   try {
-    fs.writeFileSync(storePath(), JSON.stringify(obj, null, 2), { mode: 0o600 });
+    writeAtomicSync(storePath(), JSON.stringify(obj, null, 2), { mode: 0o600 });
   } catch (e) {
     console.warn('[security] save permissions', e);
   }
