@@ -530,7 +530,7 @@
 #root .tabs .tab:not(.pinned) {
   flex: 1 1 200px;
   min-width: 30px;
-  max-width: 200px;
+  max-width: var(--tab-hold, 200px);
   container-type: inline-size;
 }
 #root .tabs .tab.pinned {

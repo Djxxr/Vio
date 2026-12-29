@@ -29,6 +29,17 @@ export type TabItemProps = {
   onHoverLeave: () => void;
 };
 
+/** The tabs grow only once the mouse leaves the strip, so the next cross comes right under it. */
+function holdTabWidth(cross: HTMLElement) {
+  const strip = cross.closest<HTMLElement>('.tabs');
+  const tab = cross.closest<HTMLElement>('.tab');
+  if (!strip || !tab) return;
+  strip.style.setProperty('--tab-hold', `${tab.offsetWidth}px`);
+  strip.addEventListener('pointerleave', () => strip.style.removeProperty('--tab-hold'), {
+    once: true,
+  });
+}
+
 export function TabItem({
   tab: t,
   active,
@@ -155,6 +166,7 @@ export function TabItem({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
+          holdTabWidth(e.currentTarget);
           onClose(t.id);
         }}
       >
