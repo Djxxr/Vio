@@ -141,6 +141,15 @@ function normalize(raw) {
         }))
         .slice(0, 50)
     : [];
+  const paired = new Set();
+  const splits = (Array.isArray(raw.splits) ? raw.splits : [])
+    .filter((x) => {
+      const ids = [x?.left, x?.right];
+      if (ids[0] === ids[1] || !ids.every((id) => tabs.some((t) => t.id === id) && !paired.has(id))) return false;
+      ids.forEach((id) => paired.add(id));
+      return true;
+    })
+    .map((x) => ({ left: x.left, right: x.right, ratio: Math.min(80, Math.max(20, Number(x.ratio) || 50)) }));
   const closedWindows = Array.isArray(raw.closedWindows)
     ? raw.closedWindows
         .map((w) => {
@@ -170,6 +179,7 @@ function normalize(raw) {
     activeId,
     tabs,
     groups,
+    splits,
     closedTabs,
     closedWindows,
     window: {
@@ -267,6 +277,7 @@ function saveSnapshot(patch) {
     dirtyExit: cleanExitMarked ? false : true,
     tabs: Array.isArray(patch.tabs) ? patch.tabs : cur.tabs,
     groups: Array.isArray(patch.groups) ? patch.groups : cur.groups,
+    splits: Array.isArray(patch.splits) ? patch.splits : cur.splits,
     closedTabs: Array.isArray(patch.closedTabs) ? patch.closedTabs : cur.closedTabs,
     closedWindows: Array.isArray(patch.closedWindows) ? patch.closedWindows : cur.closedWindows,
     window: patch.window ? { ...cur.window, ...patch.window } : cur.window,

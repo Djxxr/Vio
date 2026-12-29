@@ -7,7 +7,7 @@ import { formatUrlPlain } from '../../lib/url-display';
 import { sleepTabNow } from '../../lib/tabDiscard';
 import { isInternalPageUrl, titleForInternalUrl } from '../../lib/tabNavigate';
 import { EASE_SPRING, type tabTransition } from '../../lib/motionPresets';
-import { isPrivateTab, isTorTab, type Tab, type TabGroupColor } from '../../store';
+import { isPrivateTab, isTorTab, type SplitSide, type Tab, type TabGroupColor } from '../../store';
 
 type TabMotion = ReturnType<typeof tabTransition>;
 
@@ -22,6 +22,8 @@ export type TabItemProps = {
   detaching?: boolean;
   tabMotion: TabMotion;
   groupColor?: TabGroupColor;
+  /** Its place in a pair shown side by side. */
+  side?: SplitSide;
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
   onMenu: (e: ReactMouseEvent, id: string) => void;
@@ -50,6 +52,7 @@ export function TabItem({
   detaching,
   tabMotion,
   groupColor,
+  side,
   onActivate,
   onClose,
   onMenu,
@@ -83,7 +86,7 @@ export function TabItem({
       {...listeners}
       aria-label={label}
       data-tab-id={t.id}
-      className={`tab ${active ? 'active' : ''} ${t.mode === 'tor' ? 'tor-tab' : ''} ${t.mode === 'private' ? 'private-tab' : ''} ${t.pinned ? 'pinned' : ''} ${t.muted ? 'muted-tab' : ''} ${t.discarded && !active ? 'is-discarded' : ''} ${groupColor ? 'in-group' : ''} ${isDragging ? 'is-dragging' : ''} ${detaching ? 'is-detaching' : ''}`}
+      className={`tab ${active ? 'active' : ''} ${t.mode === 'tor' ? 'tor-tab' : ''} ${t.mode === 'private' ? 'private-tab' : ''} ${t.pinned ? 'pinned' : ''} ${t.muted ? 'muted-tab' : ''} ${t.discarded && !active ? 'is-discarded' : ''} ${groupColor ? 'in-group' : ''} ${isDragging ? 'is-dragging' : ''} ${detaching ? 'is-detaching' : ''} ${side ? `in-split split-${side}` : ''}`}
       onClick={() => onActivate(t.id)}
       onPointerEnter={(e) => {
         if (e.pointerType === 'mouse') onHoverEnter(t.id, e.currentTarget);

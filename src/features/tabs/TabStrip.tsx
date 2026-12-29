@@ -15,7 +15,14 @@ import {
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { useT } from '../../i18n';
 import { sleepTabNow } from '../../lib/tabDiscard';
-import { BOOKMARKS_BAR_FOLDER_ID, isPrivateTab, isTorTab, useStore } from '../../store';
+import {
+  BOOKMARKS_BAR_FOLDER_ID,
+  isPrivateTab,
+  isTorTab,
+  splitNeighbour,
+  useStore,
+  type SplitSide,
+} from '../../store';
 import { fitMenu } from '../../lib/fitMenu';
 import { tabTransition, MENU_MOTION } from '../../lib/motionPresets';
 import { pruneTabGroups } from '../../store/tabGroupsSlice';
@@ -23,6 +30,7 @@ import { TabHoverCard, useTabHoverCard } from './TabHoverCard';
 import { TabItem } from './TabItem';
 import { TabSwitcher } from './TabSwitcher';
 import { TabDragGhost } from './TabDragGhost';
+import { dropZoneAt, SplitDropZones, type DropZone } from './SplitDropZones';
 import { canTearOff, tearOffTab, useTabReceive } from '../../lib/tabTearOff';
 import { TabGroupChip, TabGroupEditor, type GroupEditorState } from './TabGroupChip';
 import { addBookmarkWithToast } from '../../lib/bookmarkToast';
@@ -68,6 +76,9 @@ export function TabStrip({
     duplicateTab,
     settings,
     tabGroups,
+    splits,
+    openSplit,
+    endSplit,
   } = useStore(
     useShallow((s) => ({
       tabs: s.tabs,
@@ -84,6 +95,9 @@ export function TabStrip({
       duplicateTab: s.duplicateTab,
       settings: s.settings,
       tabGroups: s.tabGroups,
+      splits: s.splits,
+      openSplit: s.openSplit,
+      endSplit: s.endSplit,
     })),
   );
 
@@ -107,6 +121,7 @@ export function TabStrip({
   const ghostRef = useRef<HTMLDivElement>(null);
   const [detachId, setDetachId] = useState<string | null>(null);
   const detachRef = useRef(false);
+  const [zone, setZone] = useState<DropZone | null>(null);
   useTabReceive();
   // No drop target while tearing off, so the neighbours close the gap.
   const collision: CollisionDetection = (args) => (detachRef.current ? [] : closestCenter(args));
@@ -132,6 +147,7 @@ export function TabStrip({
       detachRef.current = next;
       setDetachId(next ? String(ev.active.id) : null);
     }
+    setZone(next ? dropZoneAt(String(ev.active.id), p.x, p.y) : null);
     if (ghostRef.current)
       ghostRef.current.style.transform = `translate(${p.x + 12}px, ${p.y + 12}px)`;
   };
@@ -139,6 +155,7 @@ export function TabStrip({
   const endDetach = () => {
     detachRef.current = false;
     setDetachId(null);
+    setZone(null);
     document.documentElement.classList.remove('tab-dragging');
   };
 
@@ -181,7 +198,10 @@ export function TabStrip({
       const { x, y } = p;
       const hit = document.elementFromPoint(x, y);
       const tab = tabs.find((t) => t.id === String(ev.active.id));
-      if (tearing && tab && !hit?.closest('.bookmarks-bar')) {
+      const drop = tearing && tab ? dropZoneAt(tab.id, x, y) : null;
+      if (tab && (drop === 'left' || drop === 'right')) {
+        openSplit(tab.id, drop);
+      } else if (tearing && tab && !hit?.closest('.bookmarks-bar')) {
         void tearOffTab(tab.id, p.sx, p.sy);
       } else if (
         hit?.closest('.bookmarks-bar') &&
@@ -201,6 +221,13 @@ export function TabStrip({
     pointerStart.current = null;
     requestAnimationFrame(() => requestAnimationFrame(() => setDragPhase('idle')));
   };
+
+  const sideOf = (id: string): SplitSide | undefined =>
+    splits.some((x) => x.left === id)
+      ? 'left'
+      : splits.some((x) => x.right === id)
+        ? 'right'
+        : undefined;
 
   const renderStrip = () => {
     const out: React.ReactNode[] = [];
@@ -232,6 +259,7 @@ export function TabStrip({
           detaching={detachId === t.id}
           tabMotion={tabMotion}
           groupColor={g?.color}
+          side={sideOf(t.id)}
           onActivate={setActive}
           onClose={closeTabOrWindow}
           onMenu={(e, id) => setTabMenu({ x: e.clientX, y: e.clientY, tabId: id })}
@@ -314,6 +342,7 @@ export function TabStrip({
           </SortableContext>
         </DndContext>
         <TabHoverCard hover={hoverCard.hover} motionOff={Boolean(motionOff)} />
+        <SplitDropZones zone={zone} />
         <TabDragGhost tabId={detachId} ghostRef={ghostRef} />
         <button
           type="button"
@@ -491,6 +520,18 @@ export function TabStrip({
                       }}
                     >
                       {tr('tabs.duplicate')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!tab || (!sideOf(tab.id) && !splitNeighbour(st, tab.id))}
+                      onClick={() => {
+                        const { tabId } = tabMenu;
+                        setTabMenu(null);
+                        if (sideOf(tabId)) endSplit(tabId);
+                        else openSplit(tabId, 'right');
+                      }}
+                    >
+                      {tab && sideOf(tab.id) ? tr('tabs.splitEnd') : tr('tabs.splitOpen')}
                     </button>
                     <button
                       type="button"

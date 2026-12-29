@@ -431,6 +431,7 @@ export function App() {
                 setPageHasVideo={setPageHasVideo}
                 setFindActive={setFindActive}
                 setFindTotal={setFindTotal}
+                htmlFullscreen={htmlFullscreen}
                 setHtmlFullscreen={setHtmlFullscreen}
               />
             </AppChrome>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildSessionSnapshot } from '../lib/sessionSnapshot';
-import { isTabGroupColor, isTorTab, useStore, type Tab, type TabGroup } from '../store';
+import { clampRatio, isTabGroupColor, isTorTab, useStore, type Tab, type TabGroup } from '../store';
 
 type SavedSession = NonNullable<Awaited<ReturnType<NonNullable<Window['shell']>['sessionLoad']>>>;
 
@@ -25,7 +25,7 @@ function tabsFromSaved(saved: SavedSession, opts?: { discardInactive?: boolean }
   }));
 }
 
-function restoreGroups(saved: SavedSession) {
+function restoreSession(saved: SavedSession) {
   const groups: TabGroup[] = (saved.groups || [])
     .filter((g) => g && typeof g.id === 'string')
     .map((g) => ({
@@ -35,6 +35,9 @@ function restoreGroups(saved: SavedSession) {
       collapsed: Boolean(g.collapsed),
     }));
   useStore.getState().setTabGroups(groups);
+  const st = useStore.getState();
+  st.restoreSessionTabs(tabsFromSaved(saved), saved.activeId, saved.closedTabs || []);
+  st.setSplits((saved.splits || []).map((x) => ({ ...x, ratio: clampRatio(x.ratio) })));
 }
 
 export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs) {
@@ -47,6 +50,7 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
 
   const tabs = useStore((s) => s.tabs);
   const tabGroups = useStore((s) => s.tabGroups);
+  const splits = useStore((s) => s.splits);
   const activeId = useStore((s) => s.activeId);
   const closedTabs = useStore((s) => s.closedTabs);
   const sessionReady = useStore((s) => s.sessionReady);
@@ -106,8 +110,7 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
         }
 
         if (mode === 'session' && saved?.tabs?.length) {
-          restoreGroups(saved);
-          restoreSessionTabs(tabsFromSaved(saved), saved.activeId, saved.closedTabs || []);
+          restoreSession(saved);
           return;
         }
 
@@ -156,7 +159,14 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
       }),
     );
     navHistoryRef.current = navMap;
-    const snap = buildSessionSnapshot(st.tabs, st.activeId, st.closedTabs, navMap, st.tabGroups);
+    const snap = buildSessionSnapshot(
+      st.tabs,
+      st.activeId,
+      st.closedTabs,
+      navMap,
+      st.tabGroups,
+      st.splits,
+    );
     await window.shell?.sessionSave?.(snap);
   }, [guestWc, windowMode]);
 
@@ -169,12 +179,11 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
     // Not sessionMarkClean, that is for a real clean quit; otherwise we weaken crash detection for this
     // session.
     if (saved?.tabs?.length) {
-      restoreGroups(saved);
-      restoreSessionTabs(tabsFromSaved(saved), saved.activeId, saved.closedTabs || []);
+      restoreSession(saved);
     } else {
       setSessionReady(true);
     }
-  }, [restoreSessionTabs, setSessionReady]);
+  }, [setSessionReady]);
 
   const declineCrashRestore = useCallback(() => {
     pendingCrashRef.current = null;
@@ -193,7 +202,7 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
       void persistSessionNow();
     }, 1000);
     return () => clearTimeout(t);
-  }, [tabs, tabGroups, activeId, closedTabs, sessionReady, crashOffer, persistSessionNow]);
+  }, [tabs, tabGroups, splits, activeId, closedTabs, sessionReady, crashOffer, persistSessionNow]);
 
   // Flush on page hide / before unload
   useEffect(() => {

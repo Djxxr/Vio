@@ -11,7 +11,16 @@ import { noteTabLoading } from '../omnibox/tabLoading';
 import { closeAutofillMenu, onAutofillMessage, sendAutofillConfig } from '../passwords';
 import type { SaveOffer } from '../../lib/saveOffer';
 import { applyCinemaGlow } from '../../lib/cinemaGlow';
-import { HOME_URL, TOR_HOME_URL, ABOUT_URL, useStore, type Tab, type ThemeId } from '../../store';
+import {
+  HOME_URL,
+  isShownTab,
+  TOR_HOME_URL,
+  ABOUT_URL,
+  useStore,
+  type SplitSide,
+  type Tab,
+  type ThemeId,
+} from '../../store';
 
 type AutofillMessage = Parameters<typeof onAutofillMessage>[2];
 
@@ -130,6 +139,7 @@ async function injectPageScripts(el: WebviewEl, pageUrl: string) {
 function TabWebviewInner({
   tab,
   active,
+  side,
   alive,
   onNav,
   onSaveOffer,
@@ -148,6 +158,8 @@ function TabWebviewInner({
 }: {
   tab: Tab;
   active: boolean;
+  /** The half of the window it has when two pages stand side by side. */
+  side?: SplitSide;
   alive: boolean;
   onNav: (canBack: boolean, canForward: boolean, url: string, title: string) => void;
   onSaveOffer: (offer: SaveOffer) => void;
@@ -450,6 +462,10 @@ function TabWebviewInner({
       });
     };
 
+    const onFocus = () => {
+      const st = useStore.getState();
+      if (st.activeId !== tab.id && isShownTab(st, tab.id)) st.setActive(tab.id);
+    };
     const onEnterFs = () => onHtmlFullscreenRef.current?.(true);
     const onLeaveFs = () => onHtmlFullscreenRef.current?.(false);
 
@@ -552,6 +568,7 @@ function TabWebviewInner({
       }
     };
 
+    el.addEventListener('focus', onFocus);
     el.addEventListener('did-navigate', onCommitted);
     el.addEventListener('did-navigate', onNavigateZoom);
     el.addEventListener('did-navigate-in-page', sync);
@@ -598,6 +615,7 @@ function TabWebviewInner({
     } catch {}
 
     return () => {
+      el.removeEventListener('focus', onFocus);
       el.removeEventListener('did-navigate', onCommitted);
       el.removeEventListener('did-navigate', onNavigateZoom);
       el.removeEventListener('did-navigate-in-page', sync);
@@ -652,6 +670,14 @@ function TabWebviewInner({
     return () => closeAutofillMenu(tab.id);
   }, [pwSettings, tab.id, tab.mode, alive]);
 
+  // The keyboard goes along with the address bar. If it stayed on the other side, a click there would
+  // bring no focus event, and the bar would keep showing this page.
+  useEffect(() => {
+    const el = ref.current;
+    const now = document.activeElement;
+    if (active && side && el && now !== el && now?.tagName === 'WEBVIEW') el.focus();
+  }, [active, side]);
+
   useEffect(() => {
     const el = ref.current;
     if (!el || !active) return;
@@ -699,7 +725,15 @@ function TabWebviewInner({
   return (
     <webview
       ref={bindWebviewRef as unknown as React.Ref<HTMLElement>}
-      className={active ? '' : driven ? 'is-driven' : 'hidden'}
+      className={
+        side
+          ? `split-${side} ${active ? 'is-on' : ''}`
+          : active
+            ? ''
+            : driven
+              ? 'is-driven'
+              : 'hidden'
+      }
       data-tab-id={tab.id}
       partition={partition}
       allowpopups={'true' as unknown as boolean}
@@ -713,6 +747,7 @@ export const TabWebview = memo(TabWebviewInner, (prev, next) => {
   const b = next.tab;
   return (
     prev.active === next.active &&
+    prev.side === next.side &&
     prev.alive === next.alive &&
     prev.darkPageScrollbars === next.darkPageScrollbars &&
     prev.youtubeGlow === next.youtubeGlow &&

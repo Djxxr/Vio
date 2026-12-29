@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 import type { WebviewEl } from '../features/tabs';
-import { useStore } from '../store';
+import { isShownTab, useStore } from '../store';
 
 export type UsePictureInPictureArgs = {
   guestWc: Record<string, number>;
@@ -87,6 +87,7 @@ export function usePictureInPicture({
     const prevId = prevActiveIdRef.current;
     prevActiveIdRef.current = activeId;
     if (!autoPipOnTabSwitch || !prevId || prevId === activeId) return;
+    if (isShownTab(useStore.getState(), prevId)) return;
     const media = tabMediaRef.current[prevId];
     if (!media?.playing) return;
     runPictureInPictureOnTab(prevId, { enterOnly: true });

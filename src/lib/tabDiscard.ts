@@ -1,7 +1,7 @@
 // Tab discard (sleep) helpers, unmount webview to free RAM. Session history stays in
 // tabSessionHistory.ts; cookies stay on persist:main.
 
-import { HOME_URL, TOR_HOME_URL, useStore, type Tab } from '../store';
+import { HOME_URL, isShownTab, TOR_HOME_URL, useStore, type Tab } from '../store';
 
 export type DiscardGuest = {
   executeJavaScript: (code: string, userGesture?: boolean) => Promise<unknown>;
@@ -158,7 +158,7 @@ export async function sleepTabNow(
 ): Promise<boolean> {
   const st = useStore.getState();
   const tab = st.tabs.find((t) => t.id === tabId);
-  if (!tab) return false;
+  if (!tab || isShownTab(st, tabId)) return false;
   const skip = discardSkipReason(tab, st.activeId, {
     keepPinned: false,
     audioPlaying: Boolean(opts?.audioPlaying) || tabIsAudible(tabId),

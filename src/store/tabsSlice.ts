@@ -4,6 +4,7 @@ import { newTabMode } from '../lib/tabPartition';
 import { getWindowPartition } from '../lib/windowBoot';
 import { HOME_URL, MAX_CLOSED_TABS, TOR_HOME_URL } from './constants';
 import { isTorTab, sortTabsPinnedFirst } from './tabHelpers';
+import { partnerOf } from './splits';
 import type { StoreState } from './storeState';
 import { toClosedTab } from './toClosedTab';
 import type { ClosedTab, Tab } from './types';
@@ -146,7 +147,7 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
       }));
     },
     closeTab: (id, opts) => {
-      const { tabs, activeId, closedTabs } = get();
+      const { tabs, activeId, closedTabs, splits } = get();
       const idx = tabs.findIndex((t) => t.id === id);
       const closing = idx >= 0 ? tabs[idx] : null;
       let nextClosed = closedTabs;
@@ -185,7 +186,8 @@ export const createTabsSlice: StateCreator<StoreState, [], [], TabsSlice> = (set
         return;
       }
       const next = tabs.filter((t) => t.id !== id);
-      const active = activeId === id ? next[Math.max(0, idx - 1)].id : activeId;
+      const active =
+        activeId === id ? (partnerOf(splits, id) ?? next[Math.max(0, idx - 1)].id) : activeId;
       set({ tabs: sortTabsPinnedFirst(next), activeId: active, closedTabs: nextClosed });
     },
     setActive: (id) =>

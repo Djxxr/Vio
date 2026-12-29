@@ -443,7 +443,7 @@ declare global {
       onServicesReady: (cb: (payload?: { adblock?: unknown; at?: number }) => void) => () => void;
       onOpenUrl: (
         cb: (
-          payload: { url: string; tor?: boolean; private?: boolean; background?: boolean } | string,
+          payload: { url: string; tor?: boolean; private?: boolean; background?: boolean; beside?: boolean } | string,
         ) => void,
       ) => () => void;
       onPopupBlocked: (
@@ -608,6 +608,7 @@ declare global {
           } | null;
         }[];
         groups?: { id: string; name: string; color: string; collapsed?: boolean }[];
+        splits?: { left: string; right: string; ratio: number }[];
         closedTabs: {
           id: string;
           url: string;

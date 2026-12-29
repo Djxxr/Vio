@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { StoreState } from './storeState';
+import { partnerOf } from './splits';
 import type { Tab } from './types';
 import { uid } from './uid';
 
@@ -178,12 +179,29 @@ export const createTabGroupsSlice: StateCreator<StoreState, [], [], TabGroupsSli
       const to = s.tabs.findIndex((t) => t.id === overId);
       if (from < 0 || to < 0 || from === to) return {};
       const moving = s.tabs[from];
+      const mate = partnerOf(s.splits, id);
+      if (mate === overId) {
+        const next = [...s.tabs];
+        [next[from], next[to]] = [next[to], next[from]];
+        const splits = s.splits.map((x) =>
+          x.left === id || x.right === id ? { ...x, left: x.right, right: x.left } : x,
+        );
+        return { tabs: next, splits };
+      }
       const target = s.tabs[to];
       // Pinned and unpinned tabs never swap sides.
       if (Boolean(moving.pinned) !== Boolean(target.pinned)) return {};
       const next = [...s.tabs];
       next.splice(from, 1);
       next.splice(to, 0, { ...moving, groupId: moving.pinned ? undefined : target.groupId });
+      // The two tabs of a split move as one.
+      const other = next.find((t) => t.id === mate);
+      if (other && Boolean(other.pinned) === Boolean(moving.pinned)) {
+        next.splice(next.indexOf(other), 1);
+        const at = next.findIndex((t) => t.id === id);
+        const left = s.splits.some((x) => x.left === mate);
+        next.splice(left ? at : at + 1, 0, { ...other, groupId: next[at].groupId });
+      }
       const tabs = keepGroupsContiguous(next);
       return { tabs, tabGroups: pruneTabGroups(s.tabGroups, tabs) };
     }),

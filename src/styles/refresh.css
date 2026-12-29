@@ -1686,3 +1686,121 @@ html.tab-dragging iframe {
 #root .page-ctx-sub {
   padding-left: 12px;
 }
+
+/* Two pages side by side. */
+#root .stage .split-left,
+#root .stage .split-right {
+  top: 3px;
+  bottom: 3px;
+  width: auto;
+  height: auto;
+}
+#root .stage webview.split-left,
+#root .stage webview.split-right {
+  height: calc(100% - 6px);
+}
+#root .stage .split-left {
+  left: 3px;
+  right: auto;
+  width: calc(var(--split, 50) * 1% - 7px);
+}
+#root .stage .split-right {
+  left: calc(var(--split, 50) * 1% + 4px);
+  right: auto;
+  width: calc(100% - var(--split, 50) * 1% - 7px);
+}
+#root .stage .split-left.is-on,
+#root .stage .split-right.is-on {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, var(--fg-3));
+}
+.page-error-pane {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.split-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--split, 50) * 1%);
+  z-index: 4;
+  width: 0;
+}
+.split-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.split-grip::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 20px);
+  left: 3px;
+  width: 2px;
+  height: 40px;
+  border-radius: 1px;
+  background: var(--fg-3);
+}
+.split-grip:hover::after,
+.split-grip:focus-visible::after {
+  background: var(--fg);
+}
+.split-end {
+  position: absolute;
+  top: 0;
+  left: -11px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  color: var(--fg-2);
+  background: var(--chrome);
+  border-radius: 0 0 7px 7px;
+}
+.split-end:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 14%, var(--chrome));
+}
+.split-zones {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  pointer-events: none;
+}
+.split-zone {
+  flex: 35;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--fg) 35%, transparent);
+  border-radius: var(--radius);
+}
+.split-zone.window {
+  flex: 30;
+}
+.split-zone.on {
+  color: var(--on-accent);
+  background: color-mix(in srgb, var(--accent) 94%, transparent);
+  border: 1px solid var(--accent);
+}
+#root .tabs .tab.in-split:not(.active) {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+#root .tabs .tab.split-left:not(.pinned) {
+  border-top-right-radius: 0;
+}
+#root .tabs .tab.split-right:not(.pinned) {
+  margin-left: -2px;
+  border-top-left-radius: 0;
+  border-left: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+}

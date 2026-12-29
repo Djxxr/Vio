@@ -14,10 +14,19 @@ import { PageNav } from '../../components/pages/PageNav';
 import { LIBRARY, pageForTab, type PageId } from '../../components/pages/nav';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { TorStatusInfo } from '../../components/TorLanding';
-import { ABOUT_URL, HOME_URL, TOR_HOME_URL, useStore, type Tab } from '../../store';
+import {
+  ABOUT_URL,
+  HOME_URL,
+  shownSplit,
+  TOR_HOME_URL,
+  useStore,
+  type SplitSide,
+  type Tab,
+} from '../../store';
 import { useT } from '../../i18n';
 import { useLinkPreview } from '../../hooks/useLinkPreview';
 import { DURATION, EASE_OUT, isMotionOff } from '../../lib/motionPresets';
+import { SplitDivider } from './SplitDivider';
 import { LinkPreviewPopover } from './LinkPreviewPopover';
 import { TabWebview, type WebviewEl } from './TabWebview';
 import { AutofillMenu } from '../passwords';
@@ -95,6 +104,7 @@ export type TabContentProps = {
   setPageHasVideo: Dispatch<SetStateAction<boolean>>;
   setFindActive: Dispatch<SetStateAction<number>>;
   setFindTotal: Dispatch<SetStateAction<number>>;
+  htmlFullscreen: boolean;
   setHtmlFullscreen: Dispatch<SetStateAction<boolean>>;
 };
 
@@ -132,11 +142,18 @@ export function TabContent({
   setPageHasVideo,
   setFindActive,
   setFindTotal,
+  htmlFullscreen,
   setHtmlFullscreen,
 }: TabContentProps) {
   const settings = useStore((s) => s.settings);
   const newTab = useStore((s) => s.newTab);
   const updateTab = useStore((s) => s.updateTab);
+  const setActive = useStore((s) => s.setActive);
+  const pair = useStore(shownSplit);
+  // A page in full screen covers the other one too.
+  const split = htmlFullscreen ? null : pair;
+  const sideOf = (id: string): SplitSide | undefined =>
+    split?.left === id ? 'left' : split?.right === id ? 'right' : undefined;
   const pushHistory = useStore((s) => s.pushHistory);
   const patchSettings = useStore((s) => s.patchSettings);
   const motionOff = isMotionOff(settings);
@@ -299,23 +316,38 @@ export function TabContent({
           />
         </>
       )}
-      {active?.loadError && active.id === activeId && !isHome && !isTorHome && !isInternalAbout && (
-        <ErrorPage
-          url={active.loadError.url}
-          errorCode={active.loadError.errorCode}
-          description={active.loadError.description}
-          kind={active.loadError.kind === 'crash' ? 'crash' : 'network'}
-          onRetry={() => {
-            const err = active.loadError;
-            updateTab(active.id, { loadError: null });
-            try {
-              currentView()?.reload?.();
-            } catch {
-              if (err?.url) navigateActive(err.url);
-            }
-          }}
-        />
-      )}
+      {tabs
+        .filter((t) => t.loadError && (t.id === activeId || sideOf(t.id)))
+        .filter((t) => !/^(?:about|djxxr):/i.test(t.url))
+        .map((t) => {
+          const err = t.loadError!;
+          const side = sideOf(t.id);
+          return (
+            <div
+              key={`error-${t.id}`}
+              className={`page-error-pane ${side ? `split-${side} ${t.id === activeId ? 'is-on' : ''}` : ''}`}
+              onPointerDown={() => {
+                if (t.id !== activeId) setActive(t.id);
+              }}
+            >
+              <ErrorPage
+                url={err.url}
+                errorCode={err.errorCode}
+                description={err.description}
+                kind={err.kind === 'crash' ? 'crash' : 'network'}
+                onRetry={() => {
+                  updateTab(t.id, { loadError: null });
+                  const el = document.querySelector(`webview[data-tab-id="${CSS.escape(t.id)}"]`);
+                  try {
+                    (el as unknown as WebviewEl | null)?.reload();
+                  } catch {
+                    if (err.url && t.id === activeId) navigateActive(err.url);
+                  }
+                }}
+              />
+            </div>
+          );
+        })}
       {/* In an order that never changes: a <webview> moved in the document starts its page anew. */}
       {[...tabs].sort(byId).map((t) => {
         const isActive =
@@ -332,12 +364,13 @@ export function TabContent({
           !t.url.startsWith('about:') &&
           !t.url.startsWith('djxxr://') &&
           t.url !== ABOUT_URL &&
-          (t.id === activeId || !t.discarded);
+          (t.id === activeId || Boolean(sideOf(t.id)) || !t.discarded);
         return (
           <TabWebview
             key={t.id}
             tab={t}
             active={isActive}
+            side={sideOf(t.id)}
             alive={keep}
             zoomFactors={settings.zoomFactors}
             onZoomWheel={(deltaY, url) => bumpZoom(deltaY > 0 ? -0.1 : 0.1, url)}
@@ -389,6 +422,7 @@ export function TabContent({
           />
         );
       })}
+      {split && <SplitDivider split={split} />}
       <AutofillMenu activeId={activeId} />
       <LinkPreviewPopover
         target={linkPreview.target}

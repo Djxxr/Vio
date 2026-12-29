@@ -72,6 +72,7 @@ import {
   sortTabsPinnedFirst,
 } from './tabHelpers';
 import { createTabsSlice } from './tabsSlice';
+import { createSplitsSlice, settleSplits } from './splits';
 import { createTabGroupsSlice } from './tabGroupsSlice';
 import { createUiSlice } from './uiSlice';
 import type { Settings } from './types';
@@ -135,6 +136,7 @@ export const useStore = create<StoreState>()(
     (...a) => ({
       ...createTabsSlice(...a),
       ...createTabGroupsSlice(...a),
+      ...createSplitsSlice(...a),
       ...createSessionSlice(...a),
       ...createSettingsSlice(...a),
       ...createUiSlice(...a),
@@ -213,6 +215,12 @@ export const useStore = create<StoreState>()(
   ),
 );
 
+useStore.subscribe((s, prev) => {
+  if (s.tabs === prev.tabs && s.splits === prev.splits && s.activeId === prev.activeId) return;
+  const change = settleSplits(s);
+  if (change) useStore.setState(change);
+});
+
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
     if (e.key === PERSIST_KEY && e.newValue) void useStore.persist.rehydrate();
@@ -221,6 +229,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 export type { StoreState };
 export type { TabGroup, TabGroupColor } from './tabGroupsSlice';
+export type { Split, SplitSide } from './splits';
+export { clampRatio, isShownTab, partnerOf, shownSplit, splitNeighbour } from './splits';
 export { isTabGroupColor, TAB_GROUP_COLORS } from './tabGroupsSlice';
 
 export type {

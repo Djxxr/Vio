@@ -18,7 +18,7 @@ import {
   tabIsAudible,
   tabHasDirtyForm,
 } from '../lib/tabDiscard';
-import { HOME_URL, SETTINGS_URL, useStore } from '../store';
+import { HOME_URL, isShownTab, SETTINGS_URL, useStore } from '../store';
 
 export type UseTabLifecycleArgs = {
   taskMgrOpen: boolean;
@@ -125,6 +125,7 @@ export function useTabLifecycle({
         const threshold = discardIdleMs(st.settings.perfDiscardMinutes);
 
         for (const tab of st.tabs) {
+          if (isShownTab(useStore.getState(), tab.id)) continue;
           const media = tabMediaRef.current[tab.id];
           const skip = discardSkipReason(tab, st.activeId, {
             keepPinned,
@@ -175,6 +176,7 @@ export function useTabLifecycle({
         const sideAppUrls = st.sideApps.map((a) => a.url);
 
         for (const tab of st.tabs) {
+          if (isShownTab(useStore.getState(), tab.id)) continue;
           const media = tabMediaRef.current[tab.id];
           const audible = Boolean(media?.playing) || tabIsAudible(tab.id);
           const skip = archiveSkipReason(tab, st.activeId, {

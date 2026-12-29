@@ -219,6 +219,7 @@ contextBridge.exposeInMainWorld('shell', {
           tor: Boolean(payload.tor),
           private: Boolean(payload.private),
           background: Boolean(payload.background),
+          beside: Boolean(payload.beside),
         });
       }
     };

@@ -725,6 +725,7 @@
     "redo": "Redo",
     "openLinkNewTab": "Open link in new tab",
     "openLinkBackground": "Open link in background tab",
+    "openLinkBeside": "Open link on the other side",
     "openLinkPrivate": "Open link in private window",
     "openLinkTor": "Open link in Tor",
     "copyLinkAddress": "Copy link address",
@@ -1588,6 +1589,12 @@
     "groupAddTo": "Add to group",
     "groupNewWithTab": "Add to new group",
     "groupRemoveFrom": "Remove from group",
+    "splitOpen": "Show side by side",
+    "splitEnd": "End split",
+    "splitLeft": "Show on the left",
+    "splitRight": "Show on the right",
+    "splitNewWindow": "New window",
+    "splitWidth": "Page widths",
     "switcherLabel": "Recently used tabs"
   },
   "archive": {

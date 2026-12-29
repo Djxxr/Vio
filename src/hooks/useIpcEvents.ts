@@ -13,6 +13,7 @@ import { setWindowBoot } from '../lib/windowBoot';
 import { tabFromDetached } from '../lib/tabTearOff';
 import { EXT_PANEL, extPanelKey, panelForPage } from '../store/uiSlice';
 import { HOME_URL, isTabGroupColor, searchUrl, useStore } from '../store';
+import { openBeside } from '../lib/openBeside';
 
 export type PermAsk = {
   askId: string;
@@ -473,6 +474,10 @@ export function useIpcEvents({
       const viaPrivate = typeof payload === 'object' && Boolean(payload?.private);
       const background = typeof payload === 'object' && Boolean(payload?.background);
       if (!url) return;
+      if (typeof payload === 'object' && payload?.beside) {
+        void openBeside(url);
+        return;
+      }
       if (viaTor) {
         const part = tabs.find((t) => t.mode === 'tor')?.partition;
         if (part) newTorTab({ url, partition: part, background });

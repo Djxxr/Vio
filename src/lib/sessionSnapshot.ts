@@ -1,4 +1,4 @@
-import { isTorTab, type ClosedTab, type Tab, type TabGroup } from '../store';
+import { isTorTab, type ClosedTab, type Split, type Tab, type TabGroup } from '../store';
 
 export function buildSessionSnapshot(
   tabs: Tab[],
@@ -6,6 +6,7 @@ export function buildSessionSnapshot(
   closedTabs: ClosedTab[],
   navByTabId: Record<string, Tab['navHistory']>,
   groups: TabGroup[] = [],
+  splits: Split[] = [],
 ) {
   const normal = tabs.filter((t) => !isTorTab(t));
   const kept = groups.filter((g) => !g.byExtension);
@@ -30,6 +31,7 @@ export function buildSessionSnapshot(
     groups: kept
       .filter((g) => normal.some((t) => t.groupId === g.id))
       .map((g) => ({ id: g.id, name: g.name, color: g.color, collapsed: Boolean(g.collapsed) })),
+    splits: splits.filter((x) => [x.left, x.right].every((id) => normal.some((t) => t.id === id))),
     closedTabs: closedTabs
       .filter((c) => c && !/\.onion\b/i.test(c.url || '') && c.url !== 'about:tor')
       .slice(0, 25),

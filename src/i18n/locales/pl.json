@@ -725,6 +725,7 @@
     "redo": "Ponów",
     "openLinkNewTab": "Otwórz link w nowej karcie",
     "openLinkBackground": "Otwórz link w karcie w tle",
+    "openLinkBeside": "Otwórz link po drugiej stronie",
     "openLinkPrivate": "Otwórz link w oknie prywatnym",
     "openLinkTor": "Otwórz link w Torze",
     "copyLinkAddress": "Kopiuj adres linku",
@@ -1588,6 +1589,12 @@
     "groupAddTo": "Dodaj do grupy",
     "groupNewWithTab": "Dodaj do nowej grupy",
     "groupRemoveFrom": "Usuń z grupy",
+    "splitOpen": "Pokaż obok siebie",
+    "splitEnd": "Zakończ podział",
+    "splitLeft": "Pokaż z lewej",
+    "splitRight": "Pokaż z prawej",
+    "splitNewWindow": "Nowe okno",
+    "splitWidth": "Szerokość stron",
     "switcherLabel": "Ostatnio używane karty"
   },
   "archive": {

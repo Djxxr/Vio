@@ -32,7 +32,16 @@ function attachContextMenu(wc, deps) {
     return;
   }
   wc.__djxxrCtxMenu = true;
-  ctxLog('attach', { id: wc.id, url: (() => { try { return wc.getURL(); } catch { return ''; } })() });
+  ctxLog('attach', {
+    id: wc.id,
+    url: (() => {
+      try {
+        return wc.getURL();
+      } catch {
+        return '';
+      }
+    })(),
+  });
 
   // Spellcheck for guest editing, Tor stays off (dictionary download risk)
   try {
@@ -111,8 +120,7 @@ function showGuestContextMenu(wc, params, deps) {
     tor,
     priv,
   });
-  const openSame = (url, extra = {}) =>
-    deps.openUrl(url, { tor, private: priv, ...extra });
+  const openSame = (url, extra = {}) => deps.openUrl(url, { tor, private: priv, ...extra });
   const hasLink = Boolean(params.linkURL);
   const hasImg =
     params.mediaType === 'image' ||
@@ -122,7 +130,8 @@ function showGuestContextMenu(wc, params, deps) {
   const hasSelection = Boolean(params.selectionText && params.selectionText.trim());
   const isEditable = Boolean(params.isEditable);
   const selection = (params.selectionText || '').trim();
-  const lookLikeUrl = /^(https?:\/\/|www\.)/i.test(selection) || /^[\w.-]+\.[a-z]{2,}([/:?].*)?$/i.test(selection);
+  const lookLikeUrl =
+    /^(https?:\/\/|www\.)/i.test(selection) || /^[\w.-]+\.[a-z]{2,}([/:?].*)?$/i.test(selection);
 
   const template = [];
 
@@ -141,6 +150,10 @@ function showGuestContextMenu(wc, params, deps) {
       {
         label: t('menu.openLinkBackground'),
         click: () => openSame(params.linkURL, { background: true }),
+      },
+      {
+        label: t('menu.openLinkBeside'),
+        click: () => openSame(params.linkURL, { beside: true }),
       },
     );
     // Tor never offers a way out to a non-Tor window.
@@ -227,57 +240,47 @@ function showGuestContextMenu(wc, params, deps) {
       {
         label: t('menu.mediaPlayPause'),
         click: () => {
-          wc
-            .executeJavaScript(
-              `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) { if (el.paused) el.play(); else el.pause(); } })()`,
-              true,
-            )
-            .catch(() => {});
+          wc.executeJavaScript(
+            `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) { if (el.paused) el.play(); else el.pause(); } })()`,
+            true,
+          ).catch(() => {});
         },
       },
       {
         label: t('menu.mediaMute'),
         click: () => {
-          wc
-            .executeJavaScript(
-              `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) el.muted = !el.muted; })()`,
-              true,
-            )
-            .catch(() => {});
+          wc.executeJavaScript(
+            `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) el.muted = !el.muted; })()`,
+            true,
+          ).catch(() => {});
         },
       },
       {
         label: t('menu.mediaLoop'),
         click: () => {
-          wc
-            .executeJavaScript(
-              `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) el.loop = !el.loop; })()`,
-              true,
-            )
-            .catch(() => {});
+          wc.executeJavaScript(
+            `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) el.loop = !el.loop; })()`,
+            true,
+          ).catch(() => {});
         },
       },
       {
         label: t('menu.mediaShowControls'),
         click: () => {
-          wc
-            .executeJavaScript(
-              `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) el.controls = true; })()`,
-              true,
-            )
-            .catch(() => {});
+          wc.executeJavaScript(
+            `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video,audio'); if (el) el.controls = true; })()`,
+            true,
+          ).catch(() => {});
         },
       },
       {
         label: t('menu.pictureInPicture'),
         enabled: params.mediaType === 'video',
         click: () => {
-          wc
-            .executeJavaScript(
-              `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video'); if (el && document.pictureInPictureEnabled) { if (document.pictureInPictureElement) document.exitPictureInPicture(); else el.requestPictureInPicture(); } })()`,
-              true,
-            )
-            .catch(() => {});
+          wc.executeJavaScript(
+            `(() => { const el = document.elementFromPoint(${params.x}, ${params.y})?.closest?.('video'); if (el && document.pictureInPictureEnabled) { if (document.pictureInPictureElement) document.exitPictureInPicture(); else el.requestPictureInPicture(); } })()`,
+            true,
+          ).catch(() => {});
         },
       },
       {
@@ -350,12 +353,37 @@ function showGuestContextMenu(wc, params, deps) {
     if (suggestions.length || params.misspelledWord) pushSep();
 
     template.push(
-      { label: t('menu.undo'), role: 'undo', accelerator: 'CmdOrCtrl+Z', enabled: params.editFlags?.canUndo !== false },
-      { label: t('menu.redo'), role: 'redo', accelerator: 'CmdOrCtrl+Y', enabled: params.editFlags?.canRedo !== false },
+      {
+        label: t('menu.undo'),
+        role: 'undo',
+        accelerator: 'CmdOrCtrl+Z',
+        enabled: params.editFlags?.canUndo !== false,
+      },
+      {
+        label: t('menu.redo'),
+        role: 'redo',
+        accelerator: 'CmdOrCtrl+Y',
+        enabled: params.editFlags?.canRedo !== false,
+      },
       { type: 'separator' },
-      { label: t('menu.cut'), role: 'cut', accelerator: 'CmdOrCtrl+X', enabled: params.editFlags?.canCut !== false },
-      { label: t('menu.copy'), role: 'copy', accelerator: 'CmdOrCtrl+C', enabled: params.editFlags?.canCopy !== false },
-      { label: t('menu.paste'), role: 'paste', accelerator: 'CmdOrCtrl+V', enabled: params.editFlags?.canPaste !== false },
+      {
+        label: t('menu.cut'),
+        role: 'cut',
+        accelerator: 'CmdOrCtrl+X',
+        enabled: params.editFlags?.canCut !== false,
+      },
+      {
+        label: t('menu.copy'),
+        role: 'copy',
+        accelerator: 'CmdOrCtrl+C',
+        enabled: params.editFlags?.canCopy !== false,
+      },
+      {
+        label: t('menu.paste'),
+        role: 'paste',
+        accelerator: 'CmdOrCtrl+V',
+        enabled: params.editFlags?.canPaste !== false,
+      },
       {
         label: t('menu.pastePlainText'),
         accelerator: 'CmdOrCtrl+Shift+V',

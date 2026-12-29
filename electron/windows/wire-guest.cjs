@@ -280,6 +280,7 @@ function createWireGuest(deps) {
           tor: Boolean(opts.tor),
           private: Boolean(opts.private),
           background: Boolean(opts.background),
+          beside: Boolean(opts.beside),
         });
       },
       askRenderer: (action, payload = {}) => {
