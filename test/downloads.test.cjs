@@ -144,6 +144,14 @@ function start(ses, name) {
     ['...', 'download'],
   ])
     assert.equal(downloads.safeName(name), saved, name);
+  const page = {};
+  assert.equal(downloads.mayStart(page, 0), true, 'one file on its own');
+  assert.equal(downloads.mayStart(page, 0), false, 'the next one needs a yes');
+  const now = Date.now();
+  for (let i = 0; i < 10; i++) assert.equal(downloads.mayStart(page, now, now), true);
+  assert.equal(downloads.mayStart(page, now, now), false, 'a click is not for ever');
+  assert.equal(downloads.mayStart(page, now + 1, now + 60_000), false);
+
   const long = downloads.safeName(`${'a'.repeat(500)}.exe`);
   assert.ok(long.length <= 200 && long.endsWith('.exe'));
   assert.ok(downloads.isRiskyName(downloads.safeName('faktura.exe.')));

@@ -41,7 +41,22 @@ const electron = {
   },
   session: { fromPartition: (p) => sessions[p] || fakeSession(true) },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null },
-  net: { fetch: (u) => mainSes.fetch(u) },
+  net: {
+    fetch: (u) => mainSes.fetch(u),
+    // Goes through the session it is given, like the real one.
+    request: ({ url, session: ses = mainSes }) => {
+      const on = {};
+      const req = { on: (name, fn) => (on[name] = fn), abort() {} };
+      req.end = async () => {
+        const res = await ses.fetch(url);
+        const parts = {};
+        on.response({ statusCode: 200, on: (name, fn) => (parts[name] = fn) });
+        parts.data(Buffer.from(await res.arrayBuffer()));
+        parts.end();
+      };
+      return req;
+    },
+  },
   dialog: {},
   shell: {},
   protocol: {},

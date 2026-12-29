@@ -257,21 +257,25 @@ function attachWebAuthnAccountPicker(ses) {
   });
 }
 
-const localNetworkAsks = new WeakMap();
+const siteAsks = new WeakMap();
 
 /**
  * One question per site: a scan sends a dozen requests at once and they all wait for the same answer,
  * which holds until Vio is closed even when it is not remembered.
  */
-function askLocalNetwork(ses, wc, origin) {
-  const saved = savedDecision(ses, origin, 'local-network');
+function askOncePerSite(ses, wc, origin, key) {
+  const saved = savedDecision(ses, origin, key);
   if (saved) return saved === 'allow';
   if (!wc || wc.isDestroyed()) return false;
-  let asked = localNetworkAsks.get(ses);
-  if (!asked) localNetworkAsks.set(ses, (asked = new Map()));
-  if (!asked.has(origin)) asked.set(origin, askUser(ses, wc, origin, ['local-network']));
-  return asked.get(origin);
+  let asked = siteAsks.get(ses);
+  if (!asked) siteAsks.set(ses, (asked = new Map()));
+  const id = `${key} ${origin}`;
+  if (!asked.has(id)) asked.set(id, askUser(ses, wc, origin, [key]));
+  return asked.get(id);
 }
+const askLocalNetwork = (ses, wc, origin) => askOncePerSite(ses, wc, origin, 'local-network');
+/** A page that saves one file after another without a click. */
+const askManyDownloads = (ses, wc, origin) => askOncePerSite(ses, wc, origin, 'downloads');
 
 function attachPermissionHandlers(ses) {
   attachWebAuthnAccountPicker(ses);
@@ -555,6 +559,7 @@ module.exports = {
   attachWebviewGuard,
   attachPermissionHandlers,
   askLocalNetwork,
+  askManyDownloads,
   isWebAuthnPermission,
   attachNavigationGuards,
   isAllowedNavigation,

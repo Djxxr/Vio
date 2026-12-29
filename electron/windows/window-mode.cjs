@@ -44,7 +44,12 @@ function ensurePrivateSession(ses) {
   try {
     security.attachPermissionHandlers(ses);
     adblock.attachToSession(ses);
-    downloads.attachToSession(ses, { tor: false, ephemeral: true });
+    downloads.attachToSession(ses, {
+      tor: false,
+      ephemeral: true,
+      askMany: security.askManyDownloads,
+      lastClick: require('../security/popups.cjs').lastGesture,
+    });
     privacy.attachToSession(require('../lib/web-request-hub.cjs').sessionFacade(ses, 'privacy'), {
       isTracker: adblock.isTracker,
       askLocalNetwork: (wc, origin) => security.askLocalNetwork(ses, wc, origin),

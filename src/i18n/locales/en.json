@@ -1659,6 +1659,7 @@
       "geolocation": "Location",
       "notifications": "Notifications",
       "local-network": "Computer and home network",
+      "downloads": "Several downloads",
       "popups": "Pop-ups"
     },
     "clear": "Clear this site's data",
@@ -1676,6 +1677,7 @@
     "clipboard": "{{host}} wants to use your clipboard",
     "midi": "{{host}} wants to use your MIDI devices",
     "local-network": "{{host}} wants to connect to programs on this computer and devices on your home network",
+    "downloads": "{{host}} wants to save several files",
     "other": "{{host}} is asking for extra access",
     "remember": "Remember for this site",
     "allow": "Allow",

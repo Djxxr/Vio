@@ -54,6 +54,9 @@ function hasRecentGesture(wc) {
   return Date.now() - t < GESTURE_MS && (openedSinceGesture.get(wc) || 0) < TABS_PER_GESTURE;
 }
 
+/** When the user last clicked or typed in the page, or 0. */
+const lastGesture = (wc) => lastGestureAt.get(wc) || 0;
+
 function originOf(url) {
   try {
     return new URL(url).origin;
@@ -501,6 +504,7 @@ function attachDidCreateWindow(openerWc, onChild) {
 module.exports = {
   noteGesture,
   hasRecentGesture,
+  lastGesture,
   attachGestureTracker,
   handleWindowOpen,
   attachDidCreateWindow,

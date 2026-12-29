@@ -14,6 +14,7 @@ const KNOWN = new Set([
   'clipboard',
   'midi',
   'local-network',
+  'downloads',
 ]);
 
 type Props = {

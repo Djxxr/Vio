@@ -302,6 +302,23 @@ function getMainWindow() {
   return wins.find((w) => !w.isDestroyed()) || null;
 }
 
+const FILES_PER_CLICK = 10;
+const CLICK_MS = 10_000;
+const savedByPage = new WeakMap();
+/** One file on its own is fine, and so are a few after a click. A page that goes on needs a yes. */
+function mayStart(wc, lastClick, now = Date.now()) {
+  const seen = savedByPage.get(wc) || { click: 0, count: 0, free: 1 };
+  savedByPage.set(wc, seen);
+  if (lastClick !== seen.click) Object.assign(seen, { click: lastClick, count: 0 });
+  if (lastClick && now - lastClick < CLICK_MS && seen.count < FILES_PER_CLICK) {
+    seen.count += 1;
+    return true;
+  }
+  if (seen.free < 1) return false;
+  seen.free -= 1;
+  return true;
+}
+
 function attachToSession(ses, opts = {}) {
   const tor = Boolean(opts.tor);
   const ephemeral = Boolean(opts.ephemeral);
@@ -341,8 +358,20 @@ function attachToSession(ses, opts = {}) {
     const url = item.getURL() || '';
     const totalBytes = item.getTotalBytes() || 0;
     const mime = item.getMimeType?.() || undefined;
+    const page = webContents && !webContents.isDestroyed() ? webContents : null;
     const run = async () => {
       const win = getMainWindow();
+
+      if (page && !wanted && opts.askMany && !mayStart(page, opts.lastClick?.(page) || 0)) {
+        let origin = '';
+        try {
+          origin = new URL(page.getURL()).origin;
+        } catch {}
+        if (!/^https?:/.test(origin) || !(await opts.askMany(ses, page, origin))) {
+          giveUp();
+          return;
+        }
+      }
 
       if (tor) {
         const ask = await dialog.showMessageBox(win || undefined, {
@@ -709,6 +738,7 @@ module.exports = {
   wipeTorEntries,
   forgetPrivateSession,
   safeName,
+  mayStart,
   isRiskyName,
   RISKY_EXT,
 };

@@ -12,7 +12,8 @@ if (!app.isPackaged && process.env.VIO_USER_DATA_DIR) {
 
 // The same name as in the Start menu shortcut. Without it Windows shows no notifications from Vio and may
 // put the window beside the pinned icon.
-if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId('local.djxxr.przegladarka');
+if (process.platform === 'win32' && app.isPackaged)
+  app.setAppUserModelId('local.djxxr.przegladarka');
 
 const allowMultiInstance = !app.isPackaged && process.env.VIO_ALLOW_MULTI_INSTANCE === '1';
 if (!allowMultiInstance && !app.requestSingleInstanceLock()) {
@@ -100,7 +101,9 @@ function assertFromApp(event) {
 
 function isGuestWebview(wc) {
   try {
-    return Boolean(wc && !wc.isDestroyed() && typeof wc.getType === 'function' && wc.getType() === 'webview');
+    return Boolean(
+      wc && !wc.isDestroyed() && typeof wc.getType === 'function' && wc.getType() === 'webview',
+    );
   } catch {
     return false;
   }
@@ -258,7 +261,8 @@ app.whenReady().then(async () => {
     });
     try {
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
-        if (require('./extensions/side-panel.cjs').claimGuest(contents, extensions.openFromPanel)) return;
+        if (require('./extensions/side-panel.cjs').claimGuest(contents, extensions.openFromPanel))
+          return;
         try {
           require('./windows/link-preview-guests.cjs').claimPending(contents.id);
         } catch {}
@@ -316,7 +320,11 @@ app.whenReady().then(async () => {
   createWindow();
 
   adblock.attachToSession(ses);
-  downloads.attachToSession(ses, { tor: false });
+  downloads.attachToSession(ses, {
+    tor: false,
+    askMany: security.askManyDownloads,
+    lastClick: require('./security/popups.cjs').lastGesture,
+  });
   privacy.attachToSession(webRequestHub.sessionFacade(ses, 'privacy'), {
     isTracker: adblock.isTracker,
     askLocalNetwork: (wc, origin) => security.askLocalNetwork(ses, wc, origin),
@@ -438,40 +446,42 @@ app.whenReady().then(async () => {
             setTimeout(() => resolve({ ok: adblock.isReady(), timedOut: true }), 1000),
           ),
         ]);
-    void ensureEngine.then((r) => {
-      console.log('[adblock+] ensureEngine', r, 'ms', Date.now() - heavyStart);
-      if (adblock.isReady()) {
-        if (cacheLoad && cacheLoad.ok) {
-          if (adblock.listsNeedRefresh()) {
-            setTimeout(() => {
-              void adblock
-                .init({ updateLists: true, force: true })
-                .then((rr) => console.log('[adblock+] deferred refresh', rr))
-                .catch((err) => log.warn('adblock deferred refresh failed', err));
-            }, 60_000);
-            console.log('[adblock+] scheduled list refresh in 60s (meta stale)');
-          } else {
-            console.log('[adblock+] skip list rebuild (engine.bin + lists fresh)');
+    void ensureEngine
+      .then((r) => {
+        console.log('[adblock+] ensureEngine', r, 'ms', Date.now() - heavyStart);
+        if (adblock.isReady()) {
+          if (cacheLoad && cacheLoad.ok) {
+            if (adblock.listsNeedRefresh()) {
+              setTimeout(() => {
+                void adblock
+                  .init({ updateLists: true, force: true })
+                  .then((rr) => console.log('[adblock+] deferred refresh', rr))
+                  .catch((err) => log.warn('adblock deferred refresh failed', err));
+              }, 60_000);
+              console.log('[adblock+] scheduled list refresh in 60s (meta stale)');
+            } else {
+              console.log('[adblock+] skip list rebuild (engine.bin + lists fresh)');
+            }
           }
+        } else {
+          // Fresh install / cache miss: build engine.bin fully in background (do not gate tabs).
+          void adblock
+            .init({ updateLists: true })
+            .then((rr) => {
+              console.log('[adblock+] async engine build', rr);
+              adblock.attachToSession(ses);
+            })
+            .catch((err) => log.warn('adblock async engine build failed', err));
         }
-      } else {
-        // Fresh install / cache miss: build engine.bin fully in background (do not gate tabs).
-        void adblock
-          .init({ updateLists: true })
-          .then((rr) => {
-            console.log('[adblock+] async engine build', rr);
-            adblock.attachToSession(ses);
-          })
-          .catch((err) => log.warn('adblock async engine build failed', err));
-      }
-      try {
-        mainWindow?.webContents.send('shell:services-ready', {
-          adblock: adblock.getStatus(),
-          boot: adblock.getBootTiming(),
-          at: Date.now(),
-        });
-      } catch {}
-    }).catch((err) => log.error('adblock ensureEngine failed', err));
+        try {
+          mainWindow?.webContents.send('shell:services-ready', {
+            adblock: adblock.getStatus(),
+            boot: adblock.getBootTiming(),
+            at: Date.now(),
+          });
+        } catch {}
+      })
+      .catch((err) => log.error('adblock ensureEngine failed', err));
     void perf
       .applySessionPerf(ses, { cacheMb: boot.cacheMb })
       .then(() => spellcheck.applyToSession(ses, { tor: false }))

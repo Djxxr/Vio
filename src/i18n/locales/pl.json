@@ -1659,6 +1659,7 @@
       "geolocation": "Lokalizacja",
       "notifications": "Powiadomienia",
       "local-network": "Komputer i sieć domowa",
+      "downloads": "Pobieranie wielu plików",
       "popups": "Wyskakujące okna"
     },
     "clear": "Wyczyść dane tej strony",
@@ -1676,6 +1677,7 @@
     "clipboard": "{{host}} chce korzystać ze schowka",
     "midi": "{{host}} chce korzystać z urządzeń MIDI",
     "local-network": "{{host}} chce łączyć się z programami na tym komputerze i urządzeniami w sieci domowej",
+    "downloads": "{{host}} chce zapisać kilka plików",
     "other": "{{host}} prosi o dodatkowy dostęp",
     "remember": "Zapamiętaj dla tej strony",
     "allow": "Zezwól",

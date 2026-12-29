@@ -21,6 +21,7 @@ const ROWS = [
   'geolocation',
   'notifications',
   'local-network',
+  'downloads',
   'popups',
 ] as const;
 

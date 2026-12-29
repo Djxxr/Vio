@@ -6,7 +6,7 @@ const contextMenu = require('../windows/context-menu.cjs');
 
 function register(deps) {
   const { ipcMain, wrapApp, security, adblock, privacy, guestWebContentsById } = deps;
-  const PANEL_PERMISSIONS = ['camera', 'microphone', 'geolocation', 'notifications', 'local-network'];
+  const PANEL_PERMISSIONS = ['camera', 'microphone', 'geolocation', 'notifications', 'local-network', 'downloads'];
 
   function target(event, id) {
     const wc = guestWebContentsById(id);
