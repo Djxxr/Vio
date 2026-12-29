@@ -216,6 +216,12 @@ async function verify() {
     userData,
   );
   check('ad blocking ready', (await shell(page, 'adblockStatus()')).ready === true);
+  const lists = await shell(page, 'adblockUpdateLists()');
+  check(
+    'ad blocking builds its lists',
+    !lists.lastError && Date.now() - lists.listsUpdatedAt < 60_000,
+    `${lists.lastError} ${lists.listsUpdatedAt}`,
+  );
   check('password strength works', (await shell(page, "passwordsStrength('abc')")).score === 0);
   if (windows) await shareScreen(page);
   await shot(page, 'window');

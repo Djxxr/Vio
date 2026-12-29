@@ -158,6 +158,12 @@ const css = (page) =>
   assert.ok(downloads.length >= adblock.LIST_URLS.length);
   assert.equal(blocked('https://new.example/1.png', A), true);
   assert.equal(blocked('https://ads.example/1.png', A), true);
+  // A login page in place of the scripts for pages: the saved ones stay in use
+  const lists = answer;
+  answer = (url) => (adblock.LIST_URLS.includes(url) ? lists(url) : new Response('<html>login'));
+  r = await adblock.init({ force: true, download: true });
+  assert.equal(r.fromCache, false, r.error);
+
   // Everything unreachable: the running engine stays
   answer = () => {
     throw new Error('offline');

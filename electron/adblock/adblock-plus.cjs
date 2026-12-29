@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { FILTER_LISTS, LIST_URLS, BUILTIN_EXCEPTIONS } = require('./lists.cjs');
 const { COSMETIC_CSS, YOUTUBE_PAGE_SCRIPT } = require('./fallback.cjs');
+const { changeRules } = require('./engine-rules.cjs');
 const stats = require('./stats.cjs');
 const { app, net } = require('electron');
 const { hostOf, siteOf, pageUrlOf, isPublicSuffix, remember } = require('../lib/site.cjs');
-const { applyConditions } = require('./filter-conditions.cjs');
 
 let config = {
   enabled: true,
@@ -29,6 +29,8 @@ let initRun = 0;
 const LIST_TTL_MS = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 8 * 60 * 60 * 1000;
 const RETRY_MS = 60 * 60 * 1000;
+const RESOURCES_URL =
+  'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/resources.json';
 let lastInitError = null;
 let initPromise = null;
 let readyResolve = null;
@@ -39,13 +41,12 @@ let engineReadyAt = 0;
 let firstGuestRequestAt = 0;
 let bootGateInstalled = false;
 
-let appliedCustomNetwork = [];
-let appliedCustomCosmetic = [];
+const NO_RULES = { allow: [], custom: '' };
+let appliedRules = { networkFilters: [], cosmeticFilters: [] };
 let customFilterIds = new Set();
 
 let customHosts = new Set();
 
-let appliedBuiltinNetwork = [];
 const plainHost = remember(
   (host) =>
     host
@@ -507,12 +508,8 @@ function deserializeEngineFile(file, label) {
     const buf = fs.readFileSync(file);
     blocker = ElectronBlocker.deserialize(buf);
     wireBlockerEvents();
-    const { parseFilters } = require('@ghostery/adblocker');
     const prev = readRulesSidecar(file);
-    const prevCustom = parseFilters(prev ? prev.custom : '');
-    const prevBuiltin = parseFilters(prev ? prev.allow.join('\n') : '');
-    appliedBuiltinNetwork = filterIds(prevBuiltin.networkFilters);
-    setAppliedCustom(prevCustom);
+    setAppliedRules(parseRules(prev || NO_RULES));
     refreshCustom();
     const cur = currentRulesSnapshot();
     const rulesBaked =
@@ -522,7 +519,7 @@ function deserializeEngineFile(file, label) {
     if (rulesBaked) {
       appliedRulesKey = JSON.stringify(cur);
     } else {
-      applyCustomRulesToBlocker();
+      applyRulesToBlocker();
       scheduleEngineCacheSave();
     }
     lastInitError = null;
@@ -797,48 +794,51 @@ function installBootGate(ses) {
   // Shared wait so parallel first requests don't each start a full timeout.
   let waitPromise = null;
   try {
-    ghosteryFacade(ses).webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-      if (blocker) {
-        try {
-          clearBootGate(ses);
-          enableGhostery(ses);
-          if (typeof blocker.onBeforeRequest === 'function') {
-            blocker.onBeforeRequest(details, callback);
-            return;
-          }
-        } catch {}
-        noteFirstGuestRequest();
-        callback({});
-        return;
-      }
-      if (!waitPromise) {
-        const t0 = Date.now();
-        waitPromise = whenReady(1000).then((ok) => {
-          console.log(`[adblock+] boot-gate released after ${Date.now() - t0}ms ready=${ok}`);
-          return ok;
-        });
-      }
-      waitPromise.then((ok) => {
-        noteFirstGuestRequest();
-        try {
-          if (ok && blocker) {
+    ghosteryFacade(ses).webRequest.onBeforeRequest(
+      { urls: ['http://*/*', 'https://*/*'] },
+      (details, callback) => {
+        if (blocker) {
+          try {
             clearBootGate(ses);
             enableGhostery(ses);
             if (typeof blocker.onBeforeRequest === 'function') {
               blocker.onBeforeRequest(details, callback);
               return;
             }
-          }
-        } catch {}
-        // Engine still building, drop the gate so further requests are not delayed.
-        try {
-          clearBootGate(ses);
-        } catch {}
-        try {
+          } catch {}
+          noteFirstGuestRequest();
           callback({});
-        } catch {}
-      });
-    });
+          return;
+        }
+        if (!waitPromise) {
+          const t0 = Date.now();
+          waitPromise = whenReady(1000).then((ok) => {
+            console.log(`[adblock+] boot-gate released after ${Date.now() - t0}ms ready=${ok}`);
+            return ok;
+          });
+        }
+        waitPromise.then((ok) => {
+          noteFirstGuestRequest();
+          try {
+            if (ok && blocker) {
+              clearBootGate(ses);
+              enableGhostery(ses);
+              if (typeof blocker.onBeforeRequest === 'function') {
+                blocker.onBeforeRequest(details, callback);
+                return;
+              }
+            }
+          } catch {}
+          // Engine still building, drop the gate so further requests are not delayed.
+          try {
+            clearBootGate(ses);
+          } catch {}
+          try {
+            callback({});
+          } catch {}
+        });
+      },
+    );
     console.log('[adblock+] boot-gate installed (awaiting engine, max 1s)');
   } catch (err) {
     console.warn('[adblock+] boot gate', err.message || err);
@@ -876,6 +876,24 @@ function fetchText(url) {
   });
 }
 
+function isJson(text) {
+  try {
+    return Boolean(JSON.parse(text));
+  } catch {
+    return false;
+  }
+}
+
+function buildEngine(files) {
+  const { Worker } = require('node:worker_threads');
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(path.join(__dirname, 'engine-worker.cjs'), { workerData: files });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+    worker.once('exit', () => reject(new Error('The filter engine was not built')));
+  });
+}
+
 function cryptoHash(s) {
   return require('node:crypto').createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
 }
@@ -884,47 +902,34 @@ function ghosteryBlockingWanted() {
   return Boolean(blocker && config.enabled && config.network);
 }
 
-const filterIds = (filters) => filters.map((f) => f.getId());
-
-function setAppliedCustom({ networkFilters, cosmeticFilters }) {
-  appliedCustomNetwork = filterIds(networkFilters);
-  appliedCustomCosmetic = filterIds(cosmeticFilters);
-  customFilterIds = new Set(appliedCustomNetwork);
+function parseRules(rules) {
+  const { parseFilters } = require('@ghostery/adblocker');
+  const custom = parseFilters(rules.custom);
+  const { networkFilters } = parseFilters(rules.allow.join('\n'));
+  return {
+    customIds: custom.networkFilters.map((f) => f.getId()),
+    networkFilters: [...custom.networkFilters, ...networkFilters],
+    cosmeticFilters: custom.cosmeticFilters,
+  };
 }
 
-function applyBuiltinAllowlist() {
-  if (!blocker) return;
-  try {
-    const { parseFilters } = require('@ghostery/adblocker');
-    const { networkFilters } = parseFilters(buildAllowlistRules().join('\n'));
-    blocker.update({
-      newNetworkFilters: networkFilters,
-      removedNetworkFilters: appliedBuiltinNetwork,
-    });
-    appliedBuiltinNetwork = filterIds(networkFilters);
-  } catch (err) {
-    console.warn('[adblock+] builtin allowlist', err.message || err);
-  }
+function setAppliedRules(rules) {
+  appliedRules = rules;
+  customFilterIds = new Set(rules.customIds);
 }
 
-function applyCustomRulesToBlocker() {
+function applyRulesToBlocker() {
   clearMatchDecisions();
   if (!blocker) return;
+  const cur = currentRulesSnapshot();
   try {
-    const { parseFilters } = require('@ghostery/adblocker');
-    const { networkFilters, cosmeticFilters } = parseFilters(customRulesText());
-    blocker.update({
-      newNetworkFilters: networkFilters,
-      newCosmeticFilters: cosmeticFilters,
-      removedNetworkFilters: appliedCustomNetwork,
-      removedCosmeticFilters: appliedCustomCosmetic,
-    });
-    setAppliedCustom({ networkFilters, cosmeticFilters });
+    const next = parseRules(cur);
+    changeRules(blocker, next, appliedRules);
+    setAppliedRules(next);
   } catch (err) {
-    console.warn('[adblock+] custom rules update', err.message || err);
+    console.warn('[adblock+] own rules', err.message || err);
   }
-  applyBuiltinAllowlist();
-  appliedRulesKey = JSON.stringify(currentRulesSnapshot());
+  appliedRulesKey = JSON.stringify(cur);
 }
 
 function ghosteryFacade(ses) {
@@ -1036,52 +1041,38 @@ async function init(opts = {}) {
       const { ElectronBlocker } = require('@ghostery/adblocker-electron');
       const urls = activeListUrls();
       const failed = [];
-      const cachedFetch = async (url) => {
-        const text = await cachedText(url);
-        return new Response(LIST_URLS.includes(url) ? applyConditions(text) : text, {
-          headers: { 'content-type': 'text/plain' },
-        });
-      };
-      const cachedText = async (url) => {
-        fs.mkdirSync(cacheDir(), { recursive: true });
-        const key = cryptoHash(url);
-        const file = path.join(cacheDir(), `${key}.txt`);
+      const savedFile = async (url) => {
+        const file = path.join(cacheDir(), `${cryptoHash(url)}.txt`);
         const isList = LIST_URLS.includes(url);
         const ttl = FILTER_LISTS.find((l) => l.url === url)?.ttl || LIST_TTL_MS;
-        const age = fs.existsSync(file) ? Date.now() - fs.statSync(file).mtimeMs : Infinity;
-        if (!opts.download && age < ttl) {
-          return fs.readFileSync(file, 'utf8');
-        }
-        if (!updateLists && fs.existsSync(file)) {
-          return fs.readFileSync(file, 'utf8');
-        }
-        if (!updateLists) {
-          throw new Error('List updates disabled and no cache');
-        }
-        let text = '';
+        const saved = fs.existsSync(file) && (isList || isJson(fs.readFileSync(file, 'utf8')));
+        const age = saved ? Date.now() - fs.statSync(file).mtimeMs : Infinity;
+        if (saved && (!updateLists || (!opts.download && age < ttl))) return file;
+        if (!updateLists) throw new Error('List updates disabled and no cache');
         try {
-          text = await fetchText(url);
+          const text = await fetchText(url);
           // A login page of a hotel Wi-Fi or an error page is not a filter list.
-          if (isList && /^\s*<(?:!doctype|html)/i.test(text)) throw new Error(`Not a list: ${url}`);
+          if (isList ? /^\s*<(?:!doctype|html)/i.test(text) : !isJson(text))
+            throw new Error(`Not a list: ${url}`);
           fs.writeFileSync(file, text, 'utf8');
         } catch (err) {
           // One unreachable list must not stop the update of all the others.
-          if (!isList && !fs.existsSync(file)) throw err;
+          if (!isList && !saved) throw err;
           incomplete = true;
           if (isList) failed.push(url);
           console.warn('[adblock+] list not updated', url, err && err.message);
-          if (fs.existsSync(file)) text = fs.readFileSync(file, 'utf8');
         }
-        return text;
+        return file;
       };
 
-      const next = await ElectronBlocker.fromLists(cachedFetch, urls, {
-        enableCompression: true,
-      });
+      fs.mkdirSync(cacheDir(), { recursive: true });
+      const [resources, ...lists] = await Promise.all([RESOURCES_URL, ...urls].map(savedFile));
       // Offline: an engine without lists would be worse than the one already running.
       if (failed.length && failed.length === urls.length)
         throw new Error('No list could be downloaded');
+      const bytes = await buildEngine({ lists, resources });
       if (run !== initRun) return { ok: Boolean(blocker), superseded: true };
+      const next = ElectronBlocker.deserialize(bytes);
       blocker = next;
       blocker.__djxxrWired = false;
       blocker.__djxxrGate = false;
@@ -1096,10 +1087,9 @@ async function init(opts = {}) {
         'utf8',
       );
 
-      setAppliedCustom({ networkFilters: [], cosmeticFilters: [] });
-      appliedBuiltinNetwork = [];
+      setAppliedRules(parseRules(NO_RULES));
       refreshCustom();
-      applyCustomRulesToBlocker();
+      applyRulesToBlocker();
       // Serialize after rules are applied so the next boot can skip engine.update().
       saveEngineCache();
 
@@ -1176,9 +1166,8 @@ function setConfig(next) {
       Array.isArray(next?.exceptions) ||
       Array.isArray(next?.builtinDisabled)
     ) {
-      // Renderer pushes the full config on every start; engine.update() costs ~250 ms, so only re-apply
-      // when the allowlist / custom rules actually changed.
-      if (JSON.stringify(currentRulesSnapshot()) !== appliedRulesKey) applyCustomRulesToBlocker();
+      // Renderer pushes the full config on every start: apply only what really changed.
+      if (JSON.stringify(currentRulesSnapshot()) !== appliedRulesKey) applyRulesToBlocker();
     }
     syncBlockingOnSessions();
   }
