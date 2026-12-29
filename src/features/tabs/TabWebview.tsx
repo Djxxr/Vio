@@ -136,6 +136,24 @@ async function injectPageScripts(el: WebviewEl, pageUrl: string) {
   } catch {}
 }
 
+const PAGE_IS_DARK = `(() => {
+  const own = getComputedStyle(document.documentElement).colorScheme;
+  const meta = document.querySelector('meta[name="color-scheme" i]');
+  const scheme = own === 'normal' ? (meta ? meta.content : '') : own;
+  return scheme.includes('dark') &&
+    (!scheme.includes('light') || matchMedia('(prefers-color-scheme: dark)').matches);
+})()`;
+
+/** A page that sets no background counts on the browser: white, or dark if it says it can be dark.
+ *  Over the background of the Vio theme its black text would be lost. */
+async function layGround(el: WebviewEl, pageUrl: string) {
+  if (isGoogleAccountsPage(pageUrl)) return;
+  try {
+    const dark = await el.executeJavaScript(PAGE_IS_DARK);
+    el.style.backgroundColor = dark ? '#121212' : '#fff';
+  } catch {}
+}
+
 function TabWebviewInner({
   tab,
   active,
@@ -329,6 +347,7 @@ function TabWebviewInner({
     };
 
     const onFinish = () => {
+      void layGround(el, pageUrl());
       try {
         if (tab.mode !== 'tor') {
           // Catches navigations that finished before did-navigate listener was attached
@@ -379,6 +398,7 @@ function TabWebviewInner({
       if (glowRef.current) applyCinemaGlow(el, tab, true);
       reportGuest();
       applyStoredZoom();
+      void layGround(el, pageUrl());
       const gen = docGenRef.current;
       if (pageScriptsGenRef.current !== gen) {
         pageScriptsGenRef.current = gen;
