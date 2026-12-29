@@ -388,16 +388,9 @@ function showGuestContextMenu(wc, params, deps) {
         label: t('menu.pastePlainText'),
         accelerator: 'CmdOrCtrl+Shift+V',
         enabled: params.editFlags?.canPaste !== false,
-        click: () => {
-          try {
-            const { clipboard } = require('electron');
-            const text = clipboard.readText();
-            if (text) wc.insertText(text);
-          } catch {
-            try {
-              wc.paste();
-            } catch {}
-          }
+        click: async () => {
+          const text = await clipboard.readText().catch(() => '');
+          if (text && !wc.isDestroyed()) await wc.insertText(text);
         },
       },
       {

@@ -1879,3 +1879,104 @@ html.tab-dragging iframe {
 #root .translate-btn.on {
   color: var(--accent);
 }
+
+/* Screenshot of a page. */
+.shot-picker {
+  position: fixed;
+  z-index: 9000;
+  overflow: hidden;
+  cursor: crosshair;
+  outline: none;
+  touch-action: none;
+}
+.shot-paint,
+.shot-shade {
+  position: absolute;
+  inset: 0;
+}
+.shot-paint canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.shot-shade {
+  background: rgba(0, 0, 0, 0.4);
+}
+.shot-area {
+  position: absolute;
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.4);
+}
+.shot-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  font-size: var(--text-md);
+  color: var(--fg);
+  cursor: default;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--menu-shadow);
+}
+.shot-picker .shot-bar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.shot-bar .sbtn {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.shot-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 44px 20px 20px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+.shot-editor .shot-bar {
+  width: min(760px, 100%);
+}
+.shot-gap {
+  flex: 1;
+}
+.shot-tool {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  color: var(--fg-2);
+  border-radius: 7px;
+}
+.shot-tool:hover:not(:disabled),
+.shot-tool.on {
+  color: var(--fg);
+  background: var(--menu-hover);
+}
+.shot-tool:disabled {
+  opacity: 0.4;
+}
+.shot-sheet {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  text-align: center;
+}
+.shot-sheet canvas {
+  max-width: min(1100px, 100%);
+  height: auto;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: 0 0 0 1px var(--line);
+}

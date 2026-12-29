@@ -1,3 +1,4 @@
+import { openPageShot } from '../features/screenshot/open';
 import { t as tr } from '../i18n/core';
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -292,6 +293,9 @@ export function useShortcuts({
             return true;
           case 'pictureInPicture':
             togglePictureInPicture();
+            return true;
+          case 'pageShot':
+            openPageShot();
             return true;
           case 'clearBrowsingData':
             setClearDataOpen(true);

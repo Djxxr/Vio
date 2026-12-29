@@ -28,6 +28,26 @@ function register(deps) {
     ),
   );
 
+  const pageShot = require('../windows/page-shot.cjs');
+  ipcMain.handle(
+    C.PAGE_SHOT_TAKE,
+    wrapApp((event, id, whole) => {
+      const wc = guestWebContentsById(id);
+      if (!wc || wc.hostWebContents !== event.sender) return null;
+      return pageShot.capture(wc, Boolean(whole), (part) => {
+        if (!event.sender.isDestroyed()) event.sender.send(C.PAGE_SHOT_PROGRESS, part);
+      });
+    }),
+  );
+  ipcMain.handle(
+    C.PAGE_SHOT_COPY,
+    wrapApp((_event, png) => pageShot.copy(png)),
+  );
+  ipcMain.handle(
+    C.PAGE_SHOT_SAVE,
+    wrapApp((event, png, name) => pageShot.save(event.sender, png, name)),
+  );
+
   ipcMain.handle(
     C.SITE_INFO,
     wrapApp((event, id) => {

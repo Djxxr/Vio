@@ -668,6 +668,19 @@ declare global {
           total?: number;
         }) => void,
       ) => () => void;
+      pageShotTake?: (
+        webContentsId: number,
+        whole: boolean,
+      ) => Promise<{
+        parts: { y: number; png: Uint8Array<ArrayBuffer> }[];
+        width: number;
+        height: number;
+        /** The page is longer than the picture may be. */
+        cut: boolean;
+      } | null>;
+      pageShotCopy?: (png: Uint8Array) => Promise<{ ok: boolean }>;
+      pageShotSave?: (png: Uint8Array, name: string) => Promise<{ ok: boolean; canceled?: boolean }>;
+      onPageShotProgress?: (cb: (part: number) => void) => () => void;
       sessionSave: (
         snapshot: Record<string, unknown>,
       ) => Promise<{ ok: boolean; count?: number; closed?: number }>;

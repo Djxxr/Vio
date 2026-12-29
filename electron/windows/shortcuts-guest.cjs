@@ -46,6 +46,7 @@ const GUEST_MATCHERS = [
   (i) => ctrlOnly(i) && keyEq(i, 'p'),
   (i) => ctrlOnly(i) && keyEq(i, 's'),
   (i) => ctrlOnly(i) && keyEq(i, 'u'),
+  (i) => ctrlShift(i) && keyEq(i, 'x'),
   (i) => !isMod(i) && !i.shift && !i.alt && i.key === 'F11',
   (i) => !isMod(i) && !i.shift && !i.alt && i.key === 'F12',
   (i) => ctrlShift(i) && (i.key === 'Delete' || i.code === 'Delete'),

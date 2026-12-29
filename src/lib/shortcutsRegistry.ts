@@ -42,7 +42,8 @@ export type ShortcutHandlerKey =
   | 'commandPalette'
   | 'torNewIdentity'
   | 'taskManager'
-  | 'pictureInPicture';
+  | 'pictureInPicture'
+  | 'pageShot';
 
 export type ShortcutInput = {
   key: string;
@@ -321,6 +322,14 @@ export const CHROME_SHORTCUTS: ChromeShortcutDef[] = [
     match: (i) => i.alt && !i.ctrl && !i.meta && !i.shift && keyEq(i, 'p'),
   },
   {
+    id: 'page-shot',
+    handlerKey: 'pageShot',
+    accelerator: 'Ctrl+Shift+X',
+    description: 'Screenshot of the page',
+    guest: true,
+    match: (i) => ctrlShift(i) && keyEq(i, 'x'),
+  },
+  {
     id: 'clear-data',
     handlerKey: 'clearBrowsingData',
     accelerator: 'Ctrl+Shift+Del',
@@ -520,6 +529,7 @@ export function acceleratorForMenuId(menuId: string): string | undefined {
     find: 'findInPage',
     save: 'savePage',
     devtools: 'devtools',
+    shot: 'pageShot',
     source: 'viewSource',
     task: 'taskManager',
     quit: 'Alt+F4',

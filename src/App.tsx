@@ -23,6 +23,7 @@ import { useUiSounds } from './hooks/useUiSounds';
 import { removeBootFrame } from './lib/bootFrame';
 import { useT } from './i18n';
 import { ToastHost } from './components/ui/ToastHost';
+import { PageShot } from './features/screenshot/PageShot';
 import { PageContextMenu } from './components/PageContextMenu';
 import { PageNav } from './components/pages/PageNav';
 import { pageForTab } from './components/pages/nav';
@@ -256,6 +257,7 @@ export function App() {
       {node}
       <ToastHost />
       <PageContextMenu />
+      <PageShot />
       <ShellOverlays
         taskMgrOpen={taskMgrOpen}
         setTaskMgrOpen={setTaskMgrOpen}

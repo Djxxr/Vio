@@ -72,6 +72,14 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.on('shell:translate-state', handler);
     return () => ipcRenderer.removeListener('shell:translate-state', handler);
   },
+  pageShotTake: (id, whole) => ipcRenderer.invoke('shell:page-shot-take', id, whole),
+  pageShotCopy: (png) => ipcRenderer.invoke('shell:page-shot-copy', png),
+  pageShotSave: (png, name) => ipcRenderer.invoke('shell:page-shot-save', png, name),
+  onPageShotProgress: (cb) => {
+    const handler = (_e, part) => cb(part);
+    ipcRenderer.on('shell:page-shot-progress', handler);
+    return () => ipcRenderer.removeListener('shell:page-shot-progress', handler);
+  },
   sessionSave: (snapshot) => ipcRenderer.invoke('shell:session-save', snapshot || {}),
   sessionClear: () => ipcRenderer.invoke('shell:session-clear'),
   sessionDismissCrash: () => ipcRenderer.invoke('shell:session-dismiss-crash'),

@@ -31,6 +31,7 @@ import {
   Plus,
   Printer,
   QrCode,
+  Scissors,
   Search,
   Settings2,
   Shield,
@@ -41,6 +42,7 @@ import {
   MoreHorizontal,
   ZoomIn,
 } from 'lucide-react';
+import { openPageShot } from '../features/screenshot/open';
 import { acceleratorForMenuId } from '../lib/shortcutsRegistry';
 import { popupTransition } from '../lib/motionPresets';
 import { useT } from '../i18n';
@@ -268,6 +270,15 @@ export function AppMenu({ actions }: Props) {
       },
       {
         kind: 'action',
+        id: 'shot',
+        label: t('shot.title'),
+        shortcut: acceleratorForMenuId('shot'),
+        icon: <Scissors size={16} strokeWidth={1.75} />,
+        disabled: !hasPage,
+        run: openPageShot,
+      },
+      {
+        kind: 'action',
         id: 'translate',
         label: t('chrome.translatePage'),
         icon: <Languages size={16} strokeWidth={1.75} />,
@@ -393,6 +404,7 @@ export function AppMenu({ actions }: Props) {
       'find',
       'save',
       'save-pdf',
+      'shot',
       'translate',
       'copy',
       'qr',
