@@ -637,7 +637,8 @@ function getDocumentStartCosmetics(event, url) {
     });
     if (!r || r.active === false) return empty;
     markServed();
-    const scripts = Array.isArray(r.scripts) ? r.scripts : [];
+    // Two lists often carry the same script, and each copy wraps fetch and JSON.parse once more.
+    const scripts = [...new Set(r.scripts)];
     return {
       styles: r.styles || '',
       scripts: scripts.filter((code) => !ISOLATED_SCRIPTLET.test(code)),
@@ -653,7 +654,17 @@ function installCosmeticDedupe(b) {
   if (!b || b.__vioDocStartDedupe || typeof b.onInjectCosmeticFilters !== 'function') return;
   b.__vioDocStartDedupe = true;
   const original = b.onInjectCosmeticFilters;
+  b.onIsMutationObserverEnabled = async (event) => {
+    try {
+      return !isYouTubeHost(parseHost(event.senderFrame.url).hostname);
+    } catch {
+      return true;
+    }
+  };
   b.onInjectCosmeticFilters = async (event, url, msg) => {
+    // The lists turn general rules off on YouTube, so looking for them there after every change of the
+    // page finds nothing and only holds the film up.
+    if (msg !== undefined && isYouTubeHost(parseHost(url).hostname)) return;
     if (isAllowlistedUrl(String(url)) || isExceptedPage(senderPageUrl(event, url))) return;
     if (msg === undefined) {
       // Ghostery's preload is registered before ours, so its async request usually reaches main before

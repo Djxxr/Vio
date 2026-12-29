@@ -3,6 +3,18 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.3.8
+
+### PL
+
+- Adblock na YouTube nie przegląda już całej strony przy każdym powiększeniu i najechaniu, a reklamy blokuje jak wcześniej
+- Skrypty adblocka, które były na kilku listach, działają raz zamiast kilka razy
+
+### EN
+
+- The adblock no longer goes through the whole YouTube page on every resize and hover, and blocks ads as before
+- Adblock scripts found on several lists run once instead of several times
+
 ## 0.3.7
 
 ### PL
