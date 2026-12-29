@@ -11,8 +11,9 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Strona nie otworzy już kart bez Twojego kliknięcia, a zanim zapisze kilka plików z rzędu, pyta o zgodę
 - Obca strona nie skorzysta z Twojego zalogowania gdzie indziej przez podstawiony link
 - Pasek adresu nie pokazuje nazwy użytkownika wpisanej w adres, więc trudniej podszyć się pod inną stronę
-- Ikonki stron nie sięgają do sieci domowej
+- Ikonki stron nie sięgają do sieci domowej, a reklama w ramce nie wysyła powiadomień w imieniu strony
 - Adblock i ochrona prywatności potrzebują o połowę mniej czasu na każde zapytanie
+- Odświeżanie list adblocka nie zatrzymuje już kart na ponad sekundę, a wyłączenie go na stronie działa od razu
 - Strona, która ciągle zmienia tytuł lub ikonkę, nie zawiesi już okna
 - Dodatki, zgody i ustawienia przetrwają brak prądu w trakcie zapisu
 
@@ -22,8 +23,9 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - A page can no longer open tabs without a click, and asks before it saves several files in a row
 - Another site cannot use your sign-ins elsewhere through a crafted link
 - The address bar hides a user name put into an address, which makes it harder to pose as another site
-- Page icons do not reach into the home network
+- Page icons do not reach into the home network, and an ad in a frame cannot send notifications for the page
 - The adblock and privacy protections take half the time for each request
+- Refreshing the adblock lists no longer stops the tabs for over a second, and turning it off for a site is instant
 - A page that keeps changing its title or icon no longer freezes the window
 - Extensions, permissions and settings survive a power cut while they are saved
 
