@@ -681,6 +681,30 @@ declare global {
       pageShotCopy?: (png: Uint8Array) => Promise<{ ok: boolean }>;
       pageShotSave?: (png: Uint8Array, name: string) => Promise<{ ok: boolean; canceled?: boolean }>;
       onPageShotProgress?: (cb: (part: number) => void) => () => void;
+      copyCreate?: (what: {
+        password: string;
+        withHistory: boolean;
+        settings: unknown;
+      }) => Promise<{ ok: boolean; name?: string; canceled?: boolean; error?: string }>;
+      copyPick?: () => Promise<{ ok: boolean; name?: string; canceled?: boolean; code?: string }>;
+      copyUnlock?: (password: string) => Promise<{
+        ok: boolean;
+        code?: string;
+        createdAt?: number;
+        version?: string;
+        bookmarks?: number;
+        notes?: number;
+        history?: number;
+        passwords?: number | null;
+        extensions?: { id: string; name: string }[];
+        settings?: Record<string, unknown> | null;
+      }>;
+      copyRestore?: (
+        want: Record<string, boolean>,
+        settings: unknown,
+      ) => Promise<{ ok: boolean; error?: string }>;
+      copyCanUndo?: () => Promise<{ ok: boolean }>;
+      copyUndo?: () => Promise<{ ok: boolean; settings?: Record<string, unknown> | null }>;
       sessionSave: (
         snapshot: Record<string, unknown>,
       ) => Promise<{ ok: boolean; count?: number; closed?: number }>;

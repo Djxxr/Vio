@@ -79,9 +79,10 @@ const backupPath = () => `${paths().vaultPath}.bak`;
 const b64 = (buf) => Buffer.from(buf).toString('base64');
 const fromB64 = (s) => Buffer.from(String(s || ''), 'base64');
 
-function parseEnvelope(file) {
-  const env = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (env.magic !== MAGIC) throw fail('main.pw.badFormat');
+const parseEnvelope = (file) => checkEnvelope(JSON.parse(fs.readFileSync(file, 'utf8')));
+
+function checkEnvelope(env) {
+  if (env?.magic !== MAGIC) throw fail('main.pw.badFormat');
   if (env.version !== 1 && env.version !== 2) throw fail('main.pw.badVersion');
   if (!env.iv || !env.tag || !env.ciphertext || !env.kdf?.salt) throw fail('main.pw.badFormat');
   return env;
@@ -423,6 +424,33 @@ function reset() {
   fs.rmSync(backupPath(), { force: true });
   failedUnlocks = 0;
   return { ok: true, ...status() };
+}
+
+/** For a copy of the whole Vio: the vault as it lies on the disk, still encrypted. */
+function vaultFile() {
+  const env = readFileEnvelope();
+  return env ? JSON.stringify(env) : null;
+}
+
+function vaultCount(text) {
+  try {
+    return Number(checkEnvelope(JSON.parse(text)).entryCount) || 0;
+  } catch {
+    return null;
+  }
+}
+
+/** The vault of a copy takes the place of this one. It opens with its own master password. */
+function replaceVault(text) {
+  const env = text ? checkEnvelope(JSON.parse(text)) : null;
+  lockVault('restore');
+  clearRemember();
+  if (env) writeFileEnvelope(env);
+  else {
+    fs.rmSync(paths().vaultPath, { force: true });
+    fs.rmSync(backupPath(), { force: true });
+  }
+  failedUnlocks = 0;
 }
 
 function setIdleMinutes(n) {
@@ -921,6 +949,10 @@ module.exports = {
   checkLeaks,
   exportCsv,
   importCsv,
+  masterProblem,
+  vaultFile,
+  vaultCount,
+  replaceVault,
   normalizeOrigin,
   matchLevel,
 };

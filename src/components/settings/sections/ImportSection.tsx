@@ -8,6 +8,7 @@ import {
 } from '../../../lib/browserImport';
 import { openPage } from '../../pages/nav';
 import { Select } from '../../ui/Select';
+import { CopySettings } from './CopySettings';
 import { FieldRow, Row, SettingsGroup, Toggle } from '../SettingsControls';
 
 export function ImportSection() {
@@ -124,6 +125,8 @@ export function ImportSection() {
           </button>
         </Row>
       </SettingsGroup>
+
+      <CopySettings />
     </div>
   );
 }

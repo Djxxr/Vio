@@ -80,6 +80,12 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.on('shell:page-shot-progress', handler);
     return () => ipcRenderer.removeListener('shell:page-shot-progress', handler);
   },
+  copyCreate: (what) => ipcRenderer.invoke('shell:copy-create', what),
+  copyPick: () => ipcRenderer.invoke('shell:copy-pick'),
+  copyUnlock: (password) => ipcRenderer.invoke('shell:copy-unlock', password),
+  copyRestore: (want, settings) => ipcRenderer.invoke('shell:copy-restore', want, settings),
+  copyCanUndo: () => ipcRenderer.invoke('shell:copy-can-undo'),
+  copyUndo: () => ipcRenderer.invoke('shell:copy-undo'),
   sessionSave: (snapshot) => ipcRenderer.invoke('shell:session-save', snapshot || {}),
   sessionClear: () => ipcRenderer.invoke('shell:session-clear'),
   sessionDismissCrash: () => ipcRenderer.invoke('shell:session-dismiss-crash'),

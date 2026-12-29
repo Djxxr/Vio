@@ -204,6 +204,15 @@ function migrateLegacy(text) {
   return { ok: true, migrated: true, note: res.note, notes: sortNotes(data.notes) };
 }
 
+const all = () => ensureLoaded().notes;
+
+function replaceAll(notes) {
+  ensureLoaded().notes = notes;
+  dirty = true;
+  const res = flushNow();
+  if (!res.ok) throw new Error(res.error);
+}
+
 function register(ipcMain, wrapApp) {
   ipcMain.handle('shell:notes-list', wrapApp((_e, opts) => list(opts && typeof opts === 'object' ? opts : {})));
   ipcMain.handle('shell:notes-create', wrapApp((_e, opts) => create(opts && typeof opts === 'object' ? opts : {})));
@@ -221,6 +230,8 @@ module.exports = {
   remove,
   migrateLegacy,
   deriveTitle,
+  all,
+  replaceAll,
   register,
   flushNow,
   _setRootForTests,

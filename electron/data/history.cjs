@@ -366,6 +366,20 @@ function importVisits(rows) {
   return added;
 }
 
+function all() {
+  ensureLoaded();
+  return [...visits.values()];
+}
+
+/** Rows from a copy of Vio; they follow the rules of this history. */
+function replaceAll(rows) {
+  ensureLoaded();
+  visits.clear();
+  importVisits(rows);
+  dirty = true;
+  flushSync();
+}
+
 function matchText(hay, needle) {
   return String(hay || '')
     .toLowerCase()
@@ -723,6 +737,8 @@ module.exports = {
   recordVisit,
   recordQuery,
   importQueries,
+  all,
+  replaceAll,
   importVisits,
   retentionCutoffMs,
   suggest,

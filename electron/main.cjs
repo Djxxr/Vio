@@ -688,6 +688,7 @@ require('./ipc/register-popups.cjs').register(ipcDeps);
 require('./ipc/register-misc.cjs').register(ipcDeps);
 require('./ipc/register-site.cjs').register(ipcDeps);
 require('./ipc/register-translate.cjs').register(ipcDeps);
+require('./ipc/register-copy.cjs').register(ipcDeps);
 require('./ipc/register-downloads.cjs').register(ipcDeps);
 require('./ipc/register-bookmarks.cjs').register(ipcDeps);
 require('./ipc/register-notes.cjs').register(ipcDeps);
