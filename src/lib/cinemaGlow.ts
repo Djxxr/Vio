@@ -11,16 +11,19 @@ function glow(on: boolean): void {
   if (!on) return;
 
   const REACH = 150;
-  const EVERY_MS = 125;
+  const CHECK_MS = 125;
+  /** How long the light takes to follow the film. Shorter would flicker. */
+  const FOLLOW_MS = 35;
   const STRENGTH = 0.75;
   const W = 32;
   const H = 18;
 
-  /** Gives W x H pixels of the film, or null when there is nothing new. */
-  type Reader = (video: HTMLVideoElement) => Uint8Array | Uint8ClampedArray | null;
+  type Pixels = Uint8Array | Uint8ClampedArray;
+  /** `take` gives W x H pixels of the frame that `send` saw, or null while they are on the way. */
+  type Reader = { send: (video: HTMLVideoElement) => void; take: () => Pixels | null };
 
-  // On the graphics card the film never comes down to the processor, only 32 x 18 pixels do, and one
-  // tick later, so that nothing waits for them.
+  // On the graphics card the film never comes down to the processor, only 32 x 18 pixels do, and
+  // nothing waits for them.
   const cardReader = (): Reader | null => {
     const gl = document.createElement('canvas').getContext('webgl2', {
       failIfMajorPerformanceCaveat: true,
@@ -86,22 +89,22 @@ function glow(on: boolean): void {
     gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 4, gl.STREAM_READ);
     const pixels = new Uint8Array(W * H * 4);
     let sent: WebGLSync | null = null;
-    return (video) => {
-      if (gl.isContextLost()) throw new Error('context lost');
-      let ready = false;
-      if (sent) {
+    return {
+      send: (video) => {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+        sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+      },
+      take: () => {
+        if (gl.isContextLost() || !sent) throw new Error('context lost');
         if (gl.clientWaitSync(sent, 0, 0) === gl.TIMEOUT_EXPIRED) return null;
         gl.deleteSync(sent);
         sent = null;
         gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
-        ready = true;
-      }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-      sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      return ready ? pixels : null;
+        return pixels;
+      },
     };
   };
 
@@ -111,17 +114,17 @@ function glow(on: boolean): void {
     canvas.height = H;
     const paint = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     if (!paint) return null;
-    return (video) => {
-      paint.drawImage(video, 0, 0, W, H);
-      return paint.getImageData(0, 0, W, H).data;
+    return {
+      send: (video) => paint.drawImage(video, 0, 0, W, H),
+      take: () => paint.getImageData(0, 0, W, H).data,
     };
   };
 
   let onCard = true;
-  let read = cardReader();
-  if (!read) {
+  let reader = cardReader();
+  if (!reader) {
     onCard = false;
-    read = plainReader();
+    reader = plainReader();
   }
 
   const light = new Float32Array(W * H * 3);
@@ -129,8 +132,8 @@ function glow(on: boolean): void {
   let filled = false;
 
   /** Mixes the new picture into the last ones and blurs the result into `soft`. */
-  const mix = (pixels: Uint8Array | Uint8ClampedArray) => {
-    const part = filled ? 0.35 : 1;
+  const mix = (pixels: Pixels, passed: number) => {
+    const part = filled ? 1 - Math.exp(-passed / FOLLOW_MS) : 1;
     filled = true;
     for (let i = 0; i < W * H; i++) {
       const r = pixels[i * 4];
@@ -277,44 +280,106 @@ function glow(on: boolean): void {
   };
 
   let watched: HTMLVideoElement | null = null;
-  let shownAt = -1;
-  let ticksSame = 0;
+  let frameCall = 0;
+  let onTheWay = false;
+  let sentAt = 0;
+  let litAt = 0;
+  // Slow computers get the light less often instead of losing frames of the film.
+  let restMs = 0;
+  let last: Pixels | null = null;
+
+  const take = (tries: number) => {
+    if (!reader || !onTheWay) return;
+    const start = performance.now();
+    try {
+      const pixels = reader.take();
+      if (!pixels) {
+        if (tries > 30) onTheWay = false;
+        else requestAnimationFrame(() => take(tries + 1));
+        return;
+      }
+      last = pixels;
+    } catch {
+      reader = onCard ? plainReader() : null;
+      onCard = false;
+      onTheWay = false;
+      return;
+    }
+    onTheWay = false;
+    if (!placed) return;
+    mix(last, start - litAt);
+    draw();
+    litAt = start;
+    restMs = restMs * 0.9 + (performance.now() - start) * 1.2;
+  };
+  const send = () => {
+    if (!reader || !watched || onTheWay || watched.readyState < 2) return;
+    const start = performance.now();
+    if (start - sentAt < restMs) return;
+    sentAt = start;
+    onTheWay = true;
+    try {
+      reader.send(watched);
+    } catch {
+      onTheWay = false;
+      reader = onCard ? plainReader() : null;
+      onCard = false;
+      return;
+    }
+    restMs += (performance.now() - start) * 1.2;
+    if (onCard) requestAnimationFrame(() => take(0));
+    else take(0);
+  };
+  /** Runs with every frame of the film that comes on the screen. */
+  const onFrame = () => {
+    frameCall = watched?.requestVideoFrameCallback(onFrame) ?? 0;
+    if (placed) send();
+  };
+
   const resized = new ResizeObserver(() => {
-    if (placed && !place(watched)) hide();
+    if (!placed) return;
+    if (!place(watched)) hide();
+    else if (filled) draw();
   });
-  const step = () => {
+  const check = () => {
     const video = document.querySelector<HTMLVideoElement>('video.html5-main-video');
     if (video !== watched) {
-      if (watched) resized.unobserve(watched);
+      if (watched) {
+        resized.unobserve(watched);
+        watched.cancelVideoFrameCallback(frameCall);
+      }
       watched = video;
-      if (video) resized.observe(video);
+      if (video) {
+        resized.observe(video);
+        frameCall = video.requestVideoFrameCallback(onFrame);
+      }
     }
     const before = placed;
     if (!place(video)) {
       hide();
       return;
     }
-    // A stopped film needs a few more looks, until the light settles.
-    ticksSame = video?.currentTime === shownAt && filled ? ticksSame + 1 : 0;
-    shownAt = video?.currentTime ?? -1;
-    let pixels: ReturnType<Reader> = null;
-    if (video && read && video.readyState > 1 && !video.seeking && ticksSame < 12) {
-      try {
-        pixels = read(video);
-      } catch {
-        read = onCard ? plainReader() : null;
-        onCard = false;
-      }
+    if (!filled) send();
+    else if (last && performance.now() - litAt > CHECK_MS && settle < 4) {
+      // The film stands: bring the light to where it was going.
+      settle++;
+      mix(last, CHECK_MS);
+      draw();
+    } else {
+      if (performance.now() - litAt <= CHECK_MS) settle = 0;
+      if (before !== placed) draw();
     }
-    if (pixels) mix(pixels);
-    if (pixels || (before !== placed && filled)) draw();
   };
-  const timer = setInterval(step, EVERY_MS);
-  step();
+  let settle = 0;
+  const timer = setInterval(check, CHECK_MS);
+  check();
   w.__vioGlow = {
     stop: () => {
       clearInterval(timer);
       resized.disconnect();
+      watched?.cancelVideoFrameCallback(frameCall);
+      onTheWay = false;
+      placed = '';
       for (const { canvas } of sides) canvas.remove();
     },
   };
