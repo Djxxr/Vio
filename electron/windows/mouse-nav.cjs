@@ -127,5 +127,4 @@ module.exports = {
   attachSideButtons,
   attachAppCommandFallback,
   emitNav,
-  attachMouseListeners: attachSideButtons,
 };

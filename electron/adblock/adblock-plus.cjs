@@ -1216,38 +1216,6 @@ function getPageScript(pageUrl) {
   return '';
 }
 
-function shouldBlock(url, sourceUrl) {
-  if (!ghosteryBlockingWanted()) return false;
-  if (!blocker) return false;
-  if (isAllowlistedUrl(url)) return false;
-  try {
-    const { Request } = require('@ghostery/adblocker');
-    let hostname = '';
-    try {
-      hostname = new URL(url).hostname;
-    } catch {
-      return false;
-    }
-    const src = sourceUrl || url;
-    const request = Request.fromRawDetails({
-      url,
-      type: 'other',
-      sourceUrl: src,
-      sourceHostname: (() => {
-        try {
-          return new URL(src).hostname;
-        } catch {
-          return hostname;
-        }
-      })(),
-    });
-    const result = blocker.match(request);
-    return shouldCancelMatch(request, result);
-  } catch {
-    return false;
-  }
-}
-
 function getListsStatus() {
   let metaAt = 0;
   try {
@@ -1336,7 +1304,6 @@ module.exports = {
   getStatus,
   getCosmeticCss,
   getPageScript,
-  shouldBlock,
   isTracker,
   getListsStatus,
   getBuiltinExceptions,

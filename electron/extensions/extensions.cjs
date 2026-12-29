@@ -1800,7 +1800,6 @@ module.exports = {
   initChromeApi,
   trackGuestTab,
   getContextMenuItems,
-  getChromeApi: () => chromeExtApi,
   setInstallAskHandler,
   respondInstallAsk,
   setChangedListener,

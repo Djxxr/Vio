@@ -58,7 +58,6 @@ const attached = new Set();
 const noisePreloads = new WeakMap();
 const seeds = new WeakMap();
 
-let trackerHosts = new Set();
 const storePath = () => path.join(app.getPath('userData'), 'djxxr-privacy.json');
 
 /** Drops entries such as `com.pl`, saved by older versions: they switched off every .com.pl site. */
@@ -154,20 +153,6 @@ function applyChromeClientHints(headers) {
   }
 }
 
-function setTrackerHosts(hosts) {
-  trackerHosts = new Set((hosts || []).map((h) => String(h).toLowerCase()));
-}
-
-function isTrackerHost(host) {
-  const h = String(host || '').toLowerCase();
-  if (!h) return false;
-  if (trackerHosts.has(h)) return true;
-  for (const t of trackerHosts) {
-    if (h === t || h.endsWith('.' + t)) return true;
-  }
-  return false;
-}
-
 function setConfig(next) {
   const { siteExceptions, clearOnQuitKeep, ...rest } = next || {};
   cfg = { ...cfg, ...rest };
@@ -254,8 +239,7 @@ function attachToSession(ses, opts) {
   opts = opts || {};
   loadSiteExceptions();
   const isTrackerUrl = (url, pageUrl, type) => {
-    if (typeof opts.isTracker === 'function') return opts.isTracker(url, pageUrl, type);
-    return isTrackerHost(hostOf(url));
+    return typeof opts.isTracker === 'function' && opts.isTracker(url, pageUrl, type);
   };
   /**
    * Must cookies of this request be dropped? The page is taken from the tab itself: judging by
@@ -568,7 +552,6 @@ module.exports = {
   forgetSite,
   clearOnQuitIfNeeded,
   applyDoh,
-  setTrackerHosts,
   chromeUa: function () { return CHROME_UA; },
   CHROME_UA,
 };

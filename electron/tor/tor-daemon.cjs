@@ -766,19 +766,6 @@ function parseCircuitStatus(lines) {
   return out;
 }
 
-async function getBootstrapPhase() {
-  if (!control) await connectControl();
-  if (!control) return { ok: false, percent: bootProgress, raw: '' };
-  try {
-    const raw = await control.bootstrapPhase();
-    const m = String(raw).match(/PROGRESS=(\d+)/i);
-    if (m) bootProgress = Number(m[1]);
-    return { ok: true, percent: bootProgress, raw: String(raw) };
-  } catch (err) {
-    return { ok: false, percent: bootProgress, error: String(err.message || err) };
-  }
-}
-
 function waitForSocks(timeoutMs = 180000) {
   const started = Date.now();
   return new Promise((resolve, reject) => {
@@ -1057,7 +1044,6 @@ module.exports = {
   validateBridgeLine,
   signalNewnym,
   getCircuitStatus,
-  getBootstrapPhase,
   connectControl,
   parseCircuitStatus,
   builtinBridges,
