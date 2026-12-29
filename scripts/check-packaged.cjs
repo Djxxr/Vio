@@ -216,11 +216,11 @@ async function verify() {
     userData,
   );
   check('ad blocking ready', (await shell(page, 'adblockStatus()')).ready === true);
-  const lists = await shell(page, 'adblockUpdateLists()');
+  const lists = (await shell(page, 'adblockUpdateLists()')).init;
   check(
     'ad blocking builds its lists',
-    !lists.lastError && Date.now() - lists.listsUpdatedAt < 60_000,
-    `${lists.lastError} ${lists.listsUpdatedAt}`,
+    lists.ok && lists.fromCache === false,
+    JSON.stringify(lists),
   );
   check('password strength works', (await shell(page, "passwordsStrength('abc')")).score === 0);
   if (windows) await shareScreen(page);
