@@ -355,7 +355,9 @@ function handleWindowOpen(openerWc, ctx) {
   });
 
   if (decision === 'open-tab') {
-    if (!blank && ctx.onOpenUrl) ctx.onOpenUrl(url, { background });
+    if (!blank && ctx.onOpenUrl) {
+      ctx.onOpenUrl(url, { background, opener: openerUrl, referrer: ctx.referrer, post: ctx.post });
+    }
     return { action: 'deny' };
   }
   if (decision === 'block') {

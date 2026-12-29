@@ -5,6 +5,7 @@ const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 const extensions = require('../extensions/extensions.cjs');
 const { isPanel } = require('../extensions/side-panel.cjs');
 const { cleanLinks } = require('../privacy/clean-links.cjs');
+const { openers } = require('../privacy/opened-by-page.cjs');
 
 function createWireGuest(deps) {
   const {
@@ -141,6 +142,9 @@ function createWireGuest(deps) {
       },
       onOpenUrl: (url, extra = {}) => {
         const host = hostFor(guestWc);
+        if (!torMode && extra.opener) {
+          openers.note({ url, opener: extra.opener, referrer: extra.referrer, post: extra.post });
+        }
         host?.webContents.send('shell:open-url', {
           url,
           tor: torMode,

@@ -532,6 +532,8 @@ function attachNavigationGuards(wc, opts = {}) {
       url: details.url,
       disposition: details.disposition,
       features: details.features,
+      referrer: details.referrer?.url || '',
+      post: details.postBody || null,
       torMode,
       isAllowedNav: (url) => isAllowedFrom(wc.getURL(), url),
       onOpenUrl: opts.onOpenUrl,

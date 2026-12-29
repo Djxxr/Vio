@@ -11,6 +11,7 @@ const site = require('../lib/site.cjs');
 const { reachesLocal } = require('./local-network.cjs');
 const { fingerprintNoise } = require('./fingerprint-noise.cjs');
 const { cleanLinks } = require('./clean-links.cjs');
+const { openers, headersFrom } = require('./opened-by-page.cjs');
 
 function chromeVersion() {
   return uaChrome.chromeMajor();
@@ -295,12 +296,36 @@ function attachToSession(ses, opts) {
   ses.webRequest.onBeforeRequest?.(
     { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] },
     (details, callback) => {
+      const form = openers.takePost(details);
+      if (form && details.webContents) {
+        const wc = details.webContents;
+        callback({ cancel: true });
+        setImmediate(() => {
+          if (!wc.isDestroyed()) wc.loadURL(details.url, form).catch(() => {});
+        });
+        return;
+      }
       const to = cleanLinks.target(details);
       callback(to ? { redirectURL: to } : {});
     },
   );
 
   ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
+    const sender = openers.senderOf(details);
+    if (!sender) {
+      checkLocal(details, callback);
+      return;
+    }
+    headersFrom(sender, details, ses).then(
+      (requestHeaders) => checkLocal({ ...details, referrer: sender.referrer || '', requestHeaders }, callback),
+      (err) => {
+        console.warn('[privacy] opened by a page', err && err.message);
+        callback({ cancel: true });
+      },
+    );
+  });
+
+  function checkLocal(details, callback) {
     let local = false;
     try {
       local = mayGoLocal(details);
@@ -316,7 +341,7 @@ function attachToSession(ses, opts) {
       },
       () => callback({ cancel: true }),
     );
-  });
+  }
 
   function sendHeaders(details, callback) {
     if (/^wss?:/i.test(details.url)) {
