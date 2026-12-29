@@ -640,6 +640,8 @@ function getDocumentStartCosmetics(event, url) {
     // Two lists often carry the same script, and each copy wraps fetch and JSON.parse once more.
     const scripts = [...new Set(r.scripts)];
     return {
+      // The lists turn general rules off on YouTube, so there is nothing to look for later.
+      watch: !isYouTubeHost(hostname),
       styles: r.styles || '',
       scripts: scripts.filter((code) => !ISOLATED_SCRIPTLET.test(code)),
       isolated: scripts.filter((code) => ISOLATED_SCRIPTLET.test(code)),
@@ -654,16 +656,9 @@ function installCosmeticDedupe(b) {
   if (!b || b.__vioDocStartDedupe || typeof b.onInjectCosmeticFilters !== 'function') return;
   b.__vioDocStartDedupe = true;
   const original = b.onInjectCosmeticFilters;
-  b.onIsMutationObserverEnabled = async (event) => {
-    try {
-      return !isYouTubeHost(parseHost(event.senderFrame.url).hostname);
-    } catch {
-      return true;
-    }
-  };
+  // adblock-document-start-preload.cjs watches the page instead, at a fraction of the cost.
+  b.onIsMutationObserverEnabled = async () => false;
   b.onInjectCosmeticFilters = async (event, url, msg) => {
-    // The lists turn general rules off on YouTube, so looking for them there after every change of the
-    // page finds nothing and only holds the film up.
     if (msg !== undefined && isYouTubeHost(parseHost(url).hostname)) return;
     if (isAllowlistedUrl(String(url)) || isExceptedPage(senderPageUrl(event, url))) return;
     if (msg === undefined) {

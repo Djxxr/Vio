@@ -33,9 +33,10 @@ assert.match(
 const adblock = read('electron/adblock/adblock-plus.cjs');
 assert.match(
   adblock,
-  /onIsMutationObserverEnabled = async[\s\S]{0,60}return !isYouTubeHost/,
-  'on YouTube the adblock must not search the page after every change',
+  /onIsMutationObserverEnabled = async \(\) => false/,
+  'the slow monitor stays off',
 );
+assert.match(adblock, /watch: !isYouTubeHost\(hostname\)/, 'nothing to look for on YouTube');
 assert.match(adblock, /\[\.\.\.new Set\(r\.scripts\)\]/, 'each script once');
 
 console.log('smooth-video: ok');
