@@ -186,6 +186,25 @@ async function runUserScript(name, port, app, targets) {
   }
 }
 
+/** What Claude tells a page of claude.ai inside its panel. Without an answer the panel does not start. */
+async function askClaudePanel(port, id, panel) {
+  await panel.ev(`(() => {
+    const f = document.createElement('iframe');
+    f.src = 'https://claude.ai/robots.txt';
+    document.body.append(f);
+  })()`);
+  await cdp.sleep(6000);
+  const all = await cdp.targets(port);
+  const frame = all.find((t) => t.type === 'iframe' && t.url.startsWith('https://claude.ai/'));
+  if (!frame) return `no frame: ${all.map((t) => `${t.type} ${t.url.slice(0, 60)}`).join(' | ')}`;
+  const page = await cdp.attach(frame);
+  return page.ev(`Promise.race([
+    new Promise((r) => chrome.runtime.sendMessage('${id}', { type: 'get_sidepanel_host_info' }, (a) =>
+      r(JSON.stringify(a ?? chrome.runtime.lastError?.message ?? null)))),
+    new Promise((r) => setTimeout(r, 8000, 'silent')),
+  ])`);
+}
+
 /** One extension in a fresh Vio, so that none can spoil the test of the next. */
 async function test(name, id, lines) {
   fs.rmSync(userData, { recursive: true, force: true });
@@ -316,6 +335,8 @@ async function test(name, id, lines) {
         const text =
           "location.pathname+location.search+' '+document.body.innerText.trim().replace(/\\s+/g,' ').slice(0,300)";
         say('page:', await p.ev(text).catch(String));
+        if (name === 'Claude' && /sidepanel/.test(t.url))
+          say('tells its panel:', await askClaudePanel(port, id, p).catch(String));
       }
       const shot = await app.send('Page.captureScreenshot', { format: 'png' });
       if (shot.result?.data)
