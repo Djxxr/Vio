@@ -53,8 +53,11 @@ function attachCertificateHandler(guestWc, opts = {}) {
   if (!guestWc || guestWc.isDestroyed() || guestWc.__djxxrCertHook) return;
   guestWc.__djxxrCertHook = true;
 
-  guestWc.on('certificate-error', (event, url, error, certificate, callback, isMainFrame) => {
+  guestWc.on('certificate-error', (event, url, error, certificate, answer, isMainFrame) => {
     event.preventDefault();
+    // Electron 45 reads the address once more after this event, and an answer given at once has already
+    // freed it: the whole program went down (electron/electron#55799).
+    const callback = (proceed) => setImmediate(() => answer(proceed));
     const host = hostFromUrl(url);
     const key = host && certificate?.fingerprint ? `${host} ${certificate.fingerprint}` : '';
     if (key && (trusted.has(key) || sessionTrusted.get(guestWc.session)?.has(key))) {
