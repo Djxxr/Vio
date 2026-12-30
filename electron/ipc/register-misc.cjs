@@ -5,6 +5,7 @@ const sessionCookies = require('../data/session-cookies.cjs');
 const secondAccount = require('../lib/second-account.cjs');
 const fs = require('node:fs');
 const C = require('./channels.cjs');
+const siteLogin = require('../security/site-login.cjs');
 const mediaDevices = require('../media/devices.cjs');
 
 function register(deps) {
@@ -478,6 +479,10 @@ function register(deps) {
     wrapApp((_e, origin, permission) =>
       security.revokePermission(String(origin || ''), permission ? String(permission) : undefined),
     ),
+  );
+  ipcMain.handle(
+    C.LOGIN_RESPOND,
+    wrapApp((event, askId, answer) => siteLogin.respond(event.sender, askId, answer)),
   );
   ipcMain.handle(
     C.PERMISSIONS_RESPOND,

@@ -1931,6 +1931,16 @@
     "noVideo": "Nie udało się włączyć kamery.",
     "noAudio": "Nie udało się włączyć mikrofonu."
   },
+  "loginAsk": {
+    "title": "Logowanie",
+    "site": "Zaloguj się na",
+    "proxy": "Serwer proxy pyta o login:",
+    "insecure": "Połączenie nie jest szyfrowane, więc inni w sieci mogą zobaczyć hasło.",
+    "again": "Zły login lub hasło.",
+    "name": "Nazwa użytkownika",
+    "password": "Hasło",
+    "submit": "Zaloguj"
+  },
   "news": {
     "title": "Co nowego",
     "never": "Nie pokazuj więcej",

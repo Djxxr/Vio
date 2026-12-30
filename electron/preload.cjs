@@ -306,6 +306,12 @@ contextBridge.exposeInMainWorld('shell', {
   siteSetPermission: (webContentsId, name, allow) =>
     ipcRenderer.invoke('shell:site-set-permission', webContentsId, name, allow),
   siteClearData: (webContentsId) => ipcRenderer.invoke('shell:site-clear-data', webContentsId),
+  onLoginAsk: (cb) => {
+    const handler = (_e, ask) => cb(ask);
+    ipcRenderer.on('shell:login-ask', handler);
+    return () => ipcRenderer.removeListener('shell:login-ask', handler);
+  },
+  loginRespond: (askId, answer) => ipcRenderer.invoke('shell:login-respond', askId, answer),
   onPermissionAsk: (cb) => {
     const handler = (_e, req) => cb(req);
     ipcRenderer.on('shell:permission-ask', handler);

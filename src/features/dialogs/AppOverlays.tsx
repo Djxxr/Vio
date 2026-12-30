@@ -11,6 +11,7 @@ import type { SaveOffer } from '../tabs';
 import { SaveOfferBar } from '../passwords';
 import { DefaultBrowserBar } from '../default-browser';
 import { News } from '../news';
+import { LoginPrompt } from './LoginPrompt';
 import { UpdateBar } from '../update';
 import { DrivenPageBar } from './DrivenPageBar';
 import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
@@ -292,6 +293,7 @@ export function StageOverlays({
         </div>
       )}
       <News />
+      <LoginPrompt />
       <ScreenPicker />
       <DrivenPageBar webContentsId={activeWcId} />
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />

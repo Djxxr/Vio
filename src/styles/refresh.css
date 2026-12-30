@@ -1534,6 +1534,22 @@ html.tab-dragging iframe {
   margin-top: 12px;
 }
 
+.login-pop {
+  display: grid;
+  gap: 10px;
+}
+.login-pop .pw-field > :first-child {
+  flex: 1;
+}
+.login-pop .perm-pop-actions {
+  margin-top: 2px;
+}
+.login-pop-note {
+  margin: 0;
+  color: var(--fg-2);
+  line-height: 1.4;
+}
+
 .vio-toasts {
   position: fixed;
   left: 50%;

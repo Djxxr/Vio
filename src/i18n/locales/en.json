@@ -1931,6 +1931,16 @@
     "noVideo": "The camera could not be turned on.",
     "noAudio": "The microphone could not be turned on."
   },
+  "loginAsk": {
+    "title": "Sign in",
+    "site": "Sign in to",
+    "proxy": "The proxy asks for a sign-in:",
+    "insecure": "The connection is not encrypted, so others on the network can see the password.",
+    "again": "Wrong name or password.",
+    "name": "User name",
+    "password": "Password",
+    "submit": "Sign in"
+  },
   "news": {
     "title": "What's new",
     "never": "Don't show again",

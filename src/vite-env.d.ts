@@ -1110,6 +1110,22 @@ declare global {
       tabDrag?: (on: boolean) => Promise<void>;
       /** Asks when one of these pages has changes that were not saved. */
       tabsMayClose?: (webContentsIds: number[]) => Promise<boolean>;
+      /** A site or a proxy asks for a name and a password by itself. */
+      onLoginAsk?: (
+        cb: (ask: {
+          askId: string;
+          cancel?: boolean;
+          host?: string;
+          proxy?: boolean;
+          again?: boolean;
+          insecure?: boolean;
+          webContentsId?: number;
+        }) => void,
+      ) => () => void;
+      loginRespond?: (
+        askId: string,
+        answer: { name: string; password: string } | null,
+      ) => Promise<boolean>;
       tabUnsaved?: (webContentsId: number) => Promise<boolean>;
       tabDrop?: (x: number) => Promise<void>;
       onTabDrag?: (cb: (on: boolean) => void) => () => void;

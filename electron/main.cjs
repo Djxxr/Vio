@@ -40,6 +40,7 @@ const appSession = require('./data/session.cjs');
 const downloads = require('./data/downloads.cjs');
 const homeBg = require('./system/home-bg.cjs');
 const unsaved = require('./windows/unsaved.cjs');
+const siteLogin = require('./security/site-login.cjs');
 const contextMenu = require('./windows/context-menu.cjs');
 const windowMode = require('./windows/window-mode.cjs');
 const certificate = require('./security/certificate.cjs');
@@ -246,6 +247,7 @@ app.whenReady().then(async () => {
   certificate.init();
   require('./splash/splash.cjs').start();
 
+  siteLogin.attach(app, activeAppWindow);
   app.on('web-contents-created', (_e, contents) => {
     try {
       require('./windows/webcontents-events.cjs').patchWebContents(contents);
@@ -264,6 +266,7 @@ app.whenReady().then(async () => {
     });
     try {
       unsaved.attach(contents);
+      siteLogin.watch(contents);
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
         if (require('./extensions/side-panel.cjs').claimGuest(contents, extensions.openFromPanel))
           return;
