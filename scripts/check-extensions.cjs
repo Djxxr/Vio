@@ -197,7 +197,8 @@ async function askClaudePanel(port, id, panel, say) {
   await cdp.sleep(12_000);
   const all = await cdp.targets(port);
   const frame = all.find((t) => t.type === 'iframe' && t.url.startsWith('https://claude.ai/'));
-  if (!frame) return `no frame: ${all.map((t) => `${t.type} ${t.url.slice(0, 60)}`).join(' | ')}`;
+  if (!frame)
+    return say(`no frame: ${all.map((t) => `${t.type} ${t.url.slice(0, 60)}`).join(' | ')}`);
   const page = await cdp.attach(frame);
   say('frame:', await page.ev("location.href + ' ' + document.body.innerText.slice(0, 300)"));
   // FIND looks through the scripts of the page too.
@@ -214,12 +215,25 @@ async function askClaudePanel(port, id, panel, say) {
     return [urls.length + ' scripts', ...out].join('\\n');
   })()`);
   for (const line of String(found).split('\n')) say('  page', line);
-  return page.ev(`Promise.race([
-    (async () => typeof chrome === 'undefined' || !chrome.runtime ? 'no chrome.runtime' :
-      new Promise((r) => chrome.runtime.sendMessage('${id}', { type: 'get_sidepanel_host_info' }, (a) =>
-        r(JSON.stringify(a ?? chrome.runtime.lastError?.message ?? null)))))(),
-    new Promise((r) => setTimeout(r, 8000, 'silent')),
-  ])`);
+  const ask = () =>
+    page.ev(`(async () => {
+      const from = performance.now();
+      const answer = await Promise.race([
+        (async () => typeof chrome === 'undefined' || !chrome.runtime ? 'no chrome.runtime' :
+          new Promise((r) => chrome.runtime.sendMessage('${id}', { type: 'get_sidepanel_host_info' }, (a) =>
+            r(JSON.stringify(a ?? chrome.runtime.lastError?.message ?? null)))))(),
+        new Promise((r) => setTimeout(r, 15000, 'silent')),
+      ]);
+      return Math.round(performance.now() - from) + ' ms ' + answer.slice(0, 300);
+    })()`);
+  say('tells its panel:', await ask());
+  // The worker is asleep after half a minute.
+  await cdp.sleep(50_000);
+  say(
+    'worker:',
+    (await cdp.targets(port)).some((t) => t.type === 'service_worker') ? 'runs' : 'sleeps',
+  );
+  say('after a rest:', await ask());
 }
 
 /** One extension in a fresh Vio, so that none can spoil the test of the next. */
@@ -353,7 +367,7 @@ async function test(name, id, lines) {
           "location.pathname+location.search+' '+document.body.innerText.trim().replace(/\\s+/g,' ').slice(0,300)";
         say('page:', await p.ev(text).catch(String));
         if (name === 'Claude' && /sidepanel/.test(t.url))
-          say('tells its panel:', await askClaudePanel(port, id, p, say).catch(String));
+          await askClaudePanel(port, id, p, say).catch((err) => say('panel:', err));
       }
       const shot = await app.send('Page.captureScreenshot', { format: 'png' });
       if (shot.result?.data)
@@ -373,7 +387,7 @@ async function test(name, id, lines) {
   fs.mkdirSync(out, { recursive: true });
   for (const [name, id] of chosen) {
     const lines = [];
-    const limit = cdp.sleep(150_000).then(() => lines.push('TOOK TOO LONG'));
+    const limit = cdp.sleep(240_000).then(() => lines.push('TOOK TOO LONG'));
     await Promise.race([
       limit,
       test(name, id, lines).catch((err) => lines.push(`TEST FAILED ${err.message}`)),
