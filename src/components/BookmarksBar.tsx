@@ -108,9 +108,6 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
   const removeFolder = useStore((s) => s.removeBookmarkFolder);
   const addBookmarkFolder = useStore((s) => s.addBookmarkFolder);
   const updateBookmarkFolder = useStore((s) => s.updateBookmarkFolder);
-  const updateTab = useStore((s) => s.updateTab);
-  const activeId = useStore((s) => s.activeId);
-  const setView = useStore((s) => s.setView);
   const newTab = useStore((s) => s.newTab);
   const linkPreview = useLinkPreview(linkPreviewEnabled && show);
 
@@ -254,9 +251,8 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
   }, [menuOpen, closeFolders]);
 
   const openAllBookmarks = useCallback(() => {
-    updateTab(activeId, { url: BOOKMARKS_URL, title: t('pages.bookmarks') });
-    setView('browser');
-  }, [activeId, setView, t, updateTab]);
+    useStore.getState().openLibrary(BOOKMARKS_URL);
+  }, []);
 
   const events: EntryEvents = {
     markOf: drag.markOf,

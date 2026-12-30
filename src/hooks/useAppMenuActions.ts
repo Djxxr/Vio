@@ -140,25 +140,24 @@ export function useAppMenuActions({
     openSitePermissions: () => setSettingsTab('privacy'),
     openHistory: () => {
       if (activeIsTor) return;
-      navigateActive(HISTORY_URL);
+      useStore.getState().openLibrary(HISTORY_URL);
     },
     openBookmarks: () => {
       if (activeIsTor) return;
-      navigateActive(BOOKMARKS_URL);
+      useStore.getState().openLibrary(BOOKMARKS_URL);
     },
     openDownloads: () => {
       if (activeIsTor) return;
-      navigateActive(DOWNLOADS_URL);
+      useStore.getState().openLibrary(DOWNLOADS_URL);
     },
     openExtensions: () => {
       if (activeIsTor) return;
-      navigateActive(EXTENSIONS_URL);
+      useStore.getState().openLibrary(EXTENSIONS_URL);
     },
     clearBrowsingData: () => setClearDataOpen(true),
     zoomOut: () => bumpZoom(-0.1),
     zoomIn: () => bumpZoom(0.1),
-    zoomReset: () =>
-      applyZoom(zoomFactorForHost(useStore.getState().settings.zoomFactors, null)),
+    zoomReset: () => applyZoom(zoomFactorForHost(useStore.getState().settings.zoomFactors, null)),
     zoomPercent,
     toggleFullscreen: () => {
       void window.shell?.windowToggleFullscreen?.();

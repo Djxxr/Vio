@@ -3,7 +3,7 @@
 // Drives a packaged Vio like a user would. For throwaway profiles only: it writes into the real one.
 //   node scripts/check-packaged.cjs fill <vio> <state.json>     puts data into the profile (run with the old version)
 //   node scripts/check-packaged.cjs verify <vio> <state.json>   the new version has to find all of it, and work
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const cdp = require('./bench/cdp.cjs');
@@ -187,6 +187,35 @@ async function shareScreen(page) {
   check('sharing: the chosen screen arrives', /^stream/.test(await result), await result);
 }
 
+/** Real keys, as from a keyboard: the ones that a script sends to a page never reach the program. */
+async function pageKeysFirst(app, site) {
+  const press = (keys) =>
+    spawnSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      `$s = New-Object -ComObject WScript.Shell; $s.AppActivate(${app.child.pid}); Start-Sleep -m 500; $s.SendKeys('${keys}')`,
+    ]);
+  const { page } = app;
+  const find = () => page.ev("Boolean(document.querySelector('#find-in-page-input'))");
+  const focus = () =>
+    page.ev(
+      "document.querySelector('[id=find-in-page-input]')?.blur(); [...document.querySelectorAll('webview')].find((w) => /example\\.com/.test(w.getURL())).focus()",
+    );
+  await site.ev(
+    "window.stop1 = (e) => { if (e.ctrlKey && e.key === 'f') { window.got = 1; e.preventDefault(); } }; addEventListener('keydown', stop1); 1",
+  );
+  await focus();
+  press('^f');
+  await cdp.sleep(1500);
+  check('Ctrl+F: the page comes first', (await site.ev('window.got')) === 1 && !(await find()));
+  await site.ev("removeEventListener('keydown', stop1); 1");
+  await focus();
+  press('^f');
+  await cdp.sleep(1500);
+  check('Ctrl+F: Vio when the page does not want it', await find());
+  press('{ESC}');
+}
+
 async function startsWithSystem(page) {
   const first = await shell(page, 'loginStartGet()');
   const on = await shell(page, 'loginStartSet(true)');
@@ -269,6 +298,7 @@ async function verify() {
   );
   check('pages hear that nothing was decided yet', state === 'default prompt', state);
   if (windows) await startsWithSystem(page);
+  if (windows) await pageKeysFirst(app, site);
   if (windows) await shareScreen(page);
   await shot(page, 'window');
   check('no errors in the interface', app.errors.length === 0, app.errors.join('\n'));

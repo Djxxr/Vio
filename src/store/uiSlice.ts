@@ -1,5 +1,5 @@
+import { titleForInternalUrl } from '../lib/tabNavigate';
 import type { StateCreator } from 'zustand';
-import { t } from '../i18n/core';
 import { DEFAULT_SIDE_APPS, SETTINGS_URL } from './constants';
 import type { StoreState } from './storeState';
 import { isTorTab } from './tabHelpers';
@@ -41,6 +41,7 @@ export type UiSlice = {
 
   setView: (v: StoreState['view']) => void;
   setSettingsTab: (t: SettingsTab) => void;
+  openLibrary: (url: string) => void;
   addSideApp: (s: Omit<SideApp, 'id'> & { id?: string }) => void;
   removeSideApp: (id: string) => void;
   reorderSideApps: (orderedIds: string[]) => void;
@@ -86,22 +87,32 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   setView: (v) => set({ view: v }),
   /** Settings are a tab like History or Bookmarks, so opening them never unloads the page. */
   setSettingsTab: (tab) => {
-    const { tabs, activeId, newTab, setActive, updateTab } = get();
+    const { tabs, activeId } = get();
     const active = tabs.find((x) => x.id === activeId);
     if (!active || isTorTab(active)) {
       set({ settingsTab: tab, view: 'settings' });
       return;
     }
     set({ settingsTab: tab });
-    if (active.url === SETTINGS_URL) return;
-    const title = t('common.settings');
-    const open = tabs.find((x) => x.url === SETTINGS_URL && !isTorTab(x));
+    get().openLibrary(SETTINGS_URL);
+  },
+  /** Settings, history and the like. Never in place of a page: what was typed or played there would be lost. */
+  openLibrary: (url) => {
+    const { tabs, activeId, newTab, setActive, updateTab } = get();
+    const active = tabs.find((x) => x.id === activeId);
+    if (!active || isTorTab(active)) return;
+    set({ view: 'browser' });
+    if (active.url === url) return;
+    // Otherwise the keyboard stays with the page that is no longer seen.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const title = titleForInternalUrl(url, false);
+    const open = tabs.find((x) => x.url === url && !isTorTab(x));
     if (active.url.startsWith('about:')) {
-      updateTab(active.id, { url: SETTINGS_URL, title });
+      updateTab(active.id, { url, title });
     } else if (open) {
       setActive(open.id);
     } else {
-      newTab(SETTINGS_URL, { besideId: active.id });
+      newTab(url, { besideId: active.id });
       updateTab(get().activeId, { title });
     }
   },

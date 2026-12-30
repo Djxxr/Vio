@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { matchChromeShortcut } from '../src/lib/shortcutsRegistry.ts';
+
+const Module = createRequire(import.meta.url)('node:module');
+const load = Module._load;
+let template;
+let focused = null;
+Module._load = function patched(id, ...rest) {
+  if (id !== 'electron') return load.call(this, id, ...rest);
+  return {
+    Menu: { buildFromTemplate: (t) => (template = t), setApplicationMenu() {} },
+    webContents: { getFocusedWebContents: () => focused },
+  };
+};
+const keys = createRequire(import.meta.url)('../electron/windows/page-first-keys.cjs');
+
+const press = (key, shift = false) => ({ key, ctrl: true, meta: false, alt: false, shift });
+assert.ok(keys.isPageFirst(press('s')));
+assert.ok(keys.isPageFirst(press('B', true)));
+assert.ok(!keys.isPageFirst(press('b')), 'bold text stays with the page');
+assert.ok(!keys.isPageFirst(press('S', true)));
+assert.ok(!keys.isPageFirst({ ...press('s'), alt: true }), 'AltGr writes a letter');
+// A page must not be able to keep these from the person.
+for (const key of ['t', 'n', 'w', 'l', 'Tab', '1']) assert.ok(!keys.isPageFirst(press(key)), key);
+
+keys.install();
+const items = template.find((m) => m.label === 'Page').submenu;
+items.forEach((item) => item.click());
+const page = {};
+const got = [];
+keys.attach(page, (payload) => got.push(payload));
+focused = page;
+items.forEach((item) => item.click());
+assert.equal(got.length, items.length, 'only for a page that has the focus');
+for (const payload of got) assert.ok(matchChromeShortcut(payload), payload.key);
+console.log('page-first-keys.test.mjs OK');

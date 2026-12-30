@@ -10,6 +10,9 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Vio pyta, zanim zamkniesz stronę z niezapisanym tekstem albo wyłączysz je w trakcie pobierania.
 - Ikona na karcie pokazuje dźwięk, włączony mikrofon i kamerę. Kliknięcie w głośnik wycisza kartę.
 - Nowe w ustawieniach: powiększenie dla wszystkich stron, najmniejsza czcionka i start razem z komputerem.
+- Skróty takie jak Ctrl+S, Ctrl+F i Ctrl+P działają najpierw na stronie, więc edytory zapisują tekst u siebie. Vio używa ich, gdy strona ich nie potrzebuje.
+- Historia, pobrane, zakładki i rozszerzenia otwierają się w nowej karcie, a nie w miejscu otwartej strony.
+- Po odłączeniu drugiego monitora okno Vio nie otwiera się już poza ekranem.
 - Strony dowiadują się, że mogą zapytać o powiadomienia, kamerę i mikrofon. Wcześniej część z nich od razu się poddawała.
 - Kliknięcie w powiadomienie otwiera kartę, z której przyszło.
 - Edytory w przeglądarce mogą otworzyć plik z dysku i zapisać w nim zmiany. Vio najpierw o to pyta.
@@ -28,6 +31,9 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Vio asks before you close a page with text that was not saved, or quit during a download.
 - An icon on the tab shows sound, the microphone and the camera in use. A click on the speaker mutes the tab.
 - New in settings: zoom for all pages, the smallest font and starting with the computer.
+- Shortcuts such as Ctrl+S, Ctrl+F and Ctrl+P go to the page first, so editors save the text themselves. Vio uses them when the page does not need them.
+- History, downloads, bookmarks and extensions open in a new tab, not in place of the page you had open.
+- After a second monitor is unplugged, the Vio window no longer opens outside the screen.
 - Pages learn that they may ask about notifications, the camera and the microphone. Some of them used to give up at once.
 - A click on a notification opens the tab that sent it.
 - Editors in the browser can open a file from the disk and save changes in it. Vio asks first.

@@ -235,6 +235,7 @@ app.whenReady().then(async () => {
   certificate.init();
   require('./splash/splash.cjs').start();
 
+  require('./windows/page-first-keys.cjs').install();
   siteLogin.attach(app, activeAppWindow);
   pageState.register();
   app.on('select-client-certificate', (event, wc, url, list, callback) => {

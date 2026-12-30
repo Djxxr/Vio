@@ -1,5 +1,4 @@
 import { openPageShot } from '../features/screenshot/open';
-import { t as tr } from '../i18n/core';
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { WebviewEl } from '../features/tabs';
@@ -222,14 +221,9 @@ export function useShortcuts({
           case 'bookmarkPage':
             openBookmarkDialog();
             return true;
-          case 'bookmarksManager': {
-            const st = useStore.getState();
-            const tab = st.tabs.find((t) => t.id === st.activeId);
-            if (isTorTab(tab)) return true;
-            st.updateTab(st.activeId, { url: BOOKMARKS_URL, title: tr('pages.bookmarks') });
-            st.setView('browser');
+          case 'bookmarksManager':
+            useStore.getState().openLibrary(BOOKMARKS_URL);
             return true;
-          }
           case 'toggleBookmarksBar': {
             const cur = useStore.getState().settings.bookmarksBarMode;
             const next = cur === 'never' ? 'always' : cur === 'always' ? 'newtab' : 'never';
@@ -239,22 +233,12 @@ export function useShortcuts({
             });
             return true;
           }
-          case 'history': {
-            const st = useStore.getState();
-            const tab = st.tabs.find((t) => t.id === st.activeId);
-            if (isTorTab(tab)) return true;
-            st.updateTab(st.activeId, { url: HISTORY_URL, title: tr('pages.history') });
-            st.setView('browser');
+          case 'history':
+            useStore.getState().openLibrary(HISTORY_URL);
             return true;
-          }
-          case 'downloads': {
-            const st = useStore.getState();
-            const tab = st.tabs.find((t) => t.id === st.activeId);
-            if (isTorTab(tab)) return true;
-            st.updateTab(st.activeId, { url: DOWNLOADS_URL, title: tr('pages.downloads') });
-            st.setView('browser');
+          case 'downloads':
+            useStore.getState().openLibrary(DOWNLOADS_URL);
             return true;
-          }
           case 'findInPage':
             setFindOpen(true);
             window.setTimeout(() => {

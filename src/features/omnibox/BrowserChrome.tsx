@@ -446,7 +446,7 @@ export function BrowserChrome({
                   <ExtensionsPopup
                     open={extMenuOpen}
                     onClose={() => setExtMenuOpen(false)}
-                    onManage={() => navigateActive(EXTENSIONS_URL)}
+                    onManage={() => useStore.getState().openLibrary(EXTENSIONS_URL)}
                     tabId={guestWc[activeId] || null}
                   />
                 </Suspense>
@@ -524,7 +524,7 @@ export function BrowserChrome({
             onOpenAll={() => {
               if (activeIsTor) return;
               setDownloadsOpen(false);
-              navigateActive(DOWNLOADS_URL);
+              useStore.getState().openLibrary(DOWNLOADS_URL);
             }}
           />
           <AppMenu actions={menuActions} />

@@ -6,6 +6,7 @@ const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
 const extensions = require('../extensions/extensions.cjs');
 const { isPanel } = require('../extensions/side-panel.cjs');
 const { cleanLinks } = require('../privacy/clean-links.cjs');
+const pageFirst = require('./page-first-keys.cjs');
 const { openers } = require('../privacy/opened-by-page.cjs');
 
 function createWireGuest(deps) {
@@ -58,6 +59,9 @@ function createWireGuest(deps) {
   }
 
   function wireGuestChromeShortcuts(guestWc) {
+    pageFirst.attach(guestWc, (payload) =>
+      hostFor(guestWc)?.webContents.send('shell:shortcut', payload),
+    );
     guestWc.on('before-input-event', (event, input) => {
       // Ctrl/Meta release only (no other keys): lets the Ctrl+Tab switcher commit while a page has
       // focus.
@@ -93,6 +97,7 @@ function createWireGuest(deps) {
         return;
       }
 
+      if (pageFirst.isPageFirst(payload)) return;
       if (!shortcutsGuest.isGuestChromeShortcut(input)) {
         const normal = guestWc.session === session.fromPartition('persist:main');
         if (normal && extensions.runShortcut(input)) event.preventDefault();
