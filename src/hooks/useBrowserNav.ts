@@ -27,6 +27,7 @@ import {
   tabSessionPeekForward,
 } from '../lib/tabSessionHistory';
 import { markTypedUrl, recordVisitFromTab, type WebviewEl } from '../features/tabs';
+import { focusPage } from '../lib/tabWebview';
 import { HOME_URL, TOR_HOME_URL, isTorTab, normalizeInput, useStore } from '../store';
 
 export type UseBrowserNavArgs = {
@@ -340,6 +341,10 @@ export function useBrowserNav({
   );
 
   const closeFind = useCallback(() => {
+    if (document.activeElement?.id === 'find-in-page-input') {
+      (document.activeElement as HTMLElement).blur();
+      focusPage(activeId);
+    }
     setFindOpen(false);
     setFindQuery('');
     setFindActive(0);
@@ -348,7 +353,7 @@ export function useBrowserNav({
       findViewRef.current?.stopFindInPage?.('clearSelection');
     } catch {}
     findViewRef.current = null;
-  }, []);
+  }, [activeId]);
 
   useEffect(() => {
     closeFind();

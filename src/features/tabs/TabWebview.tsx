@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
+import { focusPage } from '../../lib/tabWebview';
 import { t } from '../../i18n/core';
 import { hostFromPageUrl, zoomFactorForHost } from '../../lib/pageHost';
 import { tabPartition } from '../../lib/tabPartition';
@@ -690,6 +691,10 @@ function TabWebviewInner({
     if (ref.current) sendAutofillConfig({ id: tab.id, mode: tab.mode }, ref.current);
     return () => closeAutofillMenu(tab.id);
   }, [pwSettings, tab.id, tab.mode, alive]);
+
+  useEffect(() => {
+    if (active) focusPage(tab.id, true);
+  }, [active, tab.id]);
 
   // The keyboard goes along with the address bar. If it stayed on the other side, a click there would
   // bring no focus event, and the bar would keep showing this page.

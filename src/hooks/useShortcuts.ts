@@ -11,7 +11,7 @@ import {
   type ShortcutHandlerKey,
   type ShortcutInput,
 } from '../lib/shortcutsRegistry';
-import { advanceTabSwitcher } from '../lib/tabSwitcher';
+import { advanceTabSwitcher, commitTabSwitcher } from '../lib/tabSwitcher';
 import {
   BOOKMARKS_URL,
   DOWNLOADS_URL,
@@ -466,7 +466,11 @@ export function useShortcuts({
 
   useEffect(() => {
     const off = window.shell?.onShortcut?.((payload) => {
-      if (payload.type === 'keyUp') return;
+      if (payload.type === 'keyUp') {
+        // Also when Ctrl was let go before the switcher could listen by itself.
+        commitTabSwitcher();
+        return;
+      }
       // Left by the page, but the person is typing in Vio itself.
       if (payload.left && document.hasFocus() && isEditableDomTarget(document.activeElement))
         return;

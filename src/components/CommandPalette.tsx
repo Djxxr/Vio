@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusPage } from '../lib/tabWebview';
 import { AnimatePresence, motion } from 'motion/react';
 import { Clock, Globe, Search, Settings2, Star } from 'lucide-react';
 import {
@@ -75,6 +76,12 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
     setQ('');
     setIdx(0);
     requestAnimationFrame(() => inputRef.current?.focus());
+    return () => {
+      // It is still on the screen while it fades away.
+      const held = document.activeElement;
+      if (held instanceof HTMLElement && held.closest('.cmdk-root')) held.blur();
+      focusPage(useStore.getState().activeId);
+    };
   }, [open]);
 
   const prefix = q.trim()[0];

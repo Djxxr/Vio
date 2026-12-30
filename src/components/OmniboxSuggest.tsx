@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatOmniboxIdleDisplay, isHttpNavigableUrl, splitOmniboxIdle } from '../lib/url-display';
-import { type Bang, type Shortcut, type Tab } from '../store';
+import { focusPage } from '../lib/tabWebview';
+import { useStore, type Bang, type Shortcut, type Tab } from '../store';
 import { SuggestList } from '../features/suggest/SuggestList';
 import { type SuggestItem } from '../features/suggest/suggestModel';
 import { useSuggestField } from '../features/suggest/useSuggestField';
@@ -98,7 +99,10 @@ export function OmniboxSuggest({
   }, [focused, value, inputRef]);
 
   const blurOmnibox = useCallback(() => {
-    requestAnimationFrame(() => inputRef.current?.blur());
+    requestAnimationFrame(() => {
+      inputRef.current?.blur();
+      focusPage(useStore.getState().activeId);
+    });
   }, [inputRef]);
 
   const runItem = (item: SuggestItem) => {
