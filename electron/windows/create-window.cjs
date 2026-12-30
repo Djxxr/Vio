@@ -1,10 +1,12 @@
 'use strict';
 
 const { pathToFileURL } = require('node:url');
+const { screen } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 const splash = require('../splash/splash.cjs');
 const movedPage = require('./moved-page.cjs');
 const unsaved = require('./unsaved.cjs');
+const { reachable } = require('./window-place.cjs');
 
 /**
  * BrowserWindow factory (moved from main.cjs).
@@ -101,9 +103,10 @@ function createCreateWindow(deps) {
         ].filter(Boolean),
       },
     };
-    if (!secondary && typeof win.x === 'number' && typeof win.y === 'number') {
-      opts.x = win.x;
-      opts.y = win.y;
+    if (!secondary) {
+      const areas = screen.getAllDisplays().map((d) => d.workArea);
+      const place = { x: win.x, y: win.y, width: opts.width, height: opts.height };
+      if (areas.length) Object.assign(opts, reachable(place, areas));
     }
     const at = optsExtra.bounds;
     if (secondary && at && [at.x, at.y, at.width, at.height].every((n) => Number.isFinite(n))) {
