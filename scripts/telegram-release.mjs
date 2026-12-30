@@ -39,6 +39,32 @@ export function buildMessage(version, notes) {
   ].join('\n');
 }
 
+/** Only when nothing left this computer. After any other error the message may have arrived already. */
+export function neverConnected(err) {
+  const cause = err?.cause;
+  const all = cause?.errors?.length ? cause.errors : [cause];
+  return all.every(
+    (e) =>
+      e?.code === 'UND_ERR_CONNECT_TIMEOUT' ||
+      e?.syscall === 'connect' ||
+      e?.syscall === 'getaddrinfo',
+  );
+}
+
+async function send(url, options, pause = 20_000) {
+  for (let left = 4; ; left -= 1) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      // The address holds the token, so only the reason is written down.
+      if (!left || !neverConnected(err))
+        throw new Error(`Telegram: ${err.cause?.code || err.name}`);
+      console.log('No connection with Telegram, trying again');
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+}
+
 async function main() {
   const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_TOPIC_LINK: link } = process.env;
   if (!token || !link) {
@@ -50,7 +76,7 @@ async function main() {
   const version = process.argv[2] || JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
   const notes = polishNotes(fs.readFileSync('CHANGELOG.md', 'utf8'), version);
   if (!notes.length) throw new Error(`No Polish notes for ${version}`);
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+  const res = await send(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({

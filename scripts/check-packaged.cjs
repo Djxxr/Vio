@@ -187,6 +187,17 @@ async function shareScreen(page) {
   check('sharing: the chosen screen arrives', /^stream/.test(await result), await result);
 }
 
+async function startsWithSystem(page) {
+  const first = await shell(page, 'loginStartGet()');
+  const on = await shell(page, 'loginStartSet(true)');
+  const off = await shell(page, 'loginStartSet(false)');
+  check(
+    'starts with the system when asked',
+    first.supported && !first.on && on.on && !off.on,
+    JSON.stringify([first, on, off]),
+  );
+}
+
 /** What the old profile had and the new one shows differently. New fields are fine. */
 function missing(old, now, at) {
   if (old && typeof old === 'object') {
@@ -252,6 +263,12 @@ async function verify() {
     picture?.ok !== false && Boolean(picture),
     Object.keys(picture || {}),
   );
+  // The code that runs before a page is a file of its own in the package.
+  const state = await site.ev(
+    "navigator.permissions.query({ name: 'camera' }).then((s) => Notification.permission + ' ' + s.state)",
+  );
+  check('pages hear that nothing was decided yet', state === 'default prompt', state);
+  if (windows) await startsWithSystem(page);
   if (windows) await shareScreen(page);
   await shot(page, 'window');
   check('no errors in the interface', app.errors.length === 0, app.errors.join('\n'));

@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { buildMessage, parseTopicLink, polishNotes } from '../scripts/telegram-release.mjs';
+import {
+  buildMessage,
+  parseTopicLink,
+  polishNotes,
+  neverConnected,
+} from '../scripts/telegram-release.mjs';
 
 assert.deepEqual(parseTopicLink('https://t.me/c/1234567890/45/678'), {
   chat: '-1001234567890',
@@ -25,4 +30,9 @@ const msg = buildMessage('1.1.0', polishNotes(log, '1.1.0'));
 assert.match(msg, /^<b>Vio 1\.1\.0<\/b>/);
 assert.match(msg, /• Nowe &lt;b&gt;/);
 assert.match(msg, /releases\/tag\/v1\.1\.0/);
+const failed = (cause) => neverConnected(Object.assign(new TypeError('fetch failed'), { cause }));
+assert.ok(failed({ code: 'ETIMEDOUT', syscall: 'connect' }));
+assert.ok(failed({ errors: [{ syscall: 'connect' }, { syscall: 'connect' }] }));
+assert.ok(!failed({ code: 'UND_ERR_SOCKET' }), 'the message may have arrived');
+assert.ok(!failed(undefined));
 console.log('telegram-release.test.mjs OK');
