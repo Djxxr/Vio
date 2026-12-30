@@ -9,7 +9,19 @@
 // 2. The chrome.* functions that neither Electron nor e-c-e has (main side: chrome-apis.cjs).
 (function extensionPreload() {
   const { contextBridge, ipcRenderer } = require('electron');
-  if (process.type !== 'service-worker' && !location.href.startsWith('chrome-extension://')) return;
+  if (process.type === 'service-worker') {
+    // Workers of web pages come here too, and nothing of this is for them. e-c-e would leave them an
+    // `electron` object that cannot be deleted: the main side refuses its calls, but a page could tell Vio
+    // by it. The name is taken until e-c-e has given up; page-worker-preload.cjs frees it.
+    const isPage = contextBridge.executeInMainWorld({
+      func: () => {
+        if (globalThis.location.href.startsWith('chrome-extension://')) return false;
+        Object.defineProperty(globalThis, 'electron', { value: null, configurable: true });
+        return true;
+      },
+    });
+    if (isPage) return;
+  } else if (!location.href.startsWith('chrome-extension://')) return;
 
   function prepare(bridge) {
     const CHANGED = [

@@ -1463,6 +1463,11 @@ function initChromeApi(opts = {}) {
         details.groupId = groups?.idOf(tab.id) ?? -1;
       },
     });
+    ses.registerPreloadScript({
+      type: 'service-worker',
+      id: 'vio-page-worker',
+      filePath: path.join(__dirname, 'page-worker-preload.cjs'),
+    });
     const { router, store } = chromeExtApi.ctx;
     const tellWindow = (tab, action, value) => {
       const win = tab && store.tabToWindow.get(tab);
