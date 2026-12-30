@@ -194,22 +194,23 @@ async function pageKeysFirst(page, site) {
       '(() => { const r = [...document.querySelectorAll("webview")].find((w) => /example\\.com/.test(w.getURL())).getBoundingClientRect(); const k = devicePixelRatio; return JSON.stringify([(screenX + r.right - 60) * k, (screenY + r.bottom - 60) * k]) })()',
     ),
   );
-  const press = async (keys) => {
+  const act = async (script) => {
     const { stdout, stderr } = spawnSync(
       'powershell',
       [
         '-NoProfile',
         '-Command',
-        `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);'
+        `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'
 [W.U]::SetCursorPos(${at.map(Math.round).join(', ')}); [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep -Milliseconds 700
-(New-Object -ComObject WScript.Shell).SendKeys('${keys}')`,
+${script}`,
       ],
       { encoding: 'utf8' },
     );
     await cdp.sleep(1500);
     return `${stdout} ${stderr}`.trim();
   };
+  const press = (keys) => act(`(New-Object -ComObject WScript.Shell).SendKeys('${keys}')`);
   const find = () => page.ev("Boolean(document.querySelector('#find-in-page-input'))");
   await site.ev(
     "window.got = []; window.keep = true; addEventListener('keydown', (e) => { got.push(e.key); if (keep) e.preventDefault(); }); 1",
@@ -223,6 +224,12 @@ Start-Sleep -Milliseconds 700
   check('Ctrl+F: Vio when the page does not want it', await find(), [said, got]);
   await shot(page, 'keys');
   await press('{ESC}');
+  const before = await site.ev('devicePixelRatio');
+  said = await act(
+    '[W.U]::keybd_event(17, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(0x0800, 0, 0, 120, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300; [W.U]::keybd_event(17, 0, 2, [UIntPtr]::Zero)',
+  );
+  const after = await site.ev('devicePixelRatio');
+  check('Ctrl and the wheel zoom the page', after > before, [said, before, after]);
 }
 
 async function startsWithSystem(page) {

@@ -7,6 +7,7 @@ const extensions = require('../extensions/extensions.cjs');
 const { isPanel } = require('../extensions/side-panel.cjs');
 const { cleanLinks } = require('../privacy/clean-links.cjs');
 const pageFirst = require('./page-first-keys.cjs');
+const popupKeys = require('./popup-keys.cjs');
 const { openers } = require('../privacy/opened-by-page.cjs');
 
 function createWireGuest(deps) {
@@ -59,9 +60,16 @@ function createWireGuest(deps) {
   }
 
   function wireGuestChromeShortcuts(guestWc) {
-    pageFirst.attach(guestWc, (payload) =>
-      hostFor(guestWc)?.webContents.send('shell:shortcut', payload),
-    );
+    const popup = guestWc.getType() === 'window';
+    pageFirst.attach(guestWc, (payload) => {
+      if (popup && popupKeys.run(guestWc, payload)) return;
+      hostFor(guestWc)?.webContents.send('shell:shortcut', payload);
+    });
+    if (popup) {
+      guestWc.on('zoom-changed', (_event, direction) =>
+        popupKeys.zoom(guestWc, direction === 'in' ? popupKeys.STEP : -popupKeys.STEP),
+      );
+    }
     guestWc.on('before-input-event', (event, input) => {
       // Ctrl/Meta release only (no other keys): lets the Ctrl+Tab switcher commit while a page has
       // focus.
@@ -98,6 +106,10 @@ function createWireGuest(deps) {
       }
 
       if (pageFirst.isPageFirst(payload)) return;
+      if (popup && popupKeys.run(guestWc, payload)) {
+        event.preventDefault();
+        return;
+      }
       if (!shortcutsGuest.isGuestChromeShortcut(input)) {
         const normal = guestWc.session === session.fromPartition('persist:main');
         if (normal && extensions.runShortcut(input)) event.preventDefault();

@@ -60,4 +60,11 @@ for (const { accelerator, guest, id } of CHROME_SHORTCUTS) {
   assert.ok(matchChromeShortcut(input), `${id} is known to Vio`);
   assert.ok(isGuestChromeShortcut(input) || keys.isPageFirst(input), `${id} works over a page`);
 }
+const { actionFor } = createRequire(import.meta.url)('../electron/windows/popup-keys.cjs');
+assert.equal(actionFor(press('w')), 'close');
+assert.equal(actionFor(press('T')), undefined, 'a new tab belongs to the big window');
+assert.equal(actionFor(press('n', true)), undefined);
+assert.equal(actionFor({ ...press('ArrowLeft'), ctrl: false, alt: true }), 'back');
+assert.equal(actionFor({ ...press('w'), ctrl: false }), undefined, 'typing');
+for (const [key] of ['c', 'v', 'x', 'a', 'z']) assert.equal(actionFor(press(key)), undefined);
 console.log('page-first-keys.test.mjs OK');
