@@ -186,21 +186,38 @@ async function runUserScript(name, port, app, targets) {
   }
 }
 
-/** What Claude tells a page of claude.ai inside its panel. Without an answer the panel does not start. */
-async function askClaudePanel(port, id, panel) {
+/** What Claude tells the page of claude.ai inside its panel. Without an answer the panel does not start. */
+async function askClaudePanel(port, id, panel, say) {
   await panel.ev(`(() => {
     const f = document.createElement('iframe');
-    f.src = 'https://claude.ai/robots.txt';
+    f.src = 'https://claude.ai/cic/new?surface=cic_sidepanel';
+    f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9';
     document.body.append(f);
   })()`);
-  await cdp.sleep(6000);
+  await cdp.sleep(12_000);
   const all = await cdp.targets(port);
   const frame = all.find((t) => t.type === 'iframe' && t.url.startsWith('https://claude.ai/'));
   if (!frame) return `no frame: ${all.map((t) => `${t.type} ${t.url.slice(0, 60)}`).join(' | ')}`;
   const page = await cdp.attach(frame);
+  say('frame:', await page.ev("location.href + ' ' + document.body.innerText.slice(0, 300)"));
+  // FIND looks through the scripts of the page too.
+  const texts = (process.env.FIND || '').split('|').filter(Boolean);
+  const found = await page.ev(`(async () => {
+    const out = [];
+    const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => /\\.js/.test(u));
+    for (const u of urls) {
+      const code = await fetch(u).then((r) => r.text()).catch(() => '');
+      for (const text of ${JSON.stringify(texts)})
+        for (let i = code.indexOf(text), n = 0; i >= 0 && n < 4; i = code.indexOf(text, i + 1), n++)
+          out.push(u.split('/').pop() + ': ' + code.slice(Math.max(0, i - 900), i + 600).replace(/\\s+/g, ' '));
+    }
+    return [urls.length + ' scripts', ...out].join('\\n');
+  })()`);
+  for (const line of String(found).split('\n')) say('  page', line);
   return page.ev(`Promise.race([
-    new Promise((r) => chrome.runtime.sendMessage('${id}', { type: 'get_sidepanel_host_info' }, (a) =>
-      r(JSON.stringify(a ?? chrome.runtime.lastError?.message ?? null)))),
+    (async () => typeof chrome === 'undefined' || !chrome.runtime ? 'no chrome.runtime' :
+      new Promise((r) => chrome.runtime.sendMessage('${id}', { type: 'get_sidepanel_host_info' }, (a) =>
+        r(JSON.stringify(a ?? chrome.runtime.lastError?.message ?? null)))))(),
     new Promise((r) => setTimeout(r, 8000, 'silent')),
   ])`);
 }
@@ -336,7 +353,7 @@ async function test(name, id, lines) {
           "location.pathname+location.search+' '+document.body.innerText.trim().replace(/\\s+/g,' ').slice(0,300)";
         say('page:', await p.ev(text).catch(String));
         if (name === 'Claude' && /sidepanel/.test(t.url))
-          say('tells its panel:', await askClaudePanel(port, id, p).catch(String));
+          say('tells its panel:', await askClaudePanel(port, id, p, say).catch(String));
       }
       const shot = await app.send('Page.captureScreenshot', { format: 'png' });
       if (shot.result?.data)
