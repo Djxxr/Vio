@@ -15,6 +15,7 @@ const KNOWN = new Set([
   'midi',
   'local-network',
   'downloads',
+  'files',
 ]);
 
 type Props = {
@@ -25,13 +26,18 @@ type Props = {
 function Card({ ask, onDone }: { ask: PermAsk; onDone: Props['onDone'] }) {
   const t = useT();
   const motionOff = useMotionOff();
-  const [remember, setRemember] = useState(true);
+  // Files are allowed only for as long as the page is open.
+  const forNow = ask.permission === 'files';
+  const [remember, setRemember] = useState(!forNow);
   const [pos, setPos] = useState({ left: 12, top: 12 });
   const ref = useRef<HTMLDivElement>(null);
 
   const host = ask.origin.replace(/^https?:\/\//, '').replace(/^www\./, '');
   const key = KNOWN.has(ask.permission) ? ask.permission : 'other';
-  const [before, after = ''] = t(`permAsk.${key}`, { host: '\u0000' }).split('\u0000');
+  const [before, after = ''] = t(`permAsk.${key}`, {
+    host: '\u0000',
+    files: ask.files ?? '',
+  }).split('\u0000');
 
   const answer = (allow: boolean, keep: boolean) => {
     void window.shell?.permissionsRespond?.(ask.askId, allow, keep, ask.origin, ask.permission);
@@ -74,10 +80,16 @@ function Card({ ask, onDone }: { ask: PermAsk; onDone: Props['onDone'] }) {
         <strong>{host}</strong>
         {after}
       </p>
-      <label className="perm-pop-remember">
-        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-        {t('permAsk.remember')}
-      </label>
+      {!forNow && (
+        <label className="perm-pop-remember">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          {t('permAsk.remember')}
+        </label>
+      )}
       <div className="perm-pop-actions">
         <button type="button" className="sbtn ghost" onClick={() => answer(false, remember)}>
           {t('permAsk.deny')}

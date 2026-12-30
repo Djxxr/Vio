@@ -8,6 +8,7 @@ const C = require('./channels.cjs');
 const siteLogin = require('../security/site-login.cjs');
 const mediaDevices = require('../media/devices.cjs');
 const watchCapture = require('../media/watch-capture.cjs');
+const fileAccessPage = require('../security/file-access-page.cjs');
 
 function register(deps) {
   const {
@@ -188,10 +189,14 @@ function register(deps) {
     let code = '';
     try {
       const ses = event.sender.session;
-      code = `${security.pageCode(ses, event.senderFrame?.url)};${mediaDevices.pageCode(ses)};(${watchCapture})(captureChanged)`;
+      code = `${security.pageCode(ses, event.senderFrame?.url)};${mediaDevices.pageCode(ses)};(${watchCapture})(captureChanged);(${fileAccessPage})(askForFiles)`;
     } catch {}
     event.returnValue = code;
   });
+  // From a page, about files that main knows from its own checks.
+  ipcMain.handle(C.FILE_ACCESS_ASK, (event) =>
+    event.senderFrame === event.sender.mainFrame ? security.askForFiles(event.sender) : false,
+  );
   ipcMain.on(C.NOTIFICATION_CLICKED, (event) => {
     const wc = event.sender;
     const host = wc.hostWebContents;

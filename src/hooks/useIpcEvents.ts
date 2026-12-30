@@ -21,6 +21,7 @@ export type PermAsk = {
   askId: string;
   origin: string;
   permission: string;
+  files?: string;
 };
 
 export type ExtInstallAsk = {
@@ -291,6 +292,7 @@ export function useIpcEvents({
         askId,
         origin: String(req.origin || ''),
         permission: String(req.permission || ''),
+        files: typeof req.files === 'string' ? req.files : undefined,
       };
       setPermQueue((q) => [...q, ask]);
     });

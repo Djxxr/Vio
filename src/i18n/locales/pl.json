@@ -1792,6 +1792,7 @@
     "settings": "Ustawienia strony"
   },
   "permAsk": {
+    "files": "{{host}} chce otworzyć i zapisywać: {{files}}",
     "camera": "{{host}} chce użyć kamery",
     "microphone": "{{host}} chce użyć mikrofonu",
     "camera+microphone": "{{host}} chce użyć kamery i mikrofonu",

@@ -9,10 +9,11 @@ if (window.location.protocol === 'https:') {
     const code = ipcRenderer.sendSync('shell:page-start');
     if (code) {
       contextBridge.executeInMainWorld({
-        func: new Function('notificationClicked', 'captureChanged', code),
+        func: new Function('notificationClicked', 'captureChanged', 'askForFiles', code),
         args: [
           () => ipcRenderer.send('shell:notification-clicked'),
           (audio, video) => ipcRenderer.send('shell:page-capture', { audio, video }),
+          () => ipcRenderer.invoke('shell:file-access-ask'),
         ],
       });
     }

@@ -192,6 +192,7 @@ module.exports = Object.freeze({
   PRINT_TO_PDF: 'shell:print-to-pdf',
   PAGE_NOISE: 'shell:page-noise',
   PAGE_START: 'shell:page-start',
+  FILE_ACCESS_ASK: 'shell:file-access-ask',
   PAGE_STATE: 'shell:page-state',
   PAGE_CAPTURE: 'shell:page-capture',
   NOTIFICATION_CLICKED: 'shell:notification-clicked',

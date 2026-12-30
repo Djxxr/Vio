@@ -6,6 +6,7 @@ const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 const honestPermissions = require('./permission-state.cjs');
+const fileAccess = require('./file-access.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:second', 'persist:side']);
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
@@ -204,7 +205,7 @@ function permissionKeys(permission, details) {
 }
 
 /** Null when nobody answered. */
-function askUser(ses, wc, origin, keys) {
+function askUser(ses, wc, origin, keys, files) {
   return new Promise((resolve) => {
     if (!onPermissionAsk) {
       resolve(false);
@@ -230,7 +231,10 @@ function askUser(ses, wc, origin, keys) {
     pendingAsks.set(askId, { settle, origin, keys, ses });
     wc?.on('did-start-navigation', onNavigate);
     wc?.once('destroyed', onDestroyed);
-    onPermissionAsk({ askId, origin: siteName(ses, origin), permission: keys.join('+') }, host);
+    onPermissionAsk(
+      { askId, origin: siteName(ses, origin), permission: keys.join('+'), files },
+      host,
+    );
   });
 }
 
@@ -326,6 +330,30 @@ function pageCode(ses, url) {
     .filter((key) => savedDecision(ses, origin, key) === 'deny')
     .map((key) => PAGE_NAMES[key]);
   return `(${honestPermissions})(${JSON.stringify(refused)},notificationClicked)`;
+}
+
+/** Files that the page got from the person: one question for all of them, with their names. */
+async function askForFiles(wc) {
+  const origin = siteOrigin(wc.getURL());
+  if (!/^https:/i.test(origin)) return false;
+  const ok = await fileAccess.request(wc, origin, (names) =>
+    askUser(
+      wc.session,
+      wc,
+      origin,
+      ['files'],
+      names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : ''),
+    ),
+  );
+  if (ok) {
+    const leave = (details) => {
+      if (!details?.isMainFrame || details.isSameDocument) return;
+      wc.removeListener('did-start-navigation', leave);
+      fileAccess.forget(wc, origin);
+    };
+    wc.on('did-start-navigation', leave);
+  }
+  return ok === true;
 }
 
 function attachPermissionHandlers(ses) {
@@ -444,6 +472,7 @@ function attachPermissionHandlers(ses) {
       if (isWebAuthnPermission(permission)) return true;
       if (isSilentPermission(permission)) return true;
       if (isScreenRequest(permission, details)) return false;
+      if (permission === 'fileSystem') return fileAccess.check(ses, origin, details);
       const key = details?.mediaType === 'video' ? 'camera' : mapPermission(permission);
       const saved = savedDecision(ses, origin, key);
       if (saved === 'allow') return true;
@@ -652,6 +681,7 @@ module.exports = {
   attachWebviewGuard,
   attachPermissionHandlers,
   pageCode,
+  askForFiles,
   askLocalNetwork,
   askManyDownloads,
   isWebAuthnPermission,

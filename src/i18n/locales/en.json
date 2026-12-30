@@ -1792,6 +1792,7 @@
     "settings": "Site settings"
   },
   "permAsk": {
+    "files": "{{host}} wants to open and save: {{files}}",
     "camera": "{{host}} wants to use your camera",
     "microphone": "{{host}} wants to use your microphone",
     "camera+microphone": "{{host}} wants to use your camera and microphone",
