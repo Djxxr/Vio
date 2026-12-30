@@ -213,7 +213,7 @@
       "clearHistory": "Clear history",
       "clearHistoryConfirm": "Clear browsing history and queries?",
       "sitePermissions": "Site permissions",
-      "noStoredPermissions": "No saved camera, microphone or location decisions.",
+      "noStoredPermissions": "No saved decisions.",
       "revoke": "Revoke",
       "reset": "Reset",
       "resetSettingsLabel": "Restore default settings and shortcuts",
@@ -1783,13 +1783,18 @@
       "notifications": "Notifications",
       "local-network": "Computer and home network",
       "downloads": "Several downloads",
-      "popups": "Pop-ups"
+      "popups": "Pop-ups",
+      "clipboard": "Clipboard",
+      "midi": "MIDI devices",
+      "external": "Opening a program ({{kind}})"
     },
     "clear": "Clear this site's data",
     "clearConfirm": "Click again to clear and sign out",
     "cleared": "Cleared data for {{host}}",
     "clearFailed": "Couldn't clear the data",
-    "settings": "Site settings"
+    "settings": "Site settings",
+    "permAllowed": "allowed",
+    "permBlocked": "blocked"
   },
   "permAsk": {
     "files": "{{host}} wants to open and save: {{files}}",

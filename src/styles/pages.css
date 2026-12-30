@@ -1200,6 +1200,11 @@
   color: var(--fg-2);
   font-size: 12.5px;
 }
+#root .settings-page .site-perm-what {
+  display: block;
+  color: var(--fg-2);
+  font-size: 13px;
+}
 #root .settings-page .sform {
   display: flex;
   flex-wrap: wrap;

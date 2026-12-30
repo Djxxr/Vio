@@ -8,6 +8,17 @@ import { DevicesSettings } from './DevicesSettings';
 import { ProtectionTable } from './ProtectionTable';
 import { FieldRow, Row, SettingsDisclosure, SettingsGroup, Toggle } from '../SettingsControls';
 
+const KNOWN = new Set([
+  'camera',
+  'microphone',
+  'geolocation',
+  'notifications',
+  'clipboard',
+  'midi',
+  'local-network',
+  'downloads',
+]);
+
 function SitePermissionsSection() {
   const t = useT();
   const [list, setList] = useState<Record<string, Record<string, string>>>({});
@@ -22,35 +33,35 @@ function SitePermissionsSection() {
     refresh();
   }, []);
 
-  const entries = Object.entries(list);
+  const name = (key: string) =>
+    key.startsWith('external:')
+      ? t('site.perm.external', { kind: key.slice(9) })
+      : KNOWN.has(key)
+        ? t(`site.perm.${key}`)
+        : key;
+  const entries = Object.entries(list).sort();
   return (
     <SettingsGroup title={t('settings.privacy.sitePermissions')}>
       {entries.length === 0 && <p className="snote">{t('settings.privacy.noStoredPermissions')}</p>}
-      {entries.map(([origin, perms]) => (
-        <div key={origin} className="slist-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <span className="grow mono">{origin}</span>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {Object.entries(perms)
-              .map(([k, v]) => `${k}:${v}`)
-              .join(' · ')}
-          </span>
-          <button
-            type="button"
-            className="sbtn danger-text"
-            onClick={() => {
-              void window.shell?.permissionsRevoke?.(origin).then(() => refresh());
-            }}
-          >
-            {t('settings.privacy.revoke')}
-          </button>
-        </div>
-      ))}
-      {entries.length > 0 && (
-        <div className="slist-row" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="sbtn ghost" onClick={() => refresh()}>
-            {t('common.refresh')}
-          </button>
-        </div>
+      {entries.map(([origin, perms]) =>
+        Object.entries(perms).map(([key, answer]) => (
+          <div key={`${origin} ${key}`} className="slist-row">
+            <span className="grow">
+              {origin.replace(/^https:\/\//, '')}
+              <span className="site-perm-what">
+                {name(key)}: {t(answer === 'allow' ? 'site.permAllowed' : 'site.permBlocked')}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="sbtn ghost"
+              aria-label={`${t('settings.privacy.revoke')}: ${origin}, ${name(key)}`}
+              onClick={() => void window.shell?.permissionsRevoke?.(origin, key).then(refresh)}
+            >
+              {t('settings.privacy.revoke')}
+            </button>
+          </div>
+        )),
       )}
     </SettingsGroup>
   );

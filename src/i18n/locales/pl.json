@@ -213,7 +213,7 @@
       "clearHistory": "Wyczyść historię",
       "clearHistoryConfirm": "Wyczyścić historię przeglądania i zapytania?",
       "sitePermissions": "Uprawnienia stron",
-      "noStoredPermissions": "Brak zapisanych decyzji o kamerze, mikrofonie i lokalizacji.",
+      "noStoredPermissions": "Brak zapisanych decyzji.",
       "revoke": "Cofnij",
       "reset": "Reset",
       "resetSettingsLabel": "Przywróć domyślne ustawienia i skróty",
@@ -1783,13 +1783,18 @@
       "notifications": "Powiadomienia",
       "local-network": "Komputer i sieć domowa",
       "downloads": "Pobieranie wielu plików",
-      "popups": "Wyskakujące okna"
+      "popups": "Wyskakujące okna",
+      "clipboard": "Schowek",
+      "midi": "Urządzenia MIDI",
+      "external": "Otwieranie programu ({{kind}})"
     },
     "clear": "Wyczyść dane tej strony",
     "clearConfirm": "Kliknij jeszcze raz, aby wyczyścić i wylogować",
     "cleared": "Wyczyszczono dane strony {{host}}",
     "clearFailed": "Nie udało się wyczyścić danych",
-    "settings": "Ustawienia strony"
+    "settings": "Ustawienia strony",
+    "permAllowed": "zezwolono",
+    "permBlocked": "zablokowano"
   },
   "permAsk": {
     "files": "{{host}} chce otworzyć i zapisywać: {{files}}",
