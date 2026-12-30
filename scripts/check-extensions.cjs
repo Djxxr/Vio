@@ -227,13 +227,15 @@ async function askClaudePanel(port, id, panel, say) {
       return Math.round(performance.now() - from) + ' ms ' + answer.slice(0, 300);
     })()`);
   say('tells its panel:', await ask());
-  // The worker is asleep after half a minute.
-  await cdp.sleep(50_000);
-  say(
-    'worker:',
-    (await cdp.targets(port)).some((t) => t.type === 'service_worker') ? 'runs' : 'sleeps',
-  );
-  say('after a rest:', await ask());
+  // The page gives up after 2.5 s, also when the worker has to start first.
+  await panel.send('ServiceWorker.enable');
+  for (let i = 0; i < 3; i++) {
+    await panel.send('ServiceWorker.stopAllWorkers');
+    await cdp.sleep(1500);
+    const running = (await cdp.targets(port)).some((t) => t.type === 'service_worker');
+    say(running ? 'worker kept running:' : 'with a cold worker:', await ask());
+    await cdp.sleep(3000);
+  }
 }
 
 /** One extension in a fresh Vio, so that none can spoil the test of the next. */
