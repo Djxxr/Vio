@@ -228,12 +228,12 @@ async function askClaudePanel(port, id, panel, say) {
     })()`);
   say('tells its panel:', await ask());
   // The page gives up after 2.5 s, also when the worker has to start first.
-  await panel.send('ServiceWorker.enable');
-  for (let i = 0; i < 3; i++) {
-    await panel.send('ServiceWorker.stopAllWorkers');
-    await cdp.sleep(1500);
-    const running = (await cdp.targets(port)).some((t) => t.type === 'service_worker');
-    say(running ? 'worker kept running:' : 'with a cold worker:', await ask());
+  for (let i = 0; i < 4; i++) {
+    const worker = (await cdp.targets(port)).find((t) => t.type === 'service_worker');
+    if (worker) await fetch(`http://127.0.0.1:${port}/json/close/${worker.id}`).catch(() => {});
+    await cdp.sleep(50);
+    const cold = !(await cdp.targets(port)).some((t) => t.type === 'service_worker');
+    say(cold ? 'with a cold worker:' : 'with a worker:', (await ask()).slice(0, 40));
     await cdp.sleep(3000);
   }
 }
