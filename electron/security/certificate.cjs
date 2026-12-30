@@ -29,7 +29,9 @@ function loadTrusted() {
 
 function saveTrusted() {
   try {
-    writeAtomicSync(storePath(), JSON.stringify({ certificates: [...trusted] }, null, 2), { mode: 0o600 });
+    writeAtomicSync(storePath(), JSON.stringify({ certificates: [...trusted] }, null, 2), {
+      mode: 0o600,
+    });
   } catch (e) {
     console.warn('[cert] save', e);
   }

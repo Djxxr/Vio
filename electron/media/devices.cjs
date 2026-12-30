@@ -10,7 +10,6 @@ const { app, webFrameMain } = require('electron');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const preferDevices = require('./prefer-devices.cjs');
 
-const PRELOAD = path.join(__dirname, 'devices-preload.cjs');
 const file = () => path.join(app.getPath('userData'), 'media-devices.json');
 const label = (v) => (typeof v === 'string' ? v.slice(0, 300) : '');
 
@@ -31,27 +30,13 @@ function get() {
 
 const isChosen = () => Boolean(get().audio || get().video);
 
-const preloads = new WeakMap();
-
-function apply(ses) {
-  const id = preloads.get(ses);
-  if (isChosen() && !id) {
-    preloads.set(ses, ses.registerPreloadScript({ type: 'frame', filePath: PRELOAD }));
-  } else if (!isChosen() && id) {
-    ses.unregisterPreloadScript(id);
-    preloads.delete(ses);
-  }
-}
-
 function attach(ses) {
   sessions.add(ses);
-  apply(ses);
 }
 
 function set(next) {
   chosen = { audio: label(next?.audio), video: label(next?.video) };
   writeAtomicSync(file(), JSON.stringify(chosen), { mode: 0o600 });
-  sessions.forEach(apply);
   return chosen;
 }
 

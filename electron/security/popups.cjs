@@ -232,10 +232,26 @@ function pushChromeUpdate(win, pageWc) {
   try {
     const locale = require('../lib/locale.cjs');
     const strings = {};
-    for (const k of ['barTitle', 'panelAria', 'connection', 'secure', 'https', 'insecure', 'issuedTo', 'issuer', 'validUntil', 'certNoDetails', 'noTls']) {
+    for (const k of [
+      'barTitle',
+      'panelAria',
+      'connection',
+      'secure',
+      'https',
+      'insecure',
+      'issuedTo',
+      'issuer',
+      'validUntil',
+      'certNoDetails',
+      'noTls',
+    ]) {
       strings[k] = locale.t(`main.popup.${k}`);
     }
-    chromeView.webContents.send('djxxr-popup-chrome-update', { ...payload, strings, lang: locale.getAppLocale() });
+    chromeView.webContents.send('djxxr-popup-chrome-update', {
+      ...payload,
+      strings,
+      lang: locale.getAppLocale(),
+    });
   } catch {}
   void readCertSummary(pageWc).then((cert) => {
     if (!cert || win.isDestroyed()) return;
@@ -431,7 +447,7 @@ function closeIfStillBlank(childWin) {
       if (wc.isLoading()) return;
       const len = await wc
         .executeJavaScript(
-          "(() => { try { return document.body ? document.body.innerHTML.trim().length : 0; } catch (e) { return 1; } })()",
+          '(() => { try { return document.body ? document.body.innerHTML.trim().length : 0; } catch (e) { return 1; } })()',
           false,
         )
         .catch(() => 1);

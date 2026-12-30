@@ -172,13 +172,24 @@ function register(deps) {
     } catch {}
     event.returnValue = code;
   });
-  // Sync, from devices-preload.cjs, for the same reason.
-  ipcMain.on(C.MEDIA_DEVICES_PAGE, (event) => {
+  // Sync, from page-preload.cjs, for the same reason.
+  ipcMain.on(C.PAGE_START, (event) => {
     let code = '';
     try {
-      code = mediaDevices.pageCode(event.sender.session);
+      const ses = event.sender.session;
+      code = `${security.pageCode(ses, event.senderFrame?.url)};${mediaDevices.pageCode(ses)}`;
     } catch {}
     event.returnValue = code;
+  });
+  ipcMain.on(C.NOTIFICATION_CLICKED, (event) => {
+    const wc = event.sender;
+    const host = wc.hostWebContents;
+    const win = host && BrowserWindow.fromWebContents(host);
+    if (!win || win.isDestroyed() || event.senderFrame !== wc.mainFrame) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    host.send(C.EXTENSIONS_ACTIVATE_TAB, { webContentsId: wc.id });
   });
   ipcMain.handle(
     C.MEDIA_DEVICES_GET,

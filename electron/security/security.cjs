@@ -5,6 +5,7 @@ const path = require('node:path');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
+const honestPermissions = require('./permission-state.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:second', 'persist:side']);
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
@@ -133,16 +134,16 @@ function isCopyPermission(perm) {
 }
 
 /**
- * Allowed for as long as the page is open, without being remembered. Otherwise the page would ask at every
- * change of the microphone, and not see the names of the devices to choose from.
+ * An answer that was not remembered holds for as long as the page is open. Otherwise the page would ask at
+ * every change of the microphone, and could not show a notification that was just allowed.
  */
-const allowedNow = new WeakMap();
+const answersHere = new WeakMap();
 
-function allowNow(wc, origin, keys) {
+function rememberHere(wc, origin, keys) {
   if (!wc || wc.isDestroyed()) return;
-  let allowed = allowedNow.get(wc);
+  let allowed = answersHere.get(wc);
   if (!allowed) {
-    allowedNow.set(wc, (allowed = new Set()));
+    answersHere.set(wc, (allowed = new Set()));
     wc.on('did-start-navigation', (details) => {
       if (details?.isMainFrame && !details.isSameDocument) allowed.clear();
     });
@@ -202,6 +203,7 @@ function permissionKeys(permission, details) {
   return [mapPermission(permission)];
 }
 
+/** Null when nobody answered. */
 function askUser(ses, wc, origin, keys) {
   return new Promise((resolve) => {
     if (!onPermissionAsk) {
@@ -211,10 +213,10 @@ function askUser(ses, wc, origin, keys) {
     const askId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const host = wc?.hostWebContents || null;
     const onNavigate = (details) => {
-      if (details?.isMainFrame && !details.isSameDocument) settle(false);
+      if (details?.isMainFrame && !details.isSameDocument) settle(null);
     };
-    const onDestroyed = () => settle(false);
-    const timer = setTimeout(() => settle(false), 60_000);
+    const onDestroyed = () => settle(null);
+    const timer = setTimeout(() => settle(null), 60_000);
     function settle(allow) {
       if (!pendingAsks.delete(askId)) return;
       clearTimeout(timer);
@@ -308,10 +310,34 @@ function fromOtherSite(details, pageOrigin) {
   }
 }
 
+/** The names that pages use, for what the person refused for good. */
+const PAGE_NAMES = {
+  notifications: 'notifications',
+  camera: 'camera',
+  microphone: 'microphone',
+  geolocation: 'geolocation',
+  clipboard: 'clipboard-read',
+  midi: 'midi',
+};
+
+function pageCode(ses, url) {
+  const origin = siteOrigin(url);
+  const refused = Object.keys(PAGE_NAMES)
+    .filter((key) => savedDecision(ses, origin, key) === 'deny')
+    .map((key) => PAGE_NAMES[key]);
+  return `(${honestPermissions})(${JSON.stringify(refused)},notificationClicked)`;
+}
+
 function attachPermissionHandlers(ses) {
   attachWebAuthnAccountPicker(ses);
   screenShare.attachScreenShare(ses);
   require('../media/devices.cjs').attach(ses);
+  if (typeof ses.registerPreloadScript === 'function') {
+    ses.registerPreloadScript({
+      type: 'frame',
+      filePath: path.join(__dirname, 'page-preload.cjs'),
+    });
+  }
 
   ses.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
     try {
@@ -364,7 +390,7 @@ function attachPermissionHandlers(ses) {
         return;
       }
       const saved = keys.map((key) => savedDecision(ses, origin, key));
-      const open = allowedNow.get(webContents);
+      const open = answersHere.get(webContents);
       if (
         keys.every((key, i) => saved[i] === 'allow' || (!saved[i] && open?.has(`${key} ${origin}`)))
       ) {
@@ -388,10 +414,16 @@ function attachPermissionHandlers(ses) {
         callback(false);
         return;
       }
+      // Whoever said no is not asked again and again by the same page.
+      if (keys.every((key) => open?.has(`no ${key} ${origin}`))) {
+        callback(false);
+        return;
+      }
       const allow = await askUser(ses, webContents, origin, keys);
-      const devices = keys.filter((key) => key === 'microphone' || key === 'camera');
-      if (allow) allowNow(webContents, origin, devices);
-      callback(allow);
+      if (allow !== null) {
+        rememberHere(webContents, origin, allow ? keys : keys.map((key) => `no ${key}`));
+      }
+      callback(allow === true);
     } catch {
       callback(false);
     }
@@ -415,7 +447,7 @@ function attachPermissionHandlers(ses) {
       const key = details?.mediaType === 'video' ? 'camera' : mapPermission(permission);
       const saved = savedDecision(ses, origin, key);
       if (saved === 'allow') return true;
-      return Boolean(!saved && wc && allowedNow.get(wc)?.has(`${key} ${origin}`));
+      return Boolean(!saved && wc && answersHere.get(wc)?.has(`${key} ${origin}`));
     } catch {
       return false;
     }
@@ -617,6 +649,7 @@ module.exports = {
   attachCsp,
   attachWebviewGuard,
   attachPermissionHandlers,
+  pageCode,
   askLocalNetwork,
   askManyDownloads,
   isWebAuthnPermission,

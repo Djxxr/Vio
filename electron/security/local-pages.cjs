@@ -34,7 +34,8 @@ async function serveLocalFile(request, fetch = net.fetch) {
 /** For sessions that show web pages. The window of Vio itself uses the default session. */
 function guardLocalPages(ses) {
   try {
-    if (!ses.protocol.isProtocolHandled('file')) ses.protocol.handle('file', (r) => serveLocalFile(r));
+    if (!ses.protocol.isProtocolHandled('file'))
+      ses.protocol.handle('file', (r) => serveLocalFile(r));
   } catch (err) {
     console.warn('[local-pages]', err && err.message);
   }
