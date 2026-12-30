@@ -85,15 +85,18 @@ async function pickAndCopy() {
   }
   const src = result.filePaths[0];
   const ext = path.extname(src).toLowerCase() || '.jpg';
-  const dest = path.join(bgDir(), `wallpaper${ext}`);
+  // Every picture has a name of its own: under the same address the window kept showing the last one.
+  const dest = path.join(bgDir(), `wallpaper-${Date.now().toString(36)}${ext}`);
   fs.copyFileSync(src, dest);
+  clear(path.basename(dest));
   const displayUrl = toDisplayUrl(dest);
   return { ok: true, path: dest, url: displayUrl || toFileUrl(dest) };
 }
 
-function clear() {
+function clear(keep) {
   const dir = bgDir();
   for (const name of fs.readdirSync(dir)) {
+    if (name === keep) continue;
     try {
       fs.unlinkSync(path.join(dir, name));
     } catch {}
@@ -103,8 +106,14 @@ function clear() {
 
 function register(ipcMain, wrapApp) {
   registerProtocol();
-  ipcMain.handle('shell:home-bg-pick', wrapApp(async () => pickAndCopy()));
-  ipcMain.handle('shell:home-bg-clear', wrapApp(() => clear()));
+  ipcMain.handle(
+    'shell:home-bg-pick',
+    wrapApp(async () => pickAndCopy()),
+  );
+  ipcMain.handle(
+    'shell:home-bg-clear',
+    wrapApp(() => clear()),
+  );
 }
 
 module.exports = {
