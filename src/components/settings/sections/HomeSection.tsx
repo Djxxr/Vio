@@ -6,7 +6,6 @@ import {
   migrateHomeWidgets,
   normalizeHomeWidgets,
   useStore,
-  type BgStyle,
   type HomeAlign,
   type HomeDensity,
   type HomeLayout,
@@ -81,20 +80,6 @@ export function HomeSection() {
               { id: 'list', label: t('settings.home.appsList') },
             ]}
             onChange={(v) => patchSettings({ homeAppsStyle: v as HomeAppsStyle })}
-          />
-        </Row>
-        <Row of={['bgStyle']} label={t('settings.home.bgHome')}>
-          <Select
-            aria-label={t('settings.home.bgHome')}
-            value={settings.bgStyle}
-            onChange={(v) => patchSettings({ bgStyle: v as BgStyle })}
-            options={[
-              { value: 'solid', label: t('settings.home.bgSolid') },
-              { value: 'soft', label: t('settings.home.bgSoft') },
-              { value: 'panel', label: t('settings.home.bgPanel') },
-              { value: 'mesh', label: t('settings.home.bgMesh') },
-              { value: 'vignette', label: t('settings.home.bgVignette') },
-            ]}
           />
         </Row>
       </SettingsGroup>

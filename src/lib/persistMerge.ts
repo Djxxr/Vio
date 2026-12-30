@@ -5,7 +5,16 @@ export type PersistStorageLike = {
   setItem(key: string, value: string): void;
 };
 
-const DARK_THEME_IDS = ['midnight', 'graphite', 'ocean', 'forest', 'ember', 'violet', 'slate'];
+const DARK_THEME_IDS = [
+  'black',
+  'midnight',
+  'graphite',
+  'ocean',
+  'forest',
+  'ember',
+  'violet',
+  'slate',
+];
 
 export type HomeLayoutPreset = 'centered' | 'top' | 'left' | 'custom';
 

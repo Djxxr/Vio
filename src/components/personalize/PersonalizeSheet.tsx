@@ -7,13 +7,13 @@ import { useT } from '../../i18n';
 import { LookTab } from './tabs/LookTab';
 import { LayoutTab } from './tabs/LayoutTab';
 import { WidgetsTab } from './tabs/WidgetsTab';
-import { SoundsTab } from './tabs/SoundsTab';
+import { openPage } from '../pages/nav';
 
-type TabId = 'look' | 'widgets' | 'layout' | 'sounds';
+type TabId = 'look' | 'layout' | 'widgets';
 
 const EASE_STUDIO = [0.22, 1, 0.36, 1] as const;
 
-/** Floating glass panel on the right; the real home page stays visible and interactive. */
+/** A panel on the right; the real home page stays visible and interactive. */
 export function PersonalizeSheet({
   open,
   onClose,
@@ -45,9 +45,8 @@ export function PersonalizeSheet({
   const tabOptions = useMemo(
     () => [
       { id: 'look' as const, label: t('home.personalize.tabLook') },
-      { id: 'widgets' as const, label: t('home.personalize.tabWidgets') },
       { id: 'layout' as const, label: t('home.personalize.tabLayout') },
-      { id: 'sounds' as const, label: t('home.personalize.tabSounds') },
+      { id: 'widgets' as const, label: t('home.personalize.tabWidgets') },
     ],
     [t],
   );
@@ -72,7 +71,7 @@ export function PersonalizeSheet({
           initial={slide.initial}
           animate={slide.animate}
           exit={slide.exit}
-          transition={{ duration: reduced ? 0.12 : 0.42, ease: EASE_STUDIO }}
+          transition={{ duration: reduced ? 0.12 : 0.24, ease: EASE_STUDIO }}
         >
           <header className="pz-studio-head">
             <h2 id="pz-studio-title">{t('home.personalize.title')}</h2>
@@ -103,10 +102,21 @@ export function PersonalizeSheet({
                 {tab === 'look' && <LookTab />}
                 {tab === 'widgets' && <WidgetsTab onEditOnPage={onEditOnPage} />}
                 {tab === 'layout' && <LayoutTab reduced={reduced} />}
-                {tab === 'sounds' && <SoundsTab />}
               </motion.div>
             </AnimatePresence>
           </div>
+          <footer className="pz-studio-foot">
+            <button
+              type="button"
+              className="look-btn"
+              onClick={() => {
+                onClose();
+                openPage(tab === 'look' ? 'look' : 'home');
+              }}
+            >
+              {t(tab === 'look' ? 'home.personalize.moreLook' : 'home.personalize.moreHome')}
+            </button>
+          </footer>
         </motion.aside>
       )}
     </AnimatePresence>,

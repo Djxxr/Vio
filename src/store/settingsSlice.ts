@@ -112,7 +112,7 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
       }
       if ('theme' in p && p.theme) {
         if (!('themeFollowSystem' in p)) next.themeFollowSystem = false;
-        if (!isLightChromeTheme(p.theme)) next.themeDarkPick = p.theme;
+        if (!isLightChromeTheme(p.theme) && !p.themeDarkPick) next.themeDarkPick = p.theme;
       }
       return { settings: next };
     }),

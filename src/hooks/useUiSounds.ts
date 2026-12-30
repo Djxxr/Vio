@@ -33,7 +33,7 @@ function isUiClickTarget(el: EventTarget | null): HTMLElement | null {
       '.lib-switch button',
       '.hw-ios-edit-capsule button',
       '.ui-seg button',
-      '.stheme',
+      '.look-tile',
       '.sg button.ui-button',
     ].join(','),
   ) as HTMLElement | null;

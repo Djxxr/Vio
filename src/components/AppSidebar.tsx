@@ -27,7 +27,6 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   ExternalLink,
   Home,
-  MessageCircle,
   PanelLeftClose,
   Pin,
   Plus,
@@ -41,7 +40,7 @@ import { useT } from '../i18n';
 import { MediaMiniPlayer } from '../features/media';
 import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type SideApp } from '../store';
 import { EXT_PANEL, extPanelKey, panelForPage, type ExtPanel } from '../store/uiSlice';
-import { SiteGlyph } from './SiteGlyph';
+import { SideAppIcon } from './SideAppIcon';
 
 const PANEL_W_MIN = 280;
 const PANEL_W_MAX = 720;
@@ -65,32 +64,6 @@ function parseTitleBadge(title: string): number {
   if (!m) return 0;
   const n = Number(m[1]);
   return Number.isFinite(n) && n > 0 ? Math.min(99, n) : 0;
-}
-
-function SideAppIcon({ app }: { app: SideApp }) {
-  const [src, setSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (app.id === 'messenger') return;
-    let cancelled = false;
-    void (async () => {
-      const found =
-        (await window.shell?.faviconCacheGet?.(app.url)) ||
-        (await window.shell?.faviconCachePut?.(app.url, ''));
-      if (!cancelled) setSrc(found || null);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [app.id, app.url]);
-
-  if (app.id === 'messenger') return <MessageCircle size={18} strokeWidth={1.75} />;
-  if (src) return <img src={src} alt="" width={18} height={18} onError={() => setSrc(null)} />;
-  return (
-    <span className="side-rail-letter">
-      <SiteGlyph url={app.url} label={app.label} size={18} />
-    </span>
-  );
 }
 
 function wantsCompactSideUa(app: SideApp) {

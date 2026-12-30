@@ -35,10 +35,10 @@ function settingsTextMatches(query: string, ...texts: (string | undefined)[]): b
 }
 
 /** Row is visible for the current search (always true when not searching). */
-function useRowVisible(label: string, desc?: string): boolean {
+function useRowVisible(label: string, desc?: string, find?: string): boolean {
   const { query, groupMatch } = useContext(SettingsSearchContext);
   if (!query || groupMatch) return true;
-  return settingsTextMatches(query, label, desc);
+  return settingsTextMatches(query, label, desc, find);
 }
 
 function Label({ text }: { text: string }) {
@@ -56,16 +56,27 @@ function Label({ text }: { text: string }) {
 export function SettingsGroup({
   title,
   anchor,
+  place,
+  find,
   children,
 }: {
   title: string;
   anchor?: string;
+  /** Name for the preview of the look, which leads here. */
+  place?: string;
+  /** More words under which the search finds the group. */
+  find?: string;
   children: ReactNode;
 }) {
   const search = useContext(SettingsSearchContext);
-  const groupMatch = Boolean(search.query) && settingsTextMatches(search.query, title);
+  const groupMatch = Boolean(search.query) && settingsTextMatches(search.query, title, find);
   return (
-    <section className="sg" data-settings-anchor={anchor} data-match={groupMatch ? '' : undefined}>
+    <section
+      className="sg"
+      data-settings-anchor={anchor}
+      data-look={place}
+      data-match={groupMatch ? '' : undefined}
+    >
       <h3 className="sg-label">
         <Label text={title} />
       </h3>
@@ -172,17 +183,23 @@ export function Row({
   label,
   desc,
   of,
+  place,
+  find,
   children,
 }: {
   label: string;
   desc?: string;
+  /** Name for the preview of the look, which leads here. */
+  place?: string;
+  /** More words under which the search finds the row. */
+  find?: string;
   of?: (keyof Settings)[];
   children: ReactNode;
 }) {
-  const visible = useRowVisible(label, desc);
+  const visible = useRowVisible(label, desc, find);
   if (!visible) return null;
   return (
-    <div className={`sr${desc ? ' sr-has-desc' : ''}`} data-srow="">
+    <div className={`sr${desc ? ' sr-has-desc' : ''}`} data-srow="" data-look={place}>
       <div className="sr-copy">
         <span className="sr-title">
           <Label text={label} />

@@ -137,16 +137,18 @@ export function WidgetsTab({ onEditOnPage }: { onEditOnPage: () => void }) {
                   aria-label={t('home.personalize.toggleWidget', { name: meta.label })}
                 />
               </div>
-              <div className="pz-widget-size">
-                <span>{t('widgets.ui.size')}</span>
-                <Segmented
-                  size="sm"
-                  value={sizeFor(type)}
-                  options={SIZES.map((s) => ({ id: s, label: s }))}
-                  onChange={(v) => setSize(type, v as HomeWidgetSize)}
-                  aria-label={t('home.personalize.sizeAria', { name: meta.label })}
-                />
-              </div>
+              {on ? (
+                <div className="pz-widget-size">
+                  <span>{t('widgets.ui.size')}</span>
+                  <Segmented
+                    size="sm"
+                    value={sizeFor(type)}
+                    options={SIZES.map((s) => ({ id: s, label: s }))}
+                    onChange={(v) => setSize(type, v as HomeWidgetSize)}
+                    aria-label={t('home.personalize.sizeAria', { name: meta.label })}
+                  />
+                </div>
+              ) : null}
             </div>
           );
         })}

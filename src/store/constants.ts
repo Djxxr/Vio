@@ -93,6 +93,17 @@ export const THEMES: Record<
     accent: string;
   }
 > = {
+  black: {
+    label: 'Black',
+    bg: '#000000',
+    elev: '#0b0b0c',
+    side: '#0b0b0c',
+    fg: '#f1f1f2',
+    fg2: '#a3a4a8',
+    fg3: '#7f8086',
+    line: 'rgba(255,255,255,0.1)',
+    accent: '#a9b4c6',
+  },
   midnight: {
     label: 'Midnight',
     bg: '#08090c',

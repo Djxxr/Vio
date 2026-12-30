@@ -985,8 +985,7 @@
 #root .settings-page .settings-section-fade > .sg:first-child,
 #root .settings-page .settings-section-fade > form:first-child > .sg,
 #root .settings-page .settings-section-fade > .settings-stack:first-child > .sg:first-child,
-#root .settings-page .settings-section-fade > .settings-anchor:first-child .sg:first-child,
-#root .settings-page .look-split > .settings-stack > .sg:first-child {
+#root .settings-page .settings-section-fade > .settings-anchor:first-child .sg:first-child {
   margin-top: 0;
 }
 #root .settings-page .sg-label {
@@ -1290,175 +1289,6 @@
   color: var(--fg-2);
 }
 
-#root .look-split {
-  display: grid;
-  grid-template-columns: minmax(0, 760px) minmax(300px, 480px);
-  gap: 24px 64px;
-  align-items: start;
-}
-#root .settings-search-results .look-split {
-  display: block;
-}
-#root .settings-search-results .look-preview {
-  display: none;
-}
-#root .settings-page .stheme-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(128px, 24%), 1fr));
-  gap: 4px;
-  margin: 0 0 8px -4px;
-}
-#root .settings-page .stheme {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 52px;
-  padding: 0 10px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--fg);
-  text-align: left;
-  cursor: pointer;
-}
-#root .settings-page .stheme:hover {
-  background: var(--pg-hover);
-}
-#root .settings-page .stheme.on {
-  border-color: var(--fg);
-  font-weight: 600;
-}
-#root .stheme-chip {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  padding: 4px;
-  border: 1px solid rgb(128 136 150 / 0.5);
-  border-radius: 7px;
-}
-#root .stheme-chip i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-#root .look-preview {
-  position: sticky;
-  top: 0;
-  margin: 0;
-}
-#root .look-preview figcaption {
-  margin-top: 14px;
-  color: var(--fg-2);
-}
-#root .lp-win {
-  --lp: 20px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
-  border-radius: 12px;
-  background: var(--bg);
-}
-#root .lp-win.compact {
-  --lp: 16px;
-}
-#root .lp-win i {
-  display: block;
-  font-style: normal;
-}
-#root .lp-top {
-  display: grid;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--bg-elev);
-}
-#root .lp-tabs {
-  display: flex;
-  gap: 6px;
-}
-#root .lp-tabs span {
-  width: 92px;
-  height: var(--lp);
-  border-radius: 6px;
-}
-#root .lp-tabs span.on,
-#root .lp-omni {
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
-}
-#root .lp-omni {
-  height: calc(var(--lp) + 4px);
-  border-radius: 7px;
-}
-#root .lp-bookmarks {
-  display: flex;
-  gap: 12px;
-  padding: 0 12px 8px;
-  background: var(--bg-elev);
-}
-#root .lp-bookmarks i {
-  width: 48px;
-  height: 6px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--fg) 24%, transparent);
-}
-#root .lp-body {
-  display: flex;
-  height: 260px;
-}
-#root .lp-side {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 12px;
-  width: 34px;
-  padding-top: 12px;
-  background: var(--bg-elev);
-}
-#root .lp-side i {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--fg) 24%, transparent);
-}
-#root .lp-home {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-#root .lp-home strong {
-  font-size: 54px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-#root .lp-home > span {
-  margin: 12px 0 18px;
-  color: var(--fg-2);
-  font-size: 13px;
-}
-#root .lp-search {
-  display: flex;
-  justify-content: flex-end;
-  box-sizing: border-box;
-  width: 68%;
-  height: calc(var(--lp) + 14px);
-  padding: 5px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
-}
-#root .lp-search i {
-  height: 100%;
-  aspect-ratio: 1;
-  border-radius: 6px;
-  background: var(--accent);
-}
-
 #root .settings-page .settings-stack:has(> .lv) {
   max-width: none;
 }
@@ -1583,16 +1413,6 @@
 #root .lv-note {
   margin: 14px 0 0;
   color: var(--fg-2);
-}
-
-@container pages (max-width: 1240px) {
-  #root .look-split {
-    grid-template-columns: minmax(0, 760px);
-  }
-
-  #root .look-preview {
-    display: none;
-  }
 }
 
 @container pages (max-width: 1080px) {

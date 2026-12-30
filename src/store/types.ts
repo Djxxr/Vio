@@ -109,7 +109,7 @@ export type BgStyle = 'solid' | 'soft' | 'panel' | 'mesh' | 'vignette' | 'custom
 export type HomeClockStyle = 'thin' | 'classic' | 'mono';
 
 export type ThemeId =
-  'midnight' | 'graphite' | 'ocean' | 'forest' | 'ember' | 'violet' | 'slate' | 'paper';
+  'black' | 'midnight' | 'graphite' | 'ocean' | 'forest' | 'ember' | 'violet' | 'slate' | 'paper';
 export type UiDensity = 'comfortable' | 'compact';
 export type PageColorScheme = 'system' | 'light' | 'dark';
 export type SoundProfile = 'ios' | 'tactile' | 'minimal';

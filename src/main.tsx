@@ -12,6 +12,7 @@ import '@fontsource/manrope/700.css';
 import './styles.css';
 import './styles/scrollbars.css';
 import './styles/motion.css';
+import './styles/look.css';
 import './styles/personalize.css';
 import './styles/ui.css';
 import './styles/chrome-layout.css';

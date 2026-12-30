@@ -18,6 +18,7 @@ export function Segmented({
           key={o.id}
           type="button"
           className={value === o.id ? 'on' : ''}
+          aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
         >
           {o.label}

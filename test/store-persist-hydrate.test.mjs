@@ -107,4 +107,11 @@ assert.equal(written.state.settings.searchEngine, 'ddg');
 assert.equal(typeof s.settings.torProxyUrl, 'string');
 assert.equal(useStore.getState().settings.torProxyUrl, DEFAULT_SETTINGS.torProxyUrl);
 
+// A dark theme becomes the one for the night, unless the change says otherwise ("Undo changes").
+const look = () => useStore.getState().settings;
+useStore.getState().patchSettings({ theme: 'black' });
+assert.equal(look().themeDarkPick, 'black');
+useStore.getState().patchSettings({ theme: 'graphite', themeDarkPick: 'ocean' });
+assert.deepEqual([look().theme, look().themeDarkPick], ['graphite', 'ocean']);
+
 console.log('store-persist-hydrate.test.mjs: ok');

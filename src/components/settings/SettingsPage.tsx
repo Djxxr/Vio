@@ -21,7 +21,6 @@ import { PerformanceSection } from './sections/PerformanceSection';
 import { PrivacySection } from './sections/PrivacySection';
 import { SearchSection } from './sections/SearchSection';
 import { ShortcutsSection } from './sections/ShortcutsSection';
-import { SidebarSection } from './sections/SidebarSection';
 
 type Category = {
   render: () => ReactNode;
@@ -56,17 +55,7 @@ export function SettingsPage() {
     (): Partial<Record<PageId, Category>> => ({
       passwords: { render: () => <PasswordsPanel />, search: () => null },
       general: { render: () => <GeneralSection part="general" /> },
-      look: {
-        render: () => (
-          <AppearanceSection
-            sidebar={
-              <Anchor id="sidebar">
-                <SidebarSection />
-              </Anchor>
-            }
-          />
-        ),
-      },
+      look: { render: () => <AppearanceSection /> },
       home: {
         render: () => (
           <>

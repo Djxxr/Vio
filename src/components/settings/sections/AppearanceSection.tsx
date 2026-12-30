@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Volume2 } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { playSample } from '../../../hooks/useUiSounds';
 import { configureSounds } from '../../../utils/soundEffects';
-import { ColorPicker, Segmented } from '../../ui';
+import { AccentPicker, BackgroundPicker, ModePicker, ThemePicker } from '../../look/pickers';
+import { LookPreview, type LookPart } from '../../look/LookPreview';
+import { Segmented } from '../../ui';
 import {
   THEMES,
   useStore,
@@ -10,109 +13,166 @@ import {
   type PageColorScheme,
   type Settings,
   type SoundProfile,
-  type ThemeId,
   type UiDensity,
 } from '../../../store';
-import { LookPreview } from '../LookPreview';
-import { Row, SettingsGroup, SliderRow, Toggle } from '../SettingsControls';
+import {
+  CompactToggle,
+  Row,
+  SettingsGroup,
+  SliderRow,
+  Toggle,
+  useSettingsSearching,
+} from '../SettingsControls';
+import { SideAppsGroup } from './SideAppsGroup';
 
-const SWATCHES = [
-  '#6b9eff',
-  '#e8eaef',
-  '#7dcea0',
-  '#e7a067',
-  '#c39bd3',
-  '#5dade2',
-  '#f1948a',
-  '#85929e',
-  '#4db6e2',
-  '#b388ff',
+type LookTab = 'colors' | 'window' | 'effects' | 'sounds';
+const TABS: LookTab[] = ['colors', 'window', 'effects', 'sounds'];
+
+/** Where each part of the preview is changed: the tab, and the group or row to show. */
+const PLACE: Record<LookPart, [LookTab, string]> = {
+  window: ['window', 'density'],
+  bookmarks: ['window', 'bookmarks'],
+  sidebar: ['window', 'sidebar'],
+  background: ['colors', 'background'],
+  accent: ['colors', 'accent'],
+  menu: ['effects', 'glass'],
+};
+
+/** What "Undo" brings back. The picture itself is a file, so it stays as it is. */
+const LOOK: (keyof Settings)[] = [
+  'theme',
+  'themeDarkPick',
+  'themeFollowSystem',
+  'useThemeAccent',
+  'accent',
+  'bgStyle',
+  'homeBgBlur',
+  'homeBgDim',
+  'pageColorScheme',
+  'bookmarksBarMode',
+  'showBookmarksBar',
+  'sidebarMode',
+  'sidebarPush',
+  'sidebarOpacity',
+  'sidePanelWidth',
+  'uiDensity',
+  'uiGlass',
+  'glassBlur',
+  'glassOpacity',
+  'uiMotion',
+  'perfReduceMotion',
+  'darkPageScrollbars',
+  'youtubeGlow',
 ];
 
-function configureSoundsForPreview(settings: Settings) {
-  configureSounds({
-    profile: (settings.soundProfile || 'ios') as SoundProfile,
-    volume: typeof settings.soundVolume === 'number' ? settings.soundVolume : 55,
-    typing: true,
-    tabs: true,
-    ui: true,
-    downloads: true,
-  });
-}
+let lastTab: LookTab = 'colors';
 
-export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
+export function AppearanceSection() {
   const t = useT();
   const settings = useStore((s) => s.settings);
   const patchSettings = useStore((s) => s.patchSettings);
+  const forSidebar = useStore((s) => s.settingsTab === 'sidebar');
+  const searching = useSettingsSearching();
+  const [tab, setTab] = useState<LookTab>(forSidebar ? 'window' : lastTab);
+  const [atOpen] = useState(settings);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  return (
-    <div className="look-split">
-      <div className="settings-stack">
-        <SettingsGroup title={t('settings.look.theme')}>
-          <div className="stheme-grid" role="radiogroup" aria-label={t('settings.look.theme')}>
-            {(Object.keys(THEMES) as ThemeId[]).map((id) => {
-              const theme = THEMES[id];
-              const on = settings.theme === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className={`stheme${on ? ' on' : ''}`}
-                  onClick={() =>
-                    patchSettings({
-                      theme: id,
-                      ...(settings.useThemeAccent ? { accent: theme.accent } : {}),
-                    })
-                  }
-                >
-                  <span className="stheme-chip" style={{ background: theme.bg }} aria-hidden>
-                    <i style={{ background: theme.accent }} />
-                  </span>
-                  {theme.label}
-                </button>
-              );
-            })}
-          </div>
-          <Toggle
-            label={t('settings.look.themeAccent')}
-            on={settings.useThemeAccent}
-            onChange={(v) => {
-              const theme = THEMES[settings.theme];
-              patchSettings({ useThemeAccent: v, ...(v ? { accent: theme.accent } : {}) });
-            }}
-          />
-          {!settings.useThemeAccent && (
-            <Row label={t('settings.look.accentColor')}>
-              <div className="sswatches">
-                {SWATCHES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`sswatch ${settings.accent === c ? 'on' : ''}`}
-                    style={{ background: c }}
-                    onClick={() => patchSettings({ accent: c })}
-                  />
-                ))}
-                <ColorPicker
-                  value={settings.accent}
-                  empty={SWATCHES.includes(settings.accent)}
-                  onChange={(accent) => patchSettings({ accent })}
-                  aria-label={t('settings.look.customAccentAria')}
-                />
-              </div>
-            </Row>
-          )}
-        </SettingsGroup>
+  const open = (next: LookTab) => {
+    lastTab = next;
+    setTab(next);
+  };
+  useEffect(() => {
+    if (forSidebar) setTab('window');
+  }, [forSidebar]);
 
-        <SettingsGroup title={t('settings.look.bookmarksBar')}>
+  const show = (part: LookPart) => {
+    const [next, place] = PLACE[part];
+    open(next);
+    requestAnimationFrame(() => {
+      const el = rootRef.current?.querySelector(`[data-look="${place}"]`);
+      el?.scrollIntoView({ block: 'nearest', behavior: settings.uiMotion ? 'smooth' : 'auto' });
+      rootRef.current?.querySelector('.look-shown')?.classList.remove('look-shown');
+      requestAnimationFrame(() => el?.classList.add('look-shown'));
+      el?.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], button')?.focus(
+        { preventScroll: true },
+      );
+    });
+  };
+
+  const samePicture = atOpen.homeBgImage === settings.homeBgImage;
+  const undoable = LOOK.filter((k) => {
+    if (!samePicture && k === 'bgStyle') return false;
+    // With the system the theme changes by itself.
+    if (atOpen.themeFollowSystem && settings.themeFollowSystem && (k === 'theme' || k === 'accent'))
+      return false;
+    return atOpen[k] !== settings[k];
+  });
+
+  const sidebarOn = settings.sidebarMode !== 'off';
+  const volume = Math.round(settings.soundVolume ?? 55);
+  const profile = (settings.soundProfile || 'ios') as SoundProfile;
+
+  const panes: Record<LookTab, ReactNode> = {
+    colors: (
+      <>
+        <SettingsGroup title={t('look.theme')} find={t('look.findTheme')}>
           <Row
+            label={t('look.mode')}
+            find={t('look.findMode')}
+            desc={
+              settings.themeFollowSystem
+                ? t('look.modeSystemDesc', {
+                    day: THEMES.paper.label,
+                    night: THEMES[settings.themeDarkPick].label,
+                  })
+                : undefined
+            }
+          >
+            <ModePicker />
+          </Row>
+          <ThemePicker />
+        </SettingsGroup>
+        <SettingsGroup
+          place="background"
+          title={t('look.background')}
+          find={t('look.findBackground')}
+        >
+          <BackgroundPicker />
+        </SettingsGroup>
+        <SettingsGroup place="accent" title={t('look.accent')} find={t('look.findAccent')}>
+          <AccentPicker />
+        </SettingsGroup>
+        <SettingsGroup title={t('settings.look.pages')}>
+          <Row
+            of={['pageColorScheme']}
+            label={t('settings.look.pageAppearance')}
+            desc={t('settings.look.pageAppearanceDesc')}
+          >
+            <Segmented
+              value={settings.pageColorScheme || 'system'}
+              aria-label={t('settings.look.pageAppearance')}
+              options={[
+                { id: 'system', label: t('settings.look.system') },
+                { id: 'light', label: t('settings.look.light') },
+                { id: 'dark', label: t('settings.look.dark') },
+              ]}
+              onChange={(v) => patchSettings({ pageColorScheme: v as PageColorScheme })}
+            />
+          </Row>
+        </SettingsGroup>
+      </>
+    ),
+    window: (
+      <>
+        <SettingsGroup title={t('look.bars')}>
+          <Row
+            place="bookmarks"
             of={['bookmarksBarMode', 'showBookmarksBar']}
-            label={t('settings.look.bookmarksBarMode')}
+            label={t('settings.look.bookmarksBar')}
           >
             <Segmented
               value={settings.bookmarksBarMode || 'never'}
+              aria-label={t('settings.look.bookmarksBar')}
               options={[
                 { id: 'always', label: t('settings.look.bookmarksBarAlways') },
                 { id: 'newtab', label: t('settings.look.bookmarksBarNewtab') },
@@ -126,21 +186,29 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
               }
             />
           </Row>
-        </SettingsGroup>
-
-        <SettingsGroup title={t('settings.look.sidebar')}>
-          <Row of={['sidebarMode']} label={t('settings.look.sidebarMode')}>
+          <Row
+            place="sidebar"
+            of={['sidebarMode']}
+            label={t('settings.look.sidebar')}
+            desc={t('look.sidebarDesc')}
+          >
             <Segmented
               value={settings.sidebarMode}
+              aria-label={t('settings.look.sidebar')}
               options={[
                 { id: 'on', label: t('settings.look.sidebarOn') },
                 { id: 'auto', label: t('settings.look.sidebarAuto') },
                 { id: 'off', label: t('settings.look.sidebarOff') },
               ]}
-              onChange={(v) => patchSettings({ sidebarMode: v as Settings['sidebarMode'] })}
+              onChange={(v) =>
+                patchSettings({
+                  sidebarMode: v as Settings['sidebarMode'],
+                  ...(v === 'off' ? { sidePanelOpen: false } : {}),
+                })
+              }
             />
           </Row>
-          {settings.sidebarMode === 'auto' && (
+          {settings.sidebarMode === 'auto' || searching ? (
             <>
               <Toggle
                 label={t('settings.look.sidebarPush')}
@@ -148,6 +216,7 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
                 onChange={(v) => patchSettings({ sidebarPush: v })}
               />
               <SliderRow
+                of={['sidebarOpacity']}
                 label={t('settings.look.sidebarOpacity')}
                 value={`${settings.sidebarOpacity ?? 100}%`}
                 valueNum={settings.sidebarOpacity ?? 100}
@@ -156,25 +225,77 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
                 onChange={(v) => patchSettings({ sidebarOpacity: v })}
               />
             </>
-          )}
-        </SettingsGroup>
-
-        <SettingsGroup title={t('settings.look.pages')}>
+          ) : null}
+          {sidebarOn || searching ? (
+            <SliderRow
+              of={['sidePanelWidth']}
+              label={t('settings.sidebar.panelWidth')}
+              value={`${settings.sidePanelWidth} px`}
+              min={280}
+              max={720}
+              valueNum={settings.sidePanelWidth}
+              onChange={(n) => patchSettings({ sidePanelWidth: n })}
+            />
+          ) : null}
           <Row
-            of={['pageColorScheme']}
-            label={t('settings.look.pageAppearance')}
-            desc={t('settings.look.pageAppearanceDesc')}
+            place="density"
+            of={['uiDensity']}
+            label={t('settings.look.uiDensity')}
+            desc={t('look.densityDesc')}
           >
             <Segmented
-              value={settings.pageColorScheme || 'system'}
+              value={settings.uiDensity}
+              aria-label={t('settings.look.uiDensity')}
               options={[
-                { id: 'system', label: t('settings.look.system') },
-                { id: 'light', label: t('settings.look.light') },
-                { id: 'dark', label: t('settings.look.dark') },
+                { id: 'comfortable', label: t('settings.look.uiDensityComfortable') },
+                { id: 'compact', label: t('settings.look.uiDensityCompact') },
               ]}
-              onChange={(v) => patchSettings({ pageColorScheme: v as PageColorScheme })}
+              onChange={(v) => patchSettings({ uiDensity: v as UiDensity })}
             />
           </Row>
+        </SettingsGroup>
+        <SideAppsGroup />
+      </>
+    ),
+    effects: (
+      <>
+        <SettingsGroup place="glass" title={t('look.inVio')}>
+          <Toggle
+            label={t('settings.look.glassEffect')}
+            hint={t('look.glassDesc')}
+            on={settings.uiGlass}
+            onChange={(v) => patchSettings({ uiGlass: v })}
+          />
+          {settings.uiGlass || searching ? (
+            <>
+              <SliderRow
+                of={['glassBlur']}
+                label={t('settings.look.glassBlur')}
+                value={`${settings.glassBlur} px`}
+                min={8}
+                max={32}
+                valueNum={settings.glassBlur}
+                onChange={(n) => patchSettings({ glassBlur: n })}
+              />
+              <SliderRow
+                of={['glassOpacity']}
+                label={t('settings.look.glassOpacity')}
+                value={`${Math.round(settings.glassOpacity * 100)}%`}
+                min={25}
+                max={85}
+                valueNum={Math.round(settings.glassOpacity * 100)}
+                onChange={(n) => patchSettings({ glassOpacity: n / 100 })}
+              />
+            </>
+          ) : null}
+          <Toggle
+            label={t('settings.look.uiMotion')}
+            hint={t('look.motionDesc')}
+            on={settings.uiMotion}
+            onChange={(v) => patchSettings({ uiMotion: v, perfReduceMotion: !v })}
+          />
+        </SettingsGroup>
+        <SettingsGroup title={t('look.onPages')}>
           <Toggle
             label={t('settings.look.darkScrollbars')}
             on={settings.darkPageScrollbars}
@@ -186,113 +307,120 @@ export function AppearanceSection({ sidebar }: { sidebar?: ReactNode }) {
             onChange={(v) => patchSettings({ youtubeGlow: v })}
           />
         </SettingsGroup>
-
-        <SettingsGroup title={t('settings.look.sounds')}>
-          <Toggle
-            label={t('settings.look.soundsEnable')}
-            on={!!settings.uiSoundsEnabled}
-            onChange={(v) => patchSettings({ uiSoundsEnabled: v })}
-          />
-          <Row of={['soundProfile']} label={t('settings.look.soundProfile')}>
-            <Segmented
-              value={settings.soundProfile || 'ios'}
-              options={[
-                { id: 'ios', label: t('settings.look.soundIos') },
-                { id: 'tactile', label: t('settings.look.soundTactile') },
-                { id: 'minimal', label: t('settings.look.soundMinimal') },
-              ]}
-              onChange={(v) => patchSettings({ soundProfile: v as SoundProfile })}
+      </>
+    ),
+    sounds: (
+      <SettingsGroup title={t('settings.look.sounds')}>
+        <Toggle
+          label={t('look.soundsOn')}
+          hint={t('look.soundsDesc')}
+          on={!!settings.uiSoundsEnabled}
+          onChange={(v) => patchSettings({ uiSoundsEnabled: v })}
+        />
+        {settings.uiSoundsEnabled || searching ? (
+          <>
+            <Row of={['soundProfile']} label={t('settings.look.soundProfile')}>
+              <Segmented
+                value={profile}
+                aria-label={t('settings.look.soundProfile')}
+                options={[
+                  { id: 'ios', label: t('settings.look.soundIos') },
+                  { id: 'tactile', label: t('settings.look.soundTactile') },
+                  { id: 'minimal', label: t('settings.look.soundMinimal') },
+                ]}
+                onChange={(v) => patchSettings({ soundProfile: v as SoundProfile })}
+              />
+              <button
+                type="button"
+                className="sbtn"
+                onClick={() => {
+                  configureSounds({
+                    profile,
+                    volume,
+                    typing: true,
+                    tabs: true,
+                    ui: true,
+                    downloads: true,
+                  });
+                  playSample();
+                }}
+              >
+                <Volume2 size={15} strokeWidth={1.75} />
+                {t('look.listen')}
+              </button>
+            </Row>
+            <SliderRow
+              of={['soundVolume']}
+              label={t('settings.look.soundVolume')}
+              value={`${volume}%`}
+              min={0}
+              max={100}
+              valueNum={volume}
+              onChange={(n) => patchSettings({ soundVolume: n })}
             />
-          </Row>
-          <Row label={t('settings.look.soundPreview')}>
-            <button
-              type="button"
-              className="sbtn"
-              onClick={() => {
-                configureSoundsForPreview(settings);
-                playSample();
-              }}
-            >
-              {t('settings.look.soundPreviewBtn')}
-            </button>
-          </Row>
-          <SliderRow
-            of={['soundVolume']}
-            label={t('settings.look.soundVolume')}
-            value={`${Math.round(settings.soundVolume ?? 55)}%`}
-            min={0}
-            max={100}
-            valueNum={Math.round(settings.soundVolume ?? 55)}
-            disabled={!settings.uiSoundsEnabled}
-            onChange={(n) => patchSettings({ soundVolume: n })}
-          />
-          <Toggle
-            label={t('settings.look.soundTyping')}
-            on={settings.soundTyping !== false}
-            onChange={(v) => patchSettings({ soundTyping: v })}
-          />
-          <Toggle
-            label={t('settings.look.soundTabs')}
-            on={settings.soundTabs !== false}
-            onChange={(v) => patchSettings({ soundTabs: v })}
-          />
-          <Toggle
-            label={t('settings.look.soundUi')}
-            on={settings.soundUi !== false}
-            onChange={(v) => patchSettings({ soundUi: v })}
-          />
-          <Toggle
-            label={t('settings.look.soundDownloads')}
-            on={settings.soundDownloads !== false}
-            onChange={(v) => patchSettings({ soundDownloads: v })}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup title={t('settings.look.glassUi')}>
-          <Toggle
-            label={t('settings.look.glassEffect')}
-            on={settings.uiGlass}
-            onChange={(v) => patchSettings({ uiGlass: v })}
-          />
-          <SliderRow
-            of={['glassBlur']}
-            label={t('settings.look.glassBlur')}
-            value={`${settings.glassBlur} px`}
-            min={8}
-            max={32}
-            valueNum={settings.glassBlur}
-            disabled={!settings.uiGlass}
-            onChange={(n) => patchSettings({ glassBlur: n })}
-          />
-          <SliderRow
-            of={['glassOpacity']}
-            label={t('settings.look.glassOpacity')}
-            value={`${Math.round(settings.glassOpacity * 100)}%`}
-            min={25}
-            max={85}
-            valueNum={Math.round(settings.glassOpacity * 100)}
-            disabled={!settings.uiGlass}
-            onChange={(n) => patchSettings({ glassOpacity: n / 100 })}
-          />
-          <Toggle
-            label={t('settings.look.uiMotion')}
-            on={settings.uiMotion}
-            onChange={(v) => patchSettings({ uiMotion: v, perfReduceMotion: !v })}
-          />
-          <Row of={['uiDensity']} label={t('settings.look.uiDensity')}>
-            <Segmented
-              value={settings.uiDensity}
-              options={[
-                { id: 'comfortable', label: t('settings.look.uiDensityComfortable') },
-                { id: 'compact', label: t('settings.look.uiDensityCompact') },
-              ]}
-              onChange={(v) => patchSettings({ uiDensity: v as UiDensity })}
+            <CompactToggle
+              label={t('settings.look.soundTyping')}
+              on={settings.soundTyping !== false}
+              onChange={(v) => patchSettings({ soundTyping: v })}
             />
-          </Row>
-        </SettingsGroup>
-        {sidebar}
+            <CompactToggle
+              label={t('settings.look.soundTabs')}
+              on={settings.soundTabs !== false}
+              onChange={(v) => patchSettings({ soundTabs: v })}
+            />
+            <CompactToggle
+              label={t('settings.look.soundUi')}
+              on={settings.soundUi !== false}
+              onChange={(v) => patchSettings({ soundUi: v })}
+            />
+            <CompactToggle
+              label={t('settings.look.soundDownloads')}
+              on={settings.soundDownloads !== false}
+              onChange={(v) => patchSettings({ soundDownloads: v })}
+            />
+          </>
+        ) : null}
+      </SettingsGroup>
+    ),
+  };
+
+  if (searching) {
+    return (
+      <div className="settings-stack">
+        {TABS.map((id) => (
+          <div key={id} className="look-pane">
+            {panes[id]}
+          </div>
+        ))}
       </div>
-      <LookPreview />
+    );
+  }
+
+  return (
+    <div className="look-split" ref={rootRef}>
+      <div className="look-controls">
+        <Segmented
+          value={tab}
+          aria-label={t('look.tabs')}
+          options={TABS.map((id) => ({ id, label: t(`look.tab.${id}`) }))}
+          onChange={(id) => open(id as LookTab)}
+        />
+        <div key={tab} className="look-pane">
+          {panes[tab]}
+        </div>
+      </div>
+      <LookPreview
+        menu={tab === 'effects'}
+        onPart={show}
+        onUndo={
+          undoable.length
+            ? () =>
+                patchSettings(
+                  Object.fromEntries(undoable.map((k) => [k, atOpen[k]])) as Partial<Settings>,
+                )
+            : undefined
+        }
+      />
     </div>
   );
 }
