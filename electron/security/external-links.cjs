@@ -10,6 +10,7 @@ const { t: tr } = require('../lib/locale.cjs');
 const AFTER_CLICK = 5000;
 
 let asking = false;
+const askedAfter = new WeakMap();
 
 async function openExternalLink(url, wc, { security, lastGesture, activeWindow }) {
   const kind = url.slice(0, url.indexOf(':')).toLowerCase();
@@ -25,6 +26,12 @@ async function openExternalLink(url, wc, { security, lastGesture, activeWindow }
     site && security.getSitePermissions(wc.session, site.origin, [key])[key] === 'allow';
   if (always && clicked) return shell.openExternal(url).catch(() => {});
   if (asking) return;
+  // One click, one question: a page could ask again and again and nothing else could be clicked.
+  if (live) {
+    const turn = `${lastGesture(wc)} ${site?.origin}`;
+    if (askedAfter.get(wc) === turn) return;
+    askedAfter.set(wc, turn);
+  }
   const parent =
     (live && BrowserWindow.fromWebContents(wc.hostWebContents || wc)) || activeWindow();
   if (!parent) return;

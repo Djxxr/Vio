@@ -11,7 +11,7 @@ const files = require('../electron/security/file-access.cjs');
   const dir = path.resolve('/x/work');
   const at = (...p) => ({ filePath: path.join(dir, ...p), isDirectory: false });
 
-  assert.equal(await files.request(wc, site, async () => true), false, 'nothing to ask about');
+  assert.equal(await files.request(wc, site, async () => true), null, 'nothing to ask about');
   assert.equal(files.check(ses, site, at('a.txt')), false, 'not without a question');
   let names;
   assert.equal(await files.request(wc, site, async (n) => ((names = n), false)), false);

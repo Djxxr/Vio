@@ -28,6 +28,7 @@ const security = {
 };
 let clickedAt = Date.now();
 const page = (url) => ({ isDestroyed: () => false, getURL: () => url, session: {} });
+const tab = page('https://loop.example/');
 const open = (url, from) =>
   openExternalLink(url, page(from), {
     security,
@@ -51,5 +52,20 @@ const open = (url, from) =>
   assert.equal(boxes.length, 5, 'nothing starts by itself');
   await open('steam://run/1', 'http://games.example/');
   assert.equal(boxes.at(-1).checkboxLabel, undefined, 'nothing is remembered without https');
+  clickedAt = Date.now();
+  const again = () =>
+    openExternalLink('steam://run/9', tab, {
+      security,
+      lastGesture: () => clickedAt,
+      activeWindow: () => null,
+    });
+  const before = boxes.length;
+  reply = { response: 0 };
+  await again();
+  await again();
+  assert.equal(boxes.length, before + 1, 'one question for one click');
+  clickedAt += 1;
+  await again();
+  assert.equal(boxes.length, before + 2);
   console.log('external-links.test.cjs OK');
 })();

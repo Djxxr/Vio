@@ -122,6 +122,10 @@ function watch(wc) {
   wc.on('did-start-navigation', (details) => {
     if (details?.isMainFrame && !details.isSameDocument) goingTo.set(wc, originOf(details.url));
   });
+  // Pages of a company often send the person on to another address that asks.
+  wc.on('did-redirect-navigation', (details) => {
+    if (details?.isMainFrame) goingTo.set(wc, originOf(details.url));
+  });
   wc.on('did-navigate', () => tries.delete(wc));
 }
 

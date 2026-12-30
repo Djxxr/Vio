@@ -166,12 +166,16 @@ const quitNeedsAnswer = () => appWindows().some((win, i) => needsAnswer(win, i =
 /** Leaving a page by a link, going back or reloading it, and closing a window that a page opened. */
 function attach(wc) {
   wc.on('did-navigate', () => loadedAt.set(wc, Date.now()));
+  let stayed = 0;
   wc.on('will-prevent-unload', (event) => {
+    // A page that sends itself away in a loop must not cover Vio with questions.
+    if (Date.now() - stayed < 1500) return;
     const win = BrowserWindow.fromWebContents(wc.hostWebContents || wc);
     // Electron waits for the answer only like this. The page is stopped at this point anyway.
     const answer =
       win && !win.isDestroyed() ? dialog.showMessageBoxSync(win, box([wc], 'leave')) : 0;
     if (answer === 0) event.preventDefault();
+    else stayed = Date.now();
   });
 }
 

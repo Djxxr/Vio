@@ -5,23 +5,25 @@ module.exports = function fileAccess(askForFiles) {
   const handle = globalThis.FileSystemHandle?.prototype;
   if (!handle?.queryPermission) return;
   const { queryPermission } = handle;
-  const wrap = (owner, name, apply) => {
-    if (typeof owner?.[name] === 'function') owner[name] = new Proxy(owner[name], { apply });
+  const { apply } = Reflect;
+  const wrap = (owner, name, handler) => {
+    if (typeof owner?.[name] === 'function')
+      owner[name] = new Proxy(owner[name], { apply: handler });
   };
-  const state = (self, options) => Reflect.apply(queryPermission, self, [options]);
+  const state = (self, options) => apply(queryPermission, self, [options]);
   const open = async (handles) => {
     const states = await Promise.all(handles.map((h) => state(h, { mode: 'readwrite' })));
     if (states.includes('denied')) await askForFiles();
   };
   for (const name of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) {
     wrap(globalThis, name, async (fn, self, args) => {
-      const got = await Reflect.apply(fn, self, args);
+      const got = await apply(fn, self, args);
       await open([].concat(got));
       return got;
     });
   }
   wrap(globalThis.DataTransferItem?.prototype, 'getAsFileSystemHandle', async (fn, self, args) => {
-    const got = await Reflect.apply(fn, self, args);
+    const got = await apply(fn, self, args);
     if (got) await open([got]);
     return got;
   });

@@ -7,6 +7,7 @@ const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 const honestPermissions = require('./permission-state.cjs');
 const fileAccess = require('./file-access.cjs');
+const { lastGesture } = require('./popups.cjs');
 
 const ALLOWED_PARTITIONS = new Set(['persist:main', 'persist:second', 'persist:side']);
 const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
@@ -332,10 +333,14 @@ function pageCode(ses, url) {
   return `(${honestPermissions})(${JSON.stringify(refused)},notificationClicked)`;
 }
 
+const filesRefused = new WeakMap();
+
 /** Files that the page got from the person: one question for all of them, with their names. */
 async function askForFiles(wc) {
   const origin = siteOrigin(wc.getURL());
   if (!/^https:/i.test(origin)) return false;
+  // After a refusal the page has to wait for another click.
+  if (filesRefused.get(wc) === lastGesture(wc)) return false;
   const ok = await fileAccess.request(wc, origin, (names) =>
     askUser(
       wc.session,
@@ -353,6 +358,7 @@ async function askForFiles(wc) {
     };
     wc.on('did-start-navigation', leave);
   }
+  if (ok === false) filesRefused.set(wc, lastGesture(wc));
   return ok === true;
 }
 

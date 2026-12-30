@@ -33,12 +33,14 @@ function check(ses, origin, details) {
   return false;
 }
 
+/** true or false as the person answered, null when nobody was asked or the page went away. */
 async function request(wc, origin, ask) {
   const list = listOf(waiting, wc.session, origin);
   const files = [...list];
   list.clear();
-  if (!files.length) return false;
-  if (!(await ask(files.map(([file]) => path.basename(file) || file)))) return false;
+  if (!files.length) return null;
+  const answer = await ask(files.map(([file]) => path.basename(file) || file));
+  if (!answer) return answer;
   for (const [file, isDirectory] of files) {
     listOf(allowed, wc.session, origin).set(file, isDirectory);
   }
