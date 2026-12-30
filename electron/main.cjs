@@ -273,6 +273,7 @@ app.whenReady().then(async () => {
         extensions.watchPage(contents);
         adblock.protectEmbeds(contents);
         privacy.protectFrames(contents);
+        require('./media/devices.cjs').helpFrames(contents);
       }
     } catch (err) {
       console.warn('[ctx-menu] web-contents-created', err);

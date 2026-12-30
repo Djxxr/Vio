@@ -5,6 +5,7 @@ const sessionCookies = require('../data/session-cookies.cjs');
 const secondAccount = require('../lib/second-account.cjs');
 const fs = require('node:fs');
 const C = require('./channels.cjs');
+const mediaDevices = require('../media/devices.cjs');
 
 function register(deps) {
   const {
@@ -171,6 +172,22 @@ function register(deps) {
     } catch {}
     event.returnValue = code;
   });
+  // Sync, from devices-preload.cjs, for the same reason.
+  ipcMain.on(C.MEDIA_DEVICES_PAGE, (event) => {
+    let code = '';
+    try {
+      code = mediaDevices.pageCode(event.sender.session);
+    } catch {}
+    event.returnValue = code;
+  });
+  ipcMain.handle(
+    C.MEDIA_DEVICES_GET,
+    wrapApp(() => mediaDevices.get()),
+  );
+  ipcMain.handle(
+    C.MEDIA_DEVICES_SET,
+    wrapApp((_e, next) => mediaDevices.set(next)),
+  );
   ipcMain.handle(
     C.PRIVACY_CONFIG,
     wrapApp((_e, next) => {

@@ -1909,6 +1909,20 @@
     "failed": "That didn't work. Choose Vio in the system settings.",
     "windowsHint": "Click “Set default” next to Vio in Windows Settings"
   },
+  "devices": {
+    "title": "Microphone and camera",
+    "audio": "Microphone",
+    "video": "Camera",
+    "system": "System default",
+    "unplugged": "{{name}} (unplugged)",
+    "check": "Test the microphone and the camera",
+    "hint": "Sites get the chosen device, those already open after a reload. A choice made on the site itself, for example on Discord, comes first.",
+    "start": "Test",
+    "stop": "Stop",
+    "speak": "Say something",
+    "noVideo": "The camera could not be turned on.",
+    "noAudio": "The microphone could not be turned on."
+  },
   "news": {
     "title": "What's new",
     "never": "Don't show again",

@@ -196,8 +196,9 @@ export function App() {
 
   useEffect(() => {
     setPopupBlocked(null);
-    setPageHasVideo(false);
-  }, [activeId, active?.url, setPopupBlocked, setPageHasVideo]);
+    // A page may change its address and go on: it tells about its films only when something changes.
+    setPageHasVideo(Boolean(tabMediaRef.current[activeId]?.hasVideo));
+  }, [activeId, active?.url, setPopupBlocked, setPageHasVideo, tabMediaRef]);
 
   const { saveActivePdf, printActivePage } = usePageActions({ guestWc, currentView });
 

@@ -80,6 +80,8 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.on('shell:page-shot-progress', handler);
     return () => ipcRenderer.removeListener('shell:page-shot-progress', handler);
   },
+  mediaDevicesGet: () => ipcRenderer.invoke('shell:media-devices-get'),
+  mediaDevicesSet: (chosen) => ipcRenderer.invoke('shell:media-devices-set', chosen),
   copyCreate: (what) => ipcRenderer.invoke('shell:copy-create', what),
   copyPick: () => ipcRenderer.invoke('shell:copy-pick'),
   copyUnlock: (password) => ipcRenderer.invoke('shell:copy-unlock', password),

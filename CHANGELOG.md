@@ -3,6 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.3
+
+### PL
+
+- Mikrofon i kamera: w Ustawienia → Prywatność wybierzesz, z których korzystają strony, i od razu je sprawdzisz
+- Przyciski „Skopiuj link” na stronach działają bez pytania o schowek
+- Przycisk miniodtwarzacza nie znika na YouTube po wejściu w film i nie pokazuje się, gdy filmu nie ma
+- Zgoda na mikrofon lub kamerę bez zapamiętania działa do zamknięcia strony, a strona widzi nazwy urządzeń
+
+### EN
+
+- Microphone and camera: choose in Settings → Privacy which ones sites use, and test them right there
+- "Copy link" buttons on sites work without a question about the clipboard
+- The small player button no longer disappears on YouTube when you open a film, and does not show where there is none
+- Allowing the microphone or the camera without remembering lasts until the page is closed, and the page sees the names of the devices
+
 ## 0.4.2
 
 ### PL

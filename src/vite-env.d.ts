@@ -681,6 +681,9 @@ declare global {
       pageShotCopy?: (png: Uint8Array) => Promise<{ ok: boolean }>;
       pageShotSave?: (png: Uint8Array, name: string) => Promise<{ ok: boolean; canceled?: boolean }>;
       onPageShotProgress?: (cb: (part: number) => void) => () => void;
+      /** Names of the microphone and the camera for pages; empty leaves it to the system. */
+      mediaDevicesGet?: () => Promise<{ audio: string; video: string }>;
+      mediaDevicesSet?: (chosen: { audio: string; video: string }) => Promise<unknown>;
       copyCreate?: (what: {
         password: string;
         withHistory: boolean;

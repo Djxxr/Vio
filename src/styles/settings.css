@@ -474,3 +474,38 @@
 .settings-search-results:not(:has([data-srow], .sg[data-match])) + .settings-search-empty {
   display: block;
 }
+
+.dev-test {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  padding: 12px 0 16px;
+}
+.dev-test video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #000;
+  transform: scaleX(-1);
+}
+.dev-level {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.dev-level div {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.dev-level i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}

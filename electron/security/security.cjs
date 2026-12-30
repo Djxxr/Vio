@@ -127,6 +127,29 @@ function isScreenPermission(perm) {
   return /^(fullscreen|pointerLock)$/i.test(String(perm || ''));
 }
 
+/** Copying to the clipboard: Chrome allows it to the page in front of you. Reading from it is asked about. */
+function isCopyPermission(perm) {
+  return /^clipboard-sanitized-write$/i.test(String(perm || ''));
+}
+
+/**
+ * Allowed for as long as the page is open, without being remembered. Otherwise the page would ask at every
+ * change of the microphone, and not see the names of the devices to choose from.
+ */
+const allowedNow = new WeakMap();
+
+function allowNow(wc, origin, keys) {
+  if (!wc || wc.isDestroyed()) return;
+  let allowed = allowedNow.get(wc);
+  if (!allowed) {
+    allowedNow.set(wc, (allowed = new Set()));
+    wc.on('did-start-navigation', (details) => {
+      if (details?.isMainFrame && !details.isSameDocument) allowed.clear();
+    });
+  }
+  for (const key of keys) allowed.add(`${key} ${origin}`);
+}
+
 function isWebAuthnPermission(perm) {
   return /^publickey-credentials-(get|create)$/i.test(String(perm || ''));
 }
@@ -288,6 +311,7 @@ function fromOtherSite(details, pageOrigin) {
 function attachPermissionHandlers(ses) {
   attachWebAuthnAccountPicker(ses);
   screenShare.attachScreenShare(ses);
+  require('../media/devices.cjs').attach(ses);
 
   ses.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
     try {
@@ -309,7 +333,10 @@ function attachPermissionHandlers(ses) {
         callback(true);
         return;
       }
-      if (isScreenPermission(permission) && /^https?:/i.test(origin)) {
+      if (
+        (isScreenPermission(permission) || isCopyPermission(permission)) &&
+        /^https?:/i.test(origin)
+      ) {
         callback(true);
         return;
       }
@@ -337,7 +364,10 @@ function attachPermissionHandlers(ses) {
         return;
       }
       const saved = keys.map((key) => savedDecision(ses, origin, key));
-      if (saved.every((d) => d === 'allow')) {
+      const open = allowedNow.get(webContents);
+      if (
+        keys.every((key, i) => saved[i] === 'allow' || (!saved[i] && open?.has(`${key} ${origin}`)))
+      ) {
         callback(true);
         return;
       }
@@ -358,18 +388,25 @@ function attachPermissionHandlers(ses) {
         callback(false);
         return;
       }
-      callback(await askUser(ses, webContents, origin, keys));
+      const allow = await askUser(ses, webContents, origin, keys);
+      const devices = keys.filter((key) => key === 'microphone' || key === 'camera');
+      if (allow) allowNow(webContents, origin, devices);
+      callback(allow);
     } catch {
       callback(false);
     }
   });
 
-  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
     try {
       const extension = /^chrome-extension:/i.test(requestingOrigin || '');
       if (extension && !asksForDevices(permission)) return true;
       const origin = extension ? siteOrigin(requestingOrigin) : new URL(requestingOrigin).origin;
-      if (isScreenPermission(permission) && /^https?:/i.test(origin)) return true;
+      if (
+        (isScreenPermission(permission) || isCopyPermission(permission)) &&
+        /^https?:/i.test(origin)
+      )
+        return true;
       if (!extension && !/^https:/i.test(origin)) return false;
       // Must allow check, Chromium denies WebAuthn before Request if check is false
       if (isWebAuthnPermission(permission)) return true;
@@ -378,8 +415,7 @@ function attachPermissionHandlers(ses) {
       const key = details?.mediaType === 'video' ? 'camera' : mapPermission(permission);
       const saved = savedDecision(ses, origin, key);
       if (saved === 'allow') return true;
-      if (saved === 'deny') return false;
-      return false;
+      return Boolean(!saved && wc && allowedNow.get(wc)?.has(`${key} ${origin}`));
     } catch {
       return false;
     }

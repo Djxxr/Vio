@@ -89,7 +89,7 @@ export function usePictureInPicture({
     if (!autoPipOnTabSwitch || !prevId || prevId === activeId) return;
     if (isShownTab(useStore.getState(), prevId)) return;
     const media = tabMediaRef.current[prevId];
-    if (!media?.playing) return;
+    if (!media?.playing || !media.hasVideo) return;
     runPictureInPictureOnTab(prevId, { enterOnly: true });
   }, [activeId, autoPipOnTabSwitch, runPictureInPictureOnTab, tabMediaRef]);
 

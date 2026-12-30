@@ -42,6 +42,10 @@ for (const permission of ['fullscreen', 'pointerLock']) {
   assert.equal(answer, true, `${permission} works on pages without a question`);
 }
 
+// "Copy link" buttons: writing is allowed, reading is still asked about.
+assert.equal(see(normal, 'clipboard-sanitized-write', 'https://chat.pl/'), true);
+assert.equal(see(normal, 'clipboard-read', 'https://chat.pl/'), false);
+
 security.setSitePermission(normal, 'https://chat.pl', 'notifications', true);
 security.setSitePermission(normal, 'https://chat.pl', 'geolocation', false);
 assert.equal(see(normal, 'notifications', 'https://chat.pl/'), true, 'Electron adds a slash');
@@ -63,6 +67,13 @@ const request = (permission, details, url = 'https://film.pl/') =>
     normal.request(page, permission, resolve, details);
     setTimeout(() => resolve('asked'), 50);
   });
+for (const permission of ['clipboard-sanitized-write', 'clipboard-read']) {
+  let answer = 'asked';
+  const page = { getURL: () => 'https://chat.pl/', on() {}, once() {}, removeListener() {} };
+  void normal.request(page, permission, (v) => (answer = v), {});
+  assert.equal(answer, permission === 'clipboard-read' ? 'asked' : true, permission);
+}
+assert.equal(asked.splice(0)[0].permission, 'clipboard');
 for (const [requestingUrl, expected] of [
   ['https://chat.pl/room', true],
   ['https://ads.net/frame', false],
@@ -77,7 +88,12 @@ for (const [requestingUrl, expected] of [
 const { isAllowedNavigation, isAllowedFrom } = security;
 assert.equal(isAllowedNavigation('mailto:a@b.pl').ok, 'prompt');
 assert.equal(isAllowedNavigation('ms-settings:display').ok, 'prompt');
-for (const url of ['ms-msdt:/id PCWDiagnostic', 'ms-officecmd:x', 'search-ms:query=x', 'javascript:1']) {
+for (const url of [
+  'ms-msdt:/id PCWDiagnostic',
+  'ms-officecmd:x',
+  'search-ms:query=x',
+  'javascript:1',
+]) {
   assert.equal(isAllowedNavigation(url).ok, false, url);
 }
 assert.equal(isAllowedFrom('https://film.pl/', 'file:///C:/x.html').ok, false);

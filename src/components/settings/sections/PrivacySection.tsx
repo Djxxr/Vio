@@ -4,6 +4,7 @@ import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
 import { useStore } from '../../../store';
+import { DevicesSettings } from './DevicesSettings';
 import { ProtectionTable } from './ProtectionTable';
 import { FieldRow, Row, SettingsDisclosure, SettingsGroup, Toggle } from '../SettingsControls';
 
@@ -243,6 +244,8 @@ export function PrivacySection() {
           </button>
         </Row>
       </SettingsGroup>
+
+      <DevicesSettings />
 
       <SitePermissionsSection />
 

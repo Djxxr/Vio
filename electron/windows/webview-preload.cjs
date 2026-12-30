@@ -321,16 +321,21 @@ try {
 
 let lastMediaSent = '';
 let stopTimer = null;
+let hasFilms = false;
+
+/** What the small player is for: a film in view, not a hidden player, a preview of a link or an ornament. */
+function isFilm(v) {
+  if (!v.readyState || v.duration < 5 || !v.videoWidth) return false;
+  if (v.closest('ytd-video-preview, #video-preview')) return false;
+  const box = v.getBoundingClientRect();
+  return box.width >= 200 && box.height >= 110 && v.checkVisibility({ visibilityProperty: true });
+}
+
 function reportMedia(sure) {
   try {
     const videos = Array.from(document.querySelectorAll('video'));
-    const hasVideo = videos.some((v) => {
-      try {
-        return (v.readyState || 0) > 0 || (v.networkState || 0) > 0 || Boolean(v.src || v.currentSrc);
-      } catch {
-        return false;
-      }
-    });
+    hasFilms = videos.length > 0;
+    const hasVideo = videos.some(isFilm);
     const playing = videos.some((v) => {
       try {
         return !v.paused && !v.ended && (v.readyState || 0) > 1;
@@ -340,6 +345,7 @@ function reportMedia(sure) {
     });
     const key = `${hasVideo ? 1 : 0}:${playing ? 1 : 0}`;
     clearTimeout(stopTimer);
+    watchVideos();
     if (key === lastMediaSent) return;
     // A jump along the film stops it for a moment: tell only when it stays stopped.
     if (lastMediaSent === '1:1' && key === '1:0' && sure !== true) {
@@ -347,7 +353,6 @@ function reportMedia(sure) {
       return;
     }
     lastMediaSent = key;
-    watchVideos();
     ipcRenderer.sendToHost('djxxr-media', { hasVideo, playing });
   } catch {}
 }
@@ -363,11 +368,11 @@ for (const ev of ['loadstart', 'loadeddata', 'play', 'playing', 'pause', 'ended'
     { capture: true, passive: true },
   );
 }
-// A removed player sends no event to the window, so a page that had a video is checked now and then.
+// A player that is removed, hidden or shown sends no event, so a page with one is checked now and then.
 let mediaTimer = null;
 function watchVideos() {
-  if (lastMediaSent.startsWith('1:') && !mediaTimer) mediaTimer = setInterval(reportMedia, 2000);
-  if (!lastMediaSent.startsWith('1:') && mediaTimer) {
+  if (hasFilms && !mediaTimer) mediaTimer = setInterval(reportMedia, 1500);
+  if (!hasFilms && mediaTimer) {
     clearInterval(mediaTimer);
     mediaTimer = null;
   }

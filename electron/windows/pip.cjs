@@ -1,7 +1,12 @@
 'use strict';
 
 const PICK_VIDEO = `
-  const videos = Array.from(document.querySelectorAll('video'));
+  // The biggest one in view first: hidden players and previews stand on many pages.
+  const area = (v) => {
+    const r = v.getBoundingClientRect();
+    return v.checkVisibility({ visibilityProperty: true }) ? r.width * r.height : 0;
+  };
+  const videos = Array.from(document.querySelectorAll('video')).sort((a, b) => area(b) - area(a));
   const preferred =
     videos.find((v) => !v.paused && !v.ended) ||
     videos.find((v) => (v.readyState || 0) > 1) ||

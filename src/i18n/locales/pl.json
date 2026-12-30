@@ -1909,6 +1909,20 @@
     "failed": "Nie udało się. Ustaw Vio w ustawieniach systemu.",
     "windowsHint": "Kliknij „Ustaw domyślne” przy Vio w ustawieniach Windows"
   },
+  "devices": {
+    "title": "Mikrofon i kamera",
+    "audio": "Mikrofon",
+    "video": "Kamera",
+    "system": "Domyślne z systemu",
+    "unplugged": "{{name}} (odłączone)",
+    "check": "Sprawdź mikrofon i kamerę",
+    "hint": "Strony dostaną wybrane urządzenie, a te już otwarte po odświeżeniu. Wybór na samej stronie, np. na Discordzie, ma pierwszeństwo.",
+    "start": "Sprawdź",
+    "stop": "Zakończ",
+    "speak": "Powiedz coś",
+    "noVideo": "Nie udało się włączyć kamery.",
+    "noAudio": "Nie udało się włączyć mikrofonu."
+  },
   "news": {
     "title": "Co nowego",
     "never": "Nie pokazuj więcej",

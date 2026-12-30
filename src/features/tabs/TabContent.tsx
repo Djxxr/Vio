@@ -387,7 +387,7 @@ export function TabContent({
             onMediaState={(st) => {
               tabMediaRef.current[t.id] = st;
               if (t.id === activeId) {
-                const next = Boolean(st.hasVideo || st.playing);
+                const next = st.hasVideo;
                 setPageHasVideo((prev) => (prev === next ? prev : next));
               }
             }}
