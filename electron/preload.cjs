@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('shell', {
   sessionPushClosedWindow: (tabs) => ipcRenderer.invoke('shell:session-push-closed-window', tabs),
   sessionPopClosedWindow: () => ipcRenderer.invoke('shell:session-pop-closed-window'),
   sessionNavHistory: (webContentsId) => ipcRenderer.invoke('shell:session-nav-history', webContentsId),
+  downloadsPickFolder: () => ipcRenderer.invoke('shell:downloads-pick-folder'),
   downloadsList: () => ipcRenderer.invoke('shell:downloads-list'),
   downloadsConfig: (next) => ipcRenderer.invoke('shell:downloads-config', next),
   downloadsPause: (id) => ipcRenderer.invoke('shell:downloads-pause', id),
@@ -306,6 +307,8 @@ contextBridge.exposeInMainWorld('shell', {
   siteSetPermission: (webContentsId, name, allow) =>
     ipcRenderer.invoke('shell:site-set-permission', webContentsId, name, allow),
   siteClearData: (webContentsId) => ipcRenderer.invoke('shell:site-clear-data', webContentsId),
+  loginStartGet: () => ipcRenderer.invoke('shell:login-start-get'),
+  loginStartSet: (on) => ipcRenderer.invoke('shell:login-start-set', on === true),
   onLoginAsk: (cb) => {
     const handler = (_e, ask) => cb(ask);
     ipcRenderer.on('shell:login-ask', handler);

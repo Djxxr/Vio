@@ -429,7 +429,7 @@ function handleWindowOpen(openerWc, ctx) {
   }
 
   if (!torMode && r.ok === 'prompt' && ctx.askExternal) {
-    void ctx.askExternal(url);
+    void ctx.askExternal(url, openerWc);
   }
   return { action: 'deny' };
 }

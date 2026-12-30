@@ -294,7 +294,10 @@ export type Settings = {
   passwordsOfferSave: boolean;
   passwordsGenerator: PasswordGeneratorOptions;
   allowInspect: boolean;
+  /** By host; '*' is the zoom of all the others. */
   zoomFactors: Record<string, number>;
+  /** No text on pages smaller than this; 0 leaves it to them. */
+  minFontSize: number;
   /** Hosts shown in the light look although Vio is dark. */
   lightSites: string[];
   translateOffer: boolean;

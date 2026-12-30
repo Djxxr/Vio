@@ -155,6 +155,13 @@ async function layGround(el: WebviewEl, pageUrl: string) {
   } catch {}
 }
 
+/** Electron reads this once, when the page is created. */
+function pagePreferences() {
+  const least = Math.trunc(Number(useStore.getState().settings.minFontSize)) || 0;
+  const base = 'contextIsolation=yes,sandbox=yes,nativeWindowOpen=yes,spellcheck=yes';
+  return least > 0 && least <= 24 ? `${base},minimumFontSize=${least}` : base;
+}
+
 function TabWebviewInner({
   tab,
   active,
@@ -766,7 +773,7 @@ function TabWebviewInner({
       data-tab-id={tab.id}
       partition={partition}
       allowpopups={'true' as unknown as boolean}
-      webpreferences="contextIsolation=yes,sandbox=yes,nativeWindowOpen=yes,spellcheck=yes"
+      webpreferences={pagePreferences()}
     />
   );
 }

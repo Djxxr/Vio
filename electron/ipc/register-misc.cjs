@@ -34,6 +34,15 @@ function register(deps) {
   const locale = require('../lib/locale.cjs');
   const defaultBrowser = require('../system/default-browser.cjs');
 
+  const loginStart = require('../system/login-start.cjs');
+  ipcMain.handle(
+    C.LOGIN_START_GET,
+    wrapApp(() => loginStart.status()),
+  );
+  ipcMain.handle(
+    C.LOGIN_START_SET,
+    wrapApp((_e, on) => loginStart.set(on)),
+  );
   ipcMain.handle(
     C.DEFAULT_BROWSER_STATUS,
     wrapApp(() => defaultBrowser.status()),

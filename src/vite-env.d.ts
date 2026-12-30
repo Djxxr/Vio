@@ -747,6 +747,7 @@ declare global {
         urlChain?: string[];
         index?: number;
       } | null>;
+      downloadsPickFolder?: () => Promise<string>;
       downloadsList: () => Promise<
         {
           id: string;
@@ -1122,6 +1123,9 @@ declare global {
           webContentsId?: number;
         }) => void,
       ) => () => void;
+      /** Starting Vio together with the system. */
+      loginStartGet?: () => Promise<{ supported: boolean; on: boolean }>;
+      loginStartSet?: (on: boolean) => Promise<{ supported: boolean; on: boolean }>;
       loginRespond?: (
         askId: string,
         answer: { name: string; password: string } | null,

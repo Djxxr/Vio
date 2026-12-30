@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { EVERY_SITE } from '../../../lib/pageHost';
+import { useEffect, useState } from 'react';
 import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
@@ -18,6 +19,8 @@ export function GeneralSection({
   const t = useT();
   const { isDefault, makeDefault } = useDefaultBrowser();
   const isVioHome = !settings.homepage || settings.homepage === HOME_URL;
+  const [atLogin, setAtLogin] = useState<{ supported: boolean; on: boolean } | null>(null);
+  useEffect(() => void window.shell?.loginStartGet?.().then(setAtLogin), []);
   const [homeMode, setHomeMode] = useState<'vio' | 'custom'>(isVioHome ? 'vio' : 'custom');
 
   if (part === 'downloads') {
@@ -33,8 +36,19 @@ export function GeneralSection({
             <Input
               value={settings.downloadsFolder || ''}
               onChange={(e) => patchSettings({ downloadsFolder: e.target.value })}
-              placeholder={'C:\\Users\\…\\Downloads'}
+              placeholder={t('settings.general.downloadsFolderUsual')}
             />
+            <button
+              type="button"
+              className="sbtn"
+              onClick={() =>
+                void window.shell?.downloadsPickFolder?.().then((folder) => {
+                  if (folder) patchSettings({ downloadsFolder: folder });
+                })
+              }
+            >
+              {t('settings.general.downloadsFolderPick')}
+            </button>
           </FieldRow>
         </SettingsGroup>
       </div>
@@ -141,6 +155,37 @@ export function GeneralSection({
             />
           </FieldRow>
         )}
+        <FieldRow label={t('settings.general.zoom')}>
+          <Select
+            aria-label={t('settings.general.zoom')}
+            value={String(settings.zoomFactors[EVERY_SITE] ?? 1)}
+            onChange={(v) => {
+              const { [EVERY_SITE]: _, ...own } = settings.zoomFactors;
+              patchSettings({
+                zoomFactors: v === '1' ? own : { ...own, [EVERY_SITE]: Number(v) },
+              });
+            }}
+            options={[0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((x) => ({
+              value: String(x),
+              label: `${Math.round(x * 100)}%`,
+            }))}
+          />
+        </FieldRow>
+        <FieldRow
+          label={t('settings.general.minFont')}
+          desc={t('settings.general.minFontDesc')}
+          of={['minFontSize']}
+        >
+          <Select
+            aria-label={t('settings.general.minFont')}
+            value={String(settings.minFontSize || 0)}
+            onChange={(v) => patchSettings({ minFontSize: Number(v) })}
+            options={[
+              { value: '0', label: t('settings.general.minFontNone') },
+              ...[10, 12, 14, 16, 18, 20].map((x) => ({ value: String(x), label: `${x} px` })),
+            ]}
+          />
+        </FieldRow>
         <Toggle
           label={t('settings.perf.spellcheck')}
           on={settings.perfSpellcheck}
@@ -179,6 +224,13 @@ export function GeneralSection({
               placeholder={'https://example.com\nhttps://wikipedia.org'}
             />
           </FieldRow>
+        )}
+        {atLogin?.supported && (
+          <Toggle
+            label={t('settings.general.loginStart')}
+            on={atLogin.on}
+            onChange={(on) => void window.shell?.loginStartSet?.(on).then(setAtLogin)}
+          />
         )}
         <Toggle
           label={t('settings.general.openExternalInApp')}

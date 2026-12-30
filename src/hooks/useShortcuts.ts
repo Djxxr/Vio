@@ -23,6 +23,7 @@ import {
   useStore,
 } from '../store';
 import { closeTabOrWindow } from '../lib/closeTabOrWindow';
+import { zoomFactorForHost } from '../lib/pageHost';
 
 export type UseShortcutsArgs = {
   isHome: boolean;
@@ -307,7 +308,7 @@ export function useShortcuts({
             bumpZoom(-0.1);
             return true;
           case 'zoomReset':
-            applyZoom(1);
+            applyZoom(zoomFactorForHost(useStore.getState().settings.zoomFactors, null));
             return true;
           case 'openSettings':
             setSettingsTab('general');

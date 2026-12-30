@@ -39,6 +39,13 @@
       "import": "Import i kopia"
     },
     "general": {
+      "zoom": "Powiększenie stron",
+      "minFont": "Najmniejsza czcionka na stronach",
+      "minFontDesc": "Działa w kartach otwartych po zmianie.",
+      "minFontNone": "Jak ustawiła strona",
+      "downloadsFolderUsual": "Folder Pobrane",
+      "downloadsFolderPick": "Wybierz folder",
+      "loginStart": "Uruchamiaj Vio razem z systemem",
       "app": "Aplikacja",
       "appName": "Nazwa aplikacji",
       "homepage": "Strona startowa",
@@ -957,7 +964,8 @@
     "savePasswordSave": "Zapisz",
     "extInstallConfirm": "Zainstaluj",
     "externalProtocol": "Otworzyć link poza przeglądarką?",
-    "externalProtocolTitle": "Zewnętrzny protokół",
+    "externalProgram": "Otworzyć link w programie {{program}}?",
+    "externalAlways": "Zawsze otwieraj linki {{kind}} ze strony {{site}}",
     "extInstallNamed": "Zainstalować „{{name}}” w Vio?",
     "extInstallUnnamed": "Zainstalować to rozszerzenie w Vio?",
     "qrTitle": "Udostępnij stronę",
@@ -1303,6 +1311,11 @@
     "savePage": "Zapisz stronę",
     "saveShot": "Zapisz zrzut strony",
     "updatedTo": "Zaktualizowano do wersji {{v}}",
+    "certificate": {
+      "title": "{{site}} prosi o certyfikat",
+      "detail": "Certyfikat zdradza stronie Twoje dane, na przykład imię i nazwisko.",
+      "none": "Bez certyfikatu"
+    },
     "unsaved": {
       "title": "Opuścić tę stronę?",
       "one": "Zmiany na stronie {{site}} mogą nie zostać zapisane.",

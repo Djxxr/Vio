@@ -8,11 +8,10 @@ export function hostFromPageUrl(url: string): string | null {
   }
 }
 
+/** The zoom of pages that have none of their own; no host can be named like this. */
+export const EVERY_SITE = '*';
+
 export function zoomFactorForHost(factors: Record<string, number>, host: string | null): number {
-  if (!host) return 1;
-  const v = factors[host];
-  if (typeof v === 'number' && Number.isFinite(v)) {
-    return Math.min(5, Math.max(0.25, v));
-  }
-  return 1;
+  const v = (host && factors[host]) || factors[EVERY_SITE];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(5, Math.max(0.25, v)) : 1;
 }

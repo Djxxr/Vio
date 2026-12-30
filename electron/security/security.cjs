@@ -13,7 +13,7 @@ const TOR_PARTITION_RE = /^tor-[0-9a-f-]{8,}$/i;
 const PRIVATE_PARTITION_RE = /^private-[0-9a-f-]{8,}$/i;
 // Not every "ms-" one: these run troubleshooters and installers with an address from the page.
 const NAV_EXTERNAL_PROMPT =
-  /^(mailto:|tel:|sms:|zoommtg:|slack:|spotify:|discord:|steam:|ms-(?!msdt|officecmd|cxh|appinstaller|search)[a-z-]+:)/i;
+  /^((mailto|tel|sms|callto|webcal|magnet|zoommtg|zoomus|slack|spotify|discord|steam|msteams|skype|tg|whatsapp|viber|sgnl|itms-apps|itmss|com\.epicgames\.launcher|roblox|roblox-player|uplay|origin2?|battlenet|ts3server|teamspeak|obsidian|notion|figma|x-github-client|rustdesk|anydesk|teamviewer\w*):|ms-(?!msdt|officecmd|cxh|appinstaller|search)[a-z-]+:)/i;
 
 function isAllowedPartition(partition) {
   if (!partition) return true;
@@ -563,6 +563,8 @@ function attachWebviewGuard(ses, preloadPath) {
         webPreferences.webSecurity = true;
         webPreferences.allowRunningInsecureContent = false;
         webPreferences.preload = preloadPath;
+        // From the tag it comes as text, which Electron ignores.
+        webPreferences.minimumFontSize = Math.min(24, Number(webPreferences.minimumFontSize) || 0);
         delete webPreferences.preloadURL;
         // webview has its own UA, set before first navigation (session alone is not enough).
         try {
@@ -617,7 +619,7 @@ function attachNavigationGuards(wc, opts = {}) {
     // Tor: never open external protocols
     if (torMode) return;
     if (r.ok === 'prompt' && askExternal) {
-      void askExternal(url);
+      void askExternal(url, wc);
     }
   });
 

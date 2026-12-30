@@ -41,6 +41,9 @@ const downloads = require('./data/downloads.cjs');
 const homeBg = require('./system/home-bg.cjs');
 const unsaved = require('./windows/unsaved.cjs');
 const siteLogin = require('./security/site-login.cjs');
+const clientCertificate = require('./security/client-certificate.cjs');
+const { openExternalLink } = require('./security/external-links.cjs');
+const { lastGesture } = require('./security/popups.cjs');
 const contextMenu = require('./windows/context-menu.cjs');
 const windowMode = require('./windows/window-mode.cjs');
 const certificate = require('./security/certificate.cjs');
@@ -163,24 +166,8 @@ function sendToAllWindows(channel, payload) {
   }
 }
 
-async function askExternalProtocol(url) {
-  const parent = activeAppWindow();
-  if (!parent) return;
-  const result = await dialog.showMessageBox(parent, {
-    type: 'question',
-    buttons: [t('common.cancel'), t('common.open')],
-    defaultId: 0,
-    cancelId: 0,
-    title: t('dialogs.externalProtocolTitle'),
-    message: t('dialogs.externalProtocol'),
-    detail: String(url).slice(0, 400),
-  });
-  if (result.response === 1) {
-    try {
-      await shell.openExternal(url);
-    } catch {}
-  }
-}
+const askExternalProtocol = (url, wc) =>
+  openExternalLink(url, wc, { security, lastGesture, activeWindow: activeAppWindow });
 
 const { wireGuestNavigation } = createWireGuest({
   BrowserWindow,
@@ -248,6 +235,9 @@ app.whenReady().then(async () => {
   require('./splash/splash.cjs').start();
 
   siteLogin.attach(app, activeAppWindow);
+  app.on('select-client-certificate', (event, wc, url, list, callback) => {
+    void clientCertificate.choose(event, wc, url, list, callback, activeAppWindow);
+  });
   app.on('web-contents-created', (_e, contents) => {
     try {
       require('./windows/webcontents-events.cjs').patchWebContents(contents);

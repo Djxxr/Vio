@@ -312,10 +312,9 @@ export function useBrowserNav({
       const u = pageUrl || active?.url || '';
       const host = hostFromPageUrl(u);
       if (host) {
-        const st = useStore.getState();
-        patchSettings({
-          zoomFactors: { ...st.settings.zoomFactors, [host]: next },
-        });
+        const { [host]: _, ...others } = useStore.getState().settings.zoomFactors;
+        const usual = next === zoomFactorForHost(others, null);
+        patchSettings({ zoomFactors: usual ? others : { ...others, [host]: next } });
       }
     },
     [active?.url, flashZoomBadge, patchSettings],

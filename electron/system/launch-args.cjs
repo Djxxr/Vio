@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const PAGE_FILE = /\.(html?|xhtml)$/i;
+const PAGE_FILE = /\.(html?|xhtml|pdf|svg)$/i;
 
 /**
  * What the system asked Vio to open: a link, a saved page (also as a path, from "Open with") or a new

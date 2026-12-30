@@ -7,11 +7,13 @@ import { useT } from '../../i18n';
 
 type Props = {
   percent: number;
+  /** What the settings give to every page; only another one is worth showing. */
+  usual: number;
   flash: number | null;
   onReset: () => void;
 };
 
-export function ZoomIndicator({ percent, flash, onReset }: Props) {
+export function ZoomIndicator({ percent, usual, flash, onReset }: Props) {
   const t = useT();
   const motionOff = useMotionOff();
   const [shown, setShown] = useState(false);
@@ -39,12 +41,12 @@ export function ZoomIndicator({ percent, flash, onReset }: Props) {
       });
   }, [shown, percent]);
 
-  const Icon = percent < 100 ? ZoomOut : ZoomIn;
+  const Icon = percent < usual ? ZoomOut : ZoomIn;
 
   return (
     <>
       <span ref={anchorRef} className="zoom-anchor">
-        {percent !== 100 && (
+        {percent !== usual && (
           <button
             type="button"
             className="zoom-btn"
@@ -71,7 +73,7 @@ export function ZoomIndicator({ percent, flash, onReset }: Props) {
               onPointerLeave={() => setHover(false)}
             >
               <span className="zoom-pill-value">{percent}%</span>
-              <button type="button" disabled={percent === 100} onClick={onReset}>
+              <button type="button" disabled={percent === usual} onClick={onReset}>
                 {t('chrome.zoomPillReset')}
               </button>
             </motion.div>

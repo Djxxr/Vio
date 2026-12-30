@@ -341,6 +341,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   allowInspect: true,
   zoomFactors: {},
+  minFontSize: 0,
   lightSites: [],
   translateOffer: true,
   newsAfterUpdate: true,

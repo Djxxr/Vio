@@ -15,6 +15,7 @@ import { resolveUiLocale } from '../i18n/core';
 import { pageLanguage, startTranslation } from '../features/translate/state';
 import { canTranslate, translatedUrl } from '../lib/translatePage';
 import { copyLinkWithToast } from '../lib/copyLink';
+import { zoomFactorForHost } from '../lib/pageHost';
 import { closeTabOrWindow } from '../lib/closeTabOrWindow';
 
 export type UseBindCommandHostArgs = {
@@ -156,7 +157,8 @@ export function useAppMenuActions({
     clearBrowsingData: () => setClearDataOpen(true),
     zoomOut: () => bumpZoom(-0.1),
     zoomIn: () => bumpZoom(0.1),
-    zoomReset: () => applyZoom(1),
+    zoomReset: () =>
+      applyZoom(zoomFactorForHost(useStore.getState().settings.zoomFactors, null)),
     zoomPercent,
     toggleFullscreen: () => {
       void window.shell?.windowToggleFullscreen?.();

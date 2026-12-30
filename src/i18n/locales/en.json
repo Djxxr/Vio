@@ -39,6 +39,13 @@
       "import": "Import and copy"
     },
     "general": {
+      "zoom": "Page zoom",
+      "minFont": "Smallest font on pages",
+      "minFontDesc": "Works in tabs opened after the change.",
+      "minFontNone": "As the site set it",
+      "downloadsFolderUsual": "Downloads folder",
+      "downloadsFolderPick": "Choose a folder",
+      "loginStart": "Start Vio together with the system",
       "app": "Application",
       "appName": "App name",
       "homepage": "Home page",
@@ -957,7 +964,8 @@
     "savePasswordSave": "Save",
     "extInstallConfirm": "Install",
     "externalProtocol": "Open this link outside the browser?",
-    "externalProtocolTitle": "External protocol",
+    "externalProgram": "Open the link in {{program}}?",
+    "externalAlways": "Always open {{kind}} links from {{site}}",
     "extInstallNamed": "Install “{{name}}” in Vio?",
     "extInstallUnnamed": "Install this extension in Vio?",
     "qrTitle": "Share page",
@@ -1303,6 +1311,11 @@
     "savePage": "Save page",
     "saveShot": "Save the screenshot",
     "updatedTo": "Updated to version {{v}}",
+    "certificate": {
+      "title": "{{site}} asks for a certificate",
+      "detail": "A certificate tells the site who you are, for example your name.",
+      "none": "No certificate"
+    },
     "unsaved": {
       "title": "Leave this page?",
       "one": "Changes on {{site}} may not be saved.",

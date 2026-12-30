@@ -1,5 +1,6 @@
 'use strict';
 
+const { dialog, BrowserWindow } = require('electron');
 const C = require('./channels.cjs');
 
 function register(deps) {
@@ -22,6 +23,18 @@ function register(deps) {
     wrapApp((_e, next) => {
       if (next && typeof next === 'object') return downloads.setConfig(next);
       return downloads.getConfig();
+    }),
+  );
+  ipcMain.handle(
+    C.DOWNLOADS_PICK_FOLDER,
+    wrapApp(async (event) => {
+      const { filePaths } = await dialog.showOpenDialog(
+        BrowserWindow.fromWebContents(event.sender),
+        {
+          properties: ['openDirectory', 'createDirectory'],
+        },
+      );
+      return filePaths[0] || '';
     }),
   );
   ipcMain.handle(

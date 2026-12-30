@@ -35,6 +35,7 @@ import { useExtensionReloadHint } from '../../hooks/useExtensionReloadHint';
 import { useT } from '../../i18n';
 import { formatOmniboxIdleDisplay } from '../../lib/url-display';
 import { LoadingLine } from './LoadingLine';
+import { zoomFactorForHost } from '../../lib/pageHost';
 import { ZoomIndicator } from './ZoomIndicator';
 import { SiteSecurityIcon } from './SiteSecurityIcon';
 import type { WebviewEl } from '../tabs';
@@ -170,6 +171,7 @@ export function BrowserChrome({
   const patchSettings = useStore((s) => s.patchSettings);
   const pagesDark = usePagesDark();
   const pageHost = hostnameOf(active?.url);
+  const usualZoom = zoomFactorForHost(settings.zoomFactors, null);
   const pageLight = settings.lightSites.includes(pageHost);
   const bangs = useStore((s) => s.bangs);
   const shortcuts = useStore((s) => s.shortcuts);
@@ -305,7 +307,12 @@ export function BrowserChrome({
               </span>
             )}
             {!isHome && !isTorHome && !isInternalAbout && (
-              <ZoomIndicator percent={zoomPercent} flash={zoomFlash} onReset={() => applyZoom(1)} />
+              <ZoomIndicator
+                percent={zoomPercent}
+                usual={Math.round(usualZoom * 100)}
+                flash={zoomFlash}
+                onReset={() => applyZoom(usualZoom)}
+              />
             )}
             {popupBlocked && !isHome && !isTorHome && !isInternalAbout ? (
               <button
