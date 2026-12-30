@@ -590,27 +590,6 @@ html[data-density='compact'] #root .bookmarks-bar :is(button, .bookmarks-bar-ite
   height: 24px;
 }
 
-/* Each tab has an edge of its own, so that the ones next to each other do not run together. */
-#root .tabs {
-  gap: 4px;
-}
-#root .tabs .tab {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
-}
-#root .tabs .tab:hover {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent);
-}
-#root .tabs .tab.active {
-  background: color-mix(in srgb, var(--fg) 9%, var(--chrome));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
-}
-[data-theme='paper'] #root .tabs .tab.active {
-  background: #fff;
-}
-/* The tab draws its own fill; the moving indicator stays for the animation library. */
-#root .tabs .tab .tab-indicator {
-  background: transparent !important;
-}
 .window-tag {
   align-self: center;
   display: inline-flex;

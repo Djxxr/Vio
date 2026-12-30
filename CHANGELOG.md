@@ -12,7 +12,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Skróty na stronie startowej przeciągasz myszą i łączysz w grupy, a wielkość widżetów zmieniasz, ciągnąc za róg.
 - Tło strony startowej: wybierasz dopasowanie i powiększenie obrazka oraz kolor napisów.
 - Nowy obrazek tła od razu zastępuje poprzedni, a suwaki idą równo za myszą.
-- Karty mają wyraźne krawędzie, a okna prywatne i Tor podpisaną plakietkę.
+- Okna prywatne i Tor mają podpisaną plakietkę.
 - Gęstość „kompaktowa” naprawdę zmniejsza paski. Pasek zakładek jest wyższy i czytelniejszy.
 - Pierwsze wyszukiwanie w Google jest od razu ciemne, gdy masz ciemny motyw.
 - Aplikacje boczne pokazują swoje prawdziwe ikony, w tym Messenger.
@@ -25,7 +25,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Shortcuts on the start page can be dragged and put into groups, and widgets are resized by the corner.
 - Background of the start page: you choose how the picture fits, its zoom and the color of the words.
 - A new background picture replaces the last one at once, and sliders follow the mouse smoothly.
-- Tabs have clear edges, and private and Tor windows have a badge with their name.
+- Private and Tor windows have a badge with their name.
 - "Compact" density now really makes the bars smaller. The bookmarks bar is taller and easier to read.
 - The first Google search is dark right away when you use a dark theme.
 - Side apps show their real icons, Messenger included.
