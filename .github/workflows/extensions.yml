@@ -10,11 +10,16 @@ on:
       find:
         description: Print the code around these texts (split with |)
         default: ''
+      windows:
+        description: Check the Windows app instead of the Linux one
+        type: boolean
+        default: false
 permissions:
   contents: read
 
 jobs:
   popular:
+    if: ${{ !inputs.windows }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -29,3 +34,17 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: popups, path: report, retention-days: 3 }
+
+  popular-windows:
+    if: ${{ inputs.windows }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --win dir --publish never
+      - run: node scripts/check-extensions.cjs release/win-unpacked/Vio.exe report $IDS
+        shell: bash
+        env: { IDS: '${{ inputs.ids }}', FIND: '${{ inputs.find }}' }

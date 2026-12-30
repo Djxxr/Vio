@@ -3,7 +3,7 @@
 // Installs popular extensions from the Web Store in a packaged Vio and lists what each one misses.
 // For throwaway profiles only.
 //   node scripts/check-extensions.cjs <vio> <folder for the report> [id…]
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const cdp = require('./bench/cdp.cjs');
@@ -36,8 +36,11 @@ const POPULAR = {
 const [bin, out, ...ids] = process.argv.slice(2);
 const chosen = Object.entries(POPULAR).filter(([, id]) => !ids.length || ids.includes(id));
 let nextPort = 9600 + (process.pid % 200);
+const windows = process.platform === 'win32';
 const userData = path.join(
-  process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, '.config'),
+  windows
+    ? process.env.APPDATA
+    : process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, '.config'),
   'vio-browser',
 );
 
@@ -379,7 +382,8 @@ async function test(name, id, lines) {
     for (const e of [...errors].slice(0, 8)) say('  !', e);
   } finally {
     try {
-      process.kill(-child.pid, 'SIGKILL');
+      if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
+      else process.kill(-child.pid, 'SIGKILL');
     } catch {}
     await cdp.sleep(500);
   }
