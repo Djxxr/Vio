@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../../i18n';
 import { useStore } from '../../../store';
+import { openNews } from '../../../features/news';
 import { useUpdate } from '../../../features/update';
 import { useAppInfo } from '../../../hooks/useAppInfo';
 import { Row, SettingsGroup, Toggle } from '../SettingsControls';
@@ -146,6 +147,20 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
             {updMsg || updText || ' '}
           </p>
         </div>
+      )}
+      {part === 'about' && (
+        <SettingsGroup title={t('news.title')}>
+          <Toggle
+            label={t('news.setting')}
+            on={settings.newsAfterUpdate}
+            onChange={(v) => patchSettings({ newsAfterUpdate: v })}
+          />
+          <Row label={t('news.this')}>
+            <button type="button" className="sbtn" onClick={openNews}>
+              {t('news.show')}
+            </button>
+          </Row>
+        </SettingsGroup>
       )}
       {part === 'advanced' && (
         <SettingsGroup title={t('settings.advanced.devtools')}>

@@ -1908,6 +1908,14 @@
     "failed": "Nie udało się. Ustaw Vio w ustawieniach systemu.",
     "windowsHint": "Kliknij „Ustaw domyślne” przy Vio w ustawieniach Windows"
   },
+  "news": {
+    "title": "Co nowego",
+    "never": "Nie pokazuj więcej",
+    "ok": "Super",
+    "setting": "Pokazuj nowości po aktualizacji",
+    "this": "Nowości w tej wersji",
+    "show": "Pokaż"
+  },
   "update": {
     "title": "Aktualizacja Vio",
     "ask": "Jest nowa wersja Vio {{v}}. Zaktualizować?",

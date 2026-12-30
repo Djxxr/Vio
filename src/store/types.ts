@@ -298,6 +298,8 @@ export type Settings = {
   /** Hosts shown in the light look although Vio is dark. */
   lightSites: string[];
   translateOffer: boolean;
+  /** The window with what is new, once after an update. */
+  newsAfterUpdate: boolean;
   /** Languages translated without a click. */
   translateAlways: string[];
   /** Hosts where Vio does not offer it. */

@@ -1908,6 +1908,14 @@
     "failed": "That didn't work. Choose Vio in the system settings.",
     "windowsHint": "Click “Set default” next to Vio in Windows Settings"
   },
+  "news": {
+    "title": "What's new",
+    "never": "Don't show again",
+    "ok": "Great",
+    "setting": "Show what's new after an update",
+    "this": "What's new in this version",
+    "show": "Show"
+  },
   "update": {
     "title": "Vio update",
     "ask": "Vio {{v}} is ready to download. Update now?",

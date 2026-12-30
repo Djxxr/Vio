@@ -343,6 +343,7 @@ export const DEFAULT_SETTINGS: Settings = {
   zoomFactors: {},
   lightSites: [],
   translateOffer: true,
+  newsAfterUpdate: true,
   translateAlways: [],
   translateNever: [],
   closeWindowWithLastTab: true,

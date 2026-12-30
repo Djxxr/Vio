@@ -3,6 +3,16 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.2
+
+### PL
+
+- Okienko z nowościami: po aktualizacji Vio pokazuje w rogu, co się zmieniło; możesz je wyłączyć w Ustawienia → O Vio
+
+### EN
+
+- A window with what is new: after an update Vio shows in the corner what has changed; you can turn it off in Settings → About
+
 ## 0.4.1
 
 ### PL
