@@ -3,6 +3,34 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.6
+
+### PL
+
+- Naprawione: strona z niezaufanym certyfikatem, na przykład panel routera, potrafiła zamknąć całe Vio.
+- Naprawione: po aktualizacji do 0.4.5 zamiast ikon dodatków na pasku były szare litery.
+- Skróty na stronie startowej przeciągasz myszą i łączysz w grupy, a wielkość widżetów zmieniasz, ciągnąc za róg.
+- Tło strony startowej: wybierasz dopasowanie i powiększenie obrazka oraz kolor napisów.
+- Nowy obrazek tła od razu zastępuje poprzedni, a suwaki idą równo za myszą.
+- Karty mają wyraźne krawędzie, a okna prywatne i Tor podpisaną plakietkę.
+- Gęstość „kompaktowa” naprawdę zmniejsza paski. Pasek zakładek jest wyższy i czytelniejszy.
+- Pierwsze wyszukiwanie w Google jest od razu ciemne, gdy masz ciemny motyw.
+- Aplikacje boczne pokazują swoje prawdziwe ikony, w tym Messenger.
+- Prywatność: strony nie mogą już rozpoznać Vio po śladzie, który zostawiała obsługa dodatków.
+
+### EN
+
+- Fixed: a page with an untrusted certificate, such as the panel of a router, could close the whole of Vio.
+- Fixed: after the update to 0.4.5 the toolbar showed grey letters instead of extension icons.
+- Shortcuts on the start page can be dragged and put into groups, and widgets are resized by the corner.
+- Background of the start page: you choose how the picture fits, its zoom and the color of the words.
+- A new background picture replaces the last one at once, and sliders follow the mouse smoothly.
+- Tabs have clear edges, and private and Tor windows have a badge with their name.
+- "Compact" density now really makes the bars smaller. The bookmarks bar is taller and easier to read.
+- The first Google search is dark right away when you use a dark theme.
+- Side apps show their real icons, Messenger included.
+- Privacy: pages can no longer recognize Vio by a trace left by the support for extensions.
+
 ## 0.4.5
 
 ### PL
