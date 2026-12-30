@@ -179,6 +179,8 @@ module.exports = Object.freeze({
   TAB_CAPTURE: 'shell:tab-capture',
   TAB_DETACH: 'shell:tab-detach',
   TAB_RECEIVE: 'shell:tab-receive',
+  TABS_MAY_CLOSE: 'shell:tabs-may-close',
+  TAB_UNSAVED: 'shell:tab-unsaved',
   TAB_DRAG: 'shell:tab-drag',
   TAB_DROP: 'shell:tab-drop',
   TAB_GHOST: 'shell:tab-ghost',

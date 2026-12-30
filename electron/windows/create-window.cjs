@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 const { t: tr } = require('../lib/locale.cjs');
 const splash = require('../splash/splash.cjs');
 const movedPage = require('./moved-page.cjs');
+const unsaved = require('./unsaved.cjs');
 
 /**
  * BrowserWindow factory (moved from main.cjs).
@@ -167,6 +168,10 @@ function createCreateWindow(deps) {
     });
 
     bw.on('close', (e) => {
+      if (!unsaved.windowMayClose(bw, () => bw.close())) {
+        e.preventDefault();
+        return;
+      }
       if (bootMode !== 'normal') return;
       const alive = [...appWindows].filter((w) => !w.isDestroyed());
       // Last normal window: persist clean exit *before* destroy so the crash

@@ -4,6 +4,7 @@ const { t: tr } = require('../lib/locale.cjs');
 
 const movedPage = require('../windows/moved-page.cjs');
 const tabGhost = require('../windows/tab-ghost.cjs');
+const unsaved = require('../windows/unsaved.cjs');
 const C = require('./channels.cjs');
 
 function register(deps) {
@@ -254,6 +255,20 @@ function register(deps) {
     });
   }
 
+  const ownPages = (event, ids) =>
+    (Array.isArray(ids) ? ids : [ids])
+      .map((id) => guestWebContentsById(id))
+      .filter((wc) => wc && wc.hostWebContents === event.sender);
+  ipcMain.handle(
+    C.TABS_MAY_CLOSE,
+    wrapApp((event, ids) =>
+      unsaved.mayClose(ownPages(event, ids), BrowserWindow.fromWebContents(event.sender)),
+    ),
+  );
+  ipcMain.handle(
+    C.TAB_UNSAVED,
+    wrapApp((event, id) => unsaved.objects(ownPages(event, id)[0])),
+  );
   ipcMain.handle(
     C.TAB_DRAG,
     wrapApp((event, on) => {

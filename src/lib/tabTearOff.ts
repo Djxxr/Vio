@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { getWindowMode } from './windowBoot';
 import { isTorTab, useStore, type Tab } from '../store';
 import { uid } from '../store/uid';
+import { mayCloseTabs } from './closeTabOrWindow';
+import { webContentsIdOf } from './tabWebview';
 import { keepGroupsContiguous } from '../store/tabGroupsSlice';
 
 /** What a dragged tab carries. It says nothing about the page: other programs can read it. */
@@ -9,19 +11,6 @@ export const TAB_TYPE = 'application/x-vio-tab';
 
 type NavChain = { urlChain: string[]; index: number };
 type DetachedTab = Parameters<NonNullable<NonNullable<Window['shell']>['tabDetach']>>[0]['tab'];
-
-function webviewFor(tabId: string): (HTMLElement & { getWebContentsId?: () => number }) | null {
-  return document.querySelector(`webview[data-tab-id="${CSS.escape(tabId)}"]`);
-}
-
-function wcIdOf(tabId: string): number | null {
-  try {
-    const id = webviewFor(tabId)?.getWebContentsId?.();
-    return typeof id === 'number' ? id : null;
-  } catch {
-    return null;
-  }
-}
 
 /** The last tab of a window may only go to another window. */
 export function canTearOff(tabId: string): boolean {
@@ -36,9 +25,14 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
   const tab = useStore.getState().tabs.find((t) => t.id === tabId);
   if (!tab || !window.shell?.tabDetach) return;
   const last = useStore.getState().tabs.length === 1;
+  // It loads again in the other window.
+  if (!(await mayCloseTabs([tabId]))) {
+    if (window.shell.systemTabDrag) void window.shell.tabDrag?.(false);
+    return;
+  }
   let navHistory: NavChain | null = null;
   if (!isTorTab(tab) && !tab.discarded) {
-    const id = wcIdOf(tab.id);
+    const id = webContentsIdOf(tab.id);
     if (id != null) {
       try {
         const nh = await window.shell.sessionNavHistory?.(id);
@@ -57,7 +51,7 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
       navHistory,
       mode: tab.mode ?? 'normal',
     },
-    webContentsId: wcIdOf(tab.id) ?? undefined,
+    webContentsId: webContentsIdOf(tab.id) ?? undefined,
     last,
     screenX,
     screenY,

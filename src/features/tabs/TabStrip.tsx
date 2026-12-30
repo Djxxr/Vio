@@ -35,7 +35,7 @@ import { SystemDragSensor } from './systemDrag';
 import { canTearOff, tearOffTab, useTabReceive } from '../../lib/tabTearOff';
 import { TabGroupChip, TabGroupEditor, type GroupEditorState } from './TabGroupChip';
 import { addBookmarkWithToast } from '../../lib/bookmarkToast';
-import { closeTabOrWindow } from '../../lib/closeTabOrWindow';
+import { closeManyTabs, closeTabOrWindow } from '../../lib/closeTabOrWindow';
 import { openCopied } from '../../lib/openCopied';
 
 export type TabMenuState = { x: number; y: number; tabId: string } | null;
@@ -649,7 +649,11 @@ export function TabStrip({
                     <button
                       type="button"
                       onClick={() => {
-                        closeOtherTabs(tabMenu.tabId);
+                        const id = tabMenu.tabId;
+                        void closeManyTabs(
+                          tabs.filter((t) => t.id !== id && !t.pinned).map((t) => t.id),
+                          () => closeOtherTabs(id),
+                        );
                         setTabMenu(null);
                       }}
                     >
@@ -658,7 +662,14 @@ export function TabStrip({
                     <button
                       type="button"
                       onClick={() => {
-                        closeTabsToRight(tabMenu.tabId);
+                        const id = tabMenu.tabId;
+                        void closeManyTabs(
+                          tabs
+                            .slice(tabs.findIndex((t) => t.id === id) + 1)
+                            .filter((t) => !t.pinned)
+                            .map((t) => t.id),
+                          () => closeTabsToRight(id),
+                        );
                         setTabMenu(null);
                       }}
                     >
@@ -667,7 +678,7 @@ export function TabStrip({
                     <button
                       type="button"
                       onClick={() => {
-                        closeTabOrWindow(tabMenu.tabId);
+                        void closeTabOrWindow(tabMenu.tabId);
                         setTabMenu(null);
                       }}
                     >

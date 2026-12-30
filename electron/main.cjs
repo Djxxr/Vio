@@ -39,6 +39,7 @@ const tabArchive = require('./data/tab-archive.cjs');
 const appSession = require('./data/session.cjs');
 const downloads = require('./data/downloads.cjs');
 const homeBg = require('./system/home-bg.cjs');
+const unsaved = require('./windows/unsaved.cjs');
 const contextMenu = require('./windows/context-menu.cjs');
 const windowMode = require('./windows/window-mode.cjs');
 const certificate = require('./security/certificate.cjs');
@@ -262,6 +263,7 @@ app.whenReady().then(async () => {
       }
     });
     try {
+      unsaved.attach(contents);
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
         if (require('./extensions/side-panel.cjs').claimGuest(contents, extensions.openFromPanel))
           return;
@@ -557,7 +559,12 @@ app.whenReady().then(() => {
   }
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (unsaved.quitNeedsAnswer()) {
+    event.preventDefault();
+    void unsaved.mayQuit().then((ok) => ok && app.quit());
+    return;
+  }
   isAppQuitting = true;
   try {
     notes.flushNow();

@@ -1,3 +1,4 @@
+import { closeManyTabs } from '../../lib/closeTabOrWindow';
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useT } from '../../i18n';
@@ -126,7 +127,11 @@ export function TabGroupEditor({
               type="button"
               onClick={() => {
                 onClose();
-                closeTabGroup(group.id);
+                const ids = useStore
+                  .getState()
+                  .tabs.filter((t) => t.groupId === group.id)
+                  .map((t) => t.id);
+                void closeManyTabs(ids, () => closeTabGroup(group.id));
               }}
             >
               {tr('tabs.groupClose')}

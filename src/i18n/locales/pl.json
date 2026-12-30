@@ -1303,6 +1303,14 @@
     "savePage": "Zapisz stronę",
     "saveShot": "Zapisz zrzut strony",
     "updatedTo": "Zaktualizowano do wersji {{v}}",
+    "unsaved": {
+      "title": "Opuścić tę stronę?",
+      "one": "Zmiany na stronie {{site}} mogą nie zostać zapisane.",
+      "many": "Zmiany na stronie {{site}} i na innych ({{n}}) mogą nie zostać zapisane.",
+      "leave": "Opuść stronę",
+      "close": "Zamknij",
+      "stay": "Zostań"
+    },
     "copySave": "Zapisz kopię Vio",
     "copyOpen": "Wybierz kopię Vio",
     "savePdf": "Zapisz jako PDF",

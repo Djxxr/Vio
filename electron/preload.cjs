@@ -321,6 +321,9 @@ contextBridge.exposeInMainWorld('shell', {
   /** Wayland: windows do not know where they are, so a tab is dragged by the system. */
   systemTabDrag: process.argv.includes('--vio-system-tab-drag'),
   tabDrag: (on) => ipcRenderer.invoke('shell:tab-drag', on === true),
+  /** Asks the person when one of these pages has changes that were not saved. */
+  tabsMayClose: (ids) => ipcRenderer.invoke('shell:tabs-may-close', ids),
+  tabUnsaved: (id) => ipcRenderer.invoke('shell:tab-unsaved', id),
   tabDrop: (x) => ipcRenderer.invoke('shell:tab-drop', Number(x)),
   tabGhost: (look) => ipcRenderer.invoke('shell:tab-ghost', look || null),
   onTabDrag: (cb) => {

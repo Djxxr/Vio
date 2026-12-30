@@ -1,6 +1,7 @@
 // Tab discard (sleep) helpers, unmount webview to free RAM. Session history stays in
 // tabSessionHistory.ts; cookies stay on persist:main.
 
+import { webContentsIdOf } from './tabWebview';
 import { HOME_URL, isShownTab, TOR_HOME_URL, useStore, type Tab } from '../store';
 
 export type DiscardGuest = {
@@ -18,6 +19,8 @@ export function registerDiscardGuest(tabId: string, el: DiscardGuest | null): vo
 
 const FORM_DIRTY_JS = `(() => {
   try {
+    const last = document.activeElement;
+    if (last?.isContentEditable && last.innerText.trim()) return true;
     for (const el of document.querySelectorAll('input,textarea,select')) {
       if (el instanceof HTMLInputElement) {
         const t = el.type;
@@ -72,6 +75,8 @@ export async function tabHasDirtyForm(tabId: string): Promise<boolean> {
   const el = guests.get(tabId);
   if (!el) return false;
   try {
+    const id = webContentsIdOf(tabId);
+    if (id != null && (await window.shell?.tabUnsaved?.(id))) return true;
     return Boolean(await el.executeJavaScript(FORM_DIRTY_JS, false));
   } catch {
     return false;

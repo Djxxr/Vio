@@ -1108,6 +1108,9 @@ declare global {
       /** Wayland: the system drags the tab, and the window under it takes the drop. */
       systemTabDrag?: boolean;
       tabDrag?: (on: boolean) => Promise<void>;
+      /** Asks when one of these pages has changes that were not saved. */
+      tabsMayClose?: (webContentsIds: number[]) => Promise<boolean>;
+      tabUnsaved?: (webContentsId: number) => Promise<boolean>;
       tabDrop?: (x: number) => Promise<void>;
       onTabDrag?: (cb: (on: boolean) => void) => () => void;
       /** The picture of the tab outside the window; null takes it away. */

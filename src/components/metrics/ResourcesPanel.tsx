@@ -1,3 +1,4 @@
+import { closeManyTabs } from '../../lib/closeTabOrWindow';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Moon, X } from 'lucide-react';
@@ -83,11 +84,14 @@ export function ResourcesPanel({ active }: { active: boolean }) {
   };
 
   const sleep = (id: string) => {
-    if (tabs.some((tab) => tab.id === id)) updateTab(id, { discarded: true });
+    if (tabs.some((tab) => tab.id === id)) {
+      void closeManyTabs([id], () => updateTab(id, { discarded: true }));
+    }
   };
 
   const kill = (id: string, kind: string) => {
-    if (kind === 'tab' && tabs.some((tab) => tab.id === id)) closeTab(id);
+    if (kind === 'tab' && tabs.some((tab) => tab.id === id))
+      void closeManyTabs([id], () => closeTab(id));
   };
 
   return (

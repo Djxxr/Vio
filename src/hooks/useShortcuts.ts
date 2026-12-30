@@ -160,7 +160,7 @@ export function useShortcuts({
             void window.shell?.newWindow?.({ boot: 'tor' });
             return true;
           case 'closeTab':
-            closeTabOrWindow(activeId);
+            void closeTabOrWindow(activeId);
             return true;
           case 'reopenClosedTab':
             reopenClosedTab();

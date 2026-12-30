@@ -1303,6 +1303,14 @@
     "savePage": "Save page",
     "saveShot": "Save the screenshot",
     "updatedTo": "Updated to version {{v}}",
+    "unsaved": {
+      "title": "Leave this page?",
+      "one": "Changes on {{site}} may not be saved.",
+      "many": "Changes on {{site}} and on {{n}} more may not be saved.",
+      "leave": "Leave",
+      "close": "Close",
+      "stay": "Stay"
+    },
     "copySave": "Save the copy of Vio",
     "copyOpen": "Choose a copy of Vio",
     "savePdf": "Save as PDF",

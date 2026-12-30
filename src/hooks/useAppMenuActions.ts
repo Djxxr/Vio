@@ -53,7 +53,7 @@ export function useBindCommandHost({
     bindCommandHost({
       newTab: (url) => newTab(url),
       openTorTab: () => void openTorTab(),
-      closeActive: () => closeTabOrWindow(useStore.getState().activeId),
+      closeActive: () => void closeTabOrWindow(useStore.getState().activeId),
       reopenClosed: () => reopenClosedTab(),
       pinActive: () => {
         const id = useStore.getState().activeId;
