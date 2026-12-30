@@ -243,6 +243,7 @@ app.whenReady().then(async () => {
 
   security.init();
   certificate.init();
+  require('./splash/splash.cjs').start();
 
   app.on('web-contents-created', (_e, contents) => {
     try {

@@ -2,6 +2,7 @@
 
 const { pathToFileURL } = require('node:url');
 const { t: tr } = require('../lib/locale.cjs');
+const splash = require('../splash/splash.cjs');
 const movedPage = require('./moved-page.cjs');
 
 /**
@@ -119,12 +120,9 @@ function createCreateWindow(deps) {
       console.warn('[window-events] patch', err && err.message);
     }
     bw.once('ready-to-show', () => {
-      if (bw.isDestroyed()) return;
-      try {
-        bw.show();
-      } catch {
-        /* */
-      }
+      splash.whenOver(() => {
+        if (!bw.isDestroyed()) bw.show();
+      });
     });
     appWindows.add(bw);
     windowMode.setWindowMeta(bw, {

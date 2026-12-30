@@ -1302,6 +1302,7 @@
     "passkeyMessage": "Which account do you want to use?",
     "savePage": "Save page",
     "saveShot": "Save the screenshot",
+    "updatedTo": "Updated to version {{v}}",
     "copySave": "Save the copy of Vio",
     "copyOpen": "Choose a copy of Vio",
     "savePdf": "Save as PDF",

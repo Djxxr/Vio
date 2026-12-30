@@ -8,10 +8,12 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 ### PL
 
 - Okienko z nowościami: po aktualizacji Vio pokazuje w rogu, co się zmieniło; możesz je wyłączyć w Ustawienia → O Vio
+- Pierwsze włączenie po aktualizacji: animacja z logo i dźwiękiem, a Vio w tym czasie ładuje się w tle; klik ją pomija
 
 ### EN
 
 - A window with what is new: after an update Vio shows in the corner what has changed; you can turn it off in Settings → About
+- The first start after an update: the logo with an animation and a sound while Vio loads behind it; a click skips it
 
 ## 0.4.1
 
