@@ -159,7 +159,7 @@ const GOOGLE_PAGE = /^https:\/\/(www\.)?google\.[a-z.]{2,6}\//i;
 function addColorScheme(headers, { url, resourceType }) {
   if (resourceType !== 'mainFrame' || !GOOGLE_PAGE.test(url)) return;
   const dark = require('electron').nativeTheme?.shouldUseDarkColors;
-  if (dark) headers['sec-ch-prefers-color-scheme'] = '"dark"';
+  if (dark) headers['sec-ch-prefers-color-scheme'] = 'dark';
 }
 
 function setConfig(next) {
