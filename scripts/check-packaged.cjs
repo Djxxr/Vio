@@ -187,33 +187,42 @@ async function shareScreen(page) {
   check('sharing: the chosen screen arrives', /^stream/.test(await result), await result);
 }
 
-/** Real keys, as from a keyboard: the ones that a script sends to a page never reach the program. */
-async function pageKeysFirst(app, site) {
-  const press = (keys) =>
-    spawnSync('powershell', [
-      '-NoProfile',
-      '-Command',
-      `$s = New-Object -ComObject WScript.Shell; $s.AppActivate(${app.child.pid}); Start-Sleep -m 500; $s.SendKeys('${keys}')`,
-    ]);
-  const { page } = app;
-  const find = () => page.ev("Boolean(document.querySelector('#find-in-page-input'))");
-  const focus = () =>
-    page.ev(
-      "document.querySelector('[id=find-in-page-input]')?.blur(); [...document.querySelectorAll('webview')].find((w) => /example\\.com/.test(w.getURL())).focus()",
-    );
-  await site.ev(
-    "window.stop1 = (e) => { if (e.ctrlKey && e.key === 'f') { window.got = 1; e.preventDefault(); } }; addEventListener('keydown', stop1); 1",
+/** A real click and real keys: the ones that a script sends to a page never reach the program itself. */
+async function pageKeysFirst(page, site) {
+  const at = JSON.parse(
+    await page.ev(
+      '(() => { const r = [...document.querySelectorAll("webview")].find((w) => /example\\.com/.test(w.getURL())).getBoundingClientRect(); const k = devicePixelRatio; return JSON.stringify([(screenX + r.right - 60) * k, (screenY + r.bottom - 60) * k]) })()',
+    ),
   );
-  await focus();
-  press('^f');
-  await cdp.sleep(1500);
-  check('Ctrl+F: the page comes first', (await site.ev('window.got')) === 1 && !(await find()));
-  await site.ev("removeEventListener('keydown', stop1); 1");
-  await focus();
-  press('^f');
-  await cdp.sleep(1500);
-  check('Ctrl+F: Vio when the page does not want it', await find());
-  press('{ESC}');
+  const press = async (keys) => {
+    const { stdout, stderr } = spawnSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);'
+[W.U]::SetCursorPos(${at.map(Math.round).join(', ')}); [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 700
+(New-Object -ComObject WScript.Shell).SendKeys('${keys}')`,
+      ],
+      { encoding: 'utf8' },
+    );
+    await cdp.sleep(1500);
+    return `${stdout} ${stderr}`.trim();
+  };
+  const find = () => page.ev("Boolean(document.querySelector('#find-in-page-input'))");
+  await site.ev(
+    "window.got = []; window.keep = true; addEventListener('keydown', (e) => { got.push(e.key); if (keep) e.preventDefault(); }); 1",
+  );
+  let said = await press('^f');
+  let got = await site.ev("document.hasFocus() + ' ' + got.join()");
+  check('Ctrl+F: the page comes first', /f/.test(got.slice(5)) && !(await find()), [at, said, got]);
+  await site.ev('keep = false; 1');
+  said = await press('^f');
+  got = await site.ev('got.join()');
+  check('Ctrl+F: Vio when the page does not want it', await find(), [said, got]);
+  await shot(page, 'keys');
+  await press('{ESC}');
 }
 
 async function startsWithSystem(page) {
@@ -298,7 +307,7 @@ async function verify() {
   );
   check('pages hear that nothing was decided yet', state === 'default prompt', state);
   if (windows) await startsWithSystem(page);
-  if (windows) await pageKeysFirst(app, site);
+  if (windows) await pageKeysFirst(page, site);
   if (windows) await shareScreen(page);
   await shot(page, 'window');
   check('no errors in the interface', app.errors.length === 0, app.errors.join('\n'));
