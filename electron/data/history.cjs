@@ -263,7 +263,9 @@ function recordVisit(opts) {
       visits.set(url, {
         id: uid(),
         url,
-        title: String(opts.title || '').trim().slice(0, 500),
+        title: String(opts.title || '')
+          .trim()
+          .slice(0, 500),
         faviconKey: faviconKeyFor(url),
         lastVisit: now,
         visitCount: 1,
@@ -294,7 +296,9 @@ function recordVisit(opts) {
     visits.set(url, {
       id: uid(),
       url,
-      title: String(opts.title || '').trim().slice(0, 500),
+      title: String(opts.title || '')
+        .trim()
+        .slice(0, 500),
       faviconKey: faviconKeyFor(url),
       lastVisit: now,
       visitCount: 1,
@@ -333,9 +337,7 @@ function importQueries(items) {
     imported += 1;
   }
   if (incoming.length) {
-    queries = [...incoming, ...queries]
-      .sort((a, b) => b.at - a.at)
-      .slice(0, MAX_QUERIES);
+    queries = [...incoming, ...queries].sort((a, b) => b.at - a.at).slice(0, MAX_QUERIES);
     scheduleFlush();
   }
   return { ok: true, imported };
@@ -355,7 +357,11 @@ function importVisits(rows) {
     visits.set(url, {
       id: old?.id || uid(),
       url,
-      title: old?.title || String(r.title || '').trim().slice(0, 500),
+      title:
+        old?.title ||
+        String(r.title || '')
+          .trim()
+          .slice(0, 500),
       faviconKey: faviconKeyFor(url),
       lastVisit: Math.max(old?.lastVisit || 0, r.lastVisit),
       visitCount: Math.max(old?.visitCount || 0, Number(r.visitCount) || 1),
@@ -416,16 +422,27 @@ function suggest(q, opts = {}) {
   const items = [];
 
   let completion = null;
-  if (t && !t.includes(' ') && !t.startsWith('!') && !/^https?:/i.test(t) && opts.suggestHistory !== false) {
+  if (
+    t &&
+    !t.includes(' ') &&
+    !t.startsWith('!') &&
+    !/^https?:/i.test(t) &&
+    opts.suggestHistory !== false
+  ) {
     // Inline autocomplete: only host/URL prefix (never mid-string). Frecency + bookmarks + shortcuts.
-    const candidates = [];
+    let best = null;
     const considerHost = (hostRaw, scoreBase) => {
       const host = String(hostRaw || '')
         .replace(/^www\./i, '')
         .toLowerCase();
       if (!host || host.length <= t.length) return;
       if (!host.startsWith(t.toLowerCase())) return;
-      candidates.push({ fill: host, score: scoreBase });
+      if (
+        !best ||
+        scoreBase > best.score ||
+        (scoreBase === best.score && host.length < best.fill.length)
+      )
+        best = { fill: host, score: scoreBase };
     };
     for (const v of visits.values()) {
       const host = searchTextOf(v).shortHost;
@@ -466,10 +483,7 @@ function suggest(q, opts = {}) {
     ]) {
       considerHost(top, 200);
     }
-    candidates.sort((a, b) => b.score - a.score || a.fill.length - b.fill.length);
-    if (candidates[0]) {
-      completion = { host: candidates[0].fill, fill: candidates[0].fill };
-    }
+    if (best) completion = { host: best.fill, fill: best.fill };
   }
 
   if (t.startsWith('!') && opts.suggestBangs !== false) {
@@ -477,7 +491,12 @@ function suggest(q, opts = {}) {
     const bangs = Array.isArray(opts.bangs) ? opts.bangs : [];
     for (const b of bangs) {
       if (!b?.key) continue;
-      if (b.key.startsWith(key) || String(b.label || '').toLowerCase().includes(key)) {
+      if (
+        b.key.startsWith(key) ||
+        String(b.label || '')
+          .toLowerCase()
+          .includes(key)
+      ) {
         items.push({
           kind: 'bang',
           title: `!${b.key}`,
@@ -488,9 +507,19 @@ function suggest(q, opts = {}) {
       }
     }
   } else if (t && opts.suggestHistory !== false) {
+    // Only the best few are shown, so a long history is not turned into thousands of rows for each key.
+    const best = [];
     for (const v of visits.values()) {
       const { host, text } = searchTextOf(v);
       if (!host || !text.includes(t)) continue;
+      const score = frecencyScore(v.visitCount, v.typedCount, v.lastVisit, now);
+      if (best.length === limit && score <= best[limit - 1].score) continue;
+      let at = best.length;
+      while (at > 0 && best[at - 1].score < score) at -= 1;
+      best.splice(at, 0, { v, host, score });
+      if (best.length > limit) best.pop();
+    }
+    for (const { v, host, score } of best) {
       items.push({
         kind: 'history',
         id: v.id,
@@ -498,7 +527,7 @@ function suggest(q, opts = {}) {
         subtitle: v.url,
         url: v.url,
         faviconKey: v.faviconKey,
-        score: frecencyScore(v.visitCount, v.typedCount, v.lastVisit, now),
+        score,
       });
     }
     for (const qi of queries) {
@@ -512,9 +541,7 @@ function suggest(q, opts = {}) {
       });
     }
   } else if (!t && opts.suggestHistory !== false) {
-    const recent = [...visits.values()]
-      .sort((a, b) => b.lastVisit - a.lastVisit)
-      .slice(0, 5);
+    const recent = [...visits.values()].sort((a, b) => b.lastVisit - a.lastVisit).slice(0, 5);
     for (const v of recent) {
       items.push({
         kind: 'history',
@@ -592,7 +619,9 @@ function suggest(q, opts = {}) {
 
   for (const kind of kindOrder) {
     if (remaining <= 0) break;
-    const slice = items.filter((it) => it.kind === kind && !used.has(`${it.kind}:${it.url || it.title || it.fill}`));
+    const slice = items.filter(
+      (it) => it.kind === kind && !used.has(`${it.kind}:${it.url || it.title || it.fill}`),
+    );
     if (!slice.length) continue;
     const take = slice.slice(0, remaining);
     for (const it of take) used.add(`${it.kind}:${it.url || it.title || it.fill}`);
@@ -613,9 +642,7 @@ function list(opts = {}) {
   const offset = Math.max(0, Number(opts.offset) || 0);
   let rows = [...visits.values()];
   if (q) {
-    rows = rows.filter(
-      (v) => searchTextOf(v).text.includes(q),
-    );
+    rows = rows.filter((v) => searchTextOf(v).text.includes(q));
   }
   rows.sort((a, b) => b.lastVisit - a.lastVisit);
   const total = rows.length;
@@ -667,7 +694,9 @@ function deleteDomain(host) {
   if (!h) return { ok: false, removed: 0 };
   let removed = 0;
   for (const [url, v] of visits) {
-    const vh = hostnameOf(v.url).toLowerCase().replace(/^www\./, '');
+    const vh = hostnameOf(v.url)
+      .toLowerCase()
+      .replace(/^www\./, '');
     if (vh === h || vh.endsWith(`.${h}`)) {
       visits.delete(url);
       removed += 1;
