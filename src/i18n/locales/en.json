@@ -1317,6 +1317,8 @@
       "none": "No certificate"
     },
     "unsaved": {
+      "downloads": "Files are still being downloaded",
+      "downloadsDetail": "Closing Vio will stop them. Files: {{n}}.",
       "title": "Leave this page?",
       "one": "Changes on {{site}} may not be saved.",
       "many": "Changes on {{site}} and on {{n}} more may not be saved.",
@@ -1590,6 +1592,8 @@
     "pin": "Pin tab",
     "unpin": "Unpin tab",
     "mute": "Mute tab",
+    "usesMic": "The page uses the microphone",
+    "usesCamera": "The page uses the camera",
     "unmute": "Unmute tab",
     "openInTor": "Open in Tor window",
     "closeOthers": "Close others",
@@ -1803,6 +1807,8 @@
     "deny": "Don't allow"
   },
   "toast": {
+    "pageHung": "The page does not respond. You can wait or close it.",
+    "pageHungClose": "Close tab",
     "bookmarked": "Added to bookmarks",
     "undo": "Undo",
     "linkCopied": "Link copied",

@@ -146,10 +146,7 @@ export function App() {
     setPageHasVideo,
   } = useTabLifecycle({ taskMgrOpen, isHome });
 
-  const { crashOffer, acceptCrashRestore, declineCrashRestore } = useSessionPersist({
-    guestWc,
-    windowMode,
-  });
+  const { crashOffer, acceptCrashRestore, declineCrashRestore } = useSessionPersist({ windowMode });
   useUiSounds();
 
   useShellEffects({

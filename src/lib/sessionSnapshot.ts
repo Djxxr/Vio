@@ -1,10 +1,10 @@
+import { savedTabHistory } from './tabSessionHistory';
 import { isTorTab, type ClosedTab, type Split, type Tab, type TabGroup } from '../store';
 
 export function buildSessionSnapshot(
   tabs: Tab[],
   activeId: string,
   closedTabs: ClosedTab[],
-  navByTabId: Record<string, Tab['navHistory']>,
   groups: TabGroup[] = [],
   splits: Split[] = [],
 ) {
@@ -27,7 +27,7 @@ export function buildSessionSnapshot(
         ? { groupId: t.groupId }
         : {}),
       index,
-      navHistory: navByTabId[t.id] || t.navHistory || null,
+      navHistory: savedTabHistory(t.id) || t.navHistory || null,
     })),
     groups: kept
       .filter((g) => normal.some((t) => t.groupId === g.id))

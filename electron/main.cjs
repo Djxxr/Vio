@@ -40,6 +40,7 @@ const appSession = require('./data/session.cjs');
 const downloads = require('./data/downloads.cjs');
 const homeBg = require('./system/home-bg.cjs');
 const unsaved = require('./windows/unsaved.cjs');
+const pageState = require('./windows/page-state.cjs');
 const siteLogin = require('./security/site-login.cjs');
 const clientCertificate = require('./security/client-certificate.cjs');
 const { openExternalLink } = require('./security/external-links.cjs');
@@ -235,6 +236,7 @@ app.whenReady().then(async () => {
   require('./splash/splash.cjs').start();
 
   siteLogin.attach(app, activeAppWindow);
+  pageState.register();
   app.on('select-client-certificate', (event, wc, url, list, callback) => {
     void clientCertificate.choose(event, wc, url, list, callback, activeAppWindow);
   });
@@ -265,6 +267,7 @@ app.whenReady().then(async () => {
         } catch {}
         console.log('[ctx-menu] web-contents-created webview', contents.id);
         wireGuestNavigation(contents);
+        pageState.attach(contents);
         extensions.watchPage(contents);
         adblock.protectEmbeds(contents);
         privacy.protectFrames(contents);

@@ -1111,6 +1111,16 @@ declare global {
       tabDrag?: (on: boolean) => Promise<void>;
       /** Asks when one of these pages has changes that were not saved. */
       tabsMayClose?: (webContentsIds: number[]) => Promise<boolean>;
+      /** Sound, the microphone, the camera, and a page that stopped answering. */
+      onPageState?: (
+        cb: (state: {
+          webContentsId: number;
+          audible?: boolean;
+          mic?: boolean;
+          camera?: boolean;
+          hung?: boolean;
+        }) => void,
+      ) => () => void;
       /** A site or a proxy asks for a name and a password by itself. */
       onLoginAsk?: (
         cb: (ask: {

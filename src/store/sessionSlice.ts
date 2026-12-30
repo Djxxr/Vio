@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import { restoreTabHistory } from '../lib/tabSessionHistory';
 import { t } from '../i18n/core';
 import { newTabMode } from '../lib/tabPartition';
 import { HOME_URL, MAX_CLOSED_TABS, MAX_CLOSED_WINDOWS } from './constants';
@@ -45,6 +46,7 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
         discarded: true,
         ...newTabMode(tabs),
       };
+      restoreTabHistory(id, entry.navHistory);
       const next = [...tabs];
       next.splice(insertAt, 0, tab);
       set({
@@ -92,6 +94,7 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
           lastActiveAt: t.lastActiveAt || Date.now(),
         })),
     );
+    for (const tab of tabs) restoreTabHistory(tab.id, tab.navHistory);
     if (!tabs.length) {
       const nid = uid();
       set({

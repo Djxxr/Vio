@@ -5,7 +5,6 @@ import { clampRatio, isTabGroupColor, isTorTab, useStore, type Tab, type TabGrou
 type SavedSession = NonNullable<Awaited<ReturnType<NonNullable<Window['shell']>['sessionLoad']>>>;
 
 export type UseSessionPersistArgs = {
-  guestWc: Record<string, number>;
   windowMode: 'normal' | 'private' | 'tor';
 };
 
@@ -41,9 +40,8 @@ function restoreSession(saved: SavedSession) {
   st.setSplits((saved.splits || []).map((x) => ({ ...x, ratio: clampRatio(x.ratio) })));
 }
 
-export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs) {
+export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
   const [crashOffer, setCrashOffer] = useState(false);
-  const navHistoryRef = useRef<Record<string, Tab['navHistory']>>({});
   const sessionBooted = useRef(false);
   /** Boot snapshot, autosave must not overwrite it before the user clicks Restore. */
   const pendingCrashRef = useRef<SavedSession | null>(null);
@@ -149,28 +147,15 @@ export function useSessionPersist({ guestWc, windowMode }: UseSessionPersistArgs
     if (crashOfferRef.current) return;
     const st = useStore.getState();
     if (!st.sessionReady) return;
-    const navMap = { ...navHistoryRef.current };
-    await Promise.all(
-      Object.entries(guestWc).map(async ([tabId, wcId]) => {
-        const tab = st.tabs.find((t) => t.id === tabId);
-        if (!tab || isTorTab(tab)) return;
-        try {
-          const nh = await window.shell?.sessionNavHistory?.(wcId);
-          if (nh) navMap[tabId] = nh;
-        } catch {}
-      }),
-    );
-    navHistoryRef.current = navMap;
     const snap = buildSessionSnapshot(
       st.tabs,
       st.activeId,
       st.closedTabs,
-      navMap,
       st.tabGroups,
       st.splits,
     );
     await window.shell?.sessionSave?.(snap);
-  }, [guestWc, windowMode]);
+  }, [windowMode]);
 
   const acceptCrashRestore = useCallback(() => {
     const saved = pendingCrashRef.current;

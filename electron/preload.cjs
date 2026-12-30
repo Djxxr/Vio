@@ -309,6 +309,11 @@ contextBridge.exposeInMainWorld('shell', {
   siteClearData: (webContentsId) => ipcRenderer.invoke('shell:site-clear-data', webContentsId),
   loginStartGet: () => ipcRenderer.invoke('shell:login-start-get'),
   loginStartSet: (on) => ipcRenderer.invoke('shell:login-start-set', on === true),
+  onPageState: (cb) => {
+    const handler = (_e, state) => cb(state);
+    ipcRenderer.on('shell:page-state', handler);
+    return () => ipcRenderer.removeListener('shell:page-state', handler);
+  },
   onLoginAsk: (cb) => {
     const handler = (_e, ask) => cb(ask);
     ipcRenderer.on('shell:login-ask', handler);

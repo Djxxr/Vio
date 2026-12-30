@@ -126,6 +126,7 @@ function createCreateWindow(deps) {
       });
     });
     appWindows.add(bw);
+    bw.__vioApp = true;
     windowMode.setWindowMeta(bw, {
       mode: bootMode,
       partition: privatePartition,

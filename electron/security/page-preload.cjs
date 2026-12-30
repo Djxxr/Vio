@@ -9,8 +9,11 @@ if (window.location.protocol === 'https:') {
     const code = ipcRenderer.sendSync('shell:page-start');
     if (code) {
       contextBridge.executeInMainWorld({
-        func: new Function('notificationClicked', code),
-        args: [() => ipcRenderer.send('shell:notification-clicked')],
+        func: new Function('notificationClicked', 'captureChanged', code),
+        args: [
+          () => ipcRenderer.send('shell:notification-clicked'),
+          (audio, video) => ipcRenderer.send('shell:page-capture', { audio, video }),
+        ],
       });
     }
   } catch (err) {

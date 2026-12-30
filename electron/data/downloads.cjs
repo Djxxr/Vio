@@ -511,6 +511,10 @@ function attachToSession(ses, opts = {}) {
   });
 }
 
+/** Still coming in. A paused one waits for the person, and closing Vio ends both. */
+const activeCount = () =>
+  [...records.values()].filter((r) => r.state === 'progressing' || r.state === 'paused').length;
+
 function pause(id) {
   const item = liveItems.get(String(id));
   const rec = records.get(String(id));
@@ -720,6 +724,7 @@ function wipeTorEntries() {
 }
 
 module.exports = {
+  activeCount,
   init,
   attachToSession,
   start,

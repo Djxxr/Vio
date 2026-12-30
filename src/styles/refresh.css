@@ -557,6 +557,21 @@
 #root .tabs .tab:not(.pinned) {
   padding-inline: clamp(6px, 8cqi, 10px) 6px;
 }
+.tab-sound {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--fg-2);
+}
+.tab-sound:hover {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.tab-sound.is-live {
+  color: #e5484d;
+}
 #root .tabs .tab.is-dragging {
   opacity: 1;
   background: var(--chrome);

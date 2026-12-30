@@ -20,6 +20,10 @@ export type Tab = {
   pinned?: boolean;
   groupId?: string;
   muted?: boolean;
+  /** What the page does right now; never saved. */
+  audible?: boolean;
+  mic?: boolean;
+  camera?: boolean;
   /** Its sign-ins are those of the second account. */
   second?: boolean;
   navHistory?: {

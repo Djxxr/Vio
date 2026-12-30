@@ -1317,6 +1317,8 @@
       "none": "Bez certyfikatu"
     },
     "unsaved": {
+      "downloads": "Trwa pobieranie plików",
+      "downloadsDetail": "Zamknięcie Vio je przerwie. Liczba plików: {{n}}.",
       "title": "Opuścić tę stronę?",
       "one": "Zmiany na stronie {{site}} mogą nie zostać zapisane.",
       "many": "Zmiany na stronie {{site}} i na innych ({{n}}) mogą nie zostać zapisane.",
@@ -1590,6 +1592,8 @@
     "pin": "Przypnij kartę",
     "unpin": "Odepnij kartę",
     "mute": "Wycisz kartę",
+    "usesMic": "Strona używa mikrofonu",
+    "usesCamera": "Strona używa kamery",
     "unmute": "Włącz dźwięk karty",
     "openInTor": "Otwórz w oknie Tor",
     "closeOthers": "Zamknij inne",
@@ -1803,6 +1807,8 @@
     "deny": "Nie zezwalaj"
   },
   "toast": {
+    "pageHung": "Strona nie odpowiada. Możesz poczekać albo ją zamknąć.",
+    "pageHungClose": "Zamknij kartę",
     "bookmarked": "Dodano do zakładek",
     "undo": "Cofnij",
     "linkCopied": "Skopiowano link",

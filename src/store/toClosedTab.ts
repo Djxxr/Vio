@@ -1,6 +1,7 @@
 import { t } from '../i18n/core';
 import type { ClosedTab, Tab } from './types';
 import { isTorTab } from './tabHelpers';
+import { savedTabHistory } from '../lib/tabSessionHistory';
 
 export function toClosedTab(tab: Tab, index: number): ClosedTab | null {
   if (isTorTab(tab)) return null;
@@ -12,7 +13,7 @@ export function toClosedTab(tab: Tab, index: number): ClosedTab | null {
     pinned: Boolean(tab.pinned),
     second: tab.second,
     index,
-    navHistory: tab.navHistory || null,
+    navHistory: savedTabHistory(tab.id) || tab.navHistory || null,
     closedAt: Date.now(),
   };
 }

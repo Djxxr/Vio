@@ -6,6 +6,7 @@
 const { dialog, BrowserWindow, webContents } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
 const { lastGesture } = require('../security/popups.cjs');
+const downloads = require('../data/downloads.cjs');
 
 /** A page that does not answer cannot be saved in either. */
 const ANSWER = 700;
@@ -98,12 +99,47 @@ const touchedPages = (win) =>
         isTouched(wc),
     );
 
+/** The last window takes the downloads with it. */
+async function mayStopDownloads(win) {
+  const n = downloads.activeCount();
+  if (!n || asking.has(win)) return !n;
+  asking.add(win);
+  try {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: [tr('main.unsaved.close'), tr('main.unsaved.stay')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+      title: 'Vio',
+      message: tr('main.unsaved.downloads'),
+      detail: tr('main.unsaved.downloadsDetail', { n }),
+    });
+    return response === 0;
+  } finally {
+    asking.delete(win);
+  }
+}
+
+/** Not the small windows that a page opened, and not the picture of a dragged tab. */
+const isAppWindow = (win) => win.__vioApp === true;
+const appWindows = () =>
+  BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && isAppWindow(win));
+const needsAnswer = (win, last) =>
+  !win.__vioUnsavedChecked &&
+  (touchedPages(win).length > 0 || (last && downloads.activeCount() > 0));
+
+async function mayGo(win, last) {
+  const pages = touchedPages(win);
+  if (pages.length && !(await mayClose(pages, win))) return false;
+  return !last || win.isDestroyed() || mayStopDownloads(win);
+}
+
 /** Closing a window: false when it has to wait for an answer, and then `go` closes it. */
 function windowMayClose(win, go) {
-  if (win.__vioUnsavedChecked) return true;
-  const pages = touchedPages(win);
-  if (!pages.length) return true;
-  void mayClose(pages, win).then((ok) => {
+  const last = appWindows().length === 1;
+  if (!needsAnswer(win, last)) return true;
+  void mayGo(win, last).then((ok) => {
     if (!ok || win.isDestroyed()) return;
     win.__vioUnsavedChecked = true;
     go();
@@ -113,22 +149,19 @@ function windowMayClose(win, go) {
 
 /** Quitting and installing an update: every window is asked before anything is closed. */
 async function mayQuit() {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed() || win.__vioUnsavedChecked) continue;
-    const pages = touchedPages(win);
-    if (pages.length && !(await mayClose(pages, win))) {
-      for (const w of BrowserWindow.getAllWindows()) w.__vioUnsavedChecked = false;
+  const windows = appWindows();
+  for (const [i, win] of windows.entries()) {
+    if (win.isDestroyed()) continue;
+    if (needsAnswer(win, i === 0) && !(await mayGo(win, i === 0))) {
+      for (const w of windows) w.__vioUnsavedChecked = false;
       return false;
     }
-    if (!win.isDestroyed()) win.__vioUnsavedChecked = true;
+    win.__vioUnsavedChecked = true;
   }
   return true;
 }
 
-const quitNeedsAnswer = () =>
-  BrowserWindow.getAllWindows().some(
-    (win) => !win.isDestroyed() && !win.__vioUnsavedChecked && touchedPages(win).length > 0,
-  );
+const quitNeedsAnswer = () => appWindows().some((win, i) => needsAnswer(win, i === 0));
 
 /** Leaving a page by a link, going back or reloading it, and closing a window that a page opened. */
 function attach(wc) {

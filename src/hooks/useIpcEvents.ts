@@ -1,3 +1,5 @@
+import { t } from '../i18n/core';
+import { dismissToast, toast } from '../lib/toast';
 import { t as tr } from '../i18n/core';
 import {
   useCallback,
@@ -237,6 +239,18 @@ export function useIpcEvents({
   );
 
   useEffect(() => {
+    const offState = window.shell?.onPageState?.(({ webContentsId, hung, ...state }) => {
+      const id = Object.entries(guestWc).find(([, wc]) => wc === webContentsId)?.[0];
+      if (!id) return;
+      if (Object.keys(state).length) useStore.getState().updateTab(id, state);
+      if (hung) {
+        toast(t('toast.pageHung'), {
+          id: `hung-${id}`,
+          duration: 60_000,
+          action: { label: t('toast.pageHungClose'), run: () => closeTab(id) },
+        });
+      } else if (hung === false) dismissToast(`hung-${id}`);
+    });
     const offAct = window.shell?.onExtensionsActivateTab?.((payload) => {
       const id = Number(payload?.webContentsId);
       if (!Number.isFinite(id)) return;
@@ -250,6 +264,7 @@ export function useIpcEvents({
       if (entry) closeTab(entry[0]);
     });
     return () => {
+      offState?.();
       offAct?.();
       offClose?.();
     };

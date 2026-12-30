@@ -3,13 +3,20 @@ import { motion } from 'motion/react';
 import { useSortable } from '@dnd-kit/sortable';
 import { getTabThumb } from '../../lib/tabThumbs';
 import { dropDragImage, prepareDragImage } from './systemDrag';
-import { Globe, Moon, X } from 'lucide-react';
+import { Globe, Mic, Moon, Video, Volume2, VolumeX, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { formatUrlPlain } from '../../lib/url-display';
 import { sleepTabNow } from '../../lib/tabDiscard';
 import { isInternalPageUrl, titleForInternalUrl } from '../../lib/tabNavigate';
 import { EASE_SPRING, type tabTransition } from '../../lib/motionPresets';
-import { isPrivateTab, isTorTab, type SplitSide, type Tab, type TabGroupColor } from '../../store';
+import {
+  isPrivateTab,
+  isTorTab,
+  useStore,
+  type SplitSide,
+  type Tab,
+  type TabGroupColor,
+} from '../../store';
 
 type TabMotion = ReturnType<typeof tabTransition>;
 
@@ -72,6 +79,14 @@ export function TabItem({
     ...(groupColor ? { '--tab-group-color': `var(--group-${groupColor})` } : {}),
   } as unknown as CSSProperties;
 
+  const SoundIcon = t.camera ? Video : t.mic ? Mic : t.muted ? VolumeX : Volume2;
+  const soundTitle = [
+    t.camera && tr('tabs.usesCamera'),
+    t.mic && tr('tabs.usesMic'),
+    tr(t.muted ? 'tabs.unmute' : 'tabs.mute'),
+  ]
+    .filter(Boolean)
+    .join('. ');
   const label =
     t.discarded && !active
       ? tr('tabs.discardedTitle', {
@@ -169,6 +184,22 @@ export function TabItem({
           >
             <Moon size={11} strokeWidth={1.75} />
           </button>
+        </span>
+      )}
+      {(t.mic || t.camera || t.muted || t.audible) && !t.discarded && (
+        <span
+          className={`tab-sound ${t.mic || t.camera ? 'is-live' : ''}`}
+          role="button"
+          tabIndex={-1}
+          title={soundTitle}
+          aria-label={soundTitle}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            useStore.getState().muteTab(t.id);
+          }}
+        >
+          <SoundIcon size={13} strokeWidth={1.9} />
         </span>
       )}
       <span

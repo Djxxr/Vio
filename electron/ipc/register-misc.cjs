@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const C = require('./channels.cjs');
 const siteLogin = require('../security/site-login.cjs');
 const mediaDevices = require('../media/devices.cjs');
+const watchCapture = require('../media/watch-capture.cjs');
 
 function register(deps) {
   const {
@@ -187,7 +188,7 @@ function register(deps) {
     let code = '';
     try {
       const ses = event.sender.session;
-      code = `${security.pageCode(ses, event.senderFrame?.url)};${mediaDevices.pageCode(ses)}`;
+      code = `${security.pageCode(ses, event.senderFrame?.url)};${mediaDevices.pageCode(ses)};(${watchCapture})(captureChanged)`;
     } catch {}
     event.returnValue = code;
   });

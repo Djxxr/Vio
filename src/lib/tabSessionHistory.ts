@@ -105,6 +105,24 @@ export function exportTabSessionHistory(tabId: string): { stack: string[]; index
   return { stack: e.stack.slice(), index: e.index };
 }
 
+const KEPT = 50;
+
+/** The way back and forward as it is saved with a session or a closed tab. */
+export function savedTabHistory(tabId: string): { urlChain: string[]; index: number } | null {
+  const e = byTab.get(tabId);
+  if (!e || e.index < 0) return null;
+  const from = Math.max(0, Math.min(e.index - KEPT / 2, e.stack.length - KEPT));
+  return { urlChain: e.stack.slice(from, from + KEPT), index: e.index - from };
+}
+
+export function restoreTabHistory(
+  tabId: string,
+  saved: { urlChain?: string[]; index?: number } | null | undefined,
+): void {
+  if (!saved?.urlChain || saved.urlChain.length < 2) return;
+  importTabSessionHistory(tabId, { stack: saved.urlChain, index: saved.index ?? 0 });
+}
+
 export function importTabSessionHistory(
   tabId: string,
   session: { stack: string[]; index: number } | null | undefined,

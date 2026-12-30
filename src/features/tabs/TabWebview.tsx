@@ -485,19 +485,6 @@ function TabWebviewInner({
       });
     };
 
-    const onUnresponsive = () => {
-      let url = tab.url;
-      try {
-        url = el.getURL?.() || tab.url;
-      } catch {}
-      onLoadFailedRef.current?.({
-        errorCode: -9001,
-        description: t('errors.notResponding'),
-        url,
-        kind: 'crash',
-      });
-    };
-
     const onFocus = () => {
       const st = useStore.getState();
       if (st.activeId !== tab.id && isShownTab(st, tab.id)) st.setActive(tab.id);
@@ -616,7 +603,6 @@ function TabWebviewInner({
     el.addEventListener('did-fail-load', onFailLoad);
     el.addEventListener('crashed', onCrashed);
     el.addEventListener('render-process-gone', onRenderGone as EventListener);
-    el.addEventListener('unresponsive', onUnresponsive);
     el.addEventListener('enter-html-full-screen', onEnterFs);
     el.addEventListener('leave-html-full-screen', onLeaveFs);
     el.addEventListener('wheel', onWheel as EventListener, { passive: false });
@@ -665,7 +651,6 @@ function TabWebviewInner({
       el.removeEventListener('did-fail-load', onFailLoad);
       el.removeEventListener('crashed', onCrashed);
       el.removeEventListener('render-process-gone', onRenderGone as EventListener);
-      el.removeEventListener('unresponsive', onUnresponsive);
       el.removeEventListener('enter-html-full-screen', onEnterFs);
       el.removeEventListener('leave-html-full-screen', onLeaveFs);
       el.removeEventListener('wheel', onWheel as EventListener);
