@@ -3,6 +3,32 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.5
+
+### PL
+
+- Nowy ekran Wygląd: cztery krótkie zakładki zamiast jednej długiej strony i duży podgląd okna. Kliknij jego część, żeby ją zmienić.
+- Motywy i tła widać na obrazkach takie, jakie będą w Vio. Doszedł motyw Black z czystą czernią.
+- „Cofnij zmiany” przywraca wygląd sprzed wejścia na ekran Wygląd.
+- Vio szybciej się uruchamia, a strona startowa trzy razy mniej obciąża procesor.
+- Tryb „Jak system”: sam wybierasz ciemny motyw na noc.
+- Pasek boczny ma jeden przełącznik. Popularne aplikacje boczne dodasz jednym kliknięciem, a przy innych wystarczy adres.
+- Personalizacja strony startowej jest prostsza i pokazuje te same obrazki co ustawienia. Dźwięki są teraz w Ustawieniach, w Wyglądzie.
+- Naprawione: przy włączonym szkle kilka różnych teł wyglądało tak samo.
+- Dodatek Claude: panel boczny dostaje od dodatku informację, na jakim koncie jesteś.
+
+### EN
+
+- A new Appearance screen: four short tabs instead of one long page, and a large preview of the window. Click a part of it to change it.
+- Themes and backgrounds are shown in pictures as they will look in Vio. There is a new Black theme with pure black.
+- "Undo changes" brings back the look from before you opened the Appearance screen.
+- Vio starts faster, and the start page uses a third of the processor time it did.
+- "System" mode: you choose the dark theme for the night.
+- The sidebar has one switch. Popular side apps are added with one click, and others need only an address.
+- Personalizing the start page is simpler and shows the same pictures as the settings. Sounds are now in Settings, under Appearance.
+- Fixed: with glass on, several different backgrounds looked the same.
+- The Claude extension: its side panel now learns from the extension which account you use.
+
 ## 0.4.4
 
 ### PL
