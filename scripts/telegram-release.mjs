@@ -82,14 +82,14 @@ async function main() {
     body: JSON.stringify({
       chat_id: target.chat,
       message_thread_id: target.thread,
-      text: buildMessage(version, notes),
+      text: fs.readFileSync('scripts/tabela.html', 'utf8'),
       parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
     }),
   });
   const body = await res.json().catch(() => ({}));
   if (!body.ok) throw new Error(`Telegram: ${body.description || res.status}`);
-  console.log(`Sent Vio ${version}`);
+  console.log(`Sent table ${body.result?.message_id ? 'ok' : ''}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();
