@@ -55,7 +55,8 @@ export type StartupMode = 'session' | 'newtab' | 'pages';
 
 export type { Bang } from '../lib/bangs';
 
-export type Shortcut = { id: string; label: string; url: string };
+/** Shortcuts with the same `group` share one tile. */
+export type Shortcut = { id: string; label: string; url: string; group?: string };
 export type Bookmark = {
   id: string;
   title: string;
@@ -134,6 +135,8 @@ export type HomeWidget = {
   settings: Record<string, unknown>;
   /** Per-widget card style; omit / undefined = inherit global homeWidgetStyle */
   style?: HomeWidgetStyle;
+  /** Own size in grid cells, set by dragging the corner; replaces S/M/L. */
+  box?: { w: number; h: number };
 };
 
 export type HomeLayoutPreset = 'centered' | 'top' | 'left' | 'custom';
@@ -268,6 +271,11 @@ export type Settings = {
   homeBgImage: string | null;
   homeBgBlur: number;
   homeBgDim: number;
+  homeBgFit: 'cover' | 'contain';
+  /** Size of the picture in percent. */
+  homeBgZoom: number;
+  /** Color of the clock and other words on the start page; empty = from the theme. */
+  homeTextColor: string;
   homeClockStyle: HomeClockStyle;
   homeShowSeconds: boolean;
   clock24h: boolean;

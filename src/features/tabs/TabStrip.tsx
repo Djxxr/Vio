@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Plus } from 'lucide-react';
+import { Plus, Shield, VenetianMask } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   DndContext,
@@ -42,6 +42,7 @@ export type TabMenuState = { x: number; y: number; tabId: string } | null;
 export type NewTabMenuState = { x: number; y: number } | null;
 
 export type TabStripProps = {
+  windowMode: 'normal' | 'private' | 'tor';
   hotTabs: Record<string, number>;
   torBusy: boolean;
   openTorTab: (url?: string) => void | Promise<void>;
@@ -65,6 +66,7 @@ export function TabStrip({
   newTabMenu,
   setTabMenu,
   setNewTabMenu,
+  windowMode,
 }: TabStripProps) {
   const {
     tabs,
@@ -332,6 +334,19 @@ export function TabStrip({
           }
         }}
       >
+        {windowMode === 'normal' ? null : (
+          <span
+            className="window-tag"
+            title={tr(windowMode === 'private' ? 'chrome.privateBanner' : 'chrome.torBanner')}
+          >
+            {windowMode === 'private' ? (
+              <VenetianMask size={15} strokeWidth={2} aria-hidden />
+            ) : (
+              <Shield size={14} strokeWidth={2} aria-hidden />
+            )}
+            {tr(windowMode === 'private' ? 'chrome.privateTag' : 'chrome.torTag')}
+          </span>
+        )}
         <DndContext
           sensors={sensors}
           collisionDetection={collision}

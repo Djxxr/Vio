@@ -374,14 +374,17 @@ html[data-theme='paper'] :is(.app, .look-bg).bg-panel {
 }
 #root .lw-image {
   position: absolute;
-  inset: -4%;
-  background: center / cover no-repeat;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: var(--fit);
+  transform: scale(calc(1.04 * var(--zoom)));
 }
-#root .lw-image::after {
+#root .lw-back::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, #000 var(--dim), transparent);
+  background: color-mix(in srgb, #000 var(--dim, 0%), transparent);
 }
 #root .lw-side {
   position: absolute;
@@ -429,7 +432,7 @@ html[data-theme='paper'] :is(.app, .look-bg).bg-panel {
 }
 #root .lw-date {
   margin-top: 8px;
-  color: var(--fg-2);
+  opacity: 0.75;
   font-size: 13px;
 }
 #root .lw-search {

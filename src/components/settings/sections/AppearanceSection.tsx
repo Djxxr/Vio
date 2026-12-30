@@ -3,7 +3,13 @@ import { Volume2 } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { playSample } from '../../../hooks/useUiSounds';
 import { configureSounds } from '../../../utils/soundEffects';
-import { AccentPicker, BackgroundPicker, ModePicker, ThemePicker } from '../../look/pickers';
+import {
+  AccentPicker,
+  BackgroundPicker,
+  ModePicker,
+  TextColorPicker,
+  ThemePicker,
+} from '../../look/pickers';
 import { LookPreview, type LookPart } from '../../look/LookPreview';
 import { Segmented } from '../../ui';
 import {
@@ -48,6 +54,9 @@ const LOOK: (keyof Settings)[] = [
   'bgStyle',
   'homeBgBlur',
   'homeBgDim',
+  'homeBgFit',
+  'homeBgZoom',
+  'homeTextColor',
   'pageColorScheme',
   'bookmarksBarMode',
   'showBookmarksBar',
@@ -141,6 +150,9 @@ export function AppearanceSection() {
         </SettingsGroup>
         <SettingsGroup place="accent" title={t('look.accent')} find={t('look.findAccent')}>
           <AccentPicker />
+        </SettingsGroup>
+        <SettingsGroup title={t('look.textColor')} find={t('look.findText')}>
+          <TextColorPicker />
         </SettingsGroup>
         <SettingsGroup title={t('settings.look.pages')}>
           <Row

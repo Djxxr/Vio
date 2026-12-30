@@ -38,6 +38,7 @@ export type SettingsSlice = {
   addShortcut: (s: Omit<Shortcut, 'id'>) => void;
   removeShortcut: (id: string) => void;
   patchShortcut: (id: string, patch: Partial<Omit<Shortcut, 'id'>>) => void;
+  setShortcuts: (next: Shortcut[]) => void;
   addBookmark: (b: Omit<Bookmark, 'id' | 'createdAt'> & { createdAt?: number }) => string;
   updateBookmark: (id: string, patch: Partial<Omit<Bookmark, 'id'>>) => void;
   removeBookmark: (id: string) => void;
@@ -143,6 +144,7 @@ export const createSettingsSlice: StateCreator<StoreState, [], [], SettingsSlice
     set((s) => ({
       shortcuts: s.shortcuts.map((x) => (x.id === id ? { ...x, ...patch } : x)),
     })),
+  setShortcuts: (shortcuts) => set({ shortcuts }),
   addBookmark: (b) => {
     const id = uid();
     set((s) => ({

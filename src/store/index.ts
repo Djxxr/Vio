@@ -48,7 +48,10 @@ import {
   normalizeHomeWidgets,
   packHomeChromeVertical,
   placeNewHomeWidget,
+  widgetCells,
   widgetSizeCells,
+  WIDGET_MAX,
+  WIDGET_MIN,
 } from './homeSlice';
 import { createSessionSlice } from './sessionSlice';
 import {
@@ -313,7 +316,10 @@ export {
   normalizeHomeWidgets,
   packHomeChromeVertical,
   placeNewHomeWidget,
+  widgetCells,
   widgetSizeCells,
+  WIDGET_MAX,
+  WIDGET_MIN,
 };
 
 export {

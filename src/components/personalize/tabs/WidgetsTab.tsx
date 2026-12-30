@@ -75,7 +75,8 @@ export function WidgetsTab({ onEditOnPage }: { onEditOnPage: () => void }) {
 
   const setSize = (type: HomeWidgetType, size: HomeWidgetSize) => {
     setDraftSize((d) => ({ ...d, [type]: size }));
-    if (byType.has(type)) setWidgets(widgets.map((w) => (w.type === type ? { ...w, size } : w)));
+    if (byType.has(type))
+      setWidgets(widgets.map((w) => (w.type === type ? { ...w, size, box: undefined } : w)));
   };
 
   return (
@@ -142,7 +143,7 @@ export function WidgetsTab({ onEditOnPage }: { onEditOnPage: () => void }) {
                   <span>{t('widgets.ui.size')}</span>
                   <Segmented
                     size="sm"
-                    value={sizeFor(type)}
+                    value={byType.get(type)?.box ? '' : sizeFor(type)}
                     options={SIZES.map((s) => ({ id: s, label: s }))}
                     onChange={(v) => setSize(type, v as HomeWidgetSize)}
                     aria-label={t('home.personalize.sizeAria', { name: meta.label })}

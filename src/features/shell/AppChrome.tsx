@@ -463,6 +463,7 @@ export function AppChrome({
 
       <div className="main">
         <TabStrip
+          windowMode={windowMode}
           hotTabs={hotTabs}
           torBusy={torBusy}
           openTorTab={openTorTab}

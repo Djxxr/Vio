@@ -2045,3 +2045,43 @@ html[data-theme='paper'] .hw-notes-ctx {
   word-break: normal;
   hyphens: manual;
 }
+
+/* The corner that changes the size of a widget. */
+.hw-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  width: 22px;
+  height: 22px;
+  border-radius: 0 0 20px 0;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  touch-action: none;
+}
+.hw-grip::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--fg-2);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 5px 0;
+}
+.hw-card:hover > .hw-grip,
+.is-edit .hw-grip,
+.is-resizing > .hw-grip {
+  opacity: 1;
+}
+.hw-canvas > .hw-card.is-resizing {
+  left: var(--hw-grow-left) !important;
+  top: var(--hw-grow-top) !important;
+  width: var(--hw-grow-w) !important;
+  height: var(--hw-grow-h) !important;
+  transform: none !important;
+  transition: none !important;
+  z-index: 90 !important;
+}

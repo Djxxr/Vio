@@ -1,4 +1,4 @@
-import type { HomeChromeItem, HomeWidget, HomeWidgetAnchor, HomeWidgetSize } from '../store';
+import type { HomeChromeItem, HomeWidget, HomeWidgetAnchor } from '../store';
 import { HOME_GRID_PX, chromeSizeToPx, widgetSizeCells } from '../store';
 import { sizePx } from './registry';
 
@@ -13,11 +13,11 @@ export type CanvasMetrics = {
 };
 
 export const EDGE_INSET_RATIO = 0.1;
-const EDGE_PAD = 20;
+export const EDGE_PAD = 20;
 
-export function sizeToPx(size: HomeWidgetSize, type?: HomeWidget['type']) {
-  const cells = widgetSizeCells(size, type);
-  return { w: sizePx(size), h: cells.h * HOME_GRID_PX };
+export function sizeToPx({ size, type, box }: Pick<HomeWidget, 'size' | 'type' | 'box'>) {
+  if (box) return { w: box.w * HOME_GRID_PX, h: box.h * HOME_GRID_PX };
+  return { w: sizePx(size), h: widgetSizeCells(size, type).h * HOME_GRID_PX };
 }
 
 export function anchorX(anchor: HomeWidgetAnchor, metrics: CanvasMetrics) {
@@ -47,7 +47,7 @@ export function widgetToPx(
   w: HomeWidget,
   metrics: CanvasMetrics,
 ): { left: number; top: number; width: number; height: number } {
-  const { w: width, h: height } = sizeToPx(w.size, w.type);
+  const { w: width, h: height } = sizeToPx(w);
   return {
     left: placeLeftPx(w.anchor, w.x, width, metrics.width),
     top: placeTopPx(w.y),
@@ -237,7 +237,7 @@ export function placeCssVars(
 
 /** Keep widget fully inside the canvas (no off-screen / scroll overflow). */
 export function clampWidgetPos(w: HomeWidget, metrics: CanvasMetrics): HomeWidget {
-  const { w: width, h: height } = sizeToPx(w.size, w.type);
+  const { w: width, h: height } = sizeToPx(w);
   let left = placeLeftPx(w.anchor, w.x, width, metrics.width);
   let top = placeTopPx(w.y);
   const maxLeft = Math.max(EDGE_PAD, metrics.width - width - EDGE_PAD);
@@ -252,7 +252,16 @@ export function clampWidgetPos(w: HomeWidget, metrics: CanvasMetrics): HomeWidge
 type Box = { left: number; top: number; width: number; height: number };
 /** Invisible wall around clock / search / shortcuts, widgets never enter it. */
 export const CHROME_WALL_GAP = 24;
-const WIDGET_GAP = 12;
+export const WIDGET_GAP = 12;
+
+export const isClear = (b: Box, obstacles: { box: Box; gap: number }[]) =>
+  obstacles.every(
+    ({ box: o, gap }) =>
+      b.left + b.width + gap <= o.left ||
+      o.left + o.width + gap <= b.left ||
+      b.top + b.height + gap <= o.top ||
+      o.top + o.height + gap <= b.top,
+  );
 
 /** Nearest spot (to the requested one) inside the canvas that keeps `gap` clearance from every obstacle. */
 export function findFreeSpot(
@@ -280,14 +289,7 @@ export function findFreeSpot(
     ys.add(clampT(o.top));
   }
 
-  const free = (l: number, t: number) =>
-    obstacles.every(
-      ({ box: o, gap }) =>
-        l + width + gap <= o.left ||
-        o.left + o.width + gap <= l ||
-        t + height + gap <= o.top ||
-        o.top + o.height + gap <= t,
-    );
+  const free = (l: number, t: number) => isClear({ left: l, top: t, width, height }, obstacles);
 
   let best: { left: number; top: number } | null = null;
   let bestD = Infinity;
@@ -330,7 +332,7 @@ function placeWidgets(
   const placed: { box: Box; gap: number }[] = [];
   let fits = true;
   const out = widgets.map((w) => {
-    const { w: width, h: height } = sizeToPx(w.size, w.type);
+    const { w: width, h: height } = sizeToPx(w);
     const want: Box = {
       left: placeLeftPx(w.anchor, w.x, width, metrics.width),
       top: placeTopPx(w.y),

@@ -1,12 +1,23 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { moveTile, tilesOf, type ShortcutTile } from '../lib/shortcutTiles';
 import { useStore } from '../store';
 import { useT } from '../i18n';
 import { SiteGlyph } from '../components/SiteGlyph';
 
 const MAX_DOCK = 12;
 const POP_W = 280;
-const POP_H = 200;
+const POP_H = 270;
 const POP_GAP = 8;
 
 function ShortcutIcon({ url, label }: { url: string; label: string }) {
@@ -76,6 +87,9 @@ function placeUnderOrAbove(anchor: DOMRect, popW: number, popH: number) {
 function ShortcutForm({
   initialLabel,
   initialUrl,
+  initialGroup = '',
+  focusGroup = false,
+  groups,
   onSave,
   onCancel,
   title,
@@ -83,7 +97,11 @@ function ShortcutForm({
 }: {
   initialLabel: string;
   initialUrl: string;
-  onSave: (label: string, url: string) => void;
+  initialGroup?: string;
+  focusGroup?: boolean;
+  /** Names of the groups there are. */
+  groups: string[];
+  onSave: (label: string, url: string, group: string | undefined) => void;
   onCancel: () => void;
   title: string;
   anchorEl: HTMLElement | null;
@@ -91,9 +109,11 @@ function ShortcutForm({
   const t = useT();
   const [label, setLabel] = useState(initialLabel);
   const [url, setUrl] = useState(initialUrl);
+  const [group, setGroup] = useState(initialGroup);
   const [err, setErr] = useState<string | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const labelRef = useRef<HTMLInputElement>(null);
+  const groupRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const formId = useId();
 
@@ -118,9 +138,11 @@ function ShortcutForm({
 
   useEffect(() => {
     // Defer so the portal is mounted before focusing.
-    const id = window.requestAnimationFrame(() => labelRef.current?.focus());
+    const id = window.requestAnimationFrame(() =>
+      (focusGroup ? groupRef : labelRef).current?.focus(),
+    );
     return () => window.cancelAnimationFrame(id);
-  }, []);
+  }, [focusGroup]);
 
   const submit = () => {
     const name = label.trim();
@@ -133,7 +155,7 @@ function ShortcutForm({
       setErr(t('widgets.ui.shortcuts.invalidUrl'));
       return;
     }
-    onSave(name, href);
+    onSave(name, href, group.trim() || undefined);
   };
 
   if (!anchorEl) return null;
@@ -185,6 +207,31 @@ function ShortcutForm({
           spellCheck={false}
         />
       </label>
+      <label>
+        {t('widgets.ui.shortcuts.group')}
+        <input
+          ref={groupRef}
+          value={group}
+          onChange={(e) => setGroup(e.target.value)}
+          placeholder={t('widgets.ui.shortcuts.groupHint')}
+          maxLength={24}
+          spellCheck={false}
+        />
+      </label>
+      {groups.length ? (
+        <div className="home-dock-popover-groups">
+          {groups.map((g) => (
+            <button
+              key={g}
+              type="button"
+              className={g === group.trim() ? 'on' : ''}
+              onClick={() => setGroup(g === group.trim() ? '' : g)}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {err && <p className="home-dock-popover-err">{err}</p>}
       <div className="home-dock-popover-actions">
         <button type="button" className="ghost" onClick={onCancel}>
@@ -196,6 +243,56 @@ function ShortcutForm({
       </div>
     </div>,
     document.body,
+  );
+}
+
+type Menu = { x: number; y: number } & ({ id: string } | { group: string });
+type Form =
+  | { mode: 'add' }
+  | { mode: 'edit'; id: string; group?: boolean }
+  | { mode: 'rename'; group: string };
+
+/** One shortcut or one group in the row; it can be dragged to another place. */
+function Tile({
+  tile,
+  onOpen,
+  onMenu,
+  bindRef,
+}: {
+  tile: ShortcutTile;
+  onOpen: (el: HTMLElement) => void;
+  onMenu: (e: ReactMouseEvent) => void;
+  bindRef: (el: HTMLButtonElement | null) => void;
+}) {
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: tile.key,
+  });
+  const [first] = tile.items;
+  const name = tile.group ?? first.label;
+  return (
+    <button
+      type="button"
+      className={`home-dock-item${isDragging ? ' is-dragging' : ''}`}
+      ref={(el) => {
+        setNodeRef(el);
+        bindRef(el);
+      }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      title={tile.group ? `${name} (${tile.items.length})` : name}
+      {...attributes}
+      {...listeners}
+      onClick={(e) => onOpen(e.currentTarget)}
+      onContextMenu={onMenu}
+    >
+      <span className={`home-dock-ico${tile.group ? ' is-group' : ''}`}>
+        {tile.group ? (
+          tile.items.slice(0, 4).map((s) => <ShortcutIcon key={s.id} url={s.url} label={s.label} />)
+        ) : (
+          <ShortcutIcon url={first.url} label={first.label} />
+        )}
+      </span>
+      <span className="home-dock-label">{name}</span>
+    </button>
   );
 }
 
@@ -211,44 +308,71 @@ export function ShortcutsWidget({
   const addShortcut = useStore((s) => s.addShortcut);
   const removeShortcut = useStore((s) => s.removeShortcut);
   const patchShortcut = useStore((s) => s.patchShortcut);
-  const [ctx, setCtx] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [form, setForm] = useState<null | { mode: 'add' } | { mode: 'edit'; id: string }>(null);
-  const [formAnchor, setFormAnchor] = useState<HTMLElement | null>(null);
-  const addBtnRef = useRef<HTMLButtonElement>(null);
-  const itemRefs = useRef(new Map<string, HTMLButtonElement>());
+  const setShortcuts = useStore((s) => s.setShortcuts);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [opened, setOpened] = useState<{ group: string; el: HTMLElement } | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const tileRefs = useRef(new Map<string, HTMLButtonElement>());
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   useEffect(() => {
-    if (!ctx && !form) return;
-    const close = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.closest?.('.home-dock-popover')) return;
-      if (t.closest?.('.home-dock-ctx')) return;
-      setCtx(null);
+    if (!menu && !form && !opened) return;
+    const closeAll = () => {
+      setMenu(null);
       setForm(null);
-      setFormAnchor(null);
+      setOpened(null);
+    };
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.closest?.('.home-dock-popover, .home-dock-ctx, .home-dock-folder')) closeAll();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setCtx(null);
-        setForm(null);
-        setFormAnchor(null);
-      }
+      if (e.key === 'Escape') closeAll();
     };
-    document.addEventListener('mousedown', close);
+    document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', close);
+      document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [ctx, form]);
+  }, [menu, form, opened]);
 
-  const dockShortcuts = shortcuts.slice(0, MAX_DOCK);
+  const tiles = tilesOf(shortcuts);
+  const shown = tiles.slice(0, MAX_DOCK);
+  const groups = tiles.flatMap((x) => (x.group ? [x.group] : []));
+  const folder = opened && tiles.find((x) => x.group === opened.group);
   const editing = form?.mode === 'edit' ? shortcuts.find((s) => s.id === form.id) : null;
 
-  const closeForm = () => {
-    setForm(null);
-    setFormAnchor(null);
+  const openForm = (next: Form, el: HTMLElement | null | undefined) => {
+    setMenu(null);
+    setOpened(null);
+    setAnchor(el ?? addRef.current);
+    setForm(next);
   };
+  const tileOf = (id: string) =>
+    tileRefs.current.get(tiles.find((x) => x.items.some((s) => s.id === id))?.key ?? '');
+  const regroup = (from: string, to: string | undefined) =>
+    setShortcuts(shortcuts.map((s) => (s.group === from ? { ...s, group: to } : s)));
+  const onMenu = (e: ReactMouseEvent, of: { id: string } | { group: string }) => {
+    e.preventDefault();
+    setForm(null);
+    setMenu({ ...of, x: e.clientX, y: e.clientY });
+  };
+  const menuShortcut = menu && 'id' in menu ? shortcuts.find((s) => s.id === menu.id) : null;
+  const item = (label: string, run: () => void, danger = false) => (
+    <button
+      type="button"
+      className={danger ? 'danger' : undefined}
+      onClick={() => {
+        setMenu(null);
+        run();
+      }}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <>
@@ -256,39 +380,39 @@ export function ShortcutsWidget({
         className={`home-dock hw-shortcuts hw-size-${size}`}
         aria-label={t('widgets.ui.shortcuts.appsAria')}
       >
-        {dockShortcuts.map((s) => (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={() => setOpened(null)}
+          onDragEnd={({ active, over }) => {
+            if (over) setShortcuts(moveTile(shortcuts, String(active.id), String(over.id)));
+          }}
+        >
+          <SortableContext items={shown.map((x) => x.key)} strategy={rectSortingStrategy}>
+            {shown.map((tile) => (
+              <Tile
+                key={tile.key}
+                tile={tile}
+                bindRef={(el) => {
+                  if (el) tileRefs.current.set(tile.key, el);
+                  else tileRefs.current.delete(tile.key);
+                }}
+                onOpen={(el) => {
+                  const { group } = tile;
+                  if (!group) onGo(tile.items[0].url);
+                  else setOpened((now) => (now?.group === group ? null : { group, el }));
+                }}
+                onMenu={(e) => onMenu(e, tile.group ? { group: tile.group } : tile.items[0])}
+              />
+            ))}
+          </SortableContext>
+        </DndContext>
+        {shown.length < MAX_DOCK && (
           <button
-            key={s.id}
-            type="button"
-            className="home-dock-item"
-            ref={(el) => {
-              if (el) itemRefs.current.set(s.id, el);
-              else itemRefs.current.delete(s.id);
-            }}
-            onClick={() => onGo(s.url)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              closeForm();
-              setCtx({ id: s.id, x: e.clientX, y: e.clientY });
-            }}
-            title={s.label}
-          >
-            <span className="home-dock-ico">
-              <ShortcutIcon url={s.url} label={s.label} />
-            </span>
-            <span className="home-dock-label">{s.label}</span>
-          </button>
-        ))}
-        {dockShortcuts.length < MAX_DOCK && (
-          <button
-            ref={addBtnRef}
+            ref={addRef}
             type="button"
             className="home-dock-add"
-            onClick={() => {
-              setCtx(null);
-              setFormAnchor(addBtnRef.current);
-              setForm({ mode: 'add' });
-            }}
+            onClick={() => openForm({ mode: 'add' }, addRef.current)}
             title={t('widgets.ui.shortcuts.addTitle')}
           >
             <span className="home-dock-ico">+</span>
@@ -297,68 +421,178 @@ export function ShortcutsWidget({
         )}
       </nav>
 
-      {form?.mode === 'add' && (
+      {folder && opened ? (
+        <Folder tile={folder} anchor={opened.el} onGo={onGo} onMenu={onMenu} />
+      ) : null}
+
+      {form && form.mode !== 'rename' && (form.mode === 'add' || editing) ? (
         <ShortcutForm
-          title={t('widgets.ui.shortcuts.newTitle')}
-          initialLabel=""
-          initialUrl="https://"
-          anchorEl={formAnchor}
-          onCancel={closeForm}
-          onSave={(label, url) => {
-            addShortcut({ label, url });
-            closeForm();
+          key={form.mode === 'edit' ? form.id : 'add'}
+          title={t(editing ? 'widgets.ui.shortcuts.editTitle' : 'widgets.ui.shortcuts.newTitle')}
+          initialLabel={editing?.label ?? ''}
+          initialUrl={editing?.url ?? 'https://'}
+          initialGroup={editing?.group}
+          focusGroup={form.mode === 'edit' && form.group}
+          groups={groups}
+          anchorEl={anchor}
+          onCancel={() => setForm(null)}
+          onSave={(label, url, group) => {
+            if (editing) patchShortcut(editing.id, { label, url, group });
+            else addShortcut({ label, url, ...(group ? { group } : {}) });
+            setForm(null);
           }}
         />
-      )}
+      ) : null}
 
-      {form?.mode === 'edit' && editing && (
-        <ShortcutForm
-          title={t('widgets.ui.shortcuts.editTitle')}
-          initialLabel={editing.label}
-          initialUrl={editing.url}
-          anchorEl={formAnchor}
-          onCancel={closeForm}
-          onSave={(label, url) => {
-            if (typeof patchShortcut === 'function') {
-              patchShortcut(editing.id, { label, url });
-            } else {
-              removeShortcut(editing.id);
-              addShortcut({ label, url });
-            }
-            closeForm();
+      {form?.mode === 'rename' ? (
+        <NameForm
+          value={form.group}
+          anchorEl={anchor}
+          onCancel={() => setForm(null)}
+          onSave={(name) => {
+            regroup(form.group, name);
+            setForm(null);
           }}
         />
-      )}
+      ) : null}
 
-      {ctx && (
-        <div
-          className="home-dock-ctx"
-          style={{ left: ctx.x, top: ctx.y }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              const el = itemRefs.current.get(ctx.id) ?? null;
-              setFormAnchor(el);
-              setForm({ mode: 'edit', id: ctx.id });
-              setCtx(null);
+      {menu &&
+        createPortal(
+          <div
+            className="home-dock-ctx"
+            role="menu"
+            style={{
+              left: Math.min(menu.x, window.innerWidth - 190),
+              top: Math.min(menu.y, window.innerHeight - 170),
             }}
           >
-            {t('common.edit')}
-          </button>
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              removeShortcut(ctx.id);
-              setCtx(null);
-            }}
-          >
-            {t('common.remove')}
-          </button>
-        </div>
-      )}
+            {'group' in menu ? (
+              <>
+                {item(t('widgets.ui.shortcuts.groupRename'), () =>
+                  openForm(
+                    { mode: 'rename', group: menu.group },
+                    tileRefs.current.get(`group:${menu.group}`),
+                  ),
+                )}
+                {item(t('widgets.ui.shortcuts.ungroup'), () => regroup(menu.group, undefined))}
+              </>
+            ) : menuShortcut ? (
+              <>
+                {item(t('common.edit'), () =>
+                  openForm({ mode: 'edit', id: menuShortcut.id }, tileOf(menuShortcut.id)),
+                )}
+                {menuShortcut.group
+                  ? item(t('widgets.ui.shortcuts.groupOut'), () =>
+                      patchShortcut(menuShortcut.id, { group: undefined }),
+                    )
+                  : item(t('widgets.ui.shortcuts.groupAdd'), () =>
+                      openForm(
+                        { mode: 'edit', id: menuShortcut.id, group: true },
+                        tileOf(menuShortcut.id),
+                      ),
+                    )}
+                {item(t('common.remove'), () => removeShortcut(menuShortcut.id), true)}
+              </>
+            ) : null}
+          </div>,
+          document.body,
+        )}
     </>
+  );
+}
+
+/** Shortcuts of a group, shown over the page next to its tile. */
+function Folder({
+  tile,
+  anchor,
+  onGo,
+  onMenu,
+}: {
+  tile: ShortcutTile;
+  anchor: HTMLElement;
+  onGo: (url: string) => void;
+  onMenu: (e: ReactMouseEvent, of: { id: string }) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const own = ref.current?.getBoundingClientRect();
+    if (own) setPos(placeUnderOrAbove(anchor.getBoundingClientRect(), own.width, own.height));
+  }, [anchor, tile.items.length]);
+  return createPortal(
+    <div
+      ref={ref}
+      className="home-dock-folder"
+      role="dialog"
+      aria-label={tile.group}
+      style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
+    >
+      <strong>{tile.group}</strong>
+      <div>
+        {tile.items.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className="home-dock-item"
+            title={s.label}
+            onClick={() => onGo(s.url)}
+            onContextMenu={(e) => onMenu(e, s)}
+          >
+            <span className="home-dock-ico">
+              <ShortcutIcon url={s.url} label={s.label} />
+            </span>
+            <span className="home-dock-label">{s.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function NameForm({
+  value,
+  anchorEl,
+  onSave,
+  onCancel,
+}: {
+  value: string;
+  anchorEl: HTMLElement | null;
+  onSave: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [name, setName] = useState(value);
+  if (!anchorEl) return null;
+  const pos = placeUnderOrAbove(anchorEl.getBoundingClientRect(), POP_W, 130);
+  return createPortal(
+    <form
+      className="home-dock-popover"
+      style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 90 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) onSave(name.trim());
+      }}
+    >
+      <label>
+        {t('widgets.ui.shortcuts.groupEdit')}
+        <input
+          autoFocus
+          value={name}
+          maxLength={24}
+          onChange={(e) => setName(e.target.value)}
+          spellCheck={false}
+        />
+      </label>
+      <div className="home-dock-popover-actions">
+        <button type="button" className="ghost" onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button type="submit" className="primary" disabled={!name.trim()}>
+          {t('common.save')}
+        </button>
+      </div>
+    </form>,
+    document.body,
   );
 }

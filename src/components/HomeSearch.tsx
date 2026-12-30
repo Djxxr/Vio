@@ -102,6 +102,8 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
           ['--home-bg-image' as string]: `url("${bgFile}")`,
           ['--home-bg-blur' as string]: `${settings.homeBgBlur}px`,
           ['--home-bg-dim' as string]: `${settings.homeBgDim}%`,
+          ['--home-bg-fit' as string]: settings.homeBgFit,
+          ['--home-bg-zoom' as string]: settings.homeBgZoom / 100,
         } as CSSProperties)
       : {};
 
@@ -119,12 +121,14 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
         settings.uiGlass ? 'home-glass' : '',
         customize ? 'is-customizing' : '',
         editMode ? 'is-editing-widgets' : '',
+        settings.homeTextColor ? 'has-text-color' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       style={
         {
           ...bgVars,
+          ...(settings.homeTextColor ? { '--home-text': settings.homeTextColor } : {}),
           '--hw-radius': `22px`,
           '--hw-gap': `${settings.homeGridGap}px`,
         } as CSSProperties

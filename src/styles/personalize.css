@@ -427,11 +427,11 @@ html[data-theme='paper'] .pz-wstyle-solid i {
   z-index: 0;
   pointer-events: none;
   background-image: var(--home-bg-image);
-  background-size: cover;
+  background-size: var(--home-bg-fit, cover);
   background-position: center;
   background-repeat: no-repeat;
-  /* Scale slightly so blur does not show transparent edges */
-  transform: scale(1.04);
+  /* A little larger, so blur does not show transparent edges. */
+  transform: scale(calc(1.04 * var(--home-bg-zoom, 1)));
   filter: blur(var(--home-bg-blur, 0px));
 }
 .home.home-bg-custom .home-bg-dim {
@@ -448,6 +448,15 @@ html[data-theme='paper'] .pz-wstyle-solid i {
 }
 .home.home-bg-custom .home-fab {
   z-index: 6;
+}
+
+.home.has-text-color .hw-clock {
+  --fg: var(--home-text);
+  --fg-2: color-mix(in srgb, var(--home-text) 82%, transparent);
+  --fg-3: color-mix(in srgb, var(--home-text) 70%, transparent);
+}
+.home.has-text-color .home-dock-label {
+  color: var(--home-text);
 }
 
 .home-density-compact .hw-strip {

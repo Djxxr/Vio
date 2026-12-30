@@ -46,15 +46,29 @@ export function widgetSizeCells(size: HomeWidgetSize, type?: HomeWidgetType) {
   return { w: SIZE_W_CELLS[size], h: SIZE_H_CELLS[size] };
 }
 
+type Sized = Pick<HomeWidget, 'size' | 'type' | 'box'>;
+export const widgetCells = (w: Sized) => w.box ?? widgetSizeCells(w.size, w.type);
+
+export const WIDGET_MIN = { w: 24, h: 13 };
+export const WIDGET_MAX = { w: 120, h: 90 };
+
+function parseBox(raw: unknown): HomeWidget['box'] {
+  const { w, h } = (raw || {}) as { w?: unknown; h?: unknown };
+  if (typeof w !== 'number' || typeof h !== 'number' || !Number.isFinite(w + h)) return undefined;
+  const fit = (n: number, k: 'w' | 'h') =>
+    Math.round(Math.min(WIDGET_MAX[k], Math.max(WIDGET_MIN[k], n)));
+  return { w: fit(w, 'w'), h: fit(h, 'h') };
+}
+
 export function layoutWidgetsInCenteredRow(widgets: HomeWidget[]): HomeWidget[] {
   if (!widgets.length) return [];
   const gap = 3;
-  const widths = widgets.map((w) => widgetSizeCells(w.size).w);
+  const widths = widgets.map((w) => widgetCells(w).w);
   const total = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, widgets.length - 1);
   let cursor = -Math.floor(total / 2);
   const y = 60;
   return widgets.map((w) => {
-    const { w: ww } = widgetSizeCells(w.size);
+    const { w: ww } = widgetCells(w);
     const x = cursor + Math.floor(ww / 2);
     cursor += ww + gap;
     return { ...w, anchor: 'center' as const, x, y };
@@ -67,7 +81,7 @@ export function layoutWidgetsInLeftRow(widgets: HomeWidget[]): HomeWidget[] {
   let cursor = 0;
   const y = 60;
   return widgets.map((w) => {
-    const { w: ww } = widgetSizeCells(w.size);
+    const { w: ww } = widgetCells(w);
     const x = Math.round(ww / 2) + cursor;
     cursor += ww + gap;
     return { ...w, anchor: 'left' as const, x, y };
@@ -176,7 +190,7 @@ export function placeNewHomeWidget(
   const maxY = Math.max(3, 72 - dim.h - 1);
   let y = scBottom + 3;
   for (const w of existing) {
-    const bottom = w.y + widgetSizeCells(w.size, w.type).h;
+    const bottom = w.y + widgetCells(w).h;
     if (bottom + 3 > y) y = bottom + 3;
   }
   if (y < 3) y = 3;
@@ -310,6 +324,7 @@ export function normalizeHomeWidgets(raw: unknown): HomeWidget[] {
     const legacyStrip = !('anchor' in w) && !('x' in w);
     if (legacyStrip) needsRowLayout = true;
     const style = parseWidgetStyle(w.style);
+    const box = parseBox(w.box);
     parsed.push({
       id,
       type,
@@ -319,6 +334,7 @@ export function normalizeHomeWidgets(raw: unknown): HomeWidget[] {
       y: typeof w.y === 'number' && Number.isFinite(w.y) ? Math.round(w.y) : 0,
       settings,
       ...(style ? { style } : {}),
+      ...(box ? { box } : {}),
     });
   }
   if (!parsed.length) return [];

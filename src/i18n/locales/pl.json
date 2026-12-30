@@ -684,7 +684,9 @@
     "cmdHelp": "> akcje · @ karty · * zakładki · # historia · / ustawienia · ! bangi",
     "findCount": "{{a}} z {{n}}",
     "zoomLevel": "Powiększenie {{n}}%",
-    "zoomPillReset": "Resetuj"
+    "zoomPillReset": "Resetuj",
+    "privateTag": "Prywatne",
+    "torTag": "Tor"
   },
   "sidebar": {
     "navGroup": "Nawigacja",
@@ -1073,7 +1075,14 @@
         "name": "Nazwa",
         "url": "Adres",
         "nameRequired": "Podaj nazwę",
-        "invalidUrl": "Nieprawidłowy adres"
+        "invalidUrl": "Nieprawidłowy adres",
+        "group": "Grupa (opcjonalnie)",
+        "groupHint": "np. Szkoła",
+        "groupEdit": "Nazwa grupy",
+        "groupRename": "Zmień nazwę",
+        "ungroup": "Rozgrupuj",
+        "groupAdd": "Dodaj do grupy",
+        "groupOut": "Wyjmij z grupy"
       },
       "notes": {
         "loading": "Ładowanie notatek…",
@@ -1114,7 +1123,8 @@
         "ram": "Pamięć",
         "cpuDetail": "użycie systemu",
         "ramOf": "{{used}} z {{total}} GB"
-      }
+      },
+      "resize": "Zmień rozmiar"
     }
   },
   "commands": {
@@ -2031,6 +2041,12 @@
       "window": "Okno",
       "effects": "Efekty",
       "sounds": "Dźwięki"
-    }
+    },
+    "fit": "Dopasowanie",
+    "fitCover": "Wypełnij",
+    "fitContain": "Zmieść cały",
+    "zoom": "Rozmiar obrazu",
+    "textColor": "Kolor napisów na stronie startowej",
+    "findText": "litery zegar godzina data czcionka"
   }
 }

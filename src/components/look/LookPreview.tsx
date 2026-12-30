@@ -70,7 +70,10 @@ export function LookPreview({
           </button>
         ) : null}
         <div className="lw-body">
-          <button {...part('background', 'lw-back')}>
+          <button
+            {...part('background', 'lw-back')}
+            style={image ? ({ '--dim': `${s.homeBgDim}%` } as CSSProperties) : undefined}
+          >
             {image ? (
               <span
                 className="lw-image"
@@ -79,7 +82,8 @@ export function LookPreview({
                     backgroundImage: `url("${image}")`,
                     // The preview is a quarter of the window, so is the blur.
                     filter: s.homeBgBlur ? `blur(${s.homeBgBlur / 4}px)` : undefined,
-                    '--dim': `${s.homeBgDim}%`,
+                    '--fit': s.homeBgFit,
+                    '--zoom': s.homeBgZoom / 100,
                   } as CSSProperties
                 }
               />
@@ -92,7 +96,7 @@ export function LookPreview({
               ))}
             </button>
           ) : null}
-          <div className="lw-home">
+          <div className="lw-home" style={s.homeTextColor ? { color: s.homeTextColor } : undefined}>
             {s.homeShowClock ? (
               <strong className={`lw-clock-${s.homeClockStyle}`}>
                 {now.toLocaleTimeString(locale, {

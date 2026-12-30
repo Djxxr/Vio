@@ -684,7 +684,9 @@
     "cmdHelp": "> actions · @ tabs · * bookmarks · # history · / settings · ! bangs",
     "findCount": "{{a}} of {{n}}",
     "zoomLevel": "Zoom {{n}}%",
-    "zoomPillReset": "Reset"
+    "zoomPillReset": "Reset",
+    "privateTag": "Private",
+    "torTag": "Tor"
   },
   "sidebar": {
     "navGroup": "Navigation",
@@ -1073,7 +1075,14 @@
         "name": "Name",
         "url": "Address",
         "nameRequired": "Enter a name",
-        "invalidUrl": "Invalid address"
+        "invalidUrl": "Invalid address",
+        "group": "Group (optional)",
+        "groupHint": "e.g. School",
+        "groupEdit": "Name of the group",
+        "groupRename": "Rename",
+        "ungroup": "Ungroup",
+        "groupAdd": "Add to a group",
+        "groupOut": "Take out of the group"
       },
       "notes": {
         "loading": "Loading notes…",
@@ -1114,7 +1123,8 @@
         "ram": "Memory",
         "cpuDetail": "system load",
         "ramOf": "{{used}} of {{total}} GB"
-      }
+      },
+      "resize": "Resize"
     }
   },
   "commands": {
@@ -2031,6 +2041,12 @@
       "window": "Window",
       "effects": "Effects",
       "sounds": "Sounds"
-    }
+    },
+    "fit": "Fit",
+    "fitCover": "Fill",
+    "fitContain": "Show whole",
+    "zoom": "Image size",
+    "textColor": "Color of words on the start page",
+    "findText": "letters clock time date font"
   }
 }

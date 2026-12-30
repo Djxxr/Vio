@@ -164,7 +164,13 @@ export function BackgroundPicker() {
   const pickImage = async () => {
     const res = await window.shell?.homeBgPick?.();
     if (!res?.ok || !res.path) return;
-    patchSettings({ bgStyle: 'custom', homeBgImage: res.path, homeBgBlur: 0, homeBgDim: 20 });
+    patchSettings({
+      bgStyle: 'custom',
+      homeBgImage: res.path,
+      homeBgBlur: 0,
+      homeBgDim: 20,
+      homeBgZoom: 100,
+    });
   };
   const removeImage = async () => {
     await window.shell?.homeBgClear?.();
@@ -200,6 +206,28 @@ export function BackgroundPicker() {
       {imageOn ? (
         <div className="look-image">
           <div className="look-slider">
+            <span>{t('look.fit')}</span>
+            <Segmented
+              value={settings.homeBgFit}
+              aria-label={t('look.fit')}
+              options={[
+                { id: 'cover', label: t('look.fitCover') },
+                { id: 'contain', label: t('look.fitContain') },
+              ]}
+              onChange={(v) => patchSettings({ homeBgFit: v as 'cover' | 'contain' })}
+            />
+          </div>
+          <div className="look-slider">
+            <span>{t('look.zoom')}</span>
+            <Slider
+              value={settings.homeBgZoom}
+              min={25}
+              max={300}
+              onChange={(homeBgZoom) => patchSettings({ homeBgZoom })}
+              aria-label={t('look.zoom')}
+            />
+          </div>
+          <div className="look-slider">
             <span>{t('look.blur')}</span>
             <Slider
               value={settings.homeBgBlur}
@@ -234,14 +262,19 @@ export function BackgroundPicker() {
   );
 }
 
-export function AccentPicker() {
-  const t = useT();
-  const settings = useStore((s) => s.settings);
-  const patchSettings = useStore((s) => s.patchSettings);
-  const own = THEMES[settings.theme].accent;
-  const swatch = (color: string, on: boolean, label: string, onClick: () => void) => (
+function Swatch({
+  color,
+  on,
+  label,
+  onClick,
+}: {
+  color: string;
+  on: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
     <button
-      key={label}
       type="button"
       role="radio"
       aria-checked={on}
@@ -254,24 +287,71 @@ export function AccentPicker() {
       {on ? <Check size={13} strokeWidth={3} /> : null}
     </button>
   );
+}
+
+export function AccentPicker() {
+  const t = useT();
+  const settings = useStore((s) => s.settings);
+  const patchSettings = useStore((s) => s.patchSettings);
+  const own = THEMES[settings.theme].accent;
   return (
     <div className="look-swatches" role="radiogroup" aria-label={t('look.accent')}>
-      {swatch(own, settings.useThemeAccent, t('look.accentFromTheme'), () =>
-        patchSettings({ useThemeAccent: true, accent: own }),
-      )}
+      <Swatch
+        color={own}
+        on={settings.useThemeAccent}
+        label={t('look.accentFromTheme')}
+        onClick={() => patchSettings({ useThemeAccent: true, accent: own })}
+      />
       <i className="look-swatches-gap" aria-hidden />
-      {ACCENT_SWATCHES.map((s) =>
-        swatch(
-          s.value,
-          !settings.useThemeAccent && settings.accent === s.value,
-          t('look.accentSwatch', { id: s.id }),
-          () => patchSettings({ useThemeAccent: false, accent: s.value }),
-        ),
-      )}
+      {ACCENT_SWATCHES.map((s) => (
+        <Swatch
+          key={s.id}
+          color={s.value}
+          on={!settings.useThemeAccent && settings.accent === s.value}
+          label={t('look.accentSwatch', { id: s.id })}
+          onClick={() => patchSettings({ useThemeAccent: false, accent: s.value })}
+        />
+      ))}
       <ColorPicker
         value={settings.accent}
         empty={settings.useThemeAccent || ACCENT_SWATCHES.some((s) => s.value === settings.accent)}
         onChange={(accent) => patchSettings({ useThemeAccent: false, accent })}
+        aria-label={t('look.accentCustom')}
+      />
+    </div>
+  );
+}
+
+const TEXT_COLORS = ['#ffffff', '#1c1c1e', ...ACCENT_SWATCHES.slice(0, 6).map((s) => s.value)];
+
+/** The clock, the date and the names of shortcuts on the start page. */
+export function TextColorPicker() {
+  const t = useT();
+  const color = useStore((s) => s.settings.homeTextColor);
+  const own = useStore((s) => THEMES[s.settings.theme].fg);
+  const patchSettings = useStore((s) => s.patchSettings);
+  return (
+    <div className="look-swatches" role="radiogroup" aria-label={t('look.textColor')}>
+      <Swatch
+        color={own}
+        on={!color}
+        label={t('look.accentFromTheme')}
+        onClick={() => patchSettings({ homeTextColor: '' })}
+      />
+      <i className="look-swatches-gap" aria-hidden />
+      {TEXT_COLORS.map((value, i) => (
+        <Swatch
+          key={value}
+          color={value}
+          on={color === value}
+          label={t('look.accentSwatch', { id: i + 1 })}
+          onClick={() => patchSettings({ homeTextColor: value })}
+        />
+      ))}
+      <ColorPicker
+        value={color || own}
+        empty={!color || TEXT_COLORS.includes(color)}
+        onChange={(homeTextColor) => patchSettings({ homeTextColor })}
         aria-label={t('look.accentCustom')}
       />
     </div>

@@ -30,7 +30,8 @@ import {
   layoutWidgetsInCenteredRow,
   normalizeHomeChrome,
   useStore,
-  widgetSizeCells,
+  WIDGET_MAX,
+  WIDGET_MIN,
   type HomeChromeId,
   type HomeChromeItem,
   type HomeWidget,
@@ -38,7 +39,7 @@ import {
   type HomeWidgetStyle,
   type HomeWidgetType,
 } from '../store';
-import { sizePx, WIDGET_REGISTRY } from './registry';
+import { WIDGET_REGISTRY } from './registry';
 import { WidgetFrame } from './WidgetFrame';
 import { WeatherWidget } from './WeatherWidget';
 import { NotesWidget } from './NotesWidget';
@@ -52,10 +53,13 @@ import { SearchWidget } from './SearchWidget';
 import { ShortcutsWidget } from './ShortcutsWidget';
 import {
   CHROME_WALL_GAP,
+  EDGE_PAD,
+  WIDGET_GAP,
   anchorFor,
   chromeToPx,
   clampWidgetPos,
   findFreeSpot,
+  isClear,
   layoutWidgetsVisual,
   nextFlexFallback,
   widgetsFitCanvas,
@@ -193,6 +197,12 @@ function isInteractiveTarget(el: EventTarget | null) {
     ),
   );
 }
+
+/** S, M or L takes back a size of its own. */
+const withSize = ({ box: _box, ...w }: HomeWidget, size: HomeWidgetSize): HomeWidget => ({
+  ...w,
+  size,
+});
 
 type PlaceBox = { left: number; top: number; width: number; height: number };
 
@@ -456,7 +466,7 @@ export function WidgetStrip({
       } else {
         const w = widgets.find((x) => x.id === d.key);
         if (!w) return;
-        const dim = sizeToPx(w.size, w.type);
+        const dim = sizeToPx(w);
         width = dim.w;
         height = dim.h;
       }
@@ -519,7 +529,7 @@ export function WidgetStrip({
     } else {
       const w = widgets.find((x) => x.id === d.key);
       if (!w) return;
-      const dim = sizeToPx(w.size, w.type);
+      const dim = sizeToPx(w);
       width = dim.w;
       height = dim.h;
       const want = { left: d.left, top: d.top, width, height };
@@ -598,6 +608,70 @@ export function WidgetStrip({
     },
     [editMode, locked, stripMode, applyDragFrame, endDrag],
   );
+
+  /** Dragging the corner: the card grows at once, and the new size is saved when it is let go. */
+  const onGripDown = (e: ReactPointerEvent<HTMLElement>, w: HomeWidget, from: PlaceBox) => {
+    const m = metricsRef.current;
+    const card = cardRefs.current.get(w.id);
+    if (e.button !== 0 || !m || !card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const grip = e.currentTarget;
+    grip.setPointerCapture(e.pointerId);
+    const fit = (px: number, k: 'w' | 'h', room: number) => {
+      const most = Math.min(WIDGET_MAX[k], Math.floor(room / HOME_GRID_PX));
+      return Math.max(WIDGET_MIN[k], Math.min(most, Math.round(px / HOME_GRID_PX)));
+    };
+    // It grows up to the edge of the page and to its neighbours, never over them.
+    const obstacles = [
+      ...chromeBoxes(m).map((box) => ({ box, gap: CHROME_WALL_GAP })),
+      ...layoutWidgetsVisual(widgets, m, chromeBoxes(m))
+        .filter((x) => x.id !== w.id)
+        .map((x) => ({ box: widgetToPx(x, m), gap: WIDGET_GAP })),
+    ];
+    const box = { w: 0, h: 0 };
+    let frame = 0;
+    const move = (ev: PointerEvent) => {
+      const width = from.width + ev.clientX - e.clientX;
+      const height = from.height + ev.clientY - e.clientY;
+      // Cards are kept by their middle, so an even width stays exactly where it is.
+      const cols = fit(width, 'w', m.width - from.left - EDGE_PAD) & ~1;
+      const rows = fit(height, 'h', m.height - from.top - EDGE_PAD);
+      const clear = (c: number, r: number) =>
+        isClear({ ...from, width: c * HOME_GRID_PX, height: r * HOME_GRID_PX }, obstacles);
+      if (clear(cols, rows)) Object.assign(box, { w: cols, h: rows });
+      else if (box.h && clear(cols, box.h)) box.w = cols;
+      else if (box.w && clear(box.w, rows)) box.h = rows;
+      if (!box.w) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        card.classList.add('is-resizing');
+        card.style.setProperty('--hw-grow-left', `${from.left}px`);
+        card.style.setProperty('--hw-grow-top', `${from.top}px`);
+        card.style.setProperty('--hw-grow-w', `${box.w * HOME_GRID_PX}px`);
+        card.style.setProperty('--hw-grow-h', `${box.h * HOME_GRID_PX}px`);
+      });
+    };
+    const end = () => {
+      cancelAnimationFrame(frame);
+      grip.removeEventListener('pointermove', move);
+      card.classList.remove('is-resizing');
+      if (!box.w) return;
+      const pos = pxToWidgetPos(
+        from.left,
+        from.top,
+        box.w * HOME_GRID_PX,
+        box.h * HOME_GRID_PX,
+        m,
+        w.anchor,
+      );
+      pushUndo(widgets, chrome);
+      markCustom();
+      onChange(widgets.map((x) => (x.id === w.id ? clampWidgetPos({ ...x, ...pos, box }, m) : x)));
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('lostpointercapture', end, { once: true });
+  };
 
   // FLIP: remember where every card was, then (after the new layout renders) play the offset back to
   // zero with a transform, left/top/width/height never animate.
@@ -789,12 +863,15 @@ export function WidgetStrip({
         {widgets.map((w, wi) => {
           const meta = WIDGET_REGISTRY[w.type];
           const Icon = WIDGET_ICONS[w.type];
-          const cells = widgetSizeCells(w.size, w.type);
-          const px = sizePx(w.size);
-          const h = cells.h * HOME_GRID_PX;
+          const { w: px, h } = sizeToPx(w);
           const resolvedStyle = (w.style || widgetStyle) as HomeWidgetStyle;
           const stackZ = 2 + wi;
-          let style: CSSProperties = { width: px, maxWidth: '100%', zIndex: stackZ };
+          let style: CSSProperties = {
+            width: px,
+            maxWidth: '100%',
+            zIndex: stackZ,
+            ...(w.box ? { height: h } : {}),
+          };
           let box: PlaceBox = { left: 0, top: 0, width: px, height: h };
           if (!stripMode) {
             const placed = visualWidgets[wi];
@@ -827,7 +904,7 @@ export function WidgetStrip({
                 icon={Icon}
                 editMode={editMode}
                 locked={locked}
-                size={w.size}
+                size={w.box ? undefined : w.size}
                 onRemove={() => {
                   pushUndo(widgets, chrome);
                   onChange(widgets.filter((x) => x.id !== w.id));
@@ -846,9 +923,9 @@ export function WidgetStrip({
                   )
                 }
                 onSetSize={(size) => {
-                  if (size === w.size) return;
+                  if (size === w.size && !w.box) return;
                   pushUndo(widgets, chrome);
-                  onChange(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)));
+                  onChange(widgets.map((x) => (x.id === w.id ? withSize(x, size) : x)));
                 }}
               >
                 <WidgetBody
@@ -860,6 +937,14 @@ export function WidgetStrip({
                   preview={preview}
                 />
               </WidgetFrame>
+              {preview || locked || stripMode ? null : (
+                <span
+                  className="hw-grip"
+                  title={t('widgets.ui.resize')}
+                  aria-hidden
+                  onPointerDown={(e) => onGripDown(e, w, box)}
+                />
+              )}
             </div>
           );
         })}
@@ -879,7 +964,7 @@ export function WidgetStrip({
         onWidgetSize={(size) => {
           if (settingsTarget?.kind !== 'widget') return;
           pushUndo(widgets, chrome);
-          onChange(widgets.map((x) => (x.id === settingsTarget.id ? { ...x, size } : x)));
+          onChange(widgets.map((x) => (x.id === settingsTarget.id ? withSize(x, size) : x)));
           setSettingsTarget({ ...settingsTarget, size });
         }}
         onWidgetStyle={(style) => {

@@ -145,6 +145,13 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   }
   if (typeof s.homeBgBlur !== 'number') s.homeBgBlur = 0;
   if (typeof s.homeBgDim !== 'number') s.homeBgDim = 20;
+  if (s.homeBgFit !== 'contain') s.homeBgFit = 'cover';
+  if (typeof s.homeBgZoom !== 'number' || !(s.homeBgZoom >= 25 && s.homeBgZoom <= 300)) {
+    s.homeBgZoom = 100;
+  }
+  if (typeof s.homeTextColor !== 'string' || !/^#[\da-f]{6}$/i.test(s.homeTextColor)) {
+    s.homeTextColor = '';
+  }
   if (
     s.homeClockStyle !== 'thin' &&
     s.homeClockStyle !== 'classic' &&
