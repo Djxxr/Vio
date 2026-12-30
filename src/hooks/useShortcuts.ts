@@ -23,6 +23,7 @@ import {
 } from '../store';
 import { closeTabOrWindow } from '../lib/closeTabOrWindow';
 import { zoomFactorForHost } from '../lib/pageHost';
+import { webContentsIdOf } from '../lib/tabWebview';
 
 export type UseShortcutsArgs = {
   isHome: boolean;
@@ -171,6 +172,14 @@ export function useShortcuts({
           case 'prevTab':
             advanceTabSwitcher(-1);
             return true;
+          case 'tabRight':
+          case 'tabLeft': {
+            const st = useStore.getState();
+            const n = st.tabs.length;
+            const at = st.tabs.findIndex((x) => x.id === st.activeId);
+            if (n > 1) setActive(st.tabs[(at + (key === 'tabRight' ? 1 : n - 1)) % n].id);
+            return true;
+          }
           case 'activateTab1':
           case 'activateTab2':
           case 'activateTab3':
@@ -446,9 +455,21 @@ export function useShortcuts({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [handleChromeShortcut]);
 
+  useEffect(
+    () =>
+      window.shell?.onPageZoom?.(({ webContentsId, out }) => {
+        const tab = useStore.getState().tabs.find((x) => x.id === activeId);
+        if (tab && webContentsIdOf(activeId) === webContentsId) bumpZoom(out ? -0.1 : 0.1);
+      }),
+    [activeId, bumpZoom],
+  );
+
   useEffect(() => {
     const off = window.shell?.onShortcut?.((payload) => {
       if (payload.type === 'keyUp') return;
+      // Left by the page, but the person is typing in Vio itself.
+      if (payload.left && document.hasFocus() && isEditableDomTarget(document.activeElement))
+        return;
       handleChromeShortcut(shortcutInputFromPayload(payload));
     });
     return () => off?.();

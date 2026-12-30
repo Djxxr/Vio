@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { matchChromeShortcut } from '../src/lib/shortcutsRegistry.ts';
+import { CHROME_SHORTCUTS, matchChromeShortcut } from '../src/lib/shortcutsRegistry.ts';
 
 const Module = createRequire(import.meta.url)('node:module');
 const load = Module._load;
@@ -34,4 +34,30 @@ focused = page;
 items.forEach((item) => item.click());
 assert.equal(got.length, items.length, 'only for a page that has the focus');
 for (const payload of got) assert.ok(matchChromeShortcut(payload), payload.key);
+// Every shortcut that is said to work over a page does.
+const { isGuestChromeShortcut } = createRequire(import.meta.url)(
+  '../electron/windows/shortcuts-guest.cjs',
+);
+const NAMES = {
+  '←': 'ArrowLeft',
+  '→': 'ArrowRight',
+  Del: 'Delete',
+  Esc: 'Escape',
+  PgDn: 'PageDown',
+  PgUp: 'PageUp',
+};
+for (const { accelerator, guest, id } of CHROME_SHORTCUTS) {
+  if (!guest) continue;
+  const parts = accelerator.replace(/\+\+$/, '+plus').split('+');
+  const last = parts.pop();
+  const input = {
+    key: last === 'plus' ? '+' : NAMES[last] || last,
+    ctrl: parts.includes('Ctrl'),
+    shift: parts.includes('Shift'),
+    alt: parts.includes('Alt'),
+    meta: false,
+  };
+  assert.ok(matchChromeShortcut(input), `${id} is known to Vio`);
+  assert.ok(isGuestChromeShortcut(input) || keys.isPageFirst(input), `${id} works over a page`);
+}
 console.log('page-first-keys.test.mjs OK');

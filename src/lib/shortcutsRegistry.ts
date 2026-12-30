@@ -7,6 +7,8 @@ export type ShortcutHandlerKey =
   | 'reopenClosedTab'
   | 'nextTab'
   | 'prevTab'
+  | 'tabRight'
+  | 'tabLeft'
   | 'activateTab1'
   | 'activateTab2'
   | 'activateTab3'
@@ -122,6 +124,30 @@ export const CHROME_SHORTCUTS: ChromeShortcutDef[] = [
     match: (i) => ctrlOnly(i) && keyEq(i, 'w'),
   },
   {
+    id: 'close-tab-f4',
+    handlerKey: 'closeTab',
+    accelerator: 'Ctrl+F4',
+    description: 'Close tab',
+    guest: true,
+    match: (i) => ctrlOnly(i) && i.key === 'F4',
+  },
+  {
+    id: 'tab-right',
+    handlerKey: 'tabRight',
+    accelerator: 'Ctrl+PgDn',
+    description: 'Tab on the right',
+    guest: true,
+    match: (i) => ctrlOnly(i) && i.key === 'PageDown',
+  },
+  {
+    id: 'tab-left',
+    handlerKey: 'tabLeft',
+    accelerator: 'Ctrl+PgUp',
+    description: 'Tab on the left',
+    guest: true,
+    match: (i) => ctrlOnly(i) && i.key === 'PageUp',
+  },
+  {
     id: 'reopen-tab',
     handlerKey: 'reopenClosedTab',
     accelerator: 'Ctrl+Shift+T',
@@ -202,6 +228,14 @@ export const CHROME_SHORTCUTS: ChromeShortcutDef[] = [
     match: (i) => ctrlShift(i) && keyEq(i, 'r'),
   },
   {
+    id: 'hard-reload-f5',
+    handlerKey: 'hardReload',
+    accelerator: 'Ctrl+F5',
+    description: 'Hard reload',
+    guest: true,
+    match: (i) => (isMod(i) || i.shift) && !i.alt && i.key === 'F5',
+  },
+  {
     id: 'back',
     handlerKey: 'back',
     accelerator: 'Alt+←',
@@ -264,6 +298,14 @@ export const CHROME_SHORTCUTS: ChromeShortcutDef[] = [
     description: 'Find on page',
     guest: true,
     match: (i) => ctrlOnly(i) && keyEq(i, 'f'),
+  },
+  {
+    id: 'find-f3',
+    handlerKey: 'findInPage',
+    accelerator: 'F3',
+    description: 'Find on page',
+    guest: true,
+    match: (i) => !isMod(i) && !i.shift && !i.alt && i.key === 'F3',
   },
   {
     id: 'print',
@@ -343,7 +385,8 @@ export const CHROME_SHORTCUTS: ChromeShortcutDef[] = [
     accelerator: 'Ctrl++',
     description: 'Zoom in',
     guest: true,
-    match: (i) => ctrlOnly(i) && (i.key === '+' || i.key === '='),
+    // The plus sign needs Shift on most keyboards.
+    match: (i) => isMod(i) && !i.alt && (i.key === '+' || i.key === '='),
   },
   {
     id: 'zoom-out',
@@ -467,6 +510,8 @@ const ALLOWED_IN_EDITABLE = new Set<ShortcutHandlerKey>([
   'reopenClosedTab',
   'nextTab',
   'prevTab',
+  'tabRight',
+  'tabLeft',
   'activateTab1',
   'activateTab2',
   'activateTab3',

@@ -17,6 +17,7 @@ const KEYS = [
   ['U'],
   [','],
   ['B', 'Shift'],
+  ['I', 'Shift'],
   ['O', 'Shift'],
   ['X', 'Shift'],
   ['Delete', 'Shift'],
@@ -37,7 +38,7 @@ function attach(wc, run) {
 
 function pressed(key, shift) {
   const wc = webContents.getFocusedWebContents();
-  wired.get(wc)?.({ key, code: key, ctrl: true, shift, alt: false, meta: false });
+  wired.get(wc)?.({ key, code: key, ctrl: true, shift, alt: false, meta: false, left: true });
 }
 
 function install() {
@@ -45,7 +46,6 @@ function install() {
     Menu.buildFromTemplate([
       { label: 'File', submenu: [{ role: 'close' }] },
       { role: 'editMenu' },
-      { role: 'viewMenu' },
       {
         label: 'Page',
         submenu: KEYS.map(([key, shift]) => ({

@@ -194,6 +194,7 @@ module.exports = Object.freeze({
   PAGE_START: 'shell:page-start',
   FILE_ACCESS_ASK: 'shell:file-access-ask',
   PAGE_STATE: 'shell:page-state',
+  PAGE_ZOOM: 'shell:page-zoom',
   PAGE_CAPTURE: 'shell:page-capture',
   NOTIFICATION_CLICKED: 'shell:notification-clicked',
   MEDIA_DEVICES_GET: 'shell:media-devices-get',

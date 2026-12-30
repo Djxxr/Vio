@@ -382,7 +382,14 @@ function handleWindowOpen(openerWc, ctx) {
   }
   if (decision === 'open-tab') {
     if (!blank && ctx.onOpenUrl) {
-      ctx.onOpenUrl(url, { background, opener: openerUrl, referrer: ctx.referrer, post: ctx.post });
+      ctx.onOpenUrl(url, {
+        background,
+        // Shift and a click. A window with a size, asked for by the page, never gets here.
+        window: disposition === 'new-window' && !features && !ctx.post,
+        opener: openerUrl,
+        referrer: ctx.referrer,
+        post: ctx.post,
+      });
     }
     return { action: 'deny' };
   }

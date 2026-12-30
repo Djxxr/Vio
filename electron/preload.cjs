@@ -249,6 +249,7 @@ contextBridge.exposeInMainWorld('shell', {
           private: Boolean(payload.private),
           background: Boolean(payload.background),
           beside: Boolean(payload.beside),
+          window: Boolean(payload.window),
           second: Boolean(payload.second),
         });
       }
@@ -313,6 +314,11 @@ contextBridge.exposeInMainWorld('shell', {
     const handler = (_e, state) => cb(state);
     ipcRenderer.on('shell:page-state', handler);
     return () => ipcRenderer.removeListener('shell:page-state', handler);
+  },
+  onPageZoom: (cb) => {
+    const handler = (_e, zoom) => cb(zoom);
+    ipcRenderer.on('shell:page-zoom', handler);
+    return () => ipcRenderer.removeListener('shell:page-zoom', handler);
   },
   onLoginAsk: (cb) => {
     const handler = (_e, ask) => cb(ask);

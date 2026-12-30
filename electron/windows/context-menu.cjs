@@ -158,6 +158,10 @@ function showGuestContextMenu(wc, params, deps) {
     );
     // Tor never offers a way out to a non-Tor window.
     if (!tor) {
+      template.push({
+        label: t('menu.openLinkWindow'),
+        click: () => deps.askRenderer('open-window', { url: params.linkURL, private: priv }),
+      });
       if (!priv) {
         template.push({
           label: t('menu.openLinkPrivate'),

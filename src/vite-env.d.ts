@@ -453,6 +453,7 @@ declare global {
                 private?: boolean;
                 background?: boolean;
                 beside?: boolean;
+                window?: boolean;
                 second?: boolean;
               }
             | string,
@@ -485,6 +486,8 @@ declare global {
           shift?: boolean;
           alt?: boolean;
           meta?: boolean;
+          /** The page got it first and did not want it. */
+          left?: boolean;
           /** 'keyUp' = Ctrl/Meta released inside a page */
           type?: 'keyUp';
         }) => void,
@@ -1121,6 +1124,8 @@ declare global {
           hung?: boolean;
         }) => void,
       ) => () => void;
+      /** Ctrl and the wheel over a page. */
+      onPageZoom?: (cb: (zoom: { webContentsId: number; out: boolean }) => void) => () => void;
       /** A site or a proxy asks for a name and a password by itself. */
       onLoginAsk?: (
         cb: (ask: {

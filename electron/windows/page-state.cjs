@@ -20,6 +20,13 @@ function tell(wc, patch) {
 
 function attach(wc) {
   wc.on('audio-state-changed', (event) => tell(wc, { audible: event.audible }));
+  // Electron leaves the zoom to the program.
+  wc.on('zoom-changed', (_event, direction) => {
+    const host = wc.hostWebContents;
+    if (host && !host.isDestroyed()) {
+      host.send(C.PAGE_ZOOM, { webContentsId: wc.id, out: direction === 'out' });
+    }
+  });
   wc.on('unresponsive', () => tell(wc, { hung: true }));
   wc.on('responsive', () => tell(wc, { hung: false }));
   wc.on('did-navigate', () => tell(wc, { mic: false, camera: false, hung: false }));

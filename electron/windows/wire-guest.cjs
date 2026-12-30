@@ -156,6 +156,7 @@ function createWireGuest(deps) {
           tor: torMode,
           private: privateMode || windowMode.getWindowMeta(host).mode === 'private',
           background: Boolean(extra.background),
+          window: Boolean(extra.window) && !torMode && !secondAccount.isSecond(guestWc.session),
           second: secondAccount.isSecond(guestWc.session),
         });
       },

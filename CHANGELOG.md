@@ -11,6 +11,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Ikona na karcie pokazuje dźwięk, włączony mikrofon i kamerę. Kliknięcie w głośnik wycisza kartę.
 - Nowe w ustawieniach: powiększenie dla wszystkich stron, najmniejsza czcionka i start razem z komputerem.
 - Skróty takie jak Ctrl+S, Ctrl+F i Ctrl+P działają najpierw na stronie, więc edytory zapisują tekst u siebie. Vio używa ich, gdy strona ich nie potrzebuje.
+- Ctrl i kółko myszy powiększa stronę, a Shift i kliknięcie otwiera link w nowym oknie. Doszły skróty F3, Ctrl+F4, Ctrl+F5 i Ctrl+Page Up/Down.
 - Historia, pobrane, zakładki i rozszerzenia otwierają się w nowej karcie, a nie w miejscu otwartej strony.
 - Po odłączeniu drugiego monitora okno Vio nie otwiera się już poza ekranem.
 - Strony dowiadują się, że mogą zapytać o powiadomienia, kamerę i mikrofon. Wcześniej część z nich od razu się poddawała.
@@ -32,6 +33,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - An icon on the tab shows sound, the microphone and the camera in use. A click on the speaker mutes the tab.
 - New in settings: zoom for all pages, the smallest font and starting with the computer.
 - Shortcuts such as Ctrl+S, Ctrl+F and Ctrl+P go to the page first, so editors save the text themselves. Vio uses them when the page does not need them.
+- Ctrl and the mouse wheel zoom the page, and Shift with a click opens a link in a new window. New shortcuts: F3, Ctrl+F4, Ctrl+F5 and Ctrl+Page Up/Down.
 - History, downloads, bookmarks and extensions open in a new tab, not in place of the page you had open.
 - After a second monitor is unplugged, the Vio window no longer opens outside the screen.
 - Pages learn that they may ask about notifications, the camera and the microphone. Some of them used to give up at once.

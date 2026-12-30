@@ -501,6 +501,13 @@ export function useIpcEvents({
         else void openTorTab(url);
         return;
       }
+      if (typeof payload === 'object' && payload.window) {
+        void window.shell?.newWindow?.({
+          boot: viaPrivate ? 'private' : undefined,
+          restoreTabs: [{ url }],
+        });
+        return;
+      }
       if (viaPrivate) {
         newTab(url, { private: true, background });
         return;
@@ -525,13 +532,10 @@ export function useIpcEvents({
         return;
       }
       if (action === 'open-window' && url) {
-        if (tor) {
-          const part = useStore.getState().tabs.find((t) => t.mode === 'tor')?.partition;
-          if (part) newTorTab({ url, partition: part });
-          else void openTorTab(url);
-        } else {
-          newTab(url, { private: priv });
-        }
+        void window.shell?.newWindow?.({
+          boot: priv ? 'private' : undefined,
+          restoreTabs: [{ url }],
+        });
         return;
       }
       if (action === 'search-selection' && text.trim()) {
