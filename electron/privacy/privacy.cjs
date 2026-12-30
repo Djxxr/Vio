@@ -153,6 +153,15 @@ function applyChromeClientHints(headers) {
   }
 }
 
+const GOOGLE_PAGE = /^https:\/\/(www\.)?google\.[a-z.]{2,6}\//i;
+
+/** Google paints the first page it ever shows someone from this hint, and without it always in white. */
+function addColorScheme(headers, { url, resourceType }) {
+  if (resourceType !== 'mainFrame' || !GOOGLE_PAGE.test(url)) return;
+  const dark = require('electron').nativeTheme?.shouldUseDarkColors;
+  if (dark) headers['sec-ch-prefers-color-scheme'] = '"dark"';
+}
+
 function setConfig(next) {
   const { siteExceptions, clearOnQuitKeep, ...rest } = next || {};
   cfg = { ...cfg, ...rest };
@@ -350,6 +359,7 @@ function attachToSession(ses, opts) {
             CHROME_UA = buildChromeUa();
             setRequestHeader(headers, 'User-Agent', CHROME_UA);
             applyChromeClientHints(headers);
+            addColorScheme(headers, details);
           }
         }
         // Sec-GPC/DNT on accounts.google.com looks non-stock Chrome and trips login checks

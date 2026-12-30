@@ -3,7 +3,7 @@ const { spawn } = require('node:child_process');
 const cdp = require('./bench/cdp.cjs');
 const [bin] = process.argv.slice(2);
 (async () => {
-  for (const u of ['https://www.messenger.com/favicon.ico', 'https://www.facebook.com/favicon.ico', 'https://www.facebook.com/messages/', 'https://www.messenger.com/', 'https://www.messenger.com/login']) {
+  for (const u of ['https://static.xx.fbcdn.net/rsrc.php/yO/r/qa11ER6rke_.ico']) {
     try {
       const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36', accept: 'text/html,image/*' } });
       const b = Buffer.from(await r.arrayBuffer());
@@ -28,6 +28,13 @@ const [bin] = process.argv.slice(2);
     if (!t) { console.log('GO', i, 'no page', all.map((x) => x.type + ' ' + x.url.slice(0, 80)).join(' | ')); continue; }
     const p = await cdp.attach(t);
     console.log('GO', i, await p.ev("JSON.stringify({u:location.href.slice(0,120),t:document.title,dark:matchMedia('(prefers-color-scheme: dark)').matches,html:getComputedStyle(document.documentElement).backgroundColor,body:getComputedStyle(document.body).backgroundColor,cs:document.querySelector('meta[name=color-scheme]')?.content,csc:getComputedStyle(document.documentElement).colorScheme,txt:document.body.innerText.slice(0,120)})"));
+  }
+  for (const u of ['https://www.messenger.com/', 'https://www.facebook.com/messages/']) {
+    await go(u); await cdp.sleep(9000);
+    const t = (await cdp.targets(port)).find((x) => /messenger|facebook/.test(x.url) && x.type !== 'service_worker');
+    if (!t) { console.log('FB none'); continue; }
+    const p = await cdp.attach(t);
+    console.log('FB', u, await p.ev("location.href.slice(0,150)+' '+document.title+' '+[...document.querySelectorAll('link[rel*=icon]')].map(l=>l.outerHTML).join(' ')"));
   }
   child.kill('SIGKILL');
   process.exit(0);
