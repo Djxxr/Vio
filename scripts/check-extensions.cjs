@@ -394,5 +394,6 @@ async function test(name, id, lines) {
     ]);
     console.log(`\n## ${name}\n${lines.join('\n')}`);
   }
-  process.exit(0);
+  // A long report goes out in parts.
+  process.stdout.write('', () => process.exit(0));
 })();
