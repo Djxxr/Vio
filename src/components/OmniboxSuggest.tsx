@@ -280,6 +280,7 @@ export function OmniboxSuggest({
         <input
           {...field.inputProps}
           id={inputId}
+          aria-label={placeholder}
           value={inputDisplayValue}
           onChange={(e) => {
             markDirty();

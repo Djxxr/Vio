@@ -126,6 +126,7 @@ export function GeneralSection({
         ) : null}
         <FieldRow label={t('settings.general.appName')}>
           <Input
+            aria-label={t('settings.general.appName')}
             value={settings.appName}
             onChange={(e) => patchSettings({ appName: e.target.value })}
           />

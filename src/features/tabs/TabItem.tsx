@@ -205,6 +205,7 @@ export function TabItem({
       <span
         className="tab-x"
         role="button"
+        aria-label={tr('tabs.closeTab')}
         tabIndex={-1}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
