@@ -443,6 +443,37 @@
         });
       }
       if (may.includes('sidePanel')) {
+        // In Chrome a panel is not a tab, so its messages have no sender.tab. Extensions tell their
+        // panel from a web page by that.
+        const withoutPanel = (sender) => {
+          const { tab } = sender || {};
+          if (tab?.url?.startsWith(`chrome-extension://${id}/`) && bridge.isPanel(tab.id))
+            delete sender.tab;
+        };
+        for (const [name, senderOf] of [
+          ['onMessage', (_message, sender) => sender],
+          ['onMessageExternal', (_message, sender) => sender],
+          ['onConnect', (port) => port?.sender],
+          ['onConnectExternal', (port) => port?.sender],
+        ]) {
+          const event = chrome.runtime[name];
+          if (!event) continue;
+          const own = new Map();
+          const { addListener, removeListener, hasListener } = event;
+          define(event, 'addListener', (fn, ...rest) => {
+            if (!own.has(fn))
+              own.set(fn, (...args) => {
+                withoutPanel(senderOf(...args));
+                return fn(...args);
+              });
+            addListener.call(event, own.get(fn), ...rest);
+          });
+          define(event, 'removeListener', (fn) => {
+            removeListener.call(event, own.get(fn) || fn);
+            own.delete(fn);
+          });
+          define(event, 'hasListener', (fn) => hasListener.call(event, own.get(fn) || fn));
+        }
         fill('sidePanel', {
           open: method('sidePanel.open'),
           close: method('sidePanel.close'),
@@ -662,7 +693,13 @@
     };
   }
 
+  const panels = new Map();
   const bridge = {
+    isPanel: (tabId) => {
+      if (!panels.has(tabId))
+        panels.set(tabId, ipcRenderer.sendSync('vio:is-panel', tabId) === true);
+      return panels.get(tabId);
+    },
     call: (id, name, args) => ipcRenderer.invoke('crx-msg', id, name, ...args),
     listen: (id, name, fn) => {
       ipcRenderer.on(`crx-${name}`, (_event, ...args) => fn(...args));

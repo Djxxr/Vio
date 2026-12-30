@@ -133,4 +133,5 @@ module.exports = {
   expectGuest,
   claimGuest,
   isPanel: (contents) => guests.has(contents),
+  isPanelId: (id) => [...live].some((wc) => !wc.isDestroyed() && wc.id === id),
 };

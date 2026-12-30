@@ -26,13 +26,14 @@ const nativeHost = require('./native-host.cjs');
 const webAuth = require('./web-auth.cjs');
 const { createUserScripts } = require('./user-scripts.cjs');
 const { createPageRules } = require('./page-rules.cjs');
-const {
-  storeIdOf,
-  compareVersions,
-  friendlyInstallError,
-} = require('./extension-store.cjs');
+const { storeIdOf, compareVersions, friendlyInstallError } = require('./extension-store.cjs');
 const { unzip } = require('./unzip.cjs');
-const { resolveManifestString, readManifest, assessCompatibility, iconDataUrl } = require('./manifest.cjs');
+const {
+  resolveManifestString,
+  readManifest,
+  assessCompatibility,
+  iconDataUrl,
+} = require('./manifest.cjs');
 const { parseChromeStoreId, downloadCrx, latestStoreVersion } = require('./store-client.cjs');
 const { wireTabCaptureVolumeBridge, resolveGuestForVolume } = require('./volume-bridge.cjs');
 
@@ -160,7 +161,9 @@ function mainSession() {
 function pinChromeIdentity(destDir, opts = {}) {
   const meta = readManifest(destDir);
   const preferred =
-    opts.preferredId && isChromeExtensionId(opts.preferredId) ? opts.preferredId.toLowerCase() : null;
+    opts.preferredId && isChromeExtensionId(opts.preferredId)
+      ? opts.preferredId.toLowerCase()
+      : null;
   let keyDer = opts.publicKeyDer || null;
 
   if (keyDer) {
@@ -197,7 +200,9 @@ function pinChromeIdentity(destDir, opts = {}) {
 }
 
 function extensionsApi(ses) {
-  return ses && ses.extensions && typeof ses.extensions.loadExtension === 'function' ? ses.extensions : ses;
+  return ses && ses.extensions && typeof ses.extensions.loadExtension === 'function'
+    ? ses.extensions
+    : ses;
 }
 
 /** @returns {Promise<string>} why it did not load; empty when it works */
@@ -217,7 +222,9 @@ async function loadOneMain(rec) {
       }
     } catch {}
     access.applyAccess(rec.path, rec);
-    const ext = await extensionsApi(mainSession()).loadExtension(rec.path, { allowFileAccess: false });
+    const ext = await extensionsApi(mainSession()).loadExtension(rec.path, {
+      allowFileAccess: false,
+    });
     loadedMain.set(rec.id, ext);
     access.forgetGranted(ext.id);
     userScripts?.load(ext.id);
@@ -405,7 +412,7 @@ function list() {
       errors: errorsOf.get(r.id) || [],
       canUpdate: Boolean(
         (r.chromeId && isChromeExtensionId(r.chromeId)) ||
-          (isChromeExtensionId(r.id) && String(r.source || '').startsWith('cws:')),
+        (isChromeExtensionId(r.id) && String(r.source || '').startsWith('cws:')),
       ),
     };
   });
@@ -450,7 +457,9 @@ function crxToZip(crxPath, zipOut, preferredId) {
 // A package without a key (GitHub zips) gets a random id.
 function keyOfInstalled(meta, identity) {
   if (meta.key || identity.preferredId || identity.publicKeyDer) return null;
-  const same = records.find((r) => r.name === meta.name && !String(r.source || '').startsWith('cws:'));
+  const same = records.find(
+    (r) => r.name === meta.name && !String(r.source || '').startsWith('cws:'),
+  );
   try {
     const key = same && readManifest(same.path).key;
     return key ? decodeManifestKey(key) : null;
@@ -512,7 +521,11 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
     const previous = records.find((r) => r.id === id);
     // Whoever was trusted with one site must not get all of them with an update nobody looked at.
     if (previous && identity.update && !identity.accept) {
-      const more = newInUpdate(access.originalManifest(previous.path), readManifest(stagePin).raw, previous.granted);
+      const more = newInUpdate(
+        access.originalManifest(previous.path),
+        readManifest(stagePin).raw,
+        previous.granted,
+      );
       if (more.length) {
         previous.waiting = { version: meta.version, permissions: more };
         saveStore();
@@ -668,12 +681,16 @@ async function checkUpdatesInBackground() {
 
 function scheduleUpdateChecks() {
   if (updateTimer) return;
-  const run = () => void checkUpdatesInBackground().catch((err) => console.warn('[ext] updates', err));
-  updateTimer = setTimeout(function tick() {
-    run();
-    updateTimer = setTimeout(tick, 6 * 60 * 60 * 1000);
-    if (typeof updateTimer.unref === 'function') updateTimer.unref();
-  }, 3 * 60 * 1000);
+  const run = () =>
+    void checkUpdatesInBackground().catch((err) => console.warn('[ext] updates', err));
+  updateTimer = setTimeout(
+    function tick() {
+      run();
+      updateTimer = setTimeout(tick, 6 * 60 * 60 * 1000);
+      if (typeof updateTimer.unref === 'function') updateTimer.unref();
+    },
+    3 * 60 * 1000,
+  );
   if (typeof updateTimer.unref === 'function') updateTimer.unref();
 }
 
@@ -693,7 +710,9 @@ async function updateFromStore(id, accept = false) {
   const wasEnabled = rec.enabled;
   const result = await installFromStore(storeId, { update: true, accept });
   if (result.ok && !result.waiting) {
-    const next = records.find((r) => r.id === storeId || r.chromeId === storeId || r.id === result.extension?.id);
+    const next = records.find(
+      (r) => r.id === storeId || r.chromeId === storeId || r.id === result.extension?.id,
+    );
     if (next && next !== rec && records.includes(rec)) {
       await unloadOneMain(rec);
       records = records.filter((r) => r !== rec);
@@ -788,8 +807,13 @@ async function setShortcut(id, name, shortcut) {
   if (!rec) return { ok: false, error: 'not_found' };
   const next = shortcuts.normalize(shortcut);
   if (next && shortcuts.isTaken(next)) return { ok: false, error: tr('main.ext.shortcutVio') };
-  const other = next && allCommands().find((c) => c.shortcut === next && !(c.id === rec.id && c.name === name));
-  if (other) return { ok: false, error: tr('main.ext.shortcutUsed', { name: recordOf(other.id)?.name || '' }) };
+  const other =
+    next && allCommands().find((c) => c.shortcut === next && !(c.id === rec.id && c.name === name));
+  if (other)
+    return {
+      ok: false,
+      error: tr('main.ext.shortcutUsed', { name: recordOf(other.id)?.name || '' }),
+    };
   rec.shortcuts = { ...rec.shortcuts, [String(name)]: next };
   saveStore();
   notifyChanged();
@@ -835,6 +859,10 @@ function takeInstallEvent(url) {
   return event;
 }
 
+function answerIsPanel(event, tabId) {
+  event.returnValue = sidePanel.isPanelId(tabId);
+}
+
 function serveInstallEvents(ses) {
   const channel = 'vio:extension-install-event';
   ses.serviceWorkers.on('console-message', (_event, { level, message, versionId }) => {
@@ -850,7 +878,10 @@ function serveInstallEvents(ses) {
     if (!worker?.scope?.startsWith('chrome-extension://')) return;
     worker.ipc.removeHandler(channel);
     worker.ipc.handle(channel, () => takeInstallEvent(worker.scope));
+    worker.ipc.removeAllListeners('vio:is-panel');
+    worker.ipc.on('vio:is-panel', answerIsPanel);
   });
+  require('electron').ipcMain.on('vio:is-panel', answerIsPanel);
   require('electron').ipcMain.handle(channel, (event) =>
     event.sender.getType() === 'backgroundPage' ? takeInstallEvent(event.sender.getURL()) : null,
   );
@@ -938,7 +969,10 @@ async function openOptions(id, fromWin = null) {
   }
   const extId = loadedMain.get(rec.id)?.id || rec.chromeId || rec.id;
   try {
-    await openPageWindow(`chrome-extension://${extId}/${page}`, fromWin || getMainWindow?.() || null);
+    await openPageWindow(
+      `chrome-extension://${extId}/${page}`,
+      fromWin || getMainWindow?.() || null,
+    );
     return { ok: true };
   } catch (err) {
     console.warn('[ext] options page', rec.name, err && err.message);
@@ -1027,8 +1061,7 @@ async function openAction(id, opts = {}, fromWin = null) {
 
   // Prefer the active *guest* webview as chrome.tabs target (never the host chrome, host uses
   // defaultSession and is not audible).
-  const guestHint =
-    opts?.webContentsId != null ? Number(opts.webContentsId) : NaN;
+  const guestHint = opts?.webContentsId != null ? Number(opts.webContentsId) : NaN;
   let actionTabId = parent.webContents.id;
   try {
     flushPendingGuestTabs();
@@ -1118,7 +1151,13 @@ async function openAction(id, opts = {}, fromWin = null) {
   });
 
   wireExtensionWindow(win);
-  if (isOldKind(rec)) wireTabCaptureVolumeBridge(win.webContents, Number.isFinite(guestHint) ? guestHint : actionTabId, mainSession(), activeGuestTab);
+  if (isOldKind(rec))
+    wireTabCaptureVolumeBridge(
+      win.webContents,
+      Number.isFinite(guestHint) ? guestHint : actionTabId,
+      mainSession(),
+      activeGuestTab,
+    );
   try {
     try {
       await win.loadURL(url);
@@ -1161,12 +1200,18 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     'shell:extensions-list',
     wrapGuestOk(() => ({ ok: true, extensions: list(), uiLocale: getAppLocale() })),
   );
-  ipcMain.handle('shell:extensions-loaded', wrapApp(() => loadedAtStart.then(() => true)));
-  ipcMain.handle('shell:extensions-install-folder', wrapApp(async (e) => {
-    const { BrowserWindow } = require('electron');
-    const parent = BrowserWindow.fromWebContents(e.sender);
-    return friendlyResult(await pickAndInstall(parent));
-  }));
+  ipcMain.handle(
+    'shell:extensions-loaded',
+    wrapApp(() => loadedAtStart.then(() => true)),
+  );
+  ipcMain.handle(
+    'shell:extensions-install-folder',
+    wrapApp(async (e) => {
+      const { BrowserWindow } = require('electron');
+      const parent = BrowserWindow.fromWebContents(e.sender);
+      return friendlyResult(await pickAndInstall(parent));
+    }),
+  );
   ipcMain.handle(
     'shell:extensions-install-store',
     wrapGuestOk(async (e, input) => {
@@ -1200,9 +1245,18 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     'shell:extensions-install-respond',
     wrapApp((_e, askId, allow) => respondInstallAsk(String(askId || ''), Boolean(allow))),
   );
-  ipcMain.handle('shell:extensions-set-enabled', wrapApp((_e, id, enabled) => setEnabled(String(id || ''), enabled)));
-  ipcMain.handle('shell:extensions-set-pinned', wrapApp((_e, id, pinned) => setPinned(String(id || ''), pinned)));
-  ipcMain.handle('shell:extensions-remove', wrapApp((_e, id) => remove(String(id || ''))));
+  ipcMain.handle(
+    'shell:extensions-set-enabled',
+    wrapApp((_e, id, enabled) => setEnabled(String(id || ''), enabled)),
+  );
+  ipcMain.handle(
+    'shell:extensions-set-pinned',
+    wrapApp((_e, id, pinned) => setPinned(String(id || ''), pinned)),
+  );
+  ipcMain.handle(
+    'shell:extensions-remove',
+    wrapApp((_e, id) => remove(String(id || ''))),
+  );
   ipcMain.handle(
     'shell:extensions-update',
     wrapApp(async (_e, id, accept) =>
@@ -1221,7 +1275,8 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     'shell:extensions-tab-order',
     wrapApp((e, ids, list) => {
       const order = Array.isArray(ids) ? ids.map(Number) : [];
-      for (const [tabId, place] of tabPlaces) if (place.host === e.sender.id) tabPlaces.delete(tabId);
+      for (const [tabId, place] of tabPlaces)
+        if (place.host === e.sender.id) tabPlaces.delete(tabId);
       order.forEach((tabId, index) => tabPlaces.set(tabId, { host: e.sender.id, index }));
       const known = Array.isArray(list) ? list.slice(0, 200) : [];
       groups?.update(e.sender.id, windowOf(e)?.id ?? -1, known);
@@ -1366,7 +1421,15 @@ function initChromeApi(opts = {}) {
         return [await guest, win];
       },
       selectTab: (tab, win) => {
-        if (toldByWindow || !win || win.isDestroyed() || !tab || tab.isDestroyed() || tab.getType() !== 'webview') return;
+        if (
+          toldByWindow ||
+          !win ||
+          win.isDestroyed() ||
+          !tab ||
+          tab.isDestroyed() ||
+          tab.getType() !== 'webview'
+        )
+          return;
         win.webContents.send('shell:extensions-activate-tab', { webContentsId: tab.id });
       },
       removeTab: (tab, win) => {
@@ -1375,7 +1438,8 @@ function initChromeApi(opts = {}) {
           if (win && !win.isDestroyed()) {
             win.webContents.send('shell:extensions-close-tab', { webContentsId: tab.id });
           }
-        } else if (win && !win.isDestroyed() && [...pageWindows.values()].includes(win)) win.close();
+        } else if (win && !win.isDestroyed() && [...pageWindows.values()].includes(win))
+          win.close();
       },
       createWindow: async (details) => {
         const url = [details?.url].flat().find((u) => typeof u === 'string');
@@ -1422,7 +1486,11 @@ function initChromeApi(opts = {}) {
       hasPermission: access.hasPermission,
       sendEvent: router.sendEvent.bind(router),
       tell: (tab, users) =>
-        tellWindow(tab, 'debug', users.map((u) => String(recordOf(u.id)?.name || u.name).slice(0, 60))),
+        tellWindow(
+          tab,
+          'debug',
+          users.map((u) => String(recordOf(u.id)?.name || u.name).slice(0, 60)),
+        ),
       released: (tab) => require('../windows/light-pages.cjs').again(tab),
     });
     nativeHosts = nativeHost.register({ handle });
@@ -1474,7 +1542,12 @@ function initChromeApi(opts = {}) {
             } catch {}
             // Newer ones take the sound of the tab themselves.
             if (popup.extensionId && isOldKind(recordOf(popup.extensionId))) {
-              wireTabCaptureVolumeBridge(popup.browserWindow.webContents, guestId, mainSession(), activeGuestTab);
+              wireTabCaptureVolumeBridge(
+                popup.browserWindow.webContents,
+                guestId,
+                mainSession(),
+                activeGuestTab,
+              );
             }
           }
         } catch {}
@@ -1554,7 +1627,9 @@ async function askSite(extension, tabId) {
       await reloadOne(rec);
       // Without a popup the click is an event, and the fresh worker has yet to ask for it.
       const ready = () =>
-        router.listeners.get('browserAction.onClicked')?.some((l) => l.extensionId === extension.id);
+        router.listeners
+          .get('browserAction.onClicked')
+          ?.some((l) => l.extensionId === extension.id);
       for (let i = 0; i < 20 && !ready(); i++) await new Promise((r) => setTimeout(r, 100));
       if (again && !tab.isDestroyed()) button.activateClick(again);
     })().catch((err) => console.warn('[ext] site access', err && err.message));
@@ -1574,10 +1649,14 @@ function runShortcut(input) {
   if (/^_execute_(browser_)?action$/.test(command.name)) {
     const win = tab && store.tabToWindow.get(tab);
     const [width] = win?.getContentSize() || [800];
-    void openAction(command.id, {
-      webContentsId: tab?.id,
-      anchorRect: { x: width - 150, y: 48, width: 28, height: 28 },
-    }, win);
+    void openAction(
+      command.id,
+      {
+        webContentsId: tab?.id,
+        anchorRect: { x: width - 150, y: 48, width: 28, height: 28 },
+      },
+      win,
+    );
   } else {
     chromeApis.noteClick(extensionId, tab);
     router.sendEvent(
@@ -1640,10 +1719,14 @@ async function askExtensionPermissions(extension, request) {
   const raw = rec ? access.originalManifest(rec.path) : extension.manifest;
   const declared = [
     ...access.hostsOf(raw),
-    ...[raw.permissions, raw.optional_permissions, raw.optional_host_permissions].flatMap((p) => p || []),
+    ...[raw.permissions, raw.optional_permissions, raw.optional_host_permissions].flatMap(
+      (p) => p || [],
+    ),
   ].map(String);
   const asked = [...(request?.permissions || []), ...(request?.origins || [])].map(String);
-  if (!asked.every((p) => declared.some((d) => d === p || (isSite(p) && isSite(d) && covers(d, p))))) {
+  if (
+    !asked.every((p) => declared.some((d) => d === p || (isSite(p) && isSite(d) && covers(d, p))))
+  ) {
     throw new Error('Only permissions specified in the manifest may be requested.');
   }
   const wanted = extraPermissions(extension?.manifest, rec?.granted, request);
@@ -1660,7 +1743,10 @@ async function askExtensionPermissions(extension, request) {
     message: tr('main.ext.permAsk', { name: String(extension?.name || '').slice(0, 80) }),
     detail: describe(wanted),
   };
-  const ask = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+  const ask =
+    parent && !parent.isDestroyed()
+      ? dialog.showMessageBox(parent, options)
+      : dialog.showMessageBox(options);
   if ((await ask).response !== 0) return false;
   if (rec) {
     rec.granted = [...new Set([...(rec.granted || []), ...wanted])];
@@ -1681,7 +1767,12 @@ function siteMenu(rec, site) {
     {
       label: tr('main.ext.menuSites'),
       submenu: [
-        { label: tr('main.ext.menuSitesAll'), type: 'radio', checked: !only, click: () => change(null) },
+        {
+          label: tr('main.ext.menuSitesAll'),
+          type: 'radio',
+          checked: !only,
+          click: () => change(null),
+        },
         {
           label: tr('main.ext.menuSitesChosen'),
           type: 'radio',
@@ -1693,7 +1784,9 @@ function siteMenu(rec, site) {
           label: site ? tr('main.ext.menuSiteHere', { site }) : tr('main.ext.menuSiteNone'),
           type: 'checkbox',
           enabled: Boolean(only && site),
-          checked: Boolean(site && (!only || rec.sites.some((s) => site === s || site.endsWith(`.${s}`)))),
+          checked: Boolean(
+            site && (!only || rec.sites.some((s) => site === s || site.endsWith(`.${s}`))),
+          ),
           click: (item) =>
             change(
               item.checked
@@ -1720,7 +1813,11 @@ function showIconMenu({ extensionId, anchorRect }) {
     ...own,
     ...(own.length ? [{ type: 'separator' }] : []),
     ...(row.allSites ? siteMenu(rec, site) : []),
-    { label: tr('main.ext.menuOptions'), enabled: Boolean(row.hasOptions), click: () => void openOptions(rec.id) },
+    {
+      label: tr('main.ext.menuOptions'),
+      enabled: Boolean(row.hasOptions),
+      click: () => void openOptions(rec.id),
+    },
     { label: tr('main.ext.menuHide'), click: () => void setPinned(rec.id, false) },
     { type: 'separator' },
     { label: tr('main.ext.menuManage'), click: () => openUrlHandler?.('about:extensions', {}) },
@@ -1794,7 +1891,8 @@ module.exports = {
     if (pageRules && guestWc.session === mainSession()) pageRules.watch(guestWc);
   },
   isExtensionPage,
-  openFromPanel: (url) => (isExtensionPage(url) ? void openPageWindow(url, getMainWindow?.()) : openUrlHandler?.(url, {})),
+  openFromPanel: (url) =>
+    isExtensionPage(url) ? void openPageWindow(url, getMainWindow?.()) : openUrlHandler?.(url, {}),
   register,
   unpackedRoot,
   initChromeApi,
