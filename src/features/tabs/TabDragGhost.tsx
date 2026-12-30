@@ -4,6 +4,25 @@ import { Globe } from 'lucide-react';
 import { getTabThumb, useTabThumbsVersion } from '../../lib/tabThumbs';
 import { useStore } from '../../store';
 
+/** The same picture for the small window that carries it outside this one. */
+export function ghostLook(tabId: string) {
+  const tab = useStore.getState().tabs.find((t) => t.id === tabId);
+  const sample = document.createElement('div');
+  sample.className = 'tab-drag-ghost is-image';
+  document.body.append(sample);
+  const { borderTopColor, color } = getComputedStyle(sample);
+  sample.remove();
+  return {
+    title: tab?.title || tab?.url || '',
+    icon: tab?.favicon,
+    thumb: (tab && !tab.discarded && getTabThumb(tab.id, tab.url)) || undefined,
+    // The menu lets the page through, and here there is no page under it.
+    back: getComputedStyle(document.body).backgroundColor,
+    fore: color,
+    border: borderTopColor,
+  };
+}
+
 export function TabDragGhost({
   tabId,
   ghostRef,

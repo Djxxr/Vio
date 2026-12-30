@@ -3,6 +3,18 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.1
+
+### PL
+
+- Linux (Wayland): karta puszczona nad innym oknem Vio dołącza do niego, zamiast otwierać nowe okno
+- Podgląd przeciąganej karty nie znika za krawędzią okna i przechodzi razem z myszką na drugi ekran
+
+### EN
+
+- Linux (Wayland): a tab dropped on another window of Vio joins it instead of opening a new window
+- The preview of a dragged tab no longer disappears at the edge of the window and follows the pointer to another screen
+
 ## 0.4.0
 
 ### PL

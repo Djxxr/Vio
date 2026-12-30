@@ -94,29 +94,40 @@ const windowsHavePlaces = () =>
     !process.argv.some((a) => /^--ozone-platform=x11$/.test(a))
   );
 
-/** The window that feels the pointer right after the tab was dropped, and where. */
-function windowUnderPointer(windows) {
-  return new Promise((resolve) => {
-    const stops = [];
-    const finish = (found) => {
-      clearTimeout(timer);
-      stops.forEach((stop) => stop());
-      resolve(found);
-    };
-    const timer = setTimeout(finish, 400, null);
-    const { webContents } = require('electron');
-    const pages = webContents.getAllWebContents();
-    for (const win of windows) {
-      const own = [win.webContents, ...pages.filter((p) => p.hostWebContents === win.webContents)];
-      for (const wc of own) {
-        const onInput = (_event, input) => {
-          if (/^mouse(Move|Enter)$/i.test(input.type)) finish({ win, x: Number(input.x) || 0 });
-        };
-        wc.on('input-event', onInput);
-        stops.push(() => !wc.isDestroyed() && wc.removeListener('input-event', onInput));
-      }
-    }
-  });
+/**
+ * There the tab travels as a real drag of the system, and the window it was dropped on says so itself.
+ * Only while a tab of ours is dragged, so nothing else can claim it.
+ */
+let drag = null;
+
+function dragStarted(src, windows) {
+  drag = { src, windows, found: null };
 }
 
-module.exports = { read, restoreIn, windowsHavePlaces, windowUnderPointer };
+function droppedOn(win, x) {
+  if (drag?.windows.includes(win)) drag.found = { win, x };
+}
+
+/** The drop and the end of the drag come from two windows, in any order. */
+async function dropPlace(src) {
+  for (let i = 0; i < 20 && drag?.src === src && !drag.found; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  }
+  return drag?.src === src ? drag.found : null;
+}
+
+function dragEnded(src) {
+  const windows = drag?.src === src ? drag.windows : [];
+  if (drag?.src === src) drag = null;
+  return windows;
+}
+
+module.exports = {
+  read,
+  restoreIn,
+  windowsHavePlaces,
+  dragStarted,
+  droppedOn,
+  dropPlace,
+  dragEnded,
+};

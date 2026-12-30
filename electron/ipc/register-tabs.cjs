@@ -3,6 +3,7 @@
 const { t: tr } = require('../lib/locale.cjs');
 
 const movedPage = require('../windows/moved-page.cjs');
+const tabGhost = require('../windows/tab-ghost.cjs');
 const C = require('./channels.cjs');
 
 function register(deps) {
@@ -29,7 +30,9 @@ function register(deps) {
       const boot =
         opts && typeof opts === 'object' && typeof opts.boot === 'string' ? opts.boot : undefined;
       const restoreTabs =
-        opts && typeof opts === 'object' && Array.isArray(opts.restoreTabs) ? opts.restoreTabs : null;
+        opts && typeof opts === 'object' && Array.isArray(opts.restoreTabs)
+          ? opts.restoreTabs
+          : null;
       createWindow({
         secondary: true,
         boot: boot === 'private' || boot === 'tor' ? boot : undefined,
@@ -83,8 +86,14 @@ function register(deps) {
     }),
   );
 
-  ipcMain.handle(C.SESSION_LOAD, wrapApp(() => appSession.load()));
-  ipcMain.handle(C.SESSION_STATUS, wrapApp(() => appSession.getStatus()));
+  ipcMain.handle(
+    C.SESSION_LOAD,
+    wrapApp(() => appSession.load()),
+  );
+  ipcMain.handle(
+    C.SESSION_STATUS,
+    wrapApp(() => appSession.getStatus()),
+  );
   ipcMain.handle(
     C.SESSION_SAVE,
     wrapApp((e, snapshot) => {
@@ -95,14 +104,26 @@ function register(deps) {
       return appSession.saveSnapshot(data);
     }),
   );
-  ipcMain.handle(C.SESSION_CLEAR, wrapApp(() => appSession.clearSession()));
-  ipcMain.handle(C.SESSION_DISMISS_CRASH, wrapApp(() => appSession.dismissCrashOffer()));
-  ipcMain.handle(C.SESSION_MARK_CLEAN, wrapApp(() => appSession.markCleanExit()));
+  ipcMain.handle(
+    C.SESSION_CLEAR,
+    wrapApp(() => appSession.clearSession()),
+  );
+  ipcMain.handle(
+    C.SESSION_DISMISS_CRASH,
+    wrapApp(() => appSession.dismissCrashOffer()),
+  );
+  ipcMain.handle(
+    C.SESSION_MARK_CLEAN,
+    wrapApp(() => appSession.markCleanExit()),
+  );
   ipcMain.handle(
     C.SESSION_PUSH_CLOSED_WINDOW,
     wrapApp((_e, tabs) => appSession.pushClosedWindow(tabs)),
   );
-  ipcMain.handle(C.SESSION_POP_CLOSED_WINDOW, wrapApp(() => appSession.popClosedWindow()));
+  ipcMain.handle(
+    C.SESSION_POP_CLOSED_WINDOW,
+    wrapApp(() => appSession.popClosedWindow()),
+  );
   ipcMain.handle(
     C.SESSION_NAV_HISTORY,
     wrapApp((_e, webContentsId) => {
@@ -222,11 +243,54 @@ function register(deps) {
     timer = setTimeout(() => wc.removeListener('did-attach-webview', onAttach), 15000);
   }
 
+  /** Where a tab of this window may go: a private one never leaves its own session. */
+  function sameKindWindows(src, kind) {
+    const { partition } = windowMode.getWindowMeta(src);
+    return BrowserWindow.getAllWindows().filter((w) => {
+      if (w === src || w.isDestroyed() || !w.isVisible() || w.isMinimized()) return false;
+      if (tabGhost.isGhost(w)) return false;
+      const m = windowMode.getWindowMeta(w);
+      return m.mode === kind && (kind !== 'private' || m.partition === partition);
+    });
+  }
+
+  ipcMain.handle(
+    C.TAB_DRAG,
+    wrapApp((event, on) => {
+      const src = BrowserWindow.fromWebContents(event.sender);
+      if (!src) return;
+      let windows;
+      if (on === true) {
+        windows = sameKindWindows(src, windowMode.getWindowMeta(src).mode);
+        movedPage.dragStarted(src, windows);
+      } else windows = movedPage.dragEnded(src);
+      for (const w of windows) {
+        if (!w.isDestroyed()) w.webContents.send(C.TAB_DRAG, on === true);
+      }
+    }),
+  );
+  ipcMain.handle(
+    C.TAB_DROP,
+    wrapApp((event, x) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      movedPage.droppedOn(win, Number.isFinite(x) ? x : 0);
+    }),
+  );
+  ipcMain.handle(
+    C.TAB_GHOST,
+    wrapApp((event, look) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (win && look && typeof look === 'object') tabGhost.show(win, look);
+      else tabGhost.hide();
+    }),
+  );
+
   ipcMain.handle(
     C.TAB_DETACH,
     wrapApp(async (event, payload) => {
       const src = BrowserWindow.fromWebContents(event.sender);
-      if (!src || src.isDestroyed() || !payload || typeof payload !== 'object') return { ok: false };
+      if (!src || src.isDestroyed() || !payload || typeof payload !== 'object')
+        return { ok: false };
       const tab = cleanDetachedTab(payload.tab);
       if (!tab) return { ok: false };
       const srcMeta = windowMode.getWindowMeta(src);
@@ -243,11 +307,7 @@ function register(deps) {
       const place = guest?.hostWebContents === event.sender ? guest : null;
 
       if (hasPoint && kind !== 'tor') {
-        const candidates = BrowserWindow.getAllWindows().filter((w) => {
-          if (w === src || w.isDestroyed() || !w.isVisible() || w.isMinimized()) return false;
-          const m = windowMode.getWindowMeta(w);
-          return m.mode === kind && (kind !== 'private' || m.partition === srcMeta.partition);
-        });
+        const candidates = sameKindWindows(src, kind);
         let found = null;
         if (movedPage.windowsHavePlaces()) {
           const win = candidates.find((w) => {
@@ -255,7 +315,10 @@ function register(deps) {
             return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
           });
           if (win) found = { win, x: x - win.getContentBounds().x };
-        } else found = await movedPage.windowUnderPointer(candidates);
+        } else {
+          const drop = await movedPage.dropPlace(src);
+          if (drop && candidates.includes(drop.win)) found = drop;
+        }
         if (found && !found.win.isDestroyed()) {
           const { win } = found;
           const state = await movedPage.read(place);
@@ -276,7 +339,9 @@ function register(deps) {
         boot: kind === 'normal' ? undefined : kind,
         partition: kind === 'private' ? srcMeta.partition : undefined,
         restoreTabs: [tab],
-        bounds: hasPoint ? { x: x - 120, y: y - 16, width: sb.width, height: sb.height } : undefined,
+        bounds: hasPoint
+          ? { x: x - 120, y: y - 16, width: sb.width, height: sb.height }
+          : undefined,
       });
       armNavRestore(win, tab);
       movedPage.restoreIn(win, state);
@@ -332,7 +397,7 @@ function register(deps) {
       if (!wc) return { ok: false, error: 'no-guest' };
       const parent = BrowserWindow.fromWebContents(event.sender);
       const suggested = suggestedSaveName(wc, 'html');
-            const dlg = await dialog.showSaveDialog(parent || undefined, {
+      const dlg = await dialog.showSaveDialog(parent || undefined, {
         title: tr('main.savePage'),
         defaultPath: suggested,
         filters: [
@@ -358,7 +423,7 @@ function register(deps) {
       if (!wc) return { ok: false, error: 'no-guest' };
       const parent = BrowserWindow.fromWebContents(event.sender);
       const suggested = suggestedSaveName(wc, 'pdf');
-            const dlg = await dialog.showSaveDialog(parent || undefined, {
+      const dlg = await dialog.showSaveDialog(parent || undefined, {
         title: tr('main.savePdf'),
         defaultPath: suggested,
         filters: [{ name: 'PDF', extensions: ['pdf'] }],

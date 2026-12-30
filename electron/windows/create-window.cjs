@@ -2,6 +2,7 @@
 
 const { pathToFileURL } = require('node:url');
 const { t: tr } = require('../lib/locale.cjs');
+const movedPage = require('./moved-page.cjs');
 
 /**
  * BrowserWindow factory (moved from main.cjs).
@@ -94,6 +95,7 @@ function createCreateWindow(deps) {
         additionalArguments: [
           `--djxxr-boot=${bootMode}`,
           privatePartition ? `--djxxr-partition=${privatePartition}` : '',
+          movedPage.windowsHavePlaces() ? '' : '--vio-system-tab-drag',
         ].filter(Boolean),
       },
     };

@@ -1083,6 +1083,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Painted for the system, so it has to exist, only not in view. */
+.tab-drag-ghost.is-image {
+  left: -1000px;
+  z-index: -1;
+  box-shadow: none;
+}
+.tab-drag-ghost-icon {
+  width: 14px;
+  height: 14px;
+}
+/* The parts that move the window do not take a drop. */
+html.system-tab-drag.tab-dragging * {
+  -webkit-app-region: no-drag !important;
+}
 html.tab-dragging webview,
 html.tab-dragging iframe {
   pointer-events: none;

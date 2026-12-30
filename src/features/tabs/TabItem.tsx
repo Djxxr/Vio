@@ -1,6 +1,8 @@
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import { motion } from 'motion/react';
 import { useSortable } from '@dnd-kit/sortable';
+import { getTabThumb } from '../../lib/tabThumbs';
+import { dropDragImage, prepareDragImage } from './systemDrag';
 import { Globe, Moon, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { formatUrlPlain } from '../../lib/url-display';
@@ -41,6 +43,8 @@ function holdTabWidth(cross: HTMLElement) {
     once: true,
   });
 }
+
+const systemDrag = Boolean(window.shell?.systemTabDrag);
 
 export function TabItem({
   tab: t,
@@ -84,6 +88,7 @@ export function TabItem({
       layout={layoutOn && !motionOff}
       {...attributes}
       {...listeners}
+      draggable={systemDrag}
       aria-label={label}
       data-tab-id={t.id}
       className={`tab ${active ? 'active' : ''} ${t.mode === 'tor' ? 'tor-tab' : ''} ${t.mode === 'private' ? 'private-tab' : ''} ${t.pinned ? 'pinned' : ''} ${t.muted ? 'muted-tab' : ''} ${t.discarded && !active ? 'is-discarded' : ''} ${groupColor ? 'in-group' : ''} ${isDragging ? 'is-dragging' : ''} ${detaching ? 'is-detaching' : ''} ${side ? `in-split split-${side}` : ''} ${t.second ? 'second-account' : ''}`}
@@ -95,6 +100,10 @@ export function TabItem({
       onPointerDown={(e) => {
         onHoverLeave();
         listeners?.onPointerDown?.(e);
+        if (systemDrag && e.button === 0) {
+          prepareDragImage({ ...t, title: t.title || t.url }, getTabThumb(t.id, t.url));
+          window.addEventListener('pointerup', dropDragImage, { once: true });
+        }
       }}
       onContextMenu={(e) => {
         e.preventDefault();

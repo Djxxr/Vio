@@ -4,6 +4,9 @@ import { isTorTab, useStore, type Tab } from '../store';
 import { uid } from '../store/uid';
 import { keepGroupsContiguous } from '../store/tabGroupsSlice';
 
+/** What a dragged tab carries. It says nothing about the page: other programs can read it. */
+export const TAB_TYPE = 'application/x-vio-tab';
+
 type NavChain = { urlChain: string[]; index: number };
 type DetachedTab = Parameters<NonNullable<NonNullable<Window['shell']>['tabDetach']>>[0]['tab'];
 
@@ -59,6 +62,7 @@ export async function tearOffTab(tabId: string, screenX: number, screenY: number
     screenX,
     screenY,
   });
+  if (window.shell.systemTabDrag) void window.shell.tabDrag?.(false);
   if (!res?.ok) return;
   useStore.getState().closeTab(tabId, { skipClosedStack: true });
   if (last) window.close();
@@ -110,4 +114,35 @@ export function useTabReceive() {
       }),
     [],
   );
+  // A tab of another window is being dragged over this one.
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes(TAB_TYPE)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+    };
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes(TAB_TYPE)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void window.shell?.tabDrop?.(e.clientX);
+    };
+    const set = (on: boolean) => {
+      document.documentElement.classList.toggle('tab-dragging', on);
+      const change = on ? 'addEventListener' : 'removeEventListener';
+      window[change]('dragenter', over as EventListener, true);
+      window[change]('dragover', over as EventListener, true);
+      window[change]('drop', drop as EventListener, true);
+    };
+    const off = window.shell?.onTabDrag?.(set);
+    // The window it came from may be gone before it says that the drag is over.
+    const press = () => set(false);
+    if (window.shell?.systemTabDrag) window.addEventListener('pointerdown', press, true);
+    return () => {
+      off?.();
+      window.removeEventListener('pointerdown', press, true);
+      set(false);
+    };
+  }, []);
 }

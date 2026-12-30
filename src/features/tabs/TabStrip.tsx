@@ -29,8 +29,9 @@ import { pruneTabGroups } from '../../store/tabGroupsSlice';
 import { TabHoverCard, useTabHoverCard } from './TabHoverCard';
 import { TabItem } from './TabItem';
 import { TabSwitcher } from './TabSwitcher';
-import { TabDragGhost } from './TabDragGhost';
+import { TabDragGhost, ghostLook } from './TabDragGhost';
 import { dropZoneAt, SplitDropZones, type DropZone } from './SplitDropZones';
+import { SystemDragSensor } from './systemDrag';
 import { canTearOff, tearOffTab, useTabReceive } from '../../lib/tabTearOff';
 import { TabGroupChip, TabGroupEditor, type GroupEditorState } from './TabGroupChip';
 import { addBookmarkWithToast } from '../../lib/bookmarkToast';
@@ -49,6 +50,10 @@ export type TabStripProps = {
   setTabMenu: Dispatch<SetStateAction<TabMenuState>>;
   setNewTabMenu: Dispatch<SetStateAction<NewTabMenuState>>;
 };
+
+const systemDrag = Boolean(window.shell?.systemTabDrag);
+
+document.documentElement.classList.toggle('system-tab-drag', systemDrag);
 
 type DragPhase = 'idle' | 'dragging' | 'dropped';
 
@@ -123,6 +128,7 @@ export function TabStrip({
   const ghostRef = useRef<HTMLDivElement>(null);
   const [detachId, setDetachId] = useState<string | null>(null);
   const detachRef = useRef(false);
+  const outsideRef = useRef(false);
   const [zone, setZone] = useState<DropZone | null>(null);
   useTabReceive();
   // No drop target while tearing off, so the neighbours close the gap.
@@ -150,18 +156,27 @@ export function TabStrip({
       setDetachId(next ? String(ev.active.id) : null);
     }
     setZone(next ? dropZoneAt(String(ev.active.id), p.x, p.y) : null);
+    const out = next && outOfWindow;
+    if (out !== outsideRef.current) {
+      outsideRef.current = out;
+      if (!systemDrag) void window.shell?.tabGhost?.(out ? ghostLook(String(ev.active.id)) : null);
+    }
     if (ghostRef.current)
       ghostRef.current.style.transform = `translate(${p.x + 12}px, ${p.y + 12}px)`;
   };
 
   const endDetach = () => {
     detachRef.current = false;
+    if (outsideRef.current && !systemDrag) void window.shell?.tabGhost?.(null);
+    outsideRef.current = false;
     setDetachId(null);
     setZone(null);
     document.documentElement.classList.remove('tab-dragging');
   };
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 6 } });
+  const systemSensor = useSensor(SystemDragSensor);
+  const sensors = useSensors(systemDrag ? systemSensor : pointerSensor);
 
   // Groups without tabs disappear; the active tab never hides inside a collapsed group.
   useEffect(() => {
@@ -192,6 +207,7 @@ export function TabStrip({
   const onDragEnd = (ev: DragEndEvent) => {
     setDragPhase('dropped');
     const tearing = detachRef.current;
+    let torn = false;
     endDetach();
     // Released over the bookmarks bar: keep the old "drag a tab to bookmark it" gesture.
     const start = pointerStart.current;
@@ -204,6 +220,7 @@ export function TabStrip({
       if (tab && (drop === 'left' || drop === 'right')) {
         openSplit(tab.id, drop);
       } else if (tearing && tab && !hit?.closest('.bookmarks-bar')) {
+        torn = true;
         void tearOffTab(tab.id, p.sx, p.sy);
       } else if (
         hit?.closest('.bookmarks-bar') &&
@@ -220,6 +237,8 @@ export function TabStrip({
         useStore.getState().moveTab(String(ev.active.id), String(ev.over.id));
       }
     }
+    // A torn off tab still needs to know where it was dropped.
+    if (systemDrag && !torn) void window.shell?.tabDrag?.(false);
     pointerStart.current = null;
     requestAnimationFrame(() => requestAnimationFrame(() => setDragPhase('idle')));
   };
@@ -327,6 +346,7 @@ export function TabStrip({
           onDragEnd={onDragEnd}
           onDragCancel={() => {
             endDetach();
+            if (systemDrag) void window.shell?.tabDrag?.(false);
             pointerStart.current = null;
             setDragPhase('dropped');
             requestAnimationFrame(() => setDragPhase('idle'));
@@ -345,7 +365,7 @@ export function TabStrip({
         </DndContext>
         <TabHoverCard hover={hoverCard.hover} motionOff={Boolean(motionOff)} />
         <SplitDropZones zone={zone} />
-        <TabDragGhost tabId={detachId} ghostRef={ghostRef} />
+        <TabDragGhost tabId={systemDrag ? null : detachId} ghostRef={ghostRef} />
         <button
           type="button"
           className="tab-add"

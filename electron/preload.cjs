@@ -316,6 +316,16 @@ contextBridge.exposeInMainWorld('shell', {
   printPage: (webContentsId, opts) => ipcRenderer.invoke('shell:print', webContentsId, opts || {}),
   // Small JPEG of a guest tab (hover preview / Ctrl+Tab); kept only in renderer memory.
   tabCapture: (webContentsId) => ipcRenderer.invoke('shell:tab-capture', webContentsId),
+  /** Wayland: windows do not know where they are, so a tab is dragged by the system. */
+  systemTabDrag: process.argv.includes('--vio-system-tab-drag'),
+  tabDrag: (on) => ipcRenderer.invoke('shell:tab-drag', on === true),
+  tabDrop: (x) => ipcRenderer.invoke('shell:tab-drop', Number(x)),
+  tabGhost: (look) => ipcRenderer.invoke('shell:tab-ghost', look || null),
+  onTabDrag: (cb) => {
+    const handler = (_e, on) => cb(on === true);
+    ipcRenderer.on('shell:tab-drag', handler);
+    return () => ipcRenderer.removeListener('shell:tab-drag', handler);
+  },
   tabDetach: (payload) => ipcRenderer.invoke('shell:tab-detach', payload),
   onTabReceive: (cb) => {
     const handler = (_e, payload) => cb(payload || {});

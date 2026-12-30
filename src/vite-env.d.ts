@@ -1102,6 +1102,22 @@ declare global {
       }>;
       /** Small JPEG data URL of a guest tab of this window, or null. */
       tabCapture?: (webContentsId: number) => Promise<string | null>;
+      /** Wayland: the system drags the tab, and the window under it takes the drop. */
+      systemTabDrag?: boolean;
+      tabDrag?: (on: boolean) => Promise<void>;
+      tabDrop?: (x: number) => Promise<void>;
+      onTabDrag?: (cb: (on: boolean) => void) => () => void;
+      /** The picture of the tab outside the window; null takes it away. */
+      tabGhost?: (
+        look: {
+          title: string;
+          icon?: string;
+          thumb?: string;
+          back: string;
+          fore: string;
+          border: string;
+        } | null,
+      ) => Promise<void>;
       /** Tear a tab off: main moves it to a same-type window under the cursor or opens a new one. */
       tabDetach?: (payload: {
         tab: DetachedTab & { mode?: 'normal' | 'tor' | 'private' };
