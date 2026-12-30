@@ -3,6 +3,44 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.4
+
+### PL
+
+- Vio pyta, zanim zamkniesz stronę z niezapisanym tekstem albo wyłączysz je w trakcie pobierania.
+- Ikona na karcie pokazuje dźwięk, włączony mikrofon i kamerę. Kliknięcie w głośnik wycisza kartę.
+- Nowe w ustawieniach: powiększenie dla wszystkich stron, najmniejsza czcionka i start razem z komputerem.
+- Strony dowiadują się, że mogą zapytać o powiadomienia, kamerę i mikrofon. Wcześniej część z nich od razu się poddawała.
+- Kliknięcie w powiadomienie otwiera kartę, z której przyszło.
+- Edytory w przeglądarce mogą otworzyć plik z dysku i zapisać w nim zmiany. Vio najpierw o to pyta.
+- Działają strony, które same proszą o nazwę i hasło, na przykład routery i strony w pracy.
+- Link do innego programu można zapamiętać dla danej strony, a Vio pokazuje nazwę tego programu.
+- Gdy strona prosi o certyfikat, sam wybierasz, który wysłać.
+- Kartę, która przestała odpowiadać, można zamknąć jednym przyciskiem.
+- Przywrócona karta pamięta strony, do których można się cofnąć, także po ponownym uruchomieniu.
+- Uprawnienia stron w ustawieniach są opisane zwykłymi słowami i można cofnąć każde osobno.
+- Podpowiedzi w pasku adresu są kilka razy szybsze przy bardzo długiej historii.
+- Folder pobierania można wybrać przyciskiem.
+- Pasek adresu i karty są lepiej opisane dla czytników ekranu.
+
+### EN
+
+- Vio asks before you close a page with text that was not saved, or quit during a download.
+- An icon on the tab shows sound, the microphone and the camera in use. A click on the speaker mutes the tab.
+- New in settings: zoom for all pages, the smallest font and starting with the computer.
+- Pages learn that they may ask about notifications, the camera and the microphone. Some of them used to give up at once.
+- A click on a notification opens the tab that sent it.
+- Editors in the browser can open a file from the disk and save changes in it. Vio asks first.
+- Sites that ask for a name and a password themselves work, for example routers and pages at work.
+- A link to another program can be remembered for a site, and Vio shows the name of the program.
+- When a site asks for a certificate, you choose which one to send.
+- A tab that stopped answering can be closed with one button.
+- A reopened tab remembers the pages you can go back to, also after a restart.
+- Site permissions in settings use plain words and each can be revoked on its own.
+- Suggestions in the address bar are several times faster with a very long history.
+- The download folder can be chosen with a button.
+- The address bar and tabs are better described for screen readers.
+
 ## 0.4.3
 
 ### PL
