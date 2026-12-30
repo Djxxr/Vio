@@ -7,7 +7,6 @@ export function SideAppIcon({ app, size = 18 }: { app: SideApp; size?: number })
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if (app.id === 'messenger') return;
     let cancelled = false;
     void (async () => {
       const found =
@@ -20,8 +19,8 @@ export function SideAppIcon({ app, size = 18 }: { app: SideApp; size?: number })
     };
   }, [app.id, app.url]);
 
-  if (app.id === 'messenger') return <MessageCircle size={size} strokeWidth={1.75} />;
   if (src) return <img src={src} alt="" width={size} height={size} onError={() => setSrc(null)} />;
+  if (app.id === 'messenger') return <MessageCircle size={size} strokeWidth={1.75} />;
   return (
     <span className="side-rail-letter">
       <SiteGlyph url={app.url} label={app.label} size={size} />

@@ -89,6 +89,8 @@ const RETRY_MS = 60 * 60 * 1000;
 const notFound = new Map();
 
 const KNOWN_ICONS = {
+  // Its first answer is a page without an icon, and it has no /favicon.ico.
+  'messenger.com': ['https://static.xx.fbcdn.net/rsrc.php/yO/r/qa11ER6rke_.ico'],
   'calendar.google.com': [
     'https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico',
     'https://ssl.gstatic.com/calendar/images/dynamiclogo_2020q4/calendar_31_2x.png',
