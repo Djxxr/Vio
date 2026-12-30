@@ -318,10 +318,13 @@ app.whenReady().then(async () => {
 
   // The tabs of the last session must find their sign-ins, but a slow keyring must not hold the window.
   await Promise.race([
-    Promise.all([sessionCookies.restore(ses), secondAccount.restored()]).catch((err) => log.warn('session cookies', err)),
+    Promise.all([sessionCookies.restore(ses), secondAccount.restored()]).catch((err) =>
+      log.warn('session cookies', err),
+    ),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]);
   perf.syncFilms(boot.skipAv1);
+  extensions.serveIcons(); // before the first window
   createWindow();
 
   adblock.attachToSession(ses);

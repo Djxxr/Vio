@@ -1376,6 +1376,18 @@ function nextGuest(win) {
   });
 }
 
+/**
+ * The icons on the toolbar. A window knows only the schemes that were there when its page opened, so this
+ * comes before the first window, long before the extensions themselves.
+ */
+function serveIcons() {
+  session.defaultSession.protocol.handle('crx', (request) =>
+    chromeExtApi
+      ? chromeExtApi.api.browserAction.handleCRXRequest(request)
+      : new Response(null, { status: 404 }),
+  );
+}
+
 function initChromeApi(opts = {}) {
   openUrlHandler = typeof opts.onOpenUrl === 'function' ? opts.onOpenUrl : null;
   getMainWindow = typeof opts.getMainWindow === 'function' ? opts.getMainWindow : null;
@@ -1388,11 +1400,6 @@ function initChromeApi(opts = {}) {
       ElectronChromeExtensions.handleCRXProtocol(ses);
     } catch (err) {
       console.warn('[ext] handleCRXProtocol main', err && err.message);
-    }
-    try {
-      ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
-    } catch (err) {
-      console.warn('[ext] handleCRXProtocol default', err && err.message);
     }
     serveInstallEvents(ses);
     // Before the library registers its own preload: they run in this order.
@@ -1871,6 +1878,7 @@ function getContextMenuItems(guestWc, params) {
 }
 
 module.exports = {
+  serveIcons,
   loadedAtStart,
   init,
   list,
