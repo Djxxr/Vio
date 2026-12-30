@@ -9,10 +9,14 @@ const path = require('node:path');
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-privacy-'));
 const store = path.join(userData, 'djxxr-privacy.json');
 fs.writeFileSync(store, JSON.stringify({ siteExceptions: ['com.pl', 'bank.pl'] }));
+const nativeTheme = { shouldUseDarkColors: true };
 const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron'
-    ? { app: { getPath: () => userData, commandLine: { appendSwitch() {} } } }
+    ? {
+        app: { getPath: () => userData, commandLine: { appendSwitch() {} } },
+        nativeTheme,
+      }
     : load.call(this, id, ...rest);
 };
 const privacy = require('../electron/privacy/privacy.cjs');
@@ -75,4 +79,19 @@ privacy.setConfig({ thirdPartyCookies: 'allow' });
 assert.equal(cookies('https://tracker.example/p', PAGE), true);
 
 fs.rmSync(userData, { recursive: true, force: true });
+// Only Google's own pages hear about the dark mode, and only when a page itself is opened.
+const scheme = (url, resourceType = 'mainFrame') => {
+  let sent;
+  hooks.send({ url, resourceType, requestHeaders: {} }, (r) => (sent = r.requestHeaders));
+  return sent['sec-ch-prefers-color-scheme'];
+};
+privacy.setConfig({ enabled: true, chromeUa: true });
+assert.equal(scheme('https://www.google.com/search?q=x'), 'dark');
+assert.equal(scheme('https://www.google.co.uk/'), 'dark');
+for (const other of ['https://accounts.google.com/', 'https://google.com.evil.example/', 'https://a.example/'])
+  assert.equal(scheme(other), undefined, other);
+assert.equal(scheme('https://www.google.com/x.js', 'script'), undefined);
+nativeTheme.shouldUseDarkColors = false;
+assert.equal(scheme('https://www.google.com/search?q=x'), undefined);
+
 console.log('privacy.test.cjs OK');
