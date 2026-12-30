@@ -118,6 +118,8 @@ async function read(page) {
       for (const k in all) try { all[k] = JSON.parse(all[k]); } catch {}
       // The welcome screen is skipped by this script, at its own pace.
       for (const k in all) delete all[k]?.state?.settings?.onboardingDone;
+      // The version whose news were shown: every update changes it.
+      delete all['vio-news-seen'];
       return all;
     })()`),
   };
