@@ -104,7 +104,7 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
     set({ view: 'browser' });
     if (active.url === url) return;
     // Otherwise the keyboard stays with the page that is no longer seen.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    (globalThis.document?.activeElement as HTMLElement | null | undefined)?.blur?.();
     const title = titleForInternalUrl(url, false);
     const open = tabs.find((x) => x.url === url && !isTorTab(x));
     if (active.url.startsWith('about:')) {
