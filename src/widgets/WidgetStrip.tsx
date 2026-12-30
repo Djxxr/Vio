@@ -72,6 +72,43 @@ import { WidgetSettingsPopover, type SettingsTarget } from './WidgetSettingsPopo
 import type { WidgetFrameIcon } from './WidgetFrame';
 import { useT } from '../i18n';
 
+const canvasMetrics = (width: number, height: number): CanvasMetrics => {
+  const headerWidth = Math.min(580, width);
+  return {
+    width,
+    height,
+    headerLeft: (width - headerWidth) / 2,
+    headerWidth,
+    headerBottom: Math.round(height * 0.42),
+  };
+};
+
+/**
+ * The size of the start page is almost always the one from the last time. A page that begins with it is
+ * drawn once; from an unknown size it was drawn, measured and drawn again on every new tab.
+ */
+const SIZE_KEY = 'vio-home-size';
+let size: [number, number] | null = null;
+
+function lastMetrics(): CanvasMetrics | null {
+  try {
+    size ??= JSON.parse(localStorage.getItem(SIZE_KEY) || 'null') as [number, number] | null;
+  } catch {
+    /* measured in a moment */
+  }
+  return size?.[0] && size[1] ? canvasMetrics(size[0], size[1]) : null;
+}
+
+function rememberSize(width: number, height: number) {
+  if (size?.[0] === width && size[1] === height) return;
+  size = [width, height];
+  try {
+    localStorage.setItem(SIZE_KEY, JSON.stringify(size));
+  } catch {
+    /* only the next start is a little slower */
+  }
+}
+
 export const WIDGET_ICONS: Record<HomeWidgetType, WidgetFrameIcon> = {
   weather: CloudSun,
   notes: StickyNote,
@@ -205,8 +242,10 @@ export function WidgetStrip({
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const metricsRef = useRef<CanvasMetrics | null>(null);
-  const [metrics, setMetrics] = useState<CanvasMetrics | null>(null);
-  const [flexFallback, setFlexFallback] = useState(false);
+  const [metrics, setMetrics] = useState<CanvasMetrics | null>(lastMetrics);
+  const [flexFallback, setFlexFallback] = useState(() =>
+    nextFlexFallback(false, lastMetrics()?.width ?? 900),
+  );
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [guides, setGuides] = useState<GuideLine[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -241,17 +280,10 @@ export function WidgetStrip({
       const width = el.offsetWidth || el.clientWidth;
       const height = el.offsetHeight || el.clientHeight;
       if (width < 2 || height < 2) return;
-      const headerWidth = Math.min(580, width);
-      const headerLeft = (width - headerWidth) / 2;
-      const next: CanvasMetrics = {
-        width,
-        height,
-        headerLeft,
-        headerWidth,
-        headerBottom: Math.round(height * 0.42),
-      };
+      const next = canvasMetrics(width, height);
       metricsRef.current = next;
-      setMetrics(next);
+      rememberSize(width, height);
+      setMetrics((prev) => (prev?.width === width && prev.height === height ? prev : next));
       // Compact strip under search is view-only, never rewrite stored x/y on resize
       setFlexFallback((prev) => nextFlexFallback(prev, width));
     };

@@ -16,6 +16,7 @@ const AddWidgetGallery = lazy(() =>
 
 /** 30 seconds one way, at four steps a second. */
 const DRIFT_STEPS = 120;
+const STEPS_A_SECOND = 4;
 
 export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => void }) {
   const t = useT();
@@ -68,9 +69,9 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
     if (!app) return;
     app.classList.toggle('home-drift', drift);
     if (!drift || !(app instanceof HTMLElement)) return () => app.classList.remove('home-drift');
-    // The background moves about 5 px a second. Four small steps look the same as a CSS animation,
-    // which paints the whole window 60 times a second. It rests while Vio is in the background and
-    // when nobody has touched the mouse or the keyboard for a minute.
+    // The background is so soft that a step a second changes a pixel by two shades at most. Each step
+    // paints the whole window, a CSS animation did it 60 times a second. It rests while Vio is in the
+    // background and when nobody has touched the mouse or the keyboard for a minute.
     let turn = 0;
     let touched = Date.now();
     const touch = () => (touched = Date.now());
@@ -80,11 +81,11 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
       if (turn && (document.hidden || !document.hasFocus() || Date.now() - touched > 60_000))
         return;
       const at = (1 - Math.cos((Math.PI * turn) / DRIFT_STEPS)) / 2;
-      turn += 1;
+      turn += STEPS_A_SECOND;
       app.style.setProperty('--drift', at.toFixed(4));
     };
     move();
-    const timer = window.setInterval(move, 250);
+    const timer = window.setInterval(move, 1000);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('pointermove', touch);

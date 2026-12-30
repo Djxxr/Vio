@@ -179,8 +179,7 @@ function scheduleFlush(ms = FLUSH_MS) {
 let savedQueries = '';
 
 function flushSync() {
-  if (!dirty && loaded) return;
-  ensureLoaded();
+  if (!dirty || !loaded) return;
   fs.mkdirSync(historyDir(), { recursive: true });
   const lines = [];
   for (const v of visits.values()) {

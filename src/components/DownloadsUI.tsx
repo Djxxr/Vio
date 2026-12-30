@@ -477,7 +477,7 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
 
   useEffect(() => {
     void window.shell?.downloadsList?.().then((list) => {
-      if (Array.isArray(list)) setRows(list as DownloadRow[]);
+      if (Array.isArray(list) && list.length) setRows(list as DownloadRow[]);
     });
     const off = window.shell?.onDownloadsChanged?.((list) => {
       if (Array.isArray(list)) setRows(list as DownloadRow[]);

@@ -99,8 +99,9 @@ function SuggestCard({
 }) {
   const [box, setBox] = useState<{ left: number; top: number; width: number } | null>(null);
 
+  const shown = rows.length > 0;
   useLayoutEffect(() => {
-    if (!anchorEl) return;
+    if (!anchorEl || !shown) return;
     const update = () => {
       const r = anchorEl.getBoundingClientRect();
       setBox({ left: r.left, top: r.bottom, width: r.width });
@@ -115,7 +116,7 @@ function SuggestCard({
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
-  }, [anchorEl]);
+  }, [anchorEl, shown]);
 
   if (!box) return null;
   return createPortal(

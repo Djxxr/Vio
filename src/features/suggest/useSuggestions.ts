@@ -51,7 +51,7 @@ export function useSuggestions(query: string, opts: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled) {
       setCompletion(null);
-      setGroups([]);
+      setGroups((gs) => (gs.length ? [] : gs));
       return;
     }
     const id = ++reqId.current;
@@ -100,7 +100,7 @@ export function useSuggestions(query: string, opts: { enabled: boolean }) {
       /^https?:/i.test(t) ||
       t.startsWith('about:')
     ) {
-      setRemote([]);
+      setRemote((r) => (r.length ? [] : r));
       return;
     }
     let cancelled = false;

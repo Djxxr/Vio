@@ -224,6 +224,8 @@ app.on('session-created', (ses) => {
   if (ses !== session.defaultSession) guardLocalPages(ses);
 });
 
+let prepare = () => {};
+
 app.whenReady().then(async () => {
   try {
     windowMode.purgeLegacyPrivatePartitionSync();
@@ -261,6 +263,7 @@ app.whenReady().then(async () => {
       unsaved.attach(contents);
       siteLogin.watch(contents);
       if (typeof contents.getType === 'function' && contents.getType() === 'webview') {
+        prepare(); // no page without the filters
         if (require('./extensions/side-panel.cjs').claimGuest(contents, extensions.openFromPanel))
           return;
         try {
@@ -373,7 +376,10 @@ app.whenReady().then(async () => {
     ]);
   }
 
-  setImmediate(() => {
+  // Loading the filters, extensions and data takes a while, and the page of the window waits for this
+  // process while it loads. Once loaded it is busy with itself, and asks for data only after that.
+  prepare = () => {
+    prepare = () => {};
     const cacheLoad = adblock.loadCachedEngineSync();
     console.log('[adblock+] cache load', cacheLoad);
     adblock.attachToSession(ses);
@@ -488,7 +494,9 @@ app.whenReady().then(async () => {
       .applySessionPerf(ses, { cacheMb: boot.cacheMb })
       .then(() => spellcheck.applyToSession(ses, { tor: false }))
       .catch((err) => log.warn('session perf setup failed', err));
-  });
+  };
+  mainWindow.webContents.once('dom-ready', () => prepare());
+  setTimeout(() => prepare(), 1000);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

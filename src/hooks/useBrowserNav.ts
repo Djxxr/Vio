@@ -220,7 +220,7 @@ export function useBrowserNav({
     if (!activeTabId || !activeTabUrl) return;
     recordTabSessionUrl(activeTabId, activeTabUrl);
     if (isHome || isTorHome) {
-      setNav({ back: false, forward: false });
+      setNav((prev) => (prev.back || prev.forward ? { back: false, forward: false } : prev));
       return;
     }
     let webBack = false;

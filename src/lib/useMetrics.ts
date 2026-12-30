@@ -102,13 +102,28 @@ async function releaseDiscard() {
 
 export function useMetrics(active: boolean, lowPower = false, mode: 'live' | 'discard' = 'live') {
   const [data, setData] = useState<MetricsPayload | null>(() => (active ? latest : null));
+  useOnMetrics(active, lowPower, mode, setData);
+  return data;
+}
+
+/** Tells about new numbers without drawing the component that asks again. Null when it stops. */
+export function useOnMetrics(
+  active: boolean,
+  lowPower: boolean,
+  mode: 'live' | 'discard',
+  onData: (p: MetricsPayload | null) => void,
+) {
   const activeRef = useRef(active);
   const lastKeyRef = useRef('');
+  const tell = useRef(onData);
+  useEffect(() => {
+    tell.current = onData;
+  });
 
   useEffect(() => {
     activeRef.current = active;
     if (!active) {
-      setData(null);
+      tell.current(null);
       lastKeyRef.current = '';
       return;
     }
@@ -117,12 +132,12 @@ export function useMetrics(active: boolean, lowPower = false, mode: 'live' | 'di
       const key = payloadKey(p);
       if (key === lastKeyRef.current) return;
       lastKeyRef.current = key;
-      setData(p);
+      tell.current(p);
     };
     listeners.add(on);
     if (latest) {
       lastKeyRef.current = payloadKey(latest);
-      setData(latest);
+      tell.current(latest);
     }
     if (mode === 'live') {
       void acquireLive();
@@ -136,8 +151,6 @@ export function useMetrics(active: boolean, lowPower = false, mode: 'live' | 'di
       else void releaseDiscard();
     };
   }, [active, lowPower, mode]);
-
-  return data;
 }
 
 export function useMetricsGuests(active: boolean, guests: MetricsGuest[]) {

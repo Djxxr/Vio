@@ -7,7 +7,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
-import { useMetrics, useMetricsGuests } from '../lib/useMetrics';
+import { useMetricsGuests, useOnMetrics } from '../lib/useMetrics';
 import type { MetricsGuest } from '../lib/metricsTypes';
 import { archiveIdleMs, archivePollMs, archiveSkipReason, archiveTabNow } from '../lib/tabArchive';
 import {
@@ -60,10 +60,26 @@ export function useTabLifecycle({
     ((view === 'settings' || isSettings) && settingsTab === 'resources') ||
     (isHome && settings.homeShowStats);
   const metricsDiscardActive = Boolean(settings.perfDiscardTabs) && !metricsActive;
-  const metricsData = useMetrics(
+  useOnMetrics(
     metricsActive || metricsDiscardActive,
     settings.perfLowPowerClock,
     metricsActive ? 'live' : 'discard',
+    (data) => {
+      if (!data?.rows) return;
+      setHotTabs((prev) => {
+        let changed = false;
+        const next: Record<string, number> = { ...prev };
+        for (const r of data.rows) {
+          if (r.kind !== 'tab') continue;
+          const val = r.cpu >= 25 ? (prev[r.id] || 0) + 1 : 0;
+          if ((prev[r.id] || 0) !== val) {
+            next[r.id] = val;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    },
   );
 
   const metricsGuests: MetricsGuest[] = tabs
@@ -77,23 +93,6 @@ export function useTabLifecycle({
       webContentsId: guestWc[t.id] ?? null,
     }));
   useMetricsGuests(metricsActive || metricsDiscardActive, metricsGuests);
-
-  useEffect(() => {
-    if (!metricsData?.rows) return;
-    setHotTabs((prev) => {
-      let changed = false;
-      const next: Record<string, number> = { ...prev };
-      for (const r of metricsData.rows) {
-        if (r.kind !== 'tab') continue;
-        const val = r.cpu >= 25 ? (prev[r.id] || 0) + 1 : 0;
-        if ((prev[r.id] || 0) !== val) {
-          next[r.id] = val;
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [metricsData?.ts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onGuestMeta = useCallback((tabId: string, webContentsId: number | null) => {
     setGuestWc((m) => {
@@ -222,25 +221,26 @@ export function useTabMediaFlags(
 ) {
   useEffect(() => {
     let cancelled = false;
+    const set = (mic: boolean, cam: boolean) => {
+      if (!cancelled) setMediaFlags((f) => (f.mic === mic && f.cam === cam ? f : { mic, cam }));
+    };
     const url = activeUrl || '';
     void (async () => {
       try {
         const origin = new URL(url).origin;
         if (!/^https:/i.test(origin)) {
-          if (!cancelled) setMediaFlags({ mic: false, cam: false });
+          set(false, false);
           return;
         }
         const list = (await window.shell?.permissionsList?.()) as
           Record<string, Record<string, string>> | undefined;
         const entry = list?.[origin] || {};
-        if (!cancelled) {
-          setMediaFlags({
-            mic: entry.microphone === 'allow' || entry.media === 'allow',
-            cam: entry.camera === 'allow' || entry.media === 'allow',
-          });
-        }
+        set(
+          entry.microphone === 'allow' || entry.media === 'allow',
+          entry.camera === 'allow' || entry.media === 'allow',
+        );
       } catch {
-        if (!cancelled) setMediaFlags({ mic: false, cam: false });
+        set(false, false);
       }
     })();
     return () => {
