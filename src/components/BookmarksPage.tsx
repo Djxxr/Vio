@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import {
   useEffect,
   useMemo,
@@ -466,10 +467,9 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
                   setRenaming(null);
                   if (title) updateFolder(f.id, { title });
                 }}
-                onRemove={() => {
-                  if (
-                    window.confirm(t('internal.bookmarksRemoveFolderConfirm', { title: f.title }))
-                  )
+                onRemove={async () => {
+                  const text = t('internal.bookmarksRemoveFolderConfirm', { title: f.title });
+                  if (await ask({ text, yes: t('common.delete'), danger: true }))
                     removeFolder(f.id);
                 }}
                 targets={targetsFor(f.id)}

@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { Dropdown } from './ui/Dropdown';
@@ -45,7 +46,8 @@ export function ClearDataDialog({ open, onClose, onConfirm, title, description }
   const dialogDesc = description ?? t('dialogs.clearDataDesc');
 
   const runClear = async () => {
-    if (!window.confirm(t('dialogs.clearDataConfirmPrompt', { range: rangeLabels[range] }))) return;
+    const text = t('dialogs.clearDataConfirmPrompt', { range: rangeLabels[range] });
+    if (!(await ask({ text, yes: t('common.clear'), danger: true }))) return;
     setBusy(true);
     try {
       if (onConfirm) {

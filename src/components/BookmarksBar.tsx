@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MENU_MOTION } from '../lib/motionPresets';
 import { AnimatePresence, motion } from 'motion/react';
@@ -637,11 +638,12 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
                   type="button"
                   role="menuitem"
                   className="danger-text"
-                  onClick={() => {
+                  onClick={async () => {
                     const { id, title } = ctx.folder;
                     setCtx(null);
                     closeFolders();
-                    if (window.confirm(t('internal.bookmarksRemoveFolderConfirm', { title })))
+                    const text = t('internal.bookmarksRemoveFolderConfirm', { title });
+                    if (await ask({ text, yes: t('common.delete'), danger: true }))
                       removeFolder(id);
                   }}
                 >

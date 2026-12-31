@@ -1,3 +1,4 @@
+import { ask } from '../../../lib/ask';
 import { AlignCenter } from 'lucide-react';
 import {
   SEARCH_ENGINES,
@@ -168,8 +169,9 @@ export function LayoutTab({ reduced }: { reduced: boolean }) {
       <button
         type="button"
         className="pz-link-btn"
-        onClick={() => {
-          if (!window.confirm(t('home.personalize.resetConfirm'))) return;
+        onClick={async () => {
+          const text = t('home.personalize.resetConfirm');
+          if (!(await ask({ text, yes: t('common.restore'), danger: true }))) return;
           patchSettings({
             ...applyHomeLayoutPreset('centered', []),
             homeWidgets: defaultHomeWidgets(settings),

@@ -1,3 +1,4 @@
+import { ask } from '../../lib/ask';
 import { useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -42,7 +43,8 @@ export function VaultGate({
   };
 
   const startOver = async () => {
-    if (!window.confirm(t('settings.passwords.resetConfirm'))) return;
+    const text = t('settings.passwords.resetConfirm');
+    if (!(await ask({ text, yes: t('common.create'), danger: true }))) return;
     await window.shell?.passwordsReset?.();
     setError('');
     setMaster('');

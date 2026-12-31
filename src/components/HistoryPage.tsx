@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { useT, useUiLocale } from '../i18n';
@@ -140,13 +141,15 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
 
   const removeSite = async (url: string) => {
     const host = hostOf(url);
-    if (!window.confirm(t('internal.historyDeleteDomainConfirm', { host }))) return;
+    const text = t('internal.historyDeleteDomainConfirm', { host });
+    if (!(await ask({ text, yes: t('common.delete'), danger: true }))) return;
     await window.shell?.historyDeleteDomain?.(host);
     void reload();
   };
 
   const clear = async (range: (typeof RANGES)[number]) => {
-    if (!window.confirm(t('internal.historyClearConfirm', { range: t(range.confirm) }))) return;
+    const text = t('internal.historyClearConfirm', { range: t(range.confirm) });
+    if (!(await ask({ text, yes: t('common.clear'), danger: true }))) return;
     await window.shell?.historyClear?.({ range: range.id });
     toast(t('toast.browsingCleared'));
     void reload();
@@ -173,9 +176,9 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
     [visits, selected],
   );
 
-  const removePicked = () => {
-    if (window.confirm(t('internal.historyDeleteSelectedConfirm', { n: picked })))
-      void removeIds([...selected]);
+  const removePicked = async () => {
+    const text = t('internal.historyDeleteSelectedConfirm', { n: picked });
+    if (await ask({ text, yes: t('common.delete'), danger: true })) void removeIds([...selected]);
   };
 
   const blank = ready && !items.length && !q.trim();

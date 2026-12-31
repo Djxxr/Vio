@@ -18,7 +18,9 @@
     "done": "Done",
     "more": "More",
     "choose": "Choose…",
-    "chooseColor": "Choose a color"
+    "chooseColor": "Choose a color",
+    "restore": "Restore",
+    "create": "Create"
   },
   "settings": {
     "backToBrowser": "Back to browser",
@@ -193,7 +195,7 @@
       "clearDataRow": "Clear data",
       "secondAccount": "Second account",
       "secondAccountDesc": "Tabs opened on the second account have their own sign-ins.",
-      "secondAccountConfirm": "Sign the second account out of every site and delete its data? Ordinary tabs stay as they are.",
+      "secondAccountConfirm": "Sign the second account out of every site?\nIts data will be deleted. Ordinary tabs stay as they are.",
       "secondAccountClear": "Sign out and delete data",
       "clearHistory": "Clear history",
       "clearHistoryConfirm": "Clear browsing history and queries?",
@@ -412,7 +414,7 @@
       "checkChanges": "Check for changes",
       "downloadChanges": "Get changes and restart",
       "fetchChanges": "Fetch changes",
-      "devPullConfirm": "Get changes: {{n}}{{authors}}? Vio will restart.",
+      "devPullConfirm": "Get changes: {{n}}{{authors}}?\nVio will restart.",
       "devPullAuthors": " by: {{authors}}",
       "checkUpdatesBtn": "Check for updates",
       "restartToInstall": "Restart to install",
@@ -422,7 +424,7 @@
       "reset": "Reset",
       "resetAllLabel": "Restores factory settings and shortcuts",
       "resetAll": "Reset everything",
-      "resetAllConfirm": "Restore everything to factory defaults?",
+      "resetAllConfirm": "Restore the factory settings?",
       "versionLabel": "Version {{v}}",
       "updateDownloading": "Downloading update…"
     },
@@ -444,7 +446,7 @@
       "savedAccounts": "The vault is locked. Saved accounts: {{count}}.",
       "unlock": "Unlock",
       "forgot": "I forgot the password",
-      "resetConfirm": "Vio will create a new, empty vault. Saved passwords cannot be read without the old master password. The old file stays on the disk, still encrypted. Continue?",
+      "resetConfirm": "Create a new, empty vault?\nSaved passwords cannot be read without the old master password. The old file stays on the disk, still encrypted.",
       "damaged": "The vault file and its backup are damaged and cannot be opened.",
       "manager": "Password manager",
       "managerHint": "Saves and suggests passwords on pages. Never in Tor tabs.",
@@ -807,7 +809,7 @@
     "bookmarksFolderNamePrompt": "Folder name",
     "bookmarksImportHtml": "Load from an HTML or JSON file…",
     "bookmarksRemoveFolder": "Remove folder",
-    "bookmarksRemoveFolderConfirm": "Delete folder “{{title}}”? Bookmarks will move to Other.",
+    "bookmarksRemoveFolderConfirm": "Delete the folder “{{title}}”?\nIts bookmarks will move to Other.",
     "bookmarksAddHint": "Ctrl+D on a page adds a bookmark",
     "bookmarksEdit": "Edit…",
     "bookmarksMoveToFolder": "Move to folder…",
@@ -826,7 +828,7 @@
     "dlAll": "Show all downloads",
     "dlRemoveFromList": "Remove from list",
     "dlTitleCount": "Downloads ({{n}})",
-    "dlClearConfirm": "Clear completed and cancelled items from the list?",
+    "dlClearConfirm": "Clear the list of downloads?\nCompleted and cancelled items disappear from it. The files stay on the disk.",
     "dlRisky": "Risky",
     "extNotPrivate": "Extensions do not run in private and Tor windows. The built-in protection blocks ads there.",
     "extRemoveConfirm": "Remove “{{name}}”?",
@@ -1537,7 +1539,7 @@
     "popCancel": "Cancel",
     "popSave": "Save",
     "popAddBtn": "Add",
-    "sensitiveConfirm": "You’re saving a bookmark from a private or Tor tab. It will be stored in the normal profile. Continue?",
+    "sensitiveConfirm": "Save the bookmark in the ordinary profile?\nIt stays there after you close this window.",
     "sensitiveHint": "Saving from a private / Tor session needs confirmation."
   },
   "folders": {
@@ -1809,7 +1811,7 @@
     "go": "Go",
     "fineprint": "Passwords, history and side apps are turned off. If no external Tor is running, Vio downloads and starts the bundled Tor Expert Bundle (~21 MB the first time). This does not replace Tor Browser for sensitive matters.",
     "startFailed": "Could not start Tor mode (fail-closed).",
-    "newIdentityConfirm": "A new identity closes all Tor tabs, clears the session (cookies, cache) and builds a new circuit.\n\nContinue?",
+    "newIdentityConfirm": "Start with a new identity?\nVio will close all Tor tabs, delete their cookies and sign-ins, and connect by a new route.",
     "newIdentityProgress": "New identity…",
     "newIdentityFailed": "New identity failed",
     "starting": "Starting Tor mode…",
@@ -1823,7 +1825,8 @@
     "sitesSee": "Sites see the address",
     "sitesSeeNothing": "The address appears once connected.",
     "limits": "What Tor protects and what it does not",
-    "check": "Check the connection"
+    "check": "Check the connection",
+    "retry": "Try again"
   },
   "shortcutNames": {
     "new-tab": "New tab",

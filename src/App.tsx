@@ -23,6 +23,7 @@ import { useUiSounds } from './hooks/useUiSounds';
 import { removeBootFrame } from './lib/bootFrame';
 import { useT } from './i18n';
 import { ToastHost } from './components/ui/ToastHost';
+import { AskHost } from './components/ui/AskHost';
 import { PageShot } from './features/screenshot/PageShot';
 import { PageContextMenu } from './components/PageContextMenu';
 import { PageNav } from './components/pages/PageNav';
@@ -257,6 +258,7 @@ export function App() {
     <MotionConfig reducedMotion={motionOff ? 'always' : 'never'}>
       {node}
       <ToastHost />
+      <AskHost />
       <PageContextMenu />
       <PageShot />
       <ShellOverlays

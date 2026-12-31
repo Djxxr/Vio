@@ -1,3 +1,5 @@
+import { isTorWindow } from '../lib/windowBoot';
+import { ask } from '../lib/ask';
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { TorStatusInfo } from '../components/TorLanding';
 import { TOR_HOME_URL, useStore } from '../store';
@@ -66,17 +68,17 @@ export function useTorSession(): UseTorSessionResult {
   );
 
   const requestNewIdentity = useCallback(async () => {
-    const torTabs = useStore.getState().tabs.filter((t) => t.mode === 'tor');
-    if (!torTabs.length && !torInfo?.active) return;
-    const ok = window.confirm(tr('tor.newIdentityConfirm'));
-    if (!ok) return;
+    const torTabsNow = () => useStore.getState().tabs.filter((t) => t.mode === 'tor');
+    if (!torTabsNow().length && !torInfo?.active) return;
+    const text = tr('tor.newIdentityConfirm');
+    if (!(await ask({ text, yes: tr('chrome.newIdentity') }))) return;
     setTorBusy(true);
     setTorError(null);
     setTorProgress(tr('tor.newIdentityProgress'));
     try {
-      for (const t of [...torTabs]) {
-        useStore.getState().closeTab(t.id);
-      }
+      // In a Tor window closing the last tab would open another one beside the one that comes below.
+      if (isTorWindow()) useStore.setState({ tabs: [], activeId: '' });
+      else for (const t of torTabsNow()) useStore.getState().closeTab(t.id);
       const st = await window.shell?.torNewIdentity?.();
       if (!st?.ok || !st.partition) {
         setTorError((st?.error as string) || tr('tor.newIdentityFailed'));

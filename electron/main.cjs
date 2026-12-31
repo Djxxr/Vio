@@ -227,6 +227,9 @@ app.on('session-created', (ses) => {
 let prepare = () => {};
 
 app.whenReady().then(async () => {
+  // The title of the boxes a page opens with alert(). Only on Windows: elsewhere the name also names the
+  // key that opens the vault.
+  if (process.platform === 'win32') app.setName('Vio');
   try {
     windowMode.purgeLegacyPrivatePartitionSync();
   } catch (err) {

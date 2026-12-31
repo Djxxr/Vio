@@ -18,7 +18,9 @@
     "done": "Gotowe",
     "more": "Więcej",
     "choose": "Wybierz…",
-    "chooseColor": "Wybierz kolor"
+    "chooseColor": "Wybierz kolor",
+    "restore": "Przywróć",
+    "create": "Utwórz"
   },
   "settings": {
     "backToBrowser": "Wróć do przeglądarki",
@@ -193,7 +195,7 @@
       "clearDataRow": "Wyczyść dane",
       "secondAccount": "Drugie konto",
       "secondAccountDesc": "Karty otwarte na drugim koncie mają osobne logowania.",
-      "secondAccountConfirm": "Wylogować drugie konto ze wszystkich stron i usunąć jego dane? Zwykłe karty zostają bez zmian.",
+      "secondAccountConfirm": "Wylogować drugie konto ze wszystkich stron?\nJego dane zostaną usunięte. Zwykłe karty zostają bez zmian.",
       "secondAccountClear": "Wyloguj i usuń dane",
       "clearHistory": "Wyczyść historię",
       "clearHistoryConfirm": "Wyczyścić historię przeglądania i zapytania?",
@@ -412,7 +414,7 @@
       "checkChanges": "Sprawdź zmiany",
       "downloadChanges": "Pobierz zmiany i uruchom ponownie",
       "fetchChanges": "Pobierz zmiany",
-      "devPullConfirm": "Pobrać zmiany: {{n}}{{authors}}? Vio uruchomi się ponownie.",
+      "devPullConfirm": "Pobrać zmiany: {{n}}{{authors}}?\nVio uruchomi się ponownie.",
       "devPullAuthors": " od: {{authors}}",
       "checkUpdatesBtn": "Sprawdź aktualizacje",
       "restartToInstall": "Uruchom ponownie",
@@ -422,7 +424,7 @@
       "reset": "Reset",
       "resetAllLabel": "Przywraca ustawienia fabryczne i skróty",
       "resetAll": "Reset wszystkiego",
-      "resetAllConfirm": "Przywrócić wszystko do fabryki?",
+      "resetAllConfirm": "Przywrócić ustawienia fabryczne?",
       "versionLabel": "Wersja {{v}}",
       "updateDownloading": "Pobieranie aktualizacji…"
     },
@@ -444,7 +446,7 @@
       "savedAccounts": "Sejf jest zablokowany. Zapisane konta: {{count}}.",
       "unlock": "Odblokuj",
       "forgot": "Nie pamiętam hasła",
-      "resetConfirm": "Vio utworzy nowy, pusty sejf. Zapisanych haseł nie da się odczytać bez starego hasła głównego. Stary plik zostanie na dysku, nadal zaszyfrowany. Kontynuować?",
+      "resetConfirm": "Utworzyć nowy, pusty sejf?\nZapisanych haseł nie da się odczytać bez starego hasła głównego. Stary plik zostanie na dysku, nadal zaszyfrowany.",
       "damaged": "Plik sejfu i jego kopia są uszkodzone, więc nie da się ich otworzyć.",
       "manager": "Menedżer haseł",
       "managerHint": "Zapisuje i podpowiada hasła na stronach. Nigdy w kartach Tor.",
@@ -807,7 +809,7 @@
     "bookmarksFolderNamePrompt": "Nazwa folderu",
     "bookmarksImportHtml": "Wczytaj z pliku HTML lub JSON…",
     "bookmarksRemoveFolder": "Usuń folder",
-    "bookmarksRemoveFolderConfirm": "Usunąć folder „{{title}}”? Zakładki trafią do „Inne”.",
+    "bookmarksRemoveFolderConfirm": "Usunąć folder „{{title}}”?\nZakładki trafią do „Inne”.",
     "bookmarksAddHint": "Ctrl+D na stronie dodaje zakładkę",
     "bookmarksEdit": "Edytuj…",
     "bookmarksMoveToFolder": "Przenieś do folderu…",
@@ -826,7 +828,7 @@
     "dlAll": "Pokaż wszystkie pobrane",
     "dlRemoveFromList": "Usuń z listy",
     "dlTitleCount": "Pobrane ({{n}})",
-    "dlClearConfirm": "Wyczyścić ukończone i anulowane pozycje z listy?",
+    "dlClearConfirm": "Wyczyścić listę pobranych?\nZnikną ukończone i anulowane pozycje. Pliki zostają na dysku.",
     "dlRisky": "Ryzykowny",
     "extNotPrivate": "W oknach prywatnych i Tor rozszerzenia nie działają. Reklamy blokuje tam wbudowana ochrona.",
     "extRemoveConfirm": "Usunąć „{{name}}”?",
@@ -1537,7 +1539,7 @@
     "popCancel": "Anuluj",
     "popSave": "Zapisz",
     "popAddBtn": "Dodaj",
-    "sensitiveConfirm": "Zapisujesz zakładkę z karty prywatnej lub Tor. Trafi do normalnego profilu. Kontynuować?",
+    "sensitiveConfirm": "Zapisać zakładkę w zwykłym profilu?\nZostanie tam po zamknięciu tego okna.",
     "sensitiveHint": "Zapis z sesji prywatnej / Tor wymaga potwierdzenia."
   },
   "folders": {
@@ -1809,7 +1811,7 @@
     "go": "Idź",
     "fineprint": "Hasła, historia i side-apps są wyłączone. Przy braku zewnętrznego Tora aplikacja pobierze i uruchomi wbudowany Tor Expert Bundle (pierwszy raz ~21 MB). To nie zastępuje Tor Browsera przy wrażliwych sprawach.",
     "startFailed": "Nie udało się uruchomić trybu Tor (fail-closed).",
-    "newIdentityConfirm": "Nowa tożsamość zamknie wszystkie karty Tor, wyczyści sesję (ciasteczka, cache) i zbuduje nowy obwód.\n\nKontynuować?",
+    "newIdentityConfirm": "Zacząć z nową tożsamością?\nVio zamknie wszystkie karty Tor, usunie ich ciasteczka i logowania i połączy się nową drogą.",
     "newIdentityProgress": "Nowa tożsamość…",
     "newIdentityFailed": "Nowa tożsamość nieudana",
     "starting": "Uruchamianie trybu Tor…",
@@ -1823,7 +1825,8 @@
     "sitesSee": "Strony widzą adres",
     "sitesSeeNothing": "Adres pojawi się po połączeniu.",
     "limits": "Co Tor chroni, a czego nie",
-    "check": "Sprawdź połączenie"
+    "check": "Sprawdź połączenie",
+    "retry": "Spróbuj ponownie"
   },
   "shortcutNames": {
     "new-tab": "Nowa karta",

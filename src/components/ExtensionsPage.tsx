@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, Pin, Puzzle } from 'lucide-react';
 import { useT } from '../i18n';
@@ -260,9 +261,11 @@ export function ExtensionsPage() {
                         <button
                           type="button"
                           className="danger-text"
-                          onClick={() => {
+                          onClick={async () => {
                             close();
-                            if (!window.confirm(t('internal.extRemoveConfirm', { name }))) return;
+                            const text = t('internal.extRemoveConfirm', { name });
+                            if (!(await ask({ text, yes: t('common.delete'), danger: true })))
+                              return;
                             void window.shell?.extensionsRemove?.(ext.id).then(() => reload());
                           }}
                         >

@@ -288,6 +288,7 @@ export function TabContent({
             onRefresh={() => {
               void window.shell?.torRefresh?.().then((st) => setTorInfo(st || null));
             }}
+            onRetry={() => window.dispatchEvent(new Event('djxxr-open-tor'))}
             onStartBrowse={(url) => navigateActive(url)}
           />
         </Suspense>

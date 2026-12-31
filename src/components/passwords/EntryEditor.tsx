@@ -1,3 +1,4 @@
+import { ask } from '../../lib/ask';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Copy, KeyRound, Trash2 } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -125,7 +126,9 @@ export function EntryEditor({
   };
 
   const remove = async () => {
-    if (!id || !window.confirm(t('settings.passwords.removeConfirm'))) return;
+    if (!id) return;
+    const text = t('settings.passwords.removeConfirm');
+    if (!(await ask({ text, yes: t('common.delete'), danger: true }))) return;
     await window.shell?.passwordsRemove?.(id);
     await onDone();
   };

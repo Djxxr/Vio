@@ -1,3 +1,4 @@
+import { ask } from '../../../lib/ask';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../../i18n';
 import { useStore } from '../../../store';
@@ -67,8 +68,8 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
     const authors = authorsList
       ? t('settings.advanced.devPullAuthors', { authors: authorsList })
       : '';
-    const ok = confirm(t('settings.advanced.devPullConfirm', { n, authors }));
-    if (!ok) return;
+    const text = t('settings.advanced.devPullConfirm', { n, authors });
+    if (!(await ask({ text, yes: t('settings.adblock.update') }))) return;
     setDevBusy(true);
     setDevMsg(null);
     try {
@@ -214,8 +215,9 @@ export function AdvancedSection({ part = 'advanced' }: { part?: 'advanced' | 'ab
             <button
               type="button"
               className="sbtn danger-text"
-              onClick={() => {
-                if (confirm(t('settings.advanced.resetAllConfirm'))) resetSettings();
+              onClick={async () => {
+                const text = t('settings.advanced.resetAllConfirm');
+                if (await ask({ text, yes: t('common.restore'), danger: true })) resetSettings();
               }}
             >
               {t('settings.advanced.resetAll')}

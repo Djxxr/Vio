@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import {
   useCallback,
   useEffect,
@@ -745,8 +746,8 @@ export function DownloadsPage() {
               <button
                 type="button"
                 className="pg-btn"
-                onClick={() => {
-                  if (window.confirm(t('internal.dlClearConfirm')))
+                onClick={async () => {
+                  if (await ask({ text: t('internal.dlClearConfirm'), yes: t('common.clear') }))
                     void window.shell?.downloadsClear?.().then(reload);
                 }}
               >

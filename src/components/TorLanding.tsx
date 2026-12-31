@@ -27,6 +27,7 @@ export function TorLanding({
   progress,
   onStartBrowse,
   onRefresh,
+  onRetry,
   onDismissDisclaimer,
   showDisclaimer,
 }: {
@@ -36,6 +37,7 @@ export function TorLanding({
   progress?: string | null;
   onStartBrowse: (url: string) => void;
   onRefresh: () => void;
+  onRetry: () => void;
   onDismissDisclaimer: () => void;
   showDisclaimer: boolean;
 }) {
@@ -83,7 +85,10 @@ export function TorLanding({
 
         {failed && (
           <div className="tor-error" role="alert">
-            {failed}
+            <span>{failed}</span>
+            <button type="button" disabled={busy} onClick={onRetry}>
+              {t('tor.retry')}
+            </button>
           </div>
         )}
 

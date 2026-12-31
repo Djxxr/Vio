@@ -1,3 +1,4 @@
+import { ask } from '../../../lib/ask';
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Input } from '../../ui/Input';
@@ -223,8 +224,9 @@ export function PrivacySection() {
           <button
             type="button"
             className="sbtn danger-text"
-            onClick={() => {
-              if (!confirm(t('settings.privacy.clearHistoryConfirm'))) return;
+            onClick={async () => {
+              const text = t('settings.privacy.clearHistoryConfirm');
+              if (!(await ask({ text, yes: t('common.clear'), danger: true }))) return;
               clearHistory();
               setQueryCount(0);
             }}
@@ -239,8 +241,10 @@ export function PrivacySection() {
           <button
             type="button"
             className="sbtn danger-text"
-            onClick={() => {
-              if (!confirm(t('settings.privacy.secondAccountConfirm'))) return;
+            onClick={async () => {
+              const text = t('settings.privacy.secondAccountConfirm');
+              const yes = t('settings.privacy.secondAccountClear');
+              if (!(await ask({ text, yes, danger: true }))) return;
               void window.shell?.secondAccountClear?.().then(() => {
                 for (const tab of useStore.getState().tabs.filter((x) => x.second)) {
                   const page = document.querySelector(
@@ -265,8 +269,9 @@ export function PrivacySection() {
           <button
             type="button"
             className="sbtn"
-            onClick={() => {
-              if (confirm(t('settings.privacy.resetSettingsConfirm'))) resetSettings();
+            onClick={async () => {
+              const text = t('settings.privacy.resetSettingsConfirm');
+              if (await ask({ text, yes: t('common.restore'), danger: true })) resetSettings();
             }}
           >
             {t('settings.privacy.resetSettings')}

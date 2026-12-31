@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
@@ -82,10 +83,10 @@ export function BookmarkPopover({
       ? folderTitleById(folders, suggested)
       : '';
 
-  const save = () => {
+  const save = async () => {
     if (sensitiveSession && !existing) {
-      const ok = window.confirm(t('bookmarks.sensitiveConfirm'));
-      if (!ok) return;
+      const text = t('bookmarks.sensitiveConfirm');
+      if (!(await ask({ text, yes: t('common.save') }))) return;
     }
     // Without a name the bar shows the icon alone. The lists still need some text.
     const name = draftTitle.trim();
