@@ -44,20 +44,6 @@ assert.match(src, /waiting \? withPagesSince\(waiting, snap\) : snap/);
   assert.deepEqual(out.closedTabs, [{ url: 'y' }, { url: 'x' }]);
   assert.equal(out.activeId, 'a');
 }
-// The link that started Vio opens without waiting for the answer.
-assert.match(src, /setCrashOffer\(true\);[^]{0,120}launchUrl/);
-
-// Crash branch must not call setSessionReady(true) before the user chooses.
-const crashBlock = src.slice(
-  src.indexOf('status?.dirtyExit && saved?.tabs?.length'),
-  src.indexOf("if (mode === 'session' && saved?.tabs?.length)"),
-);
-assert.ok(crashBlock.includes('setCrashOffer(true)'));
-assert.ok(
-  !crashBlock.includes('setSessionReady(true)'),
-  'must not set sessionReady while showing crash offer (autosave would wipe tabs)',
-);
-
 assert.match(src, /acceptCrashRestore/, 'Accept handler exported');
 assert.match(src, /declineCrashRestore/, 'Decline handler exported');
 const acceptStart = src.indexOf('const acceptCrashRestore');

@@ -828,7 +828,8 @@ declare global {
         askId: string,
         choice: { id: string; audio: boolean } | null,
       ) => Promise<{ ok: boolean }>;
-      launchUrl?: () => Promise<string | null>;
+      /** Links that started Vio. `listens`: from now on they come as events. */
+      launchUrls?: (listens?: boolean) => Promise<string[]>;
       browserImportList?: () => Promise<import('./lib/browserImport').BrowserProfile[]>;
       browserImportRun?: (
         id: string,

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, type Dispatch, type SetStateAction } from 'react';
+import { Suspense, type Dispatch, type SetStateAction } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { getWindowMode } from '../../lib/windowBoot';
 import { normalizeInput, useStore } from '../../store';
@@ -34,14 +34,6 @@ export function ShellOverlays({
   const patchSettings = useStore((s) => s.patchSettings);
   const showOnboarding =
     settings.onboardingDone === false && sessionReady && getWindowMode() === 'normal';
-
-  useEffect(() => {
-    if (!sessionReady || getWindowMode() !== 'normal') return;
-    // Only after the old tabs are back, or they would replace this one.
-    void window.shell?.launchUrl?.().then((url) => {
-      if (url) newTab(url);
-    });
-  }, [sessionReady, newTab]);
 
   return (
     <>

@@ -559,17 +559,16 @@ function markSessionCleanExit(reason) {
   }
 }
 
-// The link that started Vio, for example clicked in a mail program. Taken once, by the first window, which
-// opens the links clicked while it was still starting too.
+// The link that started Vio, for example clicked in a mail program, and those clicked while it was still
+// starting. The window asks for them before it is drawn, and once more when it listens for the next ones.
 const launch = readLaunchArgs(process.argv);
-const launchUrls = launch.url ? [launch.url] : [];
-let launchTaken = false;
-function takeLaunchUrl() {
-  if (launchTaken) return null;
-  launchTaken = true;
-  const [url, ...rest] = launchUrls;
-  for (const other of rest) mainWindow?.webContents.send('shell:open-url', { url: other });
-  return url || null;
+let launchUrls = launch.url ? [launch.url] : [];
+let windowListens = false;
+function takeLaunchUrls(listens) {
+  const urls = launchUrls;
+  launchUrls = [];
+  if (listens) windowListens = true;
+  return urls;
 }
 
 app.on('second-instance', (_e, argv, cwd) => {
@@ -585,7 +584,7 @@ app.on('second-instance', (_e, argv, cwd) => {
   const alive = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
   // A link from another program does not belong in a private or Tor window.
   const win = alive && windowMode.getWindowMeta(alive).mode === 'normal' ? alive : null;
-  if (url && !launchTaken && (win || !app.isReady())) {
+  if (url && !windowListens && (win || !app.isReady())) {
     launchUrls.push(url);
     return;
   }
@@ -751,7 +750,7 @@ const ipcDeps = {
   privacy,
   faviconCache,
   homeBg,
-  takeLaunchUrl,
+  takeLaunchUrls,
   perf,
   spellcheck,
 };

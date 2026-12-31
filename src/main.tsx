@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { afterBootFrame } from './lib/bootFrame';
+import { sessionBoot } from './lib/sessionBoot';
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/500.css';
 import '@fontsource/instrument-sans/600.css';
@@ -40,5 +41,9 @@ function loadDeferredStyles() {
   void import('./styles/settings.css');
 }
 
-afterBootFrame(() => createRoot(document.getElementById('root')!).render(<App />));
+// Usually known before the empty frame is on the screen. A slow answer does not hold the window.
+const tabs = Promise.race([sessionBoot(), new Promise((r) => setTimeout(r, 300))]);
+afterBootFrame(() => {
+  void tabs.then(() => createRoot(document.getElementById('root')!).render(<App />));
+});
 window.setTimeout(loadDeferredStyles, 400);

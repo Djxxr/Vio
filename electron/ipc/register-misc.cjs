@@ -32,7 +32,7 @@ function register(deps) {
     spellcheck,
     windowMode,
     BrowserWindow,
-    takeLaunchUrl,
+    takeLaunchUrls,
     guestWebContentsById,
   } = deps;
   const locale = require('../lib/locale.cjs');
@@ -63,7 +63,7 @@ function register(deps) {
   );
   ipcMain.handle(
     C.LAUNCH_URL,
-    wrapApp(() => takeLaunchUrl()),
+    wrapApp((_e, listens) => takeLaunchUrls(listens === true)),
   );
 
   ipcMain.handle(

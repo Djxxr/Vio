@@ -4,6 +4,7 @@ import { t as tr } from '../i18n/core';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -11,7 +12,7 @@ import {
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { adblockPageExceptions } from '../lib/adblockExceptions';
-import { setWindowBoot } from '../lib/windowBoot';
+import { getWindowMode, setWindowBoot } from '../lib/windowBoot';
 import { tabFromDetached } from '../lib/tabTearOff';
 import { EXT_PANEL, extPanelKey, panelForPage } from '../store/uiSlice';
 import { HOME_URL, isTabGroupColor, searchUrl, useStore } from '../store';
@@ -130,7 +131,8 @@ export function useIpcEvents({
     })),
   );
 
-  useEffect(() => {
+  // Before the first page asks for anything, also when a tab is there from the first moment.
+  useLayoutEffect(() => {
     void window.shell?.setLightSites?.(shellSettings.lightSites);
   }, [shellSettings.lightSites]);
 
@@ -206,7 +208,8 @@ export function useIpcEvents({
     () =>
       window.shell?.onExtensionsTabAction?.(({ webContentsId, action, value }) => {
         const s = useStore.getState();
-        if (action === 'debug') s.setDrivenPage(webContentsId, value as { names: string[]; paused: boolean });
+        if (action === 'debug')
+          s.setDrivenPage(webContentsId, value as { names: string[]; paused: boolean });
         const id = Object.entries(guestWc).find(([, wc]) => wc === webContentsId)?.[0];
         if (action === 'reopen') s.reopenClosedTab();
         if (!id) return;
@@ -315,7 +318,7 @@ export function useIpcEvents({
     void window.shell?.passwordsIdle?.(shellSettings.passwordsIdleMinutes);
   }, [shellSettings.passwordsIdleMinutes]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const rules = shellSettings.adblockCustomRules
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -519,6 +522,13 @@ export function useIpcEvents({
     });
     return () => off?.();
   }, [newTab, newTorTab, tabs, openTorTab]);
+  // Links clicked while the window was being drawn. The next ones come to the listener above.
+  useEffect(() => {
+    if (getWindowMode() !== 'normal') return;
+    void window.shell?.launchUrls?.(true).then((urls) => {
+      for (const url of urls) useStore.getState().newTab(url);
+    });
+  }, []);
 
   useEffect(() => {
     const off = window.shell?.onContextAction?.((payload) => {

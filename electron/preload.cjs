@@ -148,7 +148,7 @@ contextBridge.exposeInMainWorld('shell', {
     return () => ipcRenderer.removeListener('shell:screen-ask', handler);
   },
   screenRespond: (askId, choice) => ipcRenderer.invoke('shell:screen-respond', askId, choice),
-  launchUrl: () => ipcRenderer.invoke('shell:launch-url'),
+  launchUrls: (listens) => ipcRenderer.invoke('shell:launch-url', listens === true),
   browserImportList: () => ipcRenderer.invoke('shell:browser-import-list'),
   browserImportRun: (id, what) => ipcRenderer.invoke('shell:browser-import-run', id, what),
   bookmarksSaveExport: (html) => ipcRenderer.invoke('shell:bookmarks-save-export', html),
