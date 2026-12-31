@@ -31,6 +31,36 @@ session.saveSnapshot({
 raw = JSON.parse(fs.readFileSync(path.join(tmp, 'session.json'), 'utf8'));
 assert.equal(raw.dirtyExit, false, 'post-clean saveSnapshot must keep dirtyExit false');
 
+// A second window, then the power goes: its tabs are found among the closed windows, once.
+{
+  session._setRootForTests(null);
+  session._setRootForTests(tmp);
+  session.saveSnapshot({ tabs: [{ id: 'a', url: 'https://a.example/' }], activeId: 'a' });
+  const page = (url) => ({ tabs: [{ id: url, url }, { id: 'h', url: 'about:home' }] });
+  session.saveSecondary(7, page('https://second.example/'));
+  session.saveSecondary(8, page('https://third.example/'));
+  session.dropSecondary(8);
+  session.flushSync();
+  const closed = () => session.load().closedWindows.map((w) => w.tabs.map((t) => t.url));
+  assert.deepEqual(closed(), []);
+  session._setRootForTests(null);
+  session._setRootForTests(tmp);
+  assert.deepEqual(closed(), [['https://second.example/']]);
+  assert.equal(session.getStatus().dirtyExit, true);
+  session.saveSnapshot({ tabs: [{ id: 'a', url: 'https://a.example/' }] });
+  session.flushSync();
+  session._setRootForTests(null);
+  session._setRootForTests(tmp);
+  assert.deepEqual(closed(), [['https://second.example/']], 'not twice');
+  // An ordinary end puts them there once as well.
+  session.saveSecondary(9, page('https://fourth.example/'));
+  session.keepSecondaryWindows();
+  session.markCleanExit();
+  session._setRootForTests(null);
+  session._setRootForTests(tmp);
+  assert.deepEqual(closed(), [['https://fourth.example/'], ['https://second.example/']]);
+}
+
 session._setRootForTests(null);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('session-clean-exit.test.cjs OK');

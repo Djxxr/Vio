@@ -56,7 +56,7 @@ export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
     // Not sessionMarkClean, that is for a real clean quit; otherwise we weaken crash detection for this
     // session.
     if (saved?.tabs?.length) {
-      restoreSession(saved, true);
+      restoreSession(saved);
     } else {
       setSessionReady(true);
     }

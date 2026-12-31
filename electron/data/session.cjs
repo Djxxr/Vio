@@ -32,6 +32,7 @@ function sessionDir() {
 function _setRootForTests(dir) {
   rootOverride = dir || null;
   cached = null;
+  secondary.clear();
   crashOffer = false;
   crashOfferReady = false;
   cleanExitMarked = false;
@@ -64,6 +65,7 @@ function defaultSession() {
     tabs: [],
     closedTabs: [],
     closedWindows: [],
+    openWindows: [],
     window: { width: 1360, height: 900, isMaximized: false },
   };
 }
@@ -151,8 +153,8 @@ function normalize(raw) {
       return true;
     })
     .map((x) => ({ left: x.left, right: x.right, ratio: Math.min(80, Math.max(20, Number(x.ratio) || 50)) }));
-  const closedWindows = Array.isArray(raw.closedWindows)
-    ? raw.closedWindows
+  const windowList = (list) =>
+    (Array.isArray(list) ? list : [])
         .map((w) => {
           if (!w || typeof w !== 'object') return null;
           const tabs = Array.isArray(w.tabs)
@@ -162,8 +164,7 @@ function normalize(raw) {
           return { tabs, closedAt: Number(w.closedAt) || Date.now() };
         })
         .filter(Boolean)
-        .slice(0, MAX_CLOSED_WINDOWS)
-    : [];
+        .slice(0, MAX_CLOSED_WINDOWS);
   tabs.sort((a, b) => {
     if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
     return (a.index ?? 0) - (b.index ?? 0);
@@ -182,7 +183,8 @@ function normalize(raw) {
     groups,
     splits,
     closedTabs,
-    closedWindows,
+    closedWindows: windowList(raw.closedWindows),
+    openWindows: windowList(raw.openWindows),
     window: {
       x: typeof win.x === 'number' ? win.x : undefined,
       y: typeof win.y === 'number' ? win.y : undefined,
@@ -206,6 +208,10 @@ function load() {
   let raw = readFile(sessionPath());
   if (!raw) raw = readFile(prevPath());
   cached = normalize(raw);
+  if (cached.openWindows.length) {
+    cached.closedWindows = [...cached.openWindows, ...cached.closedWindows].slice(0, MAX_CLOSED_WINDOWS);
+    cached.openWindows = [];
+  }
   if (!crashOfferReady) {
     crashOffer = Boolean(cached.dirtyExit) && cached.tabs.length > 0;
     crashOfferReady = true;
@@ -296,29 +302,40 @@ function saveSnapshot(patch) {
 
 const secondary = new Map();
 
+const webTabs = (patch) =>
+  (Array.isArray(patch?.tabs) ? patch.tabs : []).filter((t) => t && !String(t.url || '').startsWith('about:'));
+
+// The other windows are on the disk too. After a sudden end they are found among the closed windows, like
+// after an ordinary one.
+function noteOpenWindows() {
+  const cur = load();
+  cur.openWindows = [...secondary.values()].map((patch) => ({ tabs: webTabs(patch) })).filter((w) => w.tabs.length);
+  scheduleFlush(1000);
+}
+
 function saveSecondary(windowId, patch) {
   secondary.set(windowId, patch);
+  noteOpenWindows();
   return { ok: true, count: Array.isArray(patch?.tabs) ? patch.tabs.length : 0, secondary: true };
 }
 
 function dropSecondary(windowId) {
-  secondary.delete(windowId);
+  if (secondary.delete(windowId)) noteOpenWindows();
 }
 
 function promoteSecondary(windowId) {
   const patch = secondary.get(windowId);
-  secondary.delete(windowId);
+  dropSecondary(windowId);
   if (patch) saveSnapshot(patch);
 }
 
 function keepSecondaryWindows() {
   for (const patch of secondary.values()) {
-    const tabs = (Array.isArray(patch?.tabs) ? patch.tabs : []).filter(
-      (t) => t && !String(t.url || '').startsWith('about:'),
-    );
+    const tabs = webTabs(patch);
     if (tabs.length) pushClosedWindow(tabs);
   }
   secondary.clear();
+  noteOpenWindows();
 }
 
 function markCleanExit() {

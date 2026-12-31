@@ -21,8 +21,8 @@ function tabsFromSaved(saved: SavedSession, opts?: { discardInactive?: boolean }
   }));
 }
 
-/** `later`: the answer came after a while, so pages opened since then stay, with their groups. */
-export function restoreSession(saved: SavedSession, later = false) {
+/** The answer can take a while, so pages opened since then stay, with their groups. */
+export function restoreSession(saved: SavedSession) {
   const groups: TabGroup[] = (saved.groups || [])
     .filter((g) => g && typeof g.id === 'string')
     .map((g) => ({
@@ -32,17 +32,17 @@ export function restoreSession(saved: SavedSession, later = false) {
       collapsed: Boolean(g.collapsed),
     }));
   const { tabGroups, splits, closedTabs } = useStore.getState();
-  useStore.getState().setTabGroups(later ? [...groups, ...tabGroups] : groups);
+  useStore.getState().setTabGroups([...groups, ...tabGroups]);
   const st = useStore.getState();
   st.restoreSessionTabs(
     tabsFromSaved(saved),
     saved.activeId,
-    [...(later ? closedTabs : []), ...(saved.closedTabs || [])],
-    later,
+    [...closedTabs, ...(saved.closedTabs || [])],
+    true,
   );
   st.setSplits([
     ...(saved.splits || []).map((x) => ({ ...x, ratio: clampRatio(x.ratio) })),
-    ...(later ? splits : []),
+    ...splits,
   ]);
 }
 
@@ -89,7 +89,7 @@ function openTabsOfLastTime(
       }
       if (mode === 'pages' && pages.length) {
         const tabs = pages.map((url, i) => pageTab({ url }, i === 0));
-        restoreSessionTabs(tabs, tabs[0].id, saved?.closedTabs || []);
+        restoreSessionTabs(tabs, tabs[0].id, saved?.closedTabs || [], true);
         return null;
       }
       if (saved?.closedTabs?.length) setClosedTabs(saved.closedTabs);

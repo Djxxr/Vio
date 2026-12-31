@@ -3,6 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.5.2
+
+### PL
+
+- Vio szybciej się uruchamia i szybciej otwiera link, którym je włączasz.
+- Linki klikane, gdy Vio dopiero się włącza, już nie przepadają.
+- Po nagłym zamknięciu link otwiera się od razu, a przywrócenie kart nie zamyka tych, które zdążysz otworzyć.
+- Po nagłym zamknięciu karty z drugiego okna znajdziesz wśród ostatnio zamkniętych okien.
+
+### EN
+
+- Vio starts sooner, and sooner opens the link you start it with.
+- Links clicked while Vio is still starting are no longer lost.
+- After a sudden end a link opens at once, and bringing the old tabs back keeps those you have opened since.
+- After a sudden end the tabs of a second window are among the recently closed windows.
+
 ## 0.5.1
 
 ### PL

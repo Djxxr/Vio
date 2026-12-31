@@ -61,6 +61,23 @@ assert.deepEqual(urls(), ['https://a.example/', 'https://b.example/']);
 assert.deepEqual([front().id, front().discarded], ['b', false]);
 assert.equal(S().tabs[0].discarded, true);
 
+// A slow answer: a page opened in the meantime stays, and stays in front.
+{
+  let go;
+  window.shell.sessionLoad = () => new Promise((r) => (go = () => r(saved)));
+  const slow = start({});
+  S().newTab('https://meanwhile.example/');
+  go();
+  await slow;
+  assert.deepEqual(urls(), [
+    'https://a.example/',
+    'https://b.example/',
+    'https://meanwhile.example/',
+  ]);
+  assert.equal(front().url, 'https://meanwhile.example/');
+  window.shell.sessionLoad = answer('saved');
+}
+
 // A link comes to the front, and the tab that was there loads when it is clicked.
 await start({ saved, links: ['https://link.example/', 'https://second.example/'] });
 assert.deepEqual(urls().slice(2), ['https://link.example/', 'https://second.example/']);
