@@ -206,7 +206,7 @@ export function useIpcEvents({
     () =>
       window.shell?.onExtensionsTabAction?.(({ webContentsId, action, value }) => {
         const s = useStore.getState();
-        if (action === 'debug') s.setDrivenPage(webContentsId, value as string[]);
+        if (action === 'debug') s.setDrivenPage(webContentsId, value as { names: string[]; paused: boolean });
         const id = Object.entries(guestWc).find(([, wc]) => wc === webContentsId)?.[0];
         if (action === 'reopen') s.reopenClosedTab();
         if (!id) return;

@@ -832,6 +832,21 @@
   width: 160px;
   cursor: pointer;
 }
+#root .exts-actions {
+  max-height: 220px;
+  margin: 8px 0;
+  overflow-y: auto;
+}
+#root .exts-actions li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 200px) 1fr;
+  gap: 12px;
+  margin: 3px 0;
+}
+#root .exts-actions time {
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
 #root .exts-errors li {
   display: flex;
   gap: 10px;

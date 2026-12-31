@@ -842,6 +842,9 @@
     "drivenTab": "{{name}} is driving this tab",
     "drivenStop": "Stop",
     "drivenHide": "Hide",
+    "drivenPaused": "{{name}} is waiting, the tab is yours",
+    "drivenResume": "Let it go on",
+    "drivenEnd": "End",
     "extNote": {
       "blocking": "This extension’s page blocking does not work in Vio — the built-in protection blocks ads.",
       "signIn": "Signing in through the browser account does not work.",
@@ -1118,6 +1121,30 @@
         "ramOf": "{{used}} of {{total}} GB"
       },
       "resize": "Resize"
+    }
+  },
+  "guard": {
+    "bank": "{{site}} is a bank",
+    "payment": "{{site}} is for paying",
+    "signin": "{{site}} is a sign-in page",
+    "text": "{{name}} wants to read, click and type here for you. Without an answer nothing will happen.",
+    "no": "Do not allow",
+    "once": "Only now",
+    "site": "Always here",
+    "title": "Guard",
+    "sites": "Allowed here without asking",
+    "noSites": "Vio will always ask before a bank, a payment or a sign-in page.",
+    "remove": "Ask again on {{site}}",
+    "actions": "Today on pages",
+    "noActions": "It has done nothing on pages today.",
+    "clear": "Clear the list",
+    "tab": "An extension is driving this tab",
+    "act": {
+      "click": "click",
+      "type": "typing",
+      "read": "reading the page",
+      "look": "picture of the page",
+      "open": "opening a page"
     }
   },
   "commands": {

@@ -549,6 +549,14 @@
 #root .tabs .tab:not(.pinned) {
   padding-inline: clamp(6px, 8cqi, 10px) 6px;
 }
+.tab-driven {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
 .tab-sound {
   display: grid;
   place-items: center;
@@ -1567,6 +1575,20 @@ html.tab-dragging iframe {
   font-size: var(--text-md);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.guard-pop {
+  width: 360px;
+}
+.guard-pop strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.guard-pop .perm-pop-text {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
 }
 .perm-pop-remember {
   display: flex;

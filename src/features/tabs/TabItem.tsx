@@ -3,10 +3,11 @@ import { motion } from 'motion/react';
 import { useSortable } from '@dnd-kit/sortable';
 import { getTabThumb } from '../../lib/tabThumbs';
 import { dropDragImage, prepareDragImage } from './systemDrag';
-import { Globe, Mic, Moon, Video, Volume2, VolumeX, X } from 'lucide-react';
+import { Globe, Mic, Moon, MousePointerClick, Video, Volume2, VolumeX, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { formatUrlPlain } from '../../lib/url-display';
 import { sleepTabNow } from '../../lib/tabDiscard';
+import { webContentsIdOf } from '../../lib/tabWebview';
 import { isInternalPageUrl, titleForInternalUrl } from '../../lib/tabNavigate';
 import { EASE_SPRING, type tabTransition } from '../../lib/motionPresets';
 import {
@@ -74,6 +75,11 @@ export function TabItem({
 }: TabItemProps) {
   const tr = useT();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useSortable({ id: t.id });
+  const driven = useStore((s) => {
+    // Almost always nobody drives anything, and then this must cost nothing.
+    for (const _ in s.drivenPages) return Boolean(s.drivenPages[webContentsIdOf(t.id) ?? -1]);
+    return false;
+  });
   const x = transform?.x ?? 0;
   const style = {
     originX: 0,
@@ -186,6 +192,16 @@ export function TabItem({
           >
             <Moon size={11} strokeWidth={1.75} />
           </button>
+        </span>
+      )}
+      {driven && (
+        <span
+          className="tab-driven"
+          role="img"
+          title={tr('guard.tab')}
+          aria-label={tr('guard.tab')}
+        >
+          <MousePointerClick size={12} strokeWidth={2} />
         </span>
       )}
       {(t.mic || t.camera || t.muted || t.audible) && !t.discarded && (

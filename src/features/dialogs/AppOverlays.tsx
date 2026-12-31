@@ -14,6 +14,7 @@ import { News } from '../news';
 import { LoginPrompt } from './LoginPrompt';
 import { UpdateBar } from '../update';
 import { DrivenPageBar } from './DrivenPageBar';
+import { GuardPrompt } from './GuardPrompt';
 import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
 
 export type AboutInfo = {
@@ -289,6 +290,7 @@ export function StageOverlays({
       <LoginPrompt />
       <ScreenPicker />
       <DrivenPageBar webContentsId={activeWcId} />
+      <GuardPrompt />
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />
       {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />

@@ -30,8 +30,8 @@ export const EXT_PANEL = 'extension-panel';
 
 export type UiSlice = {
   /** Pages (webContents ids) that extensions drive now, with the names of those extensions. */
-  drivenPages: Record<number, string[]>;
-  setDrivenPage: (webContentsId: number, names: string[]) => void;
+  drivenPages: Record<number, { names: string[]; paused: boolean }>;
+  setDrivenPage: (webContentsId: number, page: { names: string[]; paused: boolean }) => void;
   /** All open ones: a panel beside a tab in the background goes on working. */
   extPanels: ExtPanel[];
   /** webContents id of the page in front. */
@@ -81,10 +81,10 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
   frontPageId: null,
   drivenPages: {},
 
-  setDrivenPage: (webContentsId, names) =>
+  setDrivenPage: (webContentsId, page) =>
     set((s) => {
       const { [webContentsId]: _gone, ...rest } = s.drivenPages;
-      return { drivenPages: names.length ? { ...rest, [webContentsId]: names } : rest };
+      return { drivenPages: page.names.length ? { ...rest, [webContentsId]: page } : rest };
     }),
   setView: (v) => set({ view: v }),
   /** Settings are a tab like History or Bookmarks, so opening them never unloads the page. */

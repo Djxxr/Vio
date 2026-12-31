@@ -842,6 +842,9 @@
     "drivenTab": "{{name}} steruje tą kartą",
     "drivenStop": "Zatrzymaj",
     "drivenHide": "Ukryj",
+    "drivenPaused": "{{name}} czeka, karta jest twoja",
+    "drivenResume": "Pozwól dalej",
+    "drivenEnd": "Zakończ",
     "extNote": {
       "blocking": "Blokowanie stron przez to rozszerzenie nie działa w Vio — reklamy blokuje wbudowana ochrona.",
       "signIn": "Logowanie przez konto w przeglądarce nie działa.",
@@ -1118,6 +1121,30 @@
         "ramOf": "{{used}} z {{total}} GB"
       },
       "resize": "Zmień rozmiar"
+    }
+  },
+  "guard": {
+    "bank": "{{site}} to bank",
+    "payment": "{{site}} służy do płacenia",
+    "signin": "{{site}} to strona logowania",
+    "text": "{{name}} chce tu czytać, klikać i pisać za ciebie. Bez odpowiedzi nic się nie stanie.",
+    "no": "Nie pozwalaj",
+    "once": "Tylko teraz",
+    "site": "Zawsze tutaj",
+    "title": "Strażnik",
+    "sites": "Tu wolno bez pytania",
+    "noSites": "Przed bankiem, płatnością i logowaniem Vio zawsze zapyta.",
+    "remove": "Pytaj znów na {{site}}",
+    "actions": "Dziś na stronach",
+    "noActions": "Dziś nic nie robiło na stronach.",
+    "clear": "Wyczyść listę",
+    "tab": "Dodatek steruje tą kartą",
+    "act": {
+      "click": "kliknięcie",
+      "type": "pisanie",
+      "read": "czytanie strony",
+      "look": "zdjęcie strony",
+      "open": "otwarcie strony"
     }
   },
   "commands": {

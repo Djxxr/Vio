@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import { useT } from '../i18n';
 import { toast } from '../lib/toast';
@@ -23,6 +23,8 @@ export type ExtRow = {
   waiting?: { version: string; permissions: string[] };
   commands?: { name: string; description: string; shortcut: string }[];
   errors?: { text: string; count: number }[];
+  /** It may drive pages, the way Claude does. */
+  drives?: boolean;
 };
 
 /** What it reaches with the sites the user chose. */
@@ -176,6 +178,70 @@ function Shortcuts({ ext, reload }: { ext: ExtRow; reload: () => Promise<void> }
   );
 }
 
+type Guarded = Awaited<ReturnType<NonNullable<Window['shell']>['extensionsGuardInfo']>>;
+
+/** Where an extension may drive pages without asking, and what it did today. */
+function GuardInfo({ id }: { id: string }) {
+  const t = useT();
+  const [info, setInfo] = useState<Guarded | null>(null);
+  const load = useCallback(async () => {
+    setInfo((await window.shell?.extensionsGuardInfo?.(id)) ?? null);
+  }, [id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  if (!info) return null;
+  const forget = (site?: string) =>
+    void window.shell?.extensionsGuardForget?.(id, site).then(() => load());
+  const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+  return (
+    <>
+      <h3>{t('guard.title')}</h3>
+      <p>{t(info.sites.length ? 'guard.sites' : 'guard.noSites')}</p>
+      {info.sites.length ? (
+        <ul className="exts-sites">
+          {info.sites.map((site) => (
+            <li key={site}>
+              {site}
+              <button
+                type="button"
+                className="pg-icon"
+                aria-label={t('guard.remove', { site })}
+                title={t('guard.remove', { site })}
+                onClick={() => forget(site)}
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <h3>{t('guard.actions')}</h3>
+      {info.actions.length ? (
+        <>
+          <ul className="exts-actions">
+            {[...info.actions].reverse().map((a) => (
+              <li key={`${a.time} ${a.action} ${a.site}`}>
+                <time>{clock.format(a.time)}</time>
+                <span>{a.site}</span>
+                <span>
+                  {t(`guard.act.${a.action}`)}
+                  {a.count > 1 ? ` × ${a.count}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="pg-btn" onClick={() => forget()}>
+            {t('guard.clear')}
+          </button>
+        </>
+      ) : (
+        <p>{t('guard.noActions')}</p>
+      )}
+    </>
+  );
+}
+
 export function ExtensionDetails({
   ext,
   notes,
@@ -194,6 +260,7 @@ export function ExtensionDetails({
       <h3>{t('internal.extCan')}</h3>
       <ReachList reach={reachNow(ext)} />
       {ext.allSites ? <SiteAccess ext={ext} reload={reload} /> : null}
+      {ext.drives ? <GuardInfo id={ext.id} /> : null}
       {ext.enabled && ext.commands?.length ? <Shortcuts ext={ext} reload={reload} /> : null}
       {ext.errors?.length ? (
         <>

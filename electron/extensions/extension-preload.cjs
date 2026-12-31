@@ -239,6 +239,25 @@
           });
         }
       }
+      // An extension that can drive pages reaches them this way too, so the guard of Vio looks here as well.
+      if ((manifest.permissions || []).includes('debugger')) {
+        const guarded = (api, name, action, tabIdOf) => {
+          const native = api?.[name];
+          if (!native) return;
+          define(api, name, (...args) => {
+            const done = typeof args.at(-1) === 'function' ? args.pop() : null;
+            const answer = call('vio.guard', [tabIdOf(args) ?? null, action]).then(() =>
+              native.apply(api, args),
+            );
+            if (!done) return answer;
+            answer.then(done, () => done());
+          });
+        };
+        const first = (args) => (typeof args[0] === 'number' ? args[0] : null);
+        guarded(chrome.scripting, 'executeScript', 'read', (args) => args[0]?.target?.tabId);
+        guarded(chrome.tabs, 'executeScript', 'read', first);
+        guarded(chrome.tabs, 'sendMessage', 'message', first);
+      }
       if (may.includes('tabCapture')) {
         fill('tabCapture', {
           getMediaStreamId: method('tabCapture.getMediaStreamId'),

@@ -1067,6 +1067,19 @@ declare global {
       extensionsPanelClosed: (id: string, tabId?: number) => Promise<void>;
       /** Takes a page back from the extensions that drive it. */
       extensionsStopDebug: (webContentsId: number) => Promise<void>;
+      /** Holds the extensions that drive this page, or lets them go on. */
+      extensionsGuardPause: (webContentsId: number, on: boolean) => Promise<void>;
+      extensionsGuardAnswer: (askId: string, said: 'once' | 'site' | 'no') => Promise<void>;
+      extensionsGuardInfo: (id: string) => Promise<{
+        sites: string[];
+        actions: { site: string; action: string; time: number; count: number }[];
+      }>;
+      /** Without a site: clears the list of actions. */
+      extensionsGuardForget: (id: string, site?: string) => Promise<void>;
+      /** Only `askId`: the question is over. */
+      onExtensionsGuardAsk: (
+        cb: (ask: { askId: string; name?: string; site?: string; kind?: string }) => void,
+      ) => () => void;
       onExtensionsTabAction: (
         cb: (payload: { webContentsId: number; action: string; value?: unknown }) => void,
       ) => () => void;

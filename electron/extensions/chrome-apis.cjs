@@ -18,6 +18,7 @@ const WINDOW_CURRENT = -2;
  */
 function addChromeApis(deps) {
   const { api, tellWindow, tabPlace, history, bookmarks, downloads, bookmarksChanged } = deps;
+  const { guardPage } = deps;
   const { router, store } = api.ctx;
   const handle = (name, fn, { permission } = {}) =>
     router.handle(name, (event, ...args) => {
@@ -198,6 +199,7 @@ function addChromeApis(deps) {
     if (!mayReach(extension, tab.getURL()) && !clickedHere(extension, tab)) {
       throw new Error("Either the '<all_urls>' or 'activeTab' permission is required.");
     }
+    if (hasPermission(extension, 'debugger')) await guardPage(extension, tab, 'look');
     const image = await tab.capturePage();
     if (image.isEmpty()) throw new Error('Failed to capture tab: view is invisible');
     if (options?.format === 'png') return image.toDataURL();

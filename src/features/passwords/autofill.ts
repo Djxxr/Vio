@@ -88,6 +88,11 @@ export function closeAutofillMenu(tabId?: string) {
   send(menu.el, { type: 'menu', open: false, done: true });
 }
 
+const isDriven = (el: WebviewEl) => {
+  const id = el.getWebContentsId?.();
+  return id != null && Boolean(useStore.getState().drivenPages[id]);
+};
+
 export async function generatePassword(maxLength = 0): Promise<string> {
   const res = await window.shell?.passwordsGenerate?.({
     ...useStore.getState().settings.passwordsGenerator,
@@ -274,6 +279,9 @@ export function onAutofillMessage(
   if (msg.type === 'ready') return sendAutofillConfig(tab, el);
   if (!settings.passwordsEnabled) return;
   saveOfferHandler = onSaveOffer;
+  // An extension that drives the page could pick an account in the menu and read the password.
+  if ((msg.type === 'field' || msg.type === 'key') && isDriven(el))
+    return closeAutofillMenu(tab.id);
   const origin = httpsOrigin(el);
   switch (msg.type) {
     case 'field':

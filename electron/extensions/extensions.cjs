@@ -21,6 +21,7 @@ const shortcuts = require('./shortcuts.cjs');
 const sidePanel = require('./side-panel.cjs');
 const { addChromeApis } = require('./chrome-apis.cjs');
 const tabDebugger = require('./tab-debugger.cjs');
+const { createPageGuard } = require('./page-guard.cjs');
 const tabGroups = require('./tab-groups.cjs');
 const nativeHost = require('./native-host.cjs');
 const webAuth = require('./web-auth.cjs');
@@ -408,6 +409,7 @@ function list() {
       allSites,
       reach,
       sites: Array.isArray(r.sites) ? r.sites : null,
+      drives: (r.permissions || []).includes('debugger'),
       commands: commands.filter((c) => c.id === r.id),
       errors: errorsOf.get(r.id) || [],
       canUpdate: Boolean(
@@ -557,6 +559,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       iconRel: pinnedMeta.iconRel || null,
       granted: previous?.granted,
       sites: previous?.sites,
+      guardSites: previous?.guardSites,
       shortcuts: previous?.shortcuts,
       installEvent: previous
         ? { reason: 'update', previousVersion: previous.version }
@@ -1299,6 +1302,43 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
     wrapApp((_e, webContentsId) => debuggers?.stop(Number(webContentsId))),
   );
   ipcMain.handle(
+    'shell:extensions-guard-pause',
+    wrapApp((_e, webContentsId, on) => debuggers?.pause(Number(webContentsId), on === true)),
+  );
+  ipcMain.handle(
+    'shell:extensions-guard-answer',
+    wrapApp((e, askId, said) => {
+      const asked = guardAnswers.get(String(askId));
+      if (asked?.host !== e.sender) return;
+      asked.done(said === 'once' || said === 'site' ? said : 'no');
+    }),
+  );
+  ipcMain.handle(
+    'shell:extensions-guard-info',
+    wrapApp((_e, id) => {
+      const rec = records.find((r) => r.id === String(id));
+      const chromeId = loadedMain.get(rec?.id)?.id;
+      return {
+        sites: rec?.guardSites || [],
+        actions: chromeId ? pageGuard?.actions(chromeId) || [] : [],
+      };
+    }),
+  );
+  ipcMain.handle(
+    'shell:extensions-guard-forget',
+    wrapApp((_e, id, site) => {
+      const rec = records.find((r) => r.id === String(id));
+      if (!rec) return;
+      if (site) {
+        rec.guardSites = (rec.guardSites || []).filter((s) => s !== String(site));
+        saveStore();
+      } else {
+        const chromeId = loadedMain.get(rec.id)?.id;
+        if (chromeId) pageGuard?.forgetActions(chromeId);
+      }
+    }),
+  );
+  ipcMain.handle(
     'shell:extensions-open-action',
     wrapApp((e, id, opts) =>
       openAction(String(id || ''), opts && typeof opts === 'object' ? opts : {}, windowOf(e)),
@@ -1335,6 +1375,11 @@ let panels = null;
 const shownPanels = new Map();
 let groups = null;
 let debuggers = null;
+let pageGuard = null;
+/** How long the guard waits for an answer before it takes it as a no. */
+const GUARD_ASK_MS = 60_000;
+const guardAnswers = new Map();
+let guardAsks = 0;
 let nativeHosts = null;
 // Where each page stands on the tab bar, as its window told.
 const tabPlaces = new Map();
@@ -1479,6 +1524,7 @@ function initChromeApi(opts = {}) {
       api: chromeExtApi,
       tabPlace: (id) => tabPlaces.get(id),
       tellWindow,
+      guardPage: (...args) => debuggers.passOther(...args),
       requestPermissions: askExtensionPermissions,
       removePermissions: dropExtensionPermissions,
     });
@@ -1490,6 +1536,46 @@ function initChromeApi(opts = {}) {
       each: (event, argsFor) =>
         each(event, (ext) => argsFor(ext, (name) => access.hasPermission(ext, name))),
     });
+    const nameOf = (ext) => String(recordOf(ext.id)?.name || ext.name).slice(0, 60);
+    pageGuard = createPageGuard({
+      ask: (ext, tab, where) =>
+        new Promise((resolve) => {
+          const win = store.tabToWindow.get(tab);
+          if (!win || win.isDestroyed()) return resolve('no');
+          const askId = `guard-${++guardAsks}`;
+          const done = (said) => {
+            clearTimeout(timer);
+            tab.off('destroyed', gone);
+            if (!guardAnswers.delete(askId)) return;
+            if (!win.isDestroyed()) win.webContents.send('shell:extensions-guard-ask', { askId });
+            resolve(said);
+          };
+          const gone = () => done('no');
+          const timer = setTimeout(gone, GUARD_ASK_MS);
+          tab.once('destroyed', gone);
+          guardAnswers.set(askId, { host: win.webContents, done });
+          win.webContents.send('shell:extensions-guard-ask', {
+            askId,
+            name: nameOf(ext),
+            ...where,
+          });
+        }),
+      allowedSites: (id) => recordOf(id)?.guardSites || [],
+      allowSite: (id, site) => {
+        const rec = recordOf(id);
+        if (!rec) return;
+        rec.guardSites = [...new Set([...(rec.guardSites || []), site])].sort();
+        saveStore();
+      },
+    });
+    handle(
+      'vio.guard',
+      async ({ extension }, tabId, action) => {
+        const tab = tabId == null ? store.getActiveTabOfCurrentWindow() : store.getTabById(tabId);
+        await debuggers.passOther(extension, tab, action === 'message' ? 'message' : 'read');
+      },
+      { permission: 'debugger' },
+    );
     debuggers = tabDebugger.register({
       handle,
       ses,
@@ -1497,12 +1583,9 @@ function initChromeApi(opts = {}) {
       mayReach: access.mayReach,
       hasPermission: access.hasPermission,
       sendEvent: router.sendEvent.bind(router),
-      tell: (tab, users) =>
-        tellWindow(
-          tab,
-          'debug',
-          users.map((u) => String(recordOf(u.id)?.name || u.name).slice(0, 60)),
-        ),
+      guard: pageGuard,
+      tell: (tab, users, paused) =>
+        tellWindow(tab, 'debug', { names: users.map((u) => nameOf(u)), paused }),
       released: (tab) => require('../windows/light-pages.cjs').again(tab),
     });
     nativeHosts = nativeHost.register({ handle });

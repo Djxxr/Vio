@@ -4,6 +4,8 @@
 // way). It reaches as far as the user allowed the extension, only in normal tabs, and Vio says so on
 // the screen for as long as it lasts.
 
+const { actionOf } = require('./page-guard.cjs');
+
 const DOMAINS = new Set([
   'Accessibility',
   'Animation',
@@ -74,13 +76,33 @@ const isHeld = (wc) => held.has(wc);
 
 /**
  * @param {object} deps
- * @param {(tab: Electron.WebContents, users: { id: string, name: string }[]) => void} deps.tell
+ * @param {(tab: Electron.WebContents, users: { id: string, name: string }[], paused: boolean) => void} deps.tell
+ * @param {ReturnType<import('./page-guard.cjs').createPageGuard>} deps.guard
  * @param {(tab: Electron.WebContents) => void} deps.released  what Vio itself had set may be gone
  */
-function register({ handle, ses, store, mayReach, hasPermission, sendEvent, tell, released }) {
+function register({
+  handle,
+  ses,
+  store,
+  mayReach,
+  hasPermission,
+  sendEvent,
+  tell,
+  released,
+  guard,
+}) {
   const permission = { permission: 'debugger' };
   // webContents -> extension id -> extension
   const users = new Map();
+  // The guard may have to ask the user, and what comes after the question must stay after it.
+  const turns = new WeakMap();
+  const passInTurn = (extension, tab) => {
+    const turn = (turns.get(tab) || Promise.resolve())
+      .catch(() => {})
+      .then(() => guard.pass(extension, tab));
+    turns.set(tab, turn);
+    return turn;
+  };
 
   const usable = (tab) =>
     tab && !tab.isDestroyed() && tab.getType() === 'webview' && tab.session === ses;
@@ -105,13 +127,16 @@ function register({ handle, ses, store, mayReach, hasPermission, sendEvent, tell
     tell(
       tab,
       [...(users.get(tab)?.values() || [])].map(({ id, name }) => ({ id, name })),
+      guard.isPaused(tab),
     );
 
   function listen(tab) {
     const dbg = tab.debugger;
     const onMessage = (_event, method, params, sessionId) => {
       for (const extension of users.get(tab)?.values() || []) {
-        if (!reaches(extension, tab)) continue;
+        if (!reaches(extension, tab) || !guard.mayHear(extension, tab, method, params)) continue;
+        // Raw headers: they hold the cookies that a page itself may not read.
+        if (/^Network\..*ExtraInfo$/.test(method) && !hasPermission(extension, 'cookies')) continue;
         const source = { tabId: tab.id, ...(sessionId ? { sessionId } : {}) };
         sendEvent(extension.id, 'debugger.onEvent', source, method, params);
       }
@@ -132,6 +157,7 @@ function register({ handle, ses, store, mayReach, hasPermission, sendEvent, tell
     const gone = [...(users.get(tab)?.keys() || [])];
     users.delete(tab);
     held.delete(tab);
+    guard.setPaused(tab, false);
     tab.__vioStopDebug?.();
     delete tab.__vioStopDebug;
     for (const id of gone) sendEvent(id, 'debugger.onDetach', { tabId: tab.id }, reason);
@@ -156,9 +182,12 @@ function register({ handle, ses, store, mayReach, hasPermission, sendEvent, tell
 
   handle(
     'debugger.attach',
-    ({ extension }, target) => {
+    async ({ extension }, target) => {
       const tab = tabOf(target);
       if (!reaches(extension, tab)) throw new Error('Cannot access contents of the page.');
+      await passInTurn(extension, tab);
+      if (!reaches(extension, tabOf(target)))
+        throw new Error('Cannot access contents of the page.');
       const mine = users.get(tab) || new Map();
       if (mine.has(extension.id))
         throw new Error(`Another debugger is already attached to the tab with id: ${tab.id}.`);
@@ -183,10 +212,12 @@ function register({ handle, ses, store, mayReach, hasPermission, sendEvent, tell
   );
   handle(
     'debugger.sendCommand',
-    ({ extension }, target, method, params) => {
-      const tab = attachedTab(extension, target);
+    async ({ extension }, target, method, params) => {
       const no = refusal(method, params, { mayUseCookies: hasPermission(extension, 'cookies') });
       if (no) throw new Error(no);
+      await passInTurn(extension, attachedTab(extension, target));
+      const tab = attachedTab(extension, target);
+      guard.note(extension, tab, actionOf(method, params));
       const answer = tab.debugger.sendCommand(method, params || {}, target.sessionId || undefined);
       if (method !== 'Page.captureScreenshot') return answer;
       // The picture is taken from the next frame, and a still page behind another tab draws none.
@@ -212,7 +243,21 @@ function register({ handle, ses, store, mayReach, hasPermission, sendEvent, tell
   );
 
   return {
-    /** The user pressed "Stop" on the bar. */
+    /** The user holds the extension on this tab, or lets it go on. */
+    pause: (tabId, on) => {
+      const tab = store.getTabById(tabId);
+      if (!users.has(tab)) return;
+      guard.setPaused(tab, on);
+      show(tab);
+    },
+    /** Scripts, messages and pictures of an extension that drives pages go through the same guard. */
+    async passOther(extension, tab, action) {
+      if (!usable(tab) || !/^https?:/i.test(tab.getURL())) return;
+      if (action === 'message' && !users.get(tab)?.has(extension.id)) return;
+      await passInTurn(extension, tab);
+      guard.note(extension, tab, action === 'message' ? '' : action);
+    },
+    /** The user ended it for this tab. */
     stop: (tabId) => {
       const tab = store.getTabById(tabId);
       if (users.has(tab)) end(tab, 'canceled_by_user');

@@ -386,6 +386,18 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.invoke('shell:extensions-panel-closed', id, tabId),
   extensionsStopDebug: (webContentsId) =>
     ipcRenderer.invoke('shell:extensions-stop-debug', webContentsId),
+  extensionsGuardPause: (webContentsId, on) =>
+    ipcRenderer.invoke('shell:extensions-guard-pause', webContentsId, on),
+  extensionsGuardAnswer: (askId, said) =>
+    ipcRenderer.invoke('shell:extensions-guard-answer', askId, said),
+  extensionsGuardInfo: (id) => ipcRenderer.invoke('shell:extensions-guard-info', id),
+  extensionsGuardForget: (id, site) =>
+    ipcRenderer.invoke('shell:extensions-guard-forget', id, site),
+  onExtensionsGuardAsk: (cb) => {
+    const handler = (_e, payload) => cb(payload);
+    ipcRenderer.on('shell:extensions-guard-ask', handler);
+    return () => ipcRenderer.removeListener('shell:extensions-guard-ask', handler);
+  },
   onExtensionsTabAction: (cb) => {
     const handler = (_e, payload) => cb(payload);
     ipcRenderer.on('shell:extensions-tab-action', handler);
