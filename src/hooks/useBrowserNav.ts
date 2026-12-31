@@ -1,3 +1,4 @@
+import { navOf } from '../lib/webNav';
 import {
   useCallback,
   useEffect,
@@ -232,9 +233,7 @@ export function useBrowserNav({
     let webForward = false;
     if (!isInternalAbout) {
       try {
-        const el = currentView();
-        webBack = Boolean(el?.canGoBack?.());
-        webForward = Boolean(el?.canGoForward?.());
+        ({ back: webBack, forward: webForward } = navOf(activeTabId, currentView()));
       } catch {}
     }
     refreshNavFlags(activeTabId, webBack, webForward);

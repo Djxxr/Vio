@@ -153,4 +153,27 @@ assert.deepEqual([look().theme, look().themeDarkPick], ['graphite', 'ocean']);
   assert.deepEqual(look().forgetSites, []);
 }
 
+// Only a change of what is saved is written: bringing a tab to the front is not.
+{
+  let writes = 0;
+  const setItem = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = (k, v) => {
+    if (k === PERSIST_KEY) writes += 1;
+    setItem(k, v);
+  };
+  useStore.getState().patchSettings({ clock24h: true });
+  assert.equal(writes, 1);
+  const { newTab, setActive } = useStore.getState();
+  newTab('https://a.example/');
+  newTab('https://b.example/');
+  setActive(useStore.getState().tabs[0].id);
+  assert.equal(writes, 1, 'tabs do not write the settings');
+  useStore.getState().setShortcuts([]);
+  assert.equal(writes, 2);
+  assert.deepEqual(JSON.parse(mem.get(PERSIST_KEY)).state.shortcuts, []);
+  useStore.getState().patchSettings({ clock24h: false });
+  assert.equal(JSON.parse(mem.get(PERSIST_KEY)).state.settings.clock24h, false);
+  globalThis.localStorage.setItem = setItem;
+}
+
 console.log('store-persist-hydrate.test.mjs: ok');

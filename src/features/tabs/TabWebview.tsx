@@ -11,6 +11,7 @@ import { noteTabMedia } from '../media/mediaPlayers';
 import { noteTabLoading } from '../omnibox/tabLoading';
 import { forgetPageLanguage, lookAtLanguage } from '../translate/state';
 import { forgetArticle } from '../reader/state';
+import { forgetNav, navOf } from '../../lib/webNav';
 import { closeAutofillMenu, onAutofillMessage, sendAutofillConfig } from '../passwords';
 import type { SaveOffer } from '../../lib/saveOffer';
 import { applyCinemaGlow } from '../../lib/cinemaGlow';
@@ -250,6 +251,8 @@ function TabWebviewInner({
       noteTabLoading(tab.id, false);
       forgetPageLanguage(tab.id);
       forgetArticle(tab.id);
+      forgetNav(tab.id);
+      pageRef.current = { url: '', title: '' };
     };
   }, [tab.id]);
   const onNavRef = useRef(onNav);
@@ -303,13 +306,14 @@ function TabWebviewInner({
     if (changed && ref.current) applyCinemaGlow(ref.current, tab, youtubeGlow);
   }, [youtubeGlow, tab]);
 
+  // Every question to the webview stops the whole window until the main process answers, so what the
+  // events already told is kept here, also when another tab comes to the front.
+  const pageRef = useRef({ url: '', title: '' });
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-
-    // Every question to the webview stops the whole window until the main process answers, so what the
-    // events already told is kept here.
-    const page = { url: '', title: '' };
+    const page = pageRef.current;
     const pageUrl = () => {
       if (!page.url) page.url = el.getURL();
       return page.url;
@@ -326,7 +330,11 @@ function TabWebviewInner({
         // Do not bump lastActiveAt here, that forced store updates on every did-stop-loading / title
         // event and re-rendered the whole chrome.
         if (Object.keys(patch).length) updateTab(tab.id, patch);
-        if (active && navigated) onNavRef.current(el.canGoBack(), el.canGoForward(), url, title);
+        if (navigated) forgetNav(tab.id);
+        if (active && navigated) {
+          const { back, forward } = navOf(tab.id, el);
+          onNavRef.current(back, forward, url, title);
+        }
         if (
           tab.mode !== 'tor' &&
           title &&
@@ -711,12 +719,11 @@ function TabWebviewInner({
     const el = ref.current;
     if (!el || !active) return;
     try {
-      onNavRef.current(
-        el.canGoBack(),
-        el.canGoForward(),
-        el.getURL(),
-        el.getTitle() || t('tabs.untitled'),
-      );
+      const page = pageRef.current;
+      page.url ||= el.getURL();
+      page.title ||= shortTitle(el.getTitle());
+      const { back, forward } = navOf(tab.id, el);
+      onNavRef.current(back, forward, page.url, page.title || t('tabs.untitled'));
     } catch {}
   }, [active]);
 

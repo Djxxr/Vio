@@ -91,6 +91,26 @@ type PersistSnapshot = {
   version?: number;
 };
 
+/** The parts of the state as they were last written. */
+let written: unknown[] = [];
+/** In a private window the settings are written without the zoom of its sites. */
+let forDisk: { from?: Settings; settings?: Settings } = {};
+
+function settingsForDisk(settings: Settings): Settings {
+  if (!isPrivateWindow() && !isTorWindow()) return settings;
+  if (forDisk.from !== settings || forDisk.settings?.zoomFactors !== savedZoomFactors)
+    forDisk = { from: settings, settings: { ...settings, zoomFactors: savedZoomFactors } };
+  return forDisk.settings!;
+}
+
+const partsForDisk = (s: StoreState) => ({
+  // Zoom is stored per site, so in a private or Tor window it would leave the site's name on disk.
+  settings: settingsForDisk(s.settings),
+  bangs: s.bangs,
+  shortcuts: s.shortcuts,
+  sideApps: s.sideApps,
+});
+
 const safePersistStorage = {
   getItem: (name: string): PersistSnapshot | null => {
     let raw: string | null;
@@ -122,8 +142,13 @@ const safePersistStorage = {
     }
   },
   setItem: (name: string, value: PersistSnapshot) => {
+    // Called after every change of anything, a tab brought to the front included. Writing the same again
+    // costs time here and makes every other window read its settings anew.
+    const parts = Object.values(value.state);
+    if (parts.length === written.length && parts.every((part, i) => part === written[i])) return;
     try {
       localStorage.setItem(name, JSON.stringify(value));
+      written = parts;
     } catch (err) {
       console.warn('[persist] setItem failed', err);
     }
@@ -149,16 +174,7 @@ export const useStore = create<StoreState>()(
     {
       name: PERSIST_KEY,
       storage: safePersistStorage,
-      partialize: (s) => ({
-        // Zoom is stored per site, so in a private or Tor window it would leave the site's name on disk.
-        settings:
-          isPrivateWindow() || isTorWindow()
-            ? { ...s.settings, zoomFactors: savedZoomFactors }
-            : s.settings,
-        bangs: s.bangs,
-        shortcuts: s.shortcuts,
-        sideApps: s.sideApps,
-      }),
+      partialize: partsForDisk,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
         let mergedSettings: Settings = { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) };
@@ -236,7 +252,10 @@ useStore.subscribe((s, prev) => {
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
-    if (e.key === PERSIST_KEY && e.newValue) void useStore.persist.rehydrate();
+    if (e.key !== PERSIST_KEY || !e.newValue) return;
+    void useStore.persist.rehydrate();
+    // It came from there, so it does not go back: two windows would write in turns for ever.
+    written = Object.values(partsForDisk(useStore.getState()));
   });
 }
 
