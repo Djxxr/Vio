@@ -61,9 +61,12 @@ Also inside:
 - **Ad blocking:** filter lists that update daily, YouTube support and exceptions for single sites
 - **Private windows:** cookies, cache and history live only in memory and disappear with the window
 - **Tor windows:** a separate session through the Tor network, with bridges
+- **Guard:** when an extension drives a page for you, Vio shows it, stops it with one click and asks before a bank, a payment or a sign-in page
+- **Reading mode:** an article without the rest of the page, also read aloud by your computer
+- **Hide an element** of a page for good, and **forget a site** when you close its last tab
 - **Import:** bookmarks, history and extensions from Chrome, Edge, Brave, Opera, Vivaldi, Firefox and more
 - **Chrome extensions:** install them from the Chrome Web Store, choose the sites each one works on, use their side panels and shortcuts
-- **Tabs:** groups, a switcher with thumbnails, sleeping and archiving of tabs you don't use
+- **Tabs:** at the top or on the side, groups, a switcher with thumbnails, sleeping and archiving of tabs you don't use
 - **Two pages side by side**, and a second account on the same site with its own sign-in
 - **Translation on your computer:** the text of a page is not sent anywhere
 - **Screenshots:** an area, the visible part or the whole page, with blur and arrows

@@ -17,6 +17,8 @@ Electron main (electron/main.cjs)
   ├─ electron/data/              — bookmarks, history, notes, downloads, session, import
   ├─ electron/windows/           — windows, guests, context menu, picture in picture
   ├─ electron/system/            — updates, default browser, spellcheck, metrics
+  ├─ electron/reader/            — reading mode: the article out of the page, its pictures
+  ├─ electron/hide/              — elements of pages that the user hid
   ├─ electron/lib/               — small helpers used by several of the above
   └─ BrowserWindow → preload.cjs → React UI (src/)
 
@@ -69,5 +71,8 @@ A new channel is added in three places: `electron/ipc/channels.cjs`, `electron/p
 | Chrome UA brands                          | `electron/privacy/ua-brands.cjs`                                                            |
 | History / notes on disk                   | `electron/data/history.cjs`, `electron/data/notes.cjs` (atomic write)                       |
 | Bookmarks export                          | `electron/ipc/register-bookmarks.cjs` (atomic)                                              |
+| Guard of pages driven by an extension     | `electron/extensions/page-guard.cjs`, `guarded-sites.cjs`, `tab-debugger.cjs`               |
+| When Tor ends                             | `electron/tor/tor-users.cjs`                                                                |
+| Forgetting a site after closing           | `electron/data/forget-sites.cjs`, `src/features/forget`                                     |
 | A new protection                          | `electron/privacy/privacy.cjs`, the table in `ProtectionTable.tsx`, `test/shields.test.cjs` |
 | Panel crash isolation                     | `src/components/ErrorBoundary.tsx`                                                          |

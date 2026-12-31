@@ -3,6 +3,46 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.5.0
+
+### PL
+
+- Strażnik: gdy dodatek taki jak Claude steruje stroną, widać ramkę i jednym kliknięciem go zatrzymasz. Przed bankiem, płatnością i logowaniem Vio pyta o zgodę.
+- Lżej: strona startowa zużywa kilka razy mniej procesora, okno pojawia się szybciej, a Vio zajmuje trochę mniej pamięci.
+- Tryb czytania (F9): sam tekst artykułu w wybranej wielkości i kolorze, także czytany na głos przez Twój komputer.
+- Karty z boku okna, jeśli tak wolisz: prawy przycisk na pasku kart. Zwężone pokazują same ikony.
+- „Ukryj ten element” w menu strony: znika na stałe, a w panelu tarczy możesz go przywrócić.
+- „Zapominaj po zamknięciu” w panelu tarczy: strona traci ciasteczka, dane i zalogowanie, gdy zamkniesz jej ostatnią kartę.
+- Naprawione: po zamknięciu pierwszego z kilku okien karty z pozostałego nie wracały po ponownym uruchomieniu.
+- Zamknięte okno Tor zapomina wszystko od razu, a zamknięcie karty Tor w jednym oknie nie rozłącza Tora w drugim.
+- Aplikacje boczne w oknie prywatnym mają osobne logowanie, które znika razem z oknem.
+- To, co wpisujesz w pasku adresu, nie zostaje na dysku.
+- „Wyczyść dane przeglądania” usuwa też ciasteczka i zapisane pliki stron, jeśli to zaznaczysz.
+- Link z innego programu nie otwiera się już w oknie prywatnym.
+- Naprawione: na nowej karcie nie działały skróty takie jak Ctrl+H, Ctrl+J i Ctrl+Shift+Del, a Ctrl+U otwierał pustą kartę.
+- Okienka zamykasz klawiszem Esc, a poziom ochrony wybrany z listy poleceń naprawdę się włącza.
+- Prostsze ustawienia strony startowej. Zniknęły przełączniki, które nic nie robiły, a suwaki przezroczystości działają w menu.
+- Nowszy silnik z poprawkami bezpieczeństwa.
+
+### EN
+
+- Guard: when an extension like Claude drives a page, there is a frame around it and one click stops it. Vio asks before a bank, a payment and a sign-in page.
+- Lighter: the start page uses several times less processor, the window appears sooner and Vio takes a little less memory.
+- Reading mode (F9): only the text of an article, in the size and color you choose, also read aloud by your computer.
+- Tabs on the side of the window, if you like them there: right-click the tab bar. When narrow, they show only icons.
+- "Hide this element" in the menu of a page: it stays hidden, and the shield panel brings it back.
+- "Forget after closing" in the shield panel: a site loses its cookies, data and sign-in when you close its last tab.
+- Fixed: after closing the first of several windows, the tabs of the remaining one did not come back at the next start.
+- A closed Tor window forgets everything at once, and closing a Tor tab in one window no longer disconnects Tor in another.
+- Side apps in a private window have a sign-in of their own, gone together with the window.
+- What you type in the address bar does not stay on the disk.
+- "Clear browsing data" also removes cookies and saved files of pages, if you tick them.
+- A link from another program no longer opens in a private window.
+- Fixed: on a new tab shortcuts like Ctrl+H, Ctrl+J and Ctrl+Shift+Del did nothing, and Ctrl+U opened an empty tab.
+- Dialogs close with Esc, and a protection level chosen from the command list really switches on.
+- Simpler settings of the start page. Switches that did nothing are gone, and the transparency sliders work in menus.
+- A newer engine with security fixes.
+
 ## 0.4.8
 
 ### PL
