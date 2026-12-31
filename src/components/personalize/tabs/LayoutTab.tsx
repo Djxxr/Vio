@@ -10,7 +10,6 @@ import {
   searchHome,
   useStore,
   type HomeClockStyle,
-  type HomeDensity,
   type HomeLayoutPreset,
   type SearchEngine,
 } from '../../../store';
@@ -68,19 +67,6 @@ export function LayoutTab({ reduced }: { reduced: boolean }) {
           <AlignCenter size={15} strokeWidth={1.75} />
           {t('home.personalize.centerAll')}
         </button>
-      </PzSection>
-
-      <PzSection title={t('home.personalize.density')}>
-        <Segmented
-          value={settings.homeDensity}
-          aria-label={t('home.personalize.density')}
-          options={[
-            { id: 'compact', label: t('home.personalize.densityCompact') },
-            { id: 'comfortable', label: t('home.personalize.densityComfortable') },
-            { id: 'spacious', label: t('home.personalize.densitySpacious') },
-          ]}
-          onChange={(id) => patchSettings({ homeDensity: id as HomeDensity })}
-        />
       </PzSection>
 
       <PzSection title={t('home.personalize.visibility')}>
@@ -175,7 +161,6 @@ export function LayoutTab({ reduced }: { reduced: boolean }) {
           patchSettings({
             ...applyHomeLayoutPreset('centered', []),
             homeWidgets: defaultHomeWidgets(settings),
-            homeDensity: 'comfortable',
             bgStyle: 'soft',
           });
         }}

@@ -67,7 +67,6 @@
       "startupPagesDesc": "Jeden adres w każdej linii.",
       "newTabIsSearch": "Nowa karta otwiera wyszukiwarkę",
       "openSearchInNewTab": "Wyniki z paska adresu w nowej karcie",
-      "openExternalInApp": "Linki zewnętrzne w aplikacji",
       "autoPip": "Obraz w obrazie przy zmianie karty",
       "linkPreview": "Podgląd linku z klawiszem Shift",
       "homepageVio": "Strona startowa Vio",
@@ -338,13 +337,6 @@
       "align": "Wyrównanie",
       "alignLeft": "Lewa",
       "alignCenter": "Środek",
-      "density": "Gęstość",
-      "densityCompact": "Kompaktowa",
-      "densityComfortable": "Normalna",
-      "densitySpacious": "Przestronna",
-      "appsStyle": "Styl skrótów",
-      "appsIcons": "Ikony",
-      "appsList": "Lista",
       "elements": "Elementy",
       "showGreeting": "Powitanie",
       "showClock": "Zegar",
@@ -356,8 +348,7 @@
       "widgetsHint": "Widżety dodasz przyciskiem plus na stronie startowej albo poniżej.",
       "widgetRecent": "Widżet: ostatnio odwiedzone",
       "widgetNotes": "Widżet: notatki",
-      "widgetResources": "Widżet: zasoby systemu",
-      "widgetBangs": "Skróty wyszukiwania w podpowiedziach"
+      "widgetResources": "Widżet: zasoby systemu"
     },
     "shortcuts": {
       "title": "Skróty",
@@ -395,7 +386,6 @@
       "bgThrottle": "Zwalniaj karty w tle",
       "smoothScroll": "Płynne przewijanie",
       "lowPowerClock": "Oszczędny zegar na stronie startowej",
-      "blockHeavyMedia": "Wstrzymuj ciężkie media w kartach w tle",
       "spellcheck": "Sprawdzanie pisowni",
       "tools": "Narzędzia",
       "sessionCache": "Pamięć podręczna",
@@ -1198,10 +1188,6 @@
       "layoutCentered": "Wyśrodkowany",
       "layoutTop": "Na górze",
       "layoutLeft": "Do lewej",
-      "density": "Odstępy",
-      "densityCompact": "Kompaktowa",
-      "densityComfortable": "Normalna",
-      "densitySpacious": "Przestronna",
       "resetConfirm": "Przywrócić domyślny układ i widżety strony startowej?",
       "reset": "Przywróć domyślne",
       "widgetsEmpty": "Brak widżetów na stronie startowej.",
@@ -1270,8 +1256,7 @@
         "title": "Nie udało się wczytać strony",
         "text": "Połączenie z {{host}} zostało przerwane."
       }
-    },
-    "notResponding": "Strona nie odpowiada."
+    }
   },
   "main": {
     "taskNewWindow": "Nowe okno",

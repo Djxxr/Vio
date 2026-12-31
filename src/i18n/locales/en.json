@@ -67,7 +67,6 @@
       "startupPagesDesc": "One address per line.",
       "newTabIsSearch": "New tab opens search",
       "openSearchInNewTab": "Address bar searches open in a new tab",
-      "openExternalInApp": "Open external links in-app",
       "autoPip": "Picture-in-picture when switching tabs",
       "linkPreview": "Link preview with Shift",
       "homepageVio": "Vio start page",
@@ -338,13 +337,6 @@
       "align": "Alignment",
       "alignLeft": "Left",
       "alignCenter": "Center",
-      "density": "Density",
-      "densityCompact": "Compact",
-      "densityComfortable": "Normal",
-      "densitySpacious": "Spacious",
-      "appsStyle": "Shortcut style",
-      "appsIcons": "Icons",
-      "appsList": "List",
       "elements": "Elements",
       "showGreeting": "Greeting",
       "showClock": "Clock",
@@ -356,8 +348,7 @@
       "widgetsHint": "Add widgets with the plus button on the start page or below.",
       "widgetRecent": "Widget: recently visited",
       "widgetNotes": "Widget: notes",
-      "widgetResources": "Widget: system resources",
-      "widgetBangs": "Search shortcuts in suggestions"
+      "widgetResources": "Widget: system resources"
     },
     "shortcuts": {
       "title": "Shortcuts",
@@ -395,7 +386,6 @@
       "bgThrottle": "Slow down background tabs",
       "smoothScroll": "Smooth scrolling",
       "lowPowerClock": "Low-power clock on the start page",
-      "blockHeavyMedia": "Pause heavy media in background tabs",
       "spellcheck": "Spell check",
       "tools": "Tools",
       "sessionCache": "Cache",
@@ -1198,10 +1188,6 @@
       "layoutCentered": "Centered",
       "layoutTop": "Top",
       "layoutLeft": "Left",
-      "density": "Spacing",
-      "densityCompact": "Compact",
-      "densityComfortable": "Comfortable",
-      "densitySpacious": "Spacious",
       "resetConfirm": "Reset the home layout and widgets to defaults?",
       "reset": "Reset to defaults",
       "widgetsEmpty": "No widgets on the home page.",
@@ -1270,8 +1256,7 @@
         "title": "Couldn’t load the page",
         "text": "The connection to {{host}} was interrupted."
       }
-    },
-    "notResponding": "The page is not responding."
+    }
   },
   "main": {
     "taskNewWindow": "New window",

@@ -23,10 +23,12 @@
   --caption-w: 140px;
   --dur-panel: 240ms;
 
-  --menu-bg: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  /* Strength of the glass from the settings: 24 px and 80% give 22 px and 88% here. */
+  --menu-alpha: calc(60% + 35% * var(--glass-alpha));
+  --menu-bg: color-mix(in srgb, var(--bg-elev) var(--menu-alpha), transparent);
   --menu-border: color-mix(in srgb, var(--fg) 9%, transparent);
   --menu-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.38), 0 2px 8px -2px rgba(0, 0, 0, 0.16);
-  --menu-blur: blur(22px) saturate(160%);
+  --menu-blur: blur(calc(var(--glass-blur) * 0.917)) saturate(160%);
   --menu-radius: 10px;
   --menu-row-h: 28px;
   --menu-row-radius: 6px;
@@ -50,6 +52,10 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+html[data-glass='off'] {
+  --menu-bg: var(--bg-elev);
+  --menu-blur: none;
 }
 
 * {
@@ -1285,7 +1291,7 @@ html.side-panel-resizing .app {
   --group-pink: #b84c86;
   --group-cyan: #2a8794;
   --group-orange: #b8662a;
-  --menu-bg: rgba(255, 255, 255, 0.86);
+  --menu-bg: color-mix(in srgb, #fff var(--menu-alpha), transparent);
   --menu-border: rgba(15, 15, 25, 0.08);
   --menu-shadow: 0 12px 32px -10px rgba(15, 15, 25, 0.16), 0 2px 8px -2px rgba(15, 15, 25, 0.06);
   --menu-hover: color-mix(in srgb, var(--fg) 6%, transparent);

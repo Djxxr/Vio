@@ -179,11 +179,6 @@ export function PerformanceSection({ part = 'advanced' }: { part?: 'tabs' | 'adv
             on={settings.perfLowPowerClock}
             onChange={(v) => patchSettings({ perfLowPowerClock: v })}
           />
-          <Toggle
-            label={t('settings.perf.blockHeavyMedia')}
-            on={settings.perfBlockHeavyMedia}
-            onChange={(v) => patchSettings({ perfBlockHeavyMedia: v })}
-          />
         </SettingsGroup>
       )}
 

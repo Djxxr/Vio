@@ -135,7 +135,6 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   ) {
     s.homeWidgetStyle = 'glass';
   }
-  if (typeof s.homeWidgetRadius !== 'number') s.homeWidgetRadius = 14;
   if (typeof s.homeGridGap !== 'number') s.homeGridGap = 12;
   if (typeof s.homeLayoutLock !== 'boolean') s.homeLayoutLock = false;
   if (s.homeBgImage === undefined) s.homeBgImage = null;
@@ -161,13 +160,6 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   }
   if (typeof s.homeShowSeconds !== 'boolean') s.homeShowSeconds = false;
   if (typeof s.homeShowSearch !== 'boolean') s.homeShowSearch = true;
-  if (
-    s.homeDensity !== 'compact' &&
-    s.homeDensity !== 'comfortable' &&
-    s.homeDensity !== 'spacious'
-  ) {
-    s.homeDensity = 'comfortable';
-  }
   if (s.bgStyle === 'custom' && !s.homeBgImage) s.bgStyle = 'soft';
   if (s.sidebarMode !== 'on' && s.sidebarMode !== 'auto' && s.sidebarMode !== 'off') {
     s.sidebarMode = s.showSidebar ? 'on' : 'off';

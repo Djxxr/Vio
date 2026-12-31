@@ -234,11 +234,6 @@ export function GeneralSection({
           />
         )}
         <Toggle
-          label={t('settings.general.openExternalInApp')}
-          on={settings.openExternalInApp}
-          onChange={(v) => patchSettings({ openExternalInApp: v })}
-        />
-        <Toggle
           label={t('settings.general.autofill')}
           hint={t('settings.general.autofillHint')}
           on={settings.passwordsAutofill}

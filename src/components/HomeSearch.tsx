@@ -79,7 +79,6 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
         `home-bg-${settings.bgStyle === 'custom' && !bgFile ? 'soft' : settings.bgStyle}`,
         `home-layout-${settings.homeLayout}`,
         `home-align-${settings.homeAlign}`,
-        `home-density-${settings.homeDensity}`,
         settings.uiGlass ? 'home-glass' : '',
         customize ? 'is-customizing' : '',
         editMode ? 'is-editing-widgets' : '',

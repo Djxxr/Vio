@@ -7,9 +7,7 @@ import {
   normalizeHomeWidgets,
   useStore,
   type HomeAlign,
-  type HomeDensity,
   type HomeLayout,
-  type HomeAppsStyle,
 } from '../../../store';
 import { FieldRow, Row, SettingsGroup, Toggle } from '../SettingsControls';
 
@@ -59,27 +57,6 @@ export function HomeSection() {
               { id: 'center', label: t('settings.home.alignCenter') },
             ]}
             onChange={(v) => patchSettings({ homeAlign: v as HomeAlign })}
-          />
-        </Row>
-        <Row of={['homeDensity']} label={t('settings.home.density')}>
-          <Segmented
-            value={settings.homeDensity}
-            options={[
-              { id: 'compact', label: t('settings.home.densityCompact') },
-              { id: 'comfortable', label: t('settings.home.densityComfortable') },
-              { id: 'spacious', label: t('settings.home.densitySpacious') },
-            ]}
-            onChange={(v) => patchSettings({ homeDensity: v as HomeDensity })}
-          />
-        </Row>
-        <Row of={['homeAppsStyle']} label={t('settings.home.appsStyle')}>
-          <Segmented
-            value={settings.homeAppsStyle}
-            options={[
-              { id: 'icons', label: t('settings.home.appsIcons') },
-              { id: 'list', label: t('settings.home.appsList') },
-            ]}
-            onChange={(v) => patchSettings({ homeAppsStyle: v as HomeAppsStyle })}
           />
         </Row>
       </SettingsGroup>
@@ -204,11 +181,6 @@ export function HomeSection() {
                 : cur.filter((w) => w.type !== 'resources'),
             });
           }}
-        />
-        <Toggle
-          label={t('settings.home.widgetBangs')}
-          on={settings.homeShowBangs}
-          onChange={(v) => patchSettings({ homeShowBangs: v, suggestBangs: v })}
         />
       </SettingsGroup>
     </div>

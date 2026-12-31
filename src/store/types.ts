@@ -107,7 +107,6 @@ export type UiLocaleSetting = 'auto' | UiLocale;
 
 export type HomeLayout = 'dashboard' | 'split' | 'stack' | 'minimal';
 export type HomeAlign = 'left' | 'center';
-export type HomeDensity = 'comfortable' | 'compact' | 'spacious';
 export type BgStyle = 'solid' | 'soft' | 'panel' | 'mesh' | 'vignette' | 'custom';
 export type HomeClockStyle = 'thin' | 'classic' | 'mono';
 
@@ -116,7 +115,6 @@ export type ThemeId =
 export type UiDensity = 'comfortable' | 'compact';
 export type PageColorScheme = 'system' | 'light' | 'dark';
 export type SoundProfile = 'ios' | 'tactile' | 'minimal';
-export type HomeAppsStyle = 'icons' | 'list';
 export type PerfMode = 'balanced' | 'performance' | 'saver';
 
 export type HomeWidgetType =
@@ -219,8 +217,6 @@ export type Settings = {
   startupPages: string;
   downloadsFolder: string;
   downloadsAskWhere: boolean;
-  sidebarWidth: number;
-  sidebarCollapsed: boolean;
   showSidebar: boolean;
   sidebarMode: 'on' | 'auto' | 'off';
   /** Hidden sidebar: when it slides out, the page moves aside instead of lying under it. */
@@ -238,35 +234,29 @@ export type Settings = {
   glassOpacity: number;
   uiMotion: boolean;
   uiDensity: UiDensity;
-  openExternalInApp: boolean;
   newTabIsSearch: boolean;
   appName: string;
   omniboxPlaceholder: string;
   homeHeadline: string;
   homeSubline: string;
-  homePlaceholder: string;
   homeShowGreeting: boolean;
   homeShowClock: boolean;
   homeShowDate: boolean;
   homeShowApps: boolean;
   homeShowSearch: boolean;
   homeShowRecent: boolean;
-  homeShowBangs: boolean;
   homeShowBrand: boolean;
   homeShowEngine: boolean;
   homeShowNotes: boolean;
   homeShowStats: boolean;
   homeNotes: string;
   homeTodos: HomeTodoItem[];
-  homeAppsStyle: HomeAppsStyle;
   homeLayout: HomeLayout;
   homeAlign: HomeAlign;
   homeLayoutPreset: HomeLayoutPreset;
-  homeDensity: HomeDensity;
   homeWidgets: HomeWidget[];
   homeChrome: HomeChromeItem[];
   homeWidgetStyle: HomeWidgetStyle;
-  homeWidgetRadius: number;
   homeGridGap: number;
   homeLayoutLock: boolean;
   bgStyle: BgStyle;
@@ -298,7 +288,6 @@ export type Settings = {
   perfReduceMotion: boolean;
   perfSmoothScrolling: boolean;
   perfSpellcheck: boolean;
-  perfBlockHeavyMedia: boolean;
   perfCacheMb: number;
   perfLowPowerClock: boolean;
   /** Password manager (UI preferences, the vault lives in main only) */
