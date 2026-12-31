@@ -505,6 +505,8 @@ app.whenReady().then(async () => {
       .then(() => spellcheck.applyToSession(ses, { tor: false }))
       .catch((err) => log.warn('session perf setup failed', err));
   };
+  // Earlier versions kept there what was typed in the address bar.
+  setTimeout(() => void session.defaultSession.clearCache().catch(() => {}), 8000).unref?.();
   mainWindow.webContents.once('dom-ready', () => prepare());
   setTimeout(() => prepare(), 1000);
 
@@ -544,9 +546,13 @@ app.on('second-instance', (_e, argv, cwd) => {
     });
     return;
   }
-  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  const alive = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  // A link from another program does not belong in a private or Tor window.
+  const win = alive && windowMode.getWindowMeta(alive).mode === 'normal' ? alive : null;
   if (!win) {
-    if (app.isReady()) createWindow();
+    if (!app.isReady()) return;
+    if (url) createWindow({ secondary: true, restoreTabs: [{ url, title: '' }] });
+    else createWindow();
     return;
   }
   try {

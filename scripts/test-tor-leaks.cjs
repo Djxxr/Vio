@@ -67,7 +67,8 @@ console.log('\n=== 2. Sugestie / historia ===');
 check('navigateActive skips pushHistory for Tor', /const tor = isTorTab\(active\);\s*\n\s*if \(!tor\)/.test(appTsx) || appTsx.includes('if (!tor) {\n      if (query) pushHistory'));
 check('go() early-return for Tor without history', /if \(isTorTab\(active\)\) \{\s*\n\s*navigateActive\(url\);\s*\n\s*return;/.test(appTsx));
 check('HomeSearch only on non-Tor home', appTsx.includes('!activeIsTor') && appTsx.includes('<HomeSearch'));
-check('searchSuggest is main net.fetch (clearnet) — must not be used from Tor UI', ipcBundle.includes('shell:search-suggest') && ipcBundle.includes('duckduckgo.com/ac/'));
+const suggest = fs.readFileSync(path.join(root, 'electron', 'data', 'search-suggest.cjs'), 'utf8');
+check('searchSuggest (clearnet) refuses a Tor window', ipcBundle.includes('shell:search-suggest') && suggest.includes('duckduckgo.com/ac/') && /if \(mode === 'tor'\) return null;/.test(suggest) && /if \(!ses\) return \[\];/.test(suggest));
 check('history module exists', fs.existsSync(path.join(root, 'electron', 'data', 'history.cjs')));
 check('history IPC wired', ipcBundle.includes('shell:history-record-visit') && preload.includes('historyRecordVisit'));
 check('recordVisit rejects tor', (() => {
@@ -134,7 +135,7 @@ console.log('\n=== 2b. History runtime (Tor guards) ===');
 console.log('\n=== 3. Clearnet paths inventory (must not serve Tor tabs) ===');
 const clearnetHits = [];
 if (fav.includes('net.fetch')) clearnetHits.push('favicon-cache.net.fetch');
-if (ipcBundle.includes("duckduckgo.com/ac/")) clearnetHits.push('search-suggest');
+if (suggest.includes("duckduckgo.com/ac/")) clearnetHits.push('search-suggest');
 if (adblockPlus.includes('net.fetch') || adblockPlus.includes('fetchText')) clearnetHits.push('adblock-lists');
 if (daemon.includes('https.get') || daemon.includes('https.get')) clearnetHits.push('tor-bundle-download');
 check('tor verify uses ses.fetch not net.fetch default', tor.includes('ses.fetch') && tor.includes('check.torproject.org'));

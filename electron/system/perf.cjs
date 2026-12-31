@@ -126,6 +126,25 @@ async function clearBrowsingCache() {
   return { ok: true };
 }
 
+/** Cookies and everything that sites keep. The data of extensions, like a password vault, stays. */
+async function clearSiteData() {
+  for (const ses of require('../lib/second-account.cjs').ordinarySessions()) {
+    const own = ses.extensions.getAllExtensions().map((e) => `chrome-extension://${e.id}`);
+    await ses.clearData({
+      dataTypes: [
+        'cookies',
+        'localStorage',
+        'indexedDB',
+        'fileSystems',
+        'webSQL',
+        'serviceWorkers',
+      ],
+      ...(own.length ? { excludeOrigins: own } : {}),
+    });
+  }
+  return { ok: true };
+}
+
 /** Name of the graphics card. */
 async function graphics() {
   const info = await Promise.race([
@@ -166,6 +185,7 @@ module.exports = {
   applyBootSwitches,
   applySessionPerf,
   clearBrowsingCache,
+  clearSiteData,
   getMemoryInfo,
   graphics,
   DEFAULT_BOOT,

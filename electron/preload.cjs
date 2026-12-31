@@ -181,6 +181,7 @@ contextBridge.exposeInMainWorld('shell', {
   adblockUpdateLists: () => ipcRenderer.invoke('shell:adblock-update-lists'),
   perfBoot: (next) => ipcRenderer.invoke('shell:perf-boot', next),
   perfApplySession: (opts) => ipcRenderer.invoke('shell:perf-apply-session', opts),
+  clearSiteData: () => ipcRenderer.invoke('shell:clear-site-data'),
   perfClearCache: () => ipcRenderer.invoke('shell:perf-clear-cache'),
   perfGraphics: () => ipcRenderer.invoke('shell:perf-graphics'),
   perfMemory: () => ipcRenderer.invoke('shell:perf-memory'),

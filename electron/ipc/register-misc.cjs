@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const C = require('./channels.cjs');
 const siteLogin = require('../security/site-login.cjs');
 const mediaDevices = require('../media/devices.cjs');
+const { searchSuggest } = require('../data/search-suggest.cjs');
 const watchCapture = require('../media/watch-capture.cjs');
 const fileAccessPage = require('../security/file-access-page.cjs');
 
@@ -302,26 +303,7 @@ function register(deps) {
 
   ipcMain.handle(
     C.SEARCH_SUGGEST,
-    wrapApp(async (_e, query) => {
-      const q = String(query || '').trim();
-      if (q.length < 2 || q.length > 80) return [];
-      try {
-        const { net } = require('electron');
-        const url = `https://duckduckgo.com/ac/?q=${encodeURIComponent(q)}&type=list`;
-        const res = await net.fetch(url);
-        if (!res.ok) return [];
-        const data = await res.json();
-        if (!Array.isArray(data)) return [];
-        return data
-          .slice(0, 6)
-          .map((row) =>
-            Array.isArray(row) ? String(row[0] || '') : String(row?.phrase || row || ''),
-          )
-          .filter(Boolean);
-      } catch {
-        return [];
-      }
-    }),
+    wrapApp((e, query) => searchSuggest(query, windowMode.getMetaForWebContents(e.sender), session)),
   );
 
   ipcMain.handle(
@@ -334,7 +316,7 @@ function register(deps) {
       try {
         const { net } = require('electron');
         const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=pl&format=json`;
-        const geoRes = await net.fetch(geoUrl);
+        const geoRes = await net.fetch(geoUrl, { cache: 'no-store' });
         if (!geoRes.ok) return { ok: false, error: 'geo', places: [] };
         const geo = await geoRes.json();
         const places = Array.isArray(geo?.results)
@@ -372,7 +354,7 @@ function register(deps) {
         let lon = lonOpt;
         if (lat == null || lon == null) {
           const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=pl&format=json`;
-          const geoRes = await net.fetch(geoUrl);
+          const geoRes = await net.fetch(geoUrl, { cache: 'no-store' });
           if (!geoRes.ok) return { ok: false, error: 'geo' };
           const geo = await geoRes.json();
           place = Array.isArray(geo?.results) ? geo.results[0] : null;
@@ -387,7 +369,7 @@ function register(deps) {
           `&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m` +
           `&hourly=temperature_2m,weather_code&forecast_hours=12` +
           `&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
-        const wxRes = await net.fetch(wxUrl);
+        const wxRes = await net.fetch(wxUrl, { cache: 'no-store' });
         if (!wxRes.ok) return { ok: false, error: 'forecast' };
         const wx = await wxRes.json();
         return {
@@ -465,6 +447,10 @@ function register(deps) {
   ipcMain.handle(
     C.SECOND_ACCOUNT_CLEAR,
     wrapApp(() => secondAccount.clear()),
+  );
+  ipcMain.handle(
+    C.CLEAR_SITE_DATA,
+    wrapApp(() => perf.clearSiteData()),
   );
   ipcMain.handle(
     C.PERF_CLEAR_CACHE,

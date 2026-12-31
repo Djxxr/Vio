@@ -1,62 +1,41 @@
-import { ask } from '../lib/ask';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useT } from '../i18n';
 import { useModal } from '../hooks/useModal';
 import { Dropdown } from './ui/Dropdown';
 import { toast } from '../lib/toast';
 
-export type ClearDataRange = 'hour' | 'day' | 'week' | 'all';
+type ClearDataRange = 'hour' | 'day' | 'week' | 'all';
+type Part = 'history' | 'cache' | 'sites';
 
-type Props = {
-  open: boolean;
-  onClose: () => void;
-  onConfirm?: (range: ClearDataRange) => void | Promise<void>;
-  title?: string;
-  description?: string;
-};
-
-export function ClearDataDialog({ open, onClose, onConfirm, title, description }: Props) {
+export function ClearDataDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const [range, setRange] = useState<ClearDataRange>('hour');
+  const [parts, setParts] = useState<Record<Part, boolean>>({
+    history: true,
+    cache: false,
+    sites: false,
+  });
   const [busy, setBusy] = useState(false);
   const box = useModal(() => !busy && onClose());
 
-  const rangeOptions = useMemo(
-    () =>
-      [
-        { id: 'hour' as const, label: t('dialogs.clearDataRangeHour') },
-        { id: 'day' as const, label: t('dialogs.clearDataRangeDay') },
-        { id: 'week' as const, label: t('dialogs.clearDataRangeWeek') },
-        { id: 'all' as const, label: t('dialogs.clearDataRangeAll') },
-      ] as const,
-    [t],
-  );
-
-  const rangeLabels = useMemo(
-    (): Record<ClearDataRange, string> => ({
-      hour: t('dialogs.clearDataRangeLabelHour'),
-      day: t('dialogs.clearDataRangeLabelDay'),
-      week: t('dialogs.clearDataRangeLabelWeek'),
-      all: t('dialogs.clearDataRangeLabelAll'),
-    }),
-    [t],
-  );
-
-  if (!open) return null;
-
-  const dialogTitle = title ?? t('dialogs.clearData');
-  const dialogDesc = description ?? t('dialogs.clearDataDesc');
+  const ranges: { id: ClearDataRange; label: string }[] = [
+    { id: 'hour', label: t('dialogs.clearDataRangeHour') },
+    { id: 'day', label: t('dialogs.clearDataRangeDay') },
+    { id: 'week', label: t('dialogs.clearDataRangeWeek') },
+    { id: 'all', label: t('dialogs.clearDataRangeAll') },
+  ];
+  const rows: { id: Part; label: string; hint?: string }[] = [
+    { id: 'history', label: t('dialogs.clearDataHistory') },
+    { id: 'cache', label: t('dialogs.clearDataCache'), hint: t('dialogs.clearDataCacheHint') },
+    { id: 'sites', label: t('dialogs.clearDataSites'), hint: t('dialogs.clearDataSitesHint') },
+  ];
 
   const runClear = async () => {
-    const text = t('dialogs.clearDataConfirmPrompt', { range: rangeLabels[range] });
-    if (!(await ask({ text, yes: t('common.clear'), danger: true }))) return;
     setBusy(true);
     try {
-      if (onConfirm) {
-        await onConfirm(range);
-      } else {
-        await window.shell?.historyClear?.({ range });
-      }
+      if (parts.history) await window.shell?.historyClear?.({ range });
+      if (parts.sites) await window.shell?.clearSiteData?.();
+      if (parts.cache) await window.shell?.perfClearCache?.();
       toast(t('toast.browsingCleared'), { id: 'browsing-cleared' });
       onClose();
     } finally {
@@ -75,17 +54,32 @@ export function ClearDataDialog({ open, onClose, onConfirm, title, description }
         aria-labelledby="clear-data-title"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <h2 id="clear-data-title">{dialogTitle}</h2>
-        <p className="muted">{dialogDesc}</p>
-        <label className="clear-data-range">
-          <span>{t('dialogs.clearDataRange')}</span>
-          <Dropdown
-            value={range}
-            options={[...rangeOptions]}
-            onChange={(id) => setRange(id as ClearDataRange)}
-            aria-label={t('dialogs.clearDataRangeAria')}
-          />
-        </label>
+        <h2 id="clear-data-title">{t('dialogs.clearData')}</h2>
+        <div className="clear-data-parts">
+          {rows.map(({ id, label, hint }) => (
+            <div key={id} className="clear-data-part">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={parts[id]}
+                  onChange={(e) => setParts({ ...parts, [id]: e.target.checked })}
+                />
+                <span>
+                  {label}
+                  {hint && <em>{hint}</em>}
+                </span>
+              </label>
+              {id === 'history' && parts.history && (
+                <Dropdown
+                  value={range}
+                  options={ranges}
+                  onChange={(next) => setRange(next as ClearDataRange)}
+                  aria-label={t('dialogs.clearDataRangeAria')}
+                />
+              )}
+            </div>
+          ))}
+        </div>
         <div className="clear-data-actions">
           <button type="button" className="pg-btn" disabled={busy} onClick={onClose}>
             {t('common.cancel')}
@@ -93,7 +87,7 @@ export function ClearDataDialog({ open, onClose, onConfirm, title, description }
           <button
             type="button"
             className="pg-btn danger"
-            disabled={busy}
+            disabled={busy || !Object.values(parts).some(Boolean)}
             onClick={() => void runClear()}
           >
             {t('dialogs.clearDataConfirm')}

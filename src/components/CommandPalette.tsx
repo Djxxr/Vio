@@ -16,6 +16,7 @@ import { EASE_SPRING } from '../lib/motionPresets';
 import { requestSettingsSearch, settingsIndex } from '../lib/settingsJump';
 import { useT } from '../i18n';
 import { useStore, isTorTab, type Tab } from '../store';
+import { isTorWindow } from '../lib/windowBoot';
 
 type Result =
   | { kind: 'command'; cmd: CommandDef; score: number }
@@ -63,7 +64,7 @@ export function CommandPalette({ open, onClose, onNavigate, onSwitchTab, onRunBa
   const setSettingsTab = useStore((s) => s.setSettingsTab);
   const motionOff = Boolean(settings.perfReduceMotion || !settings.uiMotion);
   const active = tabs.find((x) => x.id === activeId);
-  const tor = isTorTab(active);
+  const tor = isTorTab(active) || isTorWindow();
 
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);

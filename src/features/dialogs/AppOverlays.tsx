@@ -147,14 +147,7 @@ export function ChromeOverlays({
       )}
       {clearDataOpen && (
         <Suspense fallback={null}>
-          <ClearDataDialog
-            open={clearDataOpen}
-            onClose={() => setClearDataOpen(false)}
-            onConfirm={async (range) => {
-              await window.shell?.historyClear?.({ range });
-              setClearDataOpen(false);
-            }}
-          />
+          <ClearDataDialog onClose={() => setClearDataOpen(false)} />
         </Suspense>
       )}
       {aboutInfo && (

@@ -277,6 +277,7 @@ declare global {
         spellcheck?: boolean;
       }) => Promise<{ ok: boolean; spellcheck?: boolean }>;
       perfClearCache: () => Promise<{ ok: boolean }>;
+      clearSiteData: () => Promise<{ ok: boolean }>;
       perfGraphics: () => Promise<{ card: string }>;
       perfMemory: () => Promise<{
         processes: number;
