@@ -249,7 +249,7 @@ function ExtPanelView({
         ref.current = node as unknown as HTMLElement | null;
         viewRef(node as unknown as WebviewEl | null);
       }}
-      className="side-webview ext"
+      className="side-webview"
       src={url}
       partition="persist:main"
     />

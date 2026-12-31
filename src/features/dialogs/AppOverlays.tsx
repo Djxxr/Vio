@@ -231,6 +231,8 @@ export function HttpsWarnOverlay({
 }
 
 export type StageOverlaysProps = {
+  /** The question about the tabs of last time is open: it goes first, at the same place. */
+  crashOffer: boolean;
   permAsk: PermAsk | null;
   dismissPermAsk: (askId: string) => void;
   extInstallAsk: ExtInstallAsk | null;
@@ -244,6 +246,7 @@ export type StageOverlaysProps = {
 };
 
 export function StageOverlays({
+  crashOffer,
   permAsk,
   dismissPermAsk,
   extInstallAsk,
@@ -306,10 +309,12 @@ export function StageOverlays({
       {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />
       ) : (
-        <>
-          <UpdateBar />
-          <DefaultBrowserBar />
-        </>
+        !crashOffer && (
+          <>
+            <UpdateBar />
+            <DefaultBrowserBar />
+          </>
+        )
       )}
     </>
   );

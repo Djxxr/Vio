@@ -683,6 +683,7 @@ export function AppChrome({
             </div>
           )}
           <StageOverlays
+            crashOffer={crashOffer}
             permAsk={permAsk}
             dismissPermAsk={dismissPermAsk}
             extInstallAsk={extInstallAsk}
