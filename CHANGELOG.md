@@ -3,6 +3,30 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.7
+
+### PL
+
+- Okno Tor w nowym wyglądzie: fiolet w całym oknie, także przy przyciskach zamykania, i nowa strona startowa z drogą połączenia.
+- Naprawione: aplikacje boczne otwierały się z okna Tor zwykłym połączeniem. W oknie Tor już ich nie ma.
+- Naprawione: na karcie Tor drugi adres wpisany w pasku nie otwierał się.
+- Aplikacje boczne pokazują liczbę nowych wiadomości. Prawy przycisk na ikonie, „Licz nowe w tle”: licznik działa bez otwierania aplikacji.
+- Okna prywatne i Tor: mniejsza plakietka, a zamiast paska pod kartami krótka informacja na stronie startowej.
+- Naprawione: ramka wokół górnej ikony na pasku bocznym była ucięta.
+- Karty wyglądają jak dawniej, bez krawędzi.
+- Powiększenie strony w Torze nie zostawia już nazwy strony na dysku.
+
+### EN
+
+- Tor windows have a new look: violet all over, the window buttons included, and a new start page that shows the route of the connection.
+- Fixed: side apps opened from a Tor window over the ordinary connection. They are gone from Tor windows.
+- Fixed: in a Tor tab the second address typed in the address bar did not open.
+- Side apps show the number of new messages. Right-click an icon and choose "Count new ones in the background" to count without opening the app.
+- Private and Tor windows: a smaller badge, and a short note on the start page instead of the bar under the tabs.
+- Fixed: the frame around the top icon in the sidebar was cut off.
+- Tabs look as before, without edges.
+- Zooming a page in Tor no longer leaves the name of the site on the disk.
+
 ## 0.4.6
 
 ### PL
