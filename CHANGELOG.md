@@ -3,12 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.5.1
+
+### PL
+
+- Nowa karta otwiera się szybciej.
+
+### EN
+
+- A new tab opens faster.
+
 ## 0.5.0
 
 ### PL
 
 - Strażnik: gdy dodatek taki jak Claude steruje stroną, widać ramkę i jednym kliknięciem go zatrzymasz. Przed bankiem, płatnością i logowaniem Vio pyta o zgodę.
-- Lżej: strona startowa zużywa kilka razy mniej procesora, okno pojawia się szybciej, a Vio zajmuje trochę mniej pamięci.
+- Lżej: strona startowa zużywa kilka razy mniej procesora.
 - Tryb czytania (F9): sam tekst artykułu w wybranej wielkości i kolorze, także czytany na głos przez Twój komputer.
 - Karty z boku okna, jeśli tak wolisz: prawy przycisk na pasku kart. Zwężone pokazują same ikony.
 - „Ukryj ten element” w menu strony: znika na stałe, a w panelu tarczy możesz go przywrócić.
@@ -27,7 +37,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 ### EN
 
 - Guard: when an extension like Claude drives a page, there is a frame around it and one click stops it. Vio asks before a bank, a payment and a sign-in page.
-- Lighter: the start page uses several times less processor, the window appears sooner and Vio takes a little less memory.
+- Lighter: the start page uses several times less processor.
 - Reading mode (F9): only the text of an article, in the size and color you choose, also read aloud by your computer.
 - Tabs on the side of the window, if you like them there: right-click the tab bar. When narrow, they show only icons.
 - "Hide this element" in the menu of a page: it stays hidden, and the shield panel brings it back.

@@ -5,26 +5,30 @@
 html[data-theme='paper'] :is(.app, .look-bg).bg-panel {
   background: var(--bg-elev);
 }
+/* Every glow has a box just big enough for it: what lies outside costs time on every new tab too. */
 :is(.app, .look-bg).bg-soft {
   background:
     radial-gradient(
-      ellipse 77% 63% at 25.2% 8.8%,
-      color-mix(in srgb, var(--accent) 14%, transparent),
-      transparent 62%
-    ),
+        ellipse 105.5% 131.3% at 34.5% 18.3%,
+        color-mix(in srgb, var(--accent) 14%, transparent),
+        transparent 62%
+      )
+      0 0 / 73% 48% no-repeat,
     radial-gradient(
-      ellipse 63% 56% at 74.8% 91.2%,
-      color-mix(in srgb, var(--accent) 8%, transparent),
-      transparent 58%
-    ),
-    var(--soft-base, var(--bg));
+        ellipse 101.6% 133.3% at 59.4% 79%,
+        color-mix(in srgb, var(--accent) 8%, transparent),
+        transparent 58%
+      )
+      100% 100% / 62% 42% no-repeat,
+    var(--soft-top, none) 0 0 / 100% 75% no-repeat,
+    var(--bg);
 }
 /* Only where it is seen. Next to a page every change of the tab would draw it anew. */
 :is(.app.on-home, .look-bg).bg-soft {
-  --soft-base: linear-gradient(
+  --soft-top: linear-gradient(
     165deg,
     color-mix(in srgb, var(--accent) 8%, var(--bg)),
-    var(--bg) 42%
+    var(--bg) 51%
   );
 }
 :is(.app, .look-bg).bg-mesh {
