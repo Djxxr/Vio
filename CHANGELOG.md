@@ -3,6 +3,22 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.4.8
+
+### PL
+
+- Pytania „czy na pewno” mają wygląd Vio zamiast szarych okienek systemu.
+- Okna prywatne i Tor nie mają już urwanej obwódki, a pasek zakładek ma kolor reszty okna.
+- Naprawione: „Nowa tożsamość” w oknie Tor zostawiała dwie karty.
+- Gdy Tor się nie połączy, jest przycisk „Spróbuj ponownie”.
+
+### EN
+
+- Questions like "are you sure" look like Vio instead of grey boxes of the system.
+- Private and Tor windows no longer have a broken outline, and the bookmarks bar has the color of the rest of the window.
+- Fixed: "New identity" in a Tor window left two tabs.
+- When Tor does not connect, there is a "Try again" button.
+
 ## 0.4.7
 
 ### PL
