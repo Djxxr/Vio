@@ -14,10 +14,6 @@ const AddWidgetGallery = lazy(() =>
   import('../widgets/AddWidgetGallery').then((m) => ({ default: m.AddWidgetGallery })),
 );
 
-/** 30 seconds one way, at four steps a second. */
-const DRIFT_STEPS = 120;
-const STEPS_A_SECOND = 4;
-
 export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => void }) {
   const t = useT();
   const settings = useStore((s) => s.settings);
@@ -36,8 +32,6 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
     !settings.uiMotion ||
     (typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-  const drift = settings.bgStyle === 'soft' && !reduced && !settings.perfLowPowerClock;
 
   const widgets = useMemo(() => {
     if (Array.isArray(settings.homeWidgets) && settings.homeWidgets.length > 0) {
@@ -64,37 +58,6 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
     return () => window.removeEventListener('keydown', onKey);
   }, [customize, editMode]);
 
-  useEffect(() => {
-    const app = document.querySelector('.app');
-    if (!app) return;
-    app.classList.toggle('home-drift', drift);
-    if (!drift || !(app instanceof HTMLElement)) return () => app.classList.remove('home-drift');
-    // The background is so soft that a step a second changes a pixel by two shades at most. Each step
-    // paints the whole window, a CSS animation did it 60 times a second. It rests while Vio is in the
-    // background and when nobody has touched the mouse or the keyboard for a minute.
-    let turn = 0;
-    let touched = Date.now();
-    const touch = () => (touched = Date.now());
-    window.addEventListener('pointermove', touch, { passive: true });
-    window.addEventListener('keydown', touch);
-    const move = () => {
-      if (turn && (document.hidden || !document.hasFocus() || Date.now() - touched > 60_000))
-        return;
-      const at = (1 - Math.cos((Math.PI * turn) / DRIFT_STEPS)) / 2;
-      turn += STEPS_A_SECOND;
-      app.style.setProperty('--drift', at.toFixed(4));
-    };
-    move();
-    const timer = window.setInterval(move, 1000);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('pointermove', touch);
-      window.removeEventListener('keydown', touch);
-      app.classList.remove('home-drift');
-      app.style.removeProperty('--drift');
-    };
-  }, [drift]);
-
   const bgFile = homeBgCssUrl(settings.homeBgImage);
   const bgVars: CSSProperties =
     settings.bgStyle === 'custom' && bgFile
@@ -115,7 +78,6 @@ export function HomeSearch({ onGo }: { onGo: (url: string, query?: string) => vo
         'home-widgets-root',
         `home-bg-${settings.bgStyle === 'custom' && !bgFile ? 'soft' : settings.bgStyle}`,
         `home-layout-${settings.homeLayout}`,
-        drift ? 'home-drift' : '',
         `home-align-${settings.homeAlign}`,
         `home-density-${settings.homeDensity}`,
         settings.uiGlass ? 'home-glass' : '',

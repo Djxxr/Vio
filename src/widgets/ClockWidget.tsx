@@ -45,16 +45,22 @@ export function ClockWidget({ size = 'L', reduced }: { size?: 'S' | 'M' | 'L'; r
 
   useEffect(() => {
     if (!settings.homeShowClock && !settings.homeShowDate) return;
+    let timer = 0;
     const tick = () => {
-      if (document.hidden && settings.perfLowPowerClock) return;
+      window.clearTimeout(timer);
+      if (document.hidden) return;
       const next = new Date();
-      // Nothing on the screen changes within a minute when seconds are off.
-      setNow((prev) => (showSeconds || prev.getMinutes() !== next.getMinutes() ? next : prev));
+      setNow(next);
+      // Without seconds nothing changes before the next minute.
+      const step = showSeconds ? 1000 : 60_000;
+      timer = window.setTimeout(tick, step - (next.getTime() % step) + 5);
     };
     tick();
-    const ms = settings.perfLowPowerClock ? 30_000 : showSeconds ? 1000 : 1000;
-    const id = window.setInterval(tick, ms);
-    return () => window.clearInterval(id);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, [
     settings.homeShowClock,
     settings.homeShowDate,

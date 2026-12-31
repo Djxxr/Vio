@@ -9,15 +9,23 @@ html[data-theme='paper'] :is(.app, .look-bg).bg-panel {
   background:
     radial-gradient(
       ellipse 55% 45% at 18% 12%,
-      color-mix(in srgb, var(--accent) 22%, transparent),
+      color-mix(in srgb, var(--accent) 14%, transparent),
       transparent 62%
     ),
     radial-gradient(
-      ellipse 45% 40% at 88% 78%,
-      color-mix(in srgb, var(--accent) 12%, transparent),
+      ellipse 45% 40% at 82% 88%,
+      color-mix(in srgb, var(--accent) 8%, transparent),
       transparent 58%
     ),
-    var(--bg);
+    linear-gradient(165deg, color-mix(in srgb, var(--accent) 8%, var(--bg)), var(--bg) 42%);
+  background-position:
+    0 20%,
+    100% 80%,
+    0 0;
+  background-size:
+    140% 140%,
+    140% 140%,
+    100% 100%;
 }
 :is(.app, .look-bg).bg-mesh {
   background:

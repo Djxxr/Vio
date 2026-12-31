@@ -517,8 +517,7 @@ html:not([data-theme='paper']).glass-on .omnibox.glass {
 .home.home-bg-soft,
 .home.home-bg-panel,
 .home.home-bg-mesh,
-.home.home-bg-vignette,
-.home.home-bg-soft.home-drift {
+.home.home-bg-vignette {
   background: transparent !important;
   box-shadow: none !important;
   border-right: none !important;
