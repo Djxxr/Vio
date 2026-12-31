@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { popupTransition } from '../lib/motionPresets';
 import { useStore } from '../store';
 import { useMotionOff } from '../hooks/useMotionOff';
+import { HiddenList } from '../features/hide/HiddenList';
 
 type Props = {
   open: boolean;
@@ -176,6 +177,8 @@ export function ShieldPanel({
                 )}
               </div>
             )}
+
+            <HiddenList webContentsId={webContentsId} />
 
             <div className="shield-actions">
               <button type="button" className="sbtn text" onClick={onForget}>

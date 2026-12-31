@@ -71,6 +71,17 @@ contextBridge.exposeInMainWorld('shell', {
   translateCancel: (pair) => ipcRenderer.invoke('shell:translate-cancel', pair),
   translateList: () => ipcRenderer.invoke('shell:translate-list'),
   translateRemove: (key) => ipcRenderer.invoke('shell:translate-remove', key),
+  hideSteer: (webContentsId, action, point) =>
+    ipcRenderer.invoke('shell:hide-steer', webContentsId, action, point),
+  hideTake: (webContentsId) => ipcRenderer.invoke('shell:hide-take', webContentsId),
+  hideList: (webContentsId) => ipcRenderer.invoke('shell:hide-list', webContentsId),
+  hideRemove: (webContentsId, selector) =>
+    ipcRenderer.invoke('shell:hide-remove', webContentsId, selector),
+  onHideElement: (cb) => {
+    const handler = (_e, payload) => cb(payload);
+    ipcRenderer.on('shell:hide-element', handler);
+    return () => ipcRenderer.removeListener('shell:hide-element', handler);
+  },
   readerCheck: (webContentsId) => ipcRenderer.invoke('shell:reader-check', webContentsId),
   readerArticle: (webContentsId) => ipcRenderer.invoke('shell:reader-article', webContentsId),
   readerImage: (webContentsId, url) =>

@@ -458,6 +458,19 @@ function showGuestContextMenu(wc, params, deps) {
         }
       },
     },
+    ...(wc.hostWebContents && /^https?:/i.test(wc.getURL())
+      ? [
+          {
+            label: t('menu.hideElement'),
+            click: () =>
+              wc.hostWebContents?.send('shell:hide-element', {
+                webContentsId: wc.id,
+                x: params.x,
+                y: params.y,
+              }),
+          },
+        ]
+      : []),
     {
       label: t('menu.viewPageSource'),
       accelerator: 'CmdOrCtrl+U',

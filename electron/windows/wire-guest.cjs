@@ -27,6 +27,7 @@ function createWireGuest(deps) {
     history,
     mouseNav,
     shortcutsGuest,
+    hiddenElements,
   } = deps;
 
   function hostFor(guestWc) {
@@ -129,6 +130,7 @@ function createWireGuest(deps) {
       if (details?.isMainFrame && !details.isSameDocument) adblock.resetTabBlockedCount(blockedKey);
     });
     const torMode = tor.isTorWebContents(guestWc);
+    if (guestWc.getType() === 'webview') hiddenElements.watch(guestWc, { tor: torMode });
     if (!torMode) require('./light-pages.cjs').attach(guestWc);
     const privateMode = !torMode && !mayWriteToDisk(guestWc);
     if (!torMode) {

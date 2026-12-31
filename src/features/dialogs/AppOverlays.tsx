@@ -15,6 +15,7 @@ import { LoginPrompt } from './LoginPrompt';
 import { UpdateBar } from '../update';
 import { DrivenPageBar } from './DrivenPageBar';
 import { GuardPrompt } from './GuardPrompt';
+import { HidePicker } from '../hide/HidePicker';
 import { useReader } from '../reader/state';
 import { AboutDialog, ClearDataDialog, QrShareDialog, ReaderView } from './lazy';
 
@@ -300,6 +301,7 @@ export function StageOverlays({
       <ScreenPicker />
       <DrivenPageBar webContentsId={activeWcId} />
       <GuardPrompt />
+      <HidePicker />
       <PermissionPrompt ask={permAsk} onDone={dismissPermAsk} />
       {saveOffer && saveOffer.tabId === activeId && !activeIsTor ? (
         <SaveOfferBar key={saveOffer.token} offer={saveOffer} onDone={() => setSaveOffer(null)} />

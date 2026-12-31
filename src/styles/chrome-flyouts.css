@@ -220,6 +220,34 @@
   white-space: nowrap;
 }
 
+.shield-hidden {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
+  font-size: 12.5px;
+}
+.shield-hidden em {
+  color: var(--fg-2);
+  font-style: normal;
+}
+.shield-hidden ul {
+  max-height: 140px;
+  margin: 4px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.shield-hidden li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shield-hidden li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .shield-blocked li:hover {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
 }

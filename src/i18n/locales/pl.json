@@ -730,6 +730,7 @@
     "reload": "Odśwież",
     "savePageAs": "Zapisz stronę jako…",
     "print": "Drukuj…",
+    "hideElement": "Ukryj ten element",
     "viewPageSource": "Pokaż źródło strony",
     "searchImageGoogleLens": "Szukaj obrazu w Google Lens",
     "mediaPlayPause": "Odtwórz / Pauza",
@@ -1168,6 +1169,20 @@
     },
     "minutes": "{{n}} min czytania",
     "noVoice": "Na tym komputerze nie ma głosu dla języka tego tekstu. Dodasz go w ustawieniach systemu, w części o mowie."
+  },
+  "hide": {
+    "title": "Ukrywanie elementu",
+    "hint": "Ukryć to?",
+    "smaller": "Mniejszy fragment",
+    "bigger": "Większy fragment",
+    "yes": "Ukryj",
+    "done": "Ukryto. Tak będzie też następnym razem",
+    "doneForNow": "Ukryto do zamknięcia tego okna",
+    "undo": "Cofnij",
+    "nothing": "Tego nie da się ukryć",
+    "list": "Ukryte na tej stronie",
+    "back": "Pokaż znów",
+    "backAll": "Pokaż wszystko"
   },
   "commands": {
     "reader": "Tryb czytania",

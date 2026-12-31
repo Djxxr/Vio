@@ -30,6 +30,8 @@ const passwords = require('./passwords/passwords.cjs');
 const metrics = require('./system/metrics.cjs');
 const security = require('./security/security.cjs');
 const tor = require('./tor/tor.cjs');
+const { createHiddenElements } = require('./hide/hidden-elements.cjs');
+const { writeAtomicSync } = require('./lib/atomic-write.cjs');
 const { createTorUsers } = require('./tor/tor-users.cjs');
 const torDaemon = require('./tor/tor-daemon.cjs');
 const privacy = require('./privacy/privacy.cjs');
@@ -171,7 +173,14 @@ function sendToAllWindows(channel, payload) {
 const askExternalProtocol = (url, wc) =>
   openExternalLink(url, wc, { security, lastGesture, activeWindow: activeAppWindow });
 
+const hiddenElements = createHiddenElements({
+  file: path.join(app.getPath('userData'), 'hidden-elements.json'),
+  write: writeAtomicSync,
+  keeps: (ses) => ses.isPersistent(),
+});
+
 const { wireGuestNavigation } = createWireGuest({
+  hiddenElements,
   BrowserWindow,
   security,
   adblock,
@@ -706,6 +715,7 @@ const ipcDeps = {
   tor,
   torUsers,
   torDaemon,
+  hiddenElements,
   privacy,
   faviconCache,
   homeBg,
@@ -720,6 +730,7 @@ require('./ipc/register-misc.cjs').register(ipcDeps);
 require('./ipc/register-site.cjs').register(ipcDeps);
 require('./ipc/register-translate.cjs').register(ipcDeps);
 require('./ipc/register-reader.cjs').register(ipcDeps);
+require('./ipc/register-hide.cjs').register(ipcDeps);
 require('./ipc/register-copy.cjs').register(ipcDeps);
 require('./ipc/register-downloads.cjs').register(ipcDeps);
 require('./ipc/register-bookmarks.cjs').register(ipcDeps);

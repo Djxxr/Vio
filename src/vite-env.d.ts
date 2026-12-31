@@ -665,6 +665,22 @@ declare global {
       translateCancel?: (pair: { from: string; to: string }) => Promise<{ ok: boolean }>;
       translateList?: () => Promise<{ key: string; bytes: number }[]>;
       translateRemove?: (key: string) => Promise<{ ok: boolean }>;
+      hideSteer?: (
+        webContentsId: number,
+        action: 'start' | 'bigger' | 'smaller' | 'stop',
+        point?: { x: number; y: number },
+      ) => Promise<boolean | null>;
+      /** Hides the chosen element and gives its name, or null when it could not be named. */
+      hideTake?: (webContentsId: number) => Promise<string | null>;
+      hideList?: (webContentsId: number) => Promise<{ selector: string; label: string }[]>;
+      /** Without a selector: everything that is hidden on the site. */
+      hideRemove?: (
+        webContentsId: number,
+        selector?: string,
+      ) => Promise<{ selector: string; label: string }[]>;
+      onHideElement?: (
+        cb: (at: { webContentsId: number; x: number; y: number }) => void,
+      ) => () => void;
       readerCheck?: (webContentsId: number) => Promise<boolean>;
       readerArticle?: (
         webContentsId: number,

@@ -730,6 +730,7 @@
     "reload": "Reload",
     "savePageAs": "Save page as…",
     "print": "Print…",
+    "hideElement": "Hide this element",
     "viewPageSource": "View page source",
     "searchImageGoogleLens": "Search image with Google Lens",
     "mediaPlayPause": "Play / Pause",
@@ -1168,6 +1169,20 @@
     },
     "minutes": "{{n}} min read",
     "noVoice": "This computer has no voice for the language of this text. You can add one in the settings of the system, under speech."
+  },
+  "hide": {
+    "title": "Hiding an element",
+    "hint": "Hide this?",
+    "smaller": "Smaller part",
+    "bigger": "Bigger part",
+    "yes": "Hide",
+    "done": "Hidden. It will stay so next time",
+    "doneForNow": "Hidden until this window is closed",
+    "undo": "Undo",
+    "nothing": "This cannot be hidden",
+    "list": "Hidden on this site",
+    "back": "Show again",
+    "backAll": "Show everything"
   },
   "commands": {
     "reader": "Reading mode",
