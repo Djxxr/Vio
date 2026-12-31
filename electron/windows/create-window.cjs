@@ -27,6 +27,7 @@ function createCreateWindow(deps) {
     metrics,
     security,
     tor,
+    torUsers,
     contextMenu,
     askExternalProtocol,
     wireGuestNavigation,
@@ -160,6 +161,7 @@ function createCreateWindow(deps) {
       if (privatePartition && !stillUsed) {
         void windowMode.wipePrivatePartition(privatePartition);
       }
+      void torUsers.windowClosed();
       if (getMainWindow() === bw) {
         const rest = [...appWindows].filter((w) => !w.isDestroyed());
         const next = rest.find((w) => windowMode.getWindowMeta(w).mode === 'normal') || rest[0];
@@ -208,7 +210,11 @@ function createCreateWindow(deps) {
       bw.once('closed', () => clearTimeout(t));
     });
 
-    if (!getMainWindow() || getMainWindow().isDestroyed()) {
+    const main = getMainWindow();
+    // Tabs are saved from the main window, so an ordinary one takes over from a private or Tor window.
+    const onlyStandingIn = () =>
+      bootMode === 'normal' && windowMode.getWindowMeta(main).mode !== 'normal';
+    if (!main || main.isDestroyed() || onlyStandingIn()) {
       setMainWindow(bw);
     }
 

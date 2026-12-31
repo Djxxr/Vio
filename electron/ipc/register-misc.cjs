@@ -20,6 +20,7 @@ function register(deps) {
     security,
     getMainWindow,
     tor,
+    torUsers,
     torDaemon,
     privacy,
     adblock,
@@ -129,12 +130,12 @@ function register(deps) {
     C.TOR_START,
     wrapApp(async (_e, opts) => {
       const proxyUrl = typeof opts?.proxyUrl === 'string' ? opts.proxyUrl : undefined;
-      return tor.start({ proxyUrl });
+      return torUsers.start({ proxyUrl });
     }),
   );
   ipcMain.handle(
     C.TOR_STOP,
-    wrapApp(async () => tor.stop()),
+    wrapApp(async (e) => torUsers.leave(e.sender)),
   );
   ipcMain.handle(
     C.TOR_STATUS,
@@ -146,7 +147,7 @@ function register(deps) {
   );
   ipcMain.handle(
     C.TOR_NEW_IDENTITY,
-    wrapApp(async () => tor.newIdentity()),
+    wrapApp(async () => torUsers.newIdentity()),
   );
   ipcMain.handle(
     C.TOR_CIRCUIT,

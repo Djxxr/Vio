@@ -30,6 +30,7 @@ const passwords = require('./passwords/passwords.cjs');
 const metrics = require('./system/metrics.cjs');
 const security = require('./security/security.cjs');
 const tor = require('./tor/tor.cjs');
+const { createTorUsers } = require('./tor/tor-users.cjs');
 const torDaemon = require('./tor/tor-daemon.cjs');
 const privacy = require('./privacy/privacy.cjs');
 const faviconCache = require('./data/favicon-cache.cjs');
@@ -188,6 +189,8 @@ const { wireGuestNavigation } = createWireGuest({
   shortcutsGuest,
 });
 
+const torUsers = createTorUsers({ tor, windowMode });
+
 const createWindow = createCreateWindow({
   BrowserWindow,
   path,
@@ -202,6 +205,7 @@ const createWindow = createCreateWindow({
   metrics,
   security,
   tor,
+  torUsers,
   contextMenu,
   askExternalProtocol,
   wireGuestNavigation,
@@ -694,6 +698,7 @@ const ipcDeps = {
   certificate,
   security,
   tor,
+  torUsers,
   torDaemon,
   privacy,
   faviconCache,

@@ -98,9 +98,12 @@ function patchWindow(win) {
   win.off = remove;
   win.removeListener = remove;
 
+  // Registered before every other listener of 'closed', so the clearing waits until they have run.
   s.origOn('closed', () => {
-    s.handlers.clear();
-    s.attached.clear();
+    setImmediate(() => {
+      s.handlers.clear();
+      s.attached.clear();
+    });
   });
 
   win.__djxxrWinFanout = true;
