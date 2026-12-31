@@ -39,7 +39,7 @@ import {
 import { useT } from '../i18n';
 import { MediaMiniPlayer } from '../features/media';
 import { badgeText, unreadIn } from '../lib/unread';
-import { getWindowMode } from '../lib/windowBoot';
+import { getWindowMode, getWindowPartition } from '../lib/windowBoot';
 import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type SideApp } from '../store';
 import { EXT_PANEL, extPanelKey, panelForPage, type ExtPanel } from '../store/uiSlice';
 import { SideAppIcon } from './SideAppIcon';
@@ -79,6 +79,8 @@ function SideWebview({
   onBadge: (id: string, count: number) => void;
 }) {
   const local = useRef<WebviewEl | null>(null);
+  // In a private window an app has a sign-in of its own, gone with the window.
+  const partition = getWindowMode() === 'private' ? getWindowPartition() : 'persist:main';
   const [loaded, setLoaded] = useState(false);
   const compact = wantsCompactSideUa(app);
 
@@ -124,6 +126,7 @@ function SideWebview({
     } catch {}
   }, [app.id, app.muted]);
 
+  if (!partition) return null;
   return (
     <div className={`side-webview-wrap ${active ? 'on' : ''}`}>
       {!loaded && active && <div className="side-webview-loading">{loadingLabel}</div>}
@@ -134,7 +137,7 @@ function SideWebview({
         }}
         className="side-webview"
         src={app.url}
-        partition="persist:main"
+        partition={partition}
         {...(compact ? { useragent: 'VioSideCompact' } : {})}
         allowpopups={'true' as unknown as boolean}
       />
@@ -425,7 +428,10 @@ export function AppSidebar({
 
   const activeTab = tabs.find((x) => x.id === activeId) ?? tabs[0];
   const pinUrl = activeTab?.url || '';
-  const canPin = Boolean(!torTab && pinUrl && isBookmarkableUrl(pinUrl));
+  // The list is saved, and a private window leaves nothing behind.
+  const canPin = Boolean(
+    !torTab && getWindowMode() === 'normal' && pinUrl && isBookmarkableUrl(pinUrl),
+  );
 
   const pinActivePage = (e?: { preventDefault?: () => void; stopPropagation?: () => void }) => {
     e?.preventDefault?.();

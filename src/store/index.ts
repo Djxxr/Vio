@@ -84,6 +84,7 @@ DEFAULT_SETTINGS.homeWidgets = defaultHomeWidgets(DEFAULT_SETTINGS);
 DEFAULT_SETTINGS.homeChrome = defaultHomeChrome();
 
 let savedZoomFactors: Settings['zoomFactors'] = {};
+let loaded = false;
 
 type PersistSnapshot = {
   state: Partial<StoreState>;
@@ -189,6 +190,12 @@ export const useStore = create<StoreState>()(
           mergedSettings.onboardingDone = true;
         }
         savedZoomFactors = mergedSettings.zoomFactors;
+        // Later merges bring what another window saved, and its side panel is its own business.
+        if (loaded) {
+          mergedSettings.sidePanelOpen = current.settings.sidePanelOpen;
+          mergedSettings.activeSideAppId = current.settings.activeSideAppId;
+        }
+        loaded = true;
         const bookmarkFolders = Array.isArray(p.bookmarkFolders)
           ? p.bookmarkFolders
           : current.bookmarkFolders;
@@ -202,7 +209,7 @@ export const useStore = create<StoreState>()(
           settings: mergedSettings,
           bangs: mergeBangs(p.bangs, current.bangs),
           shortcuts: p.shortcuts?.length ? p.shortcuts : current.shortcuts,
-          sideApps: p.sideApps?.length ? p.sideApps : current.sideApps,
+          sideApps: Array.isArray(p.sideApps) ? p.sideApps : current.sideApps,
           history: historyMustStayEphemeral<StoreState['history'][number]>(p.history),
           bookmarks: Array.isArray(p.bookmarks) ? p.bookmarks : current.bookmarks,
           bookmarkFolders: folders,

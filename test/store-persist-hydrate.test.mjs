@@ -114,4 +114,21 @@ assert.equal(look().themeDarkPick, 'black');
 useStore.getState().patchSettings({ theme: 'graphite', themeDarkPick: 'ocean' });
 assert.deepEqual([look().theme, look().themeDarkPick], ['graphite', 'ocean']);
 
+// Another window saves its settings: they come here, but its side panel does not open here.
+{
+  const saved = JSON.parse(mem.get(PERSIST_KEY));
+  Object.assign(saved.state.settings, {
+    sidePanelOpen: true,
+    activeSideAppId: 'messenger',
+    clock24h: false,
+  });
+  saved.state.sideApps = [];
+  mem.set(PERSIST_KEY, JSON.stringify(saved));
+  await useStore.persist.rehydrate();
+  assert.equal(look().clock24h, false);
+  assert.equal(look().sidePanelOpen, false);
+  assert.equal(look().activeSideAppId, null);
+  assert.deepEqual(useStore.getState().sideApps, [], 'removed side apps do not come back');
+}
+
 console.log('store-persist-hydrate.test.mjs: ok');
