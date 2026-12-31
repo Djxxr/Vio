@@ -832,6 +832,32 @@
   width: 160px;
   cursor: pointer;
 }
+#root .schips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0;
+}
+#root .schip {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent);
+  border-radius: 17px;
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+#root .schip:hover {
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--fg) 34%, transparent);
+}
+#root .schip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--fg);
+  color: var(--bg);
+}
 #root .exts-actions {
   max-height: 220px;
   margin: 8px 0;
@@ -1466,6 +1492,24 @@
   }
   #root .settings-page .sr-control {
     justify-content: flex-start;
+  }
+  /* A switch fits next to its name. */
+  #root .settings-page .sr:has(> .sr-control > :only-child[role='switch']) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #root .lv thead th {
+    vertical-align: top;
+  }
+  #root .pg .lv-head,
+  #root .lv tbody td {
+    padding-inline: 8px;
+  }
+  #root .lv-head strong {
+    font-size: 13px;
+  }
+  #root .lv tbody td {
+    font-size: 12px;
+    overflow-wrap: anywhere;
   }
   #root .pg-page .abt-keys {
     columns: 1;

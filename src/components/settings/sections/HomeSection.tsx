@@ -8,180 +8,137 @@ import {
   useStore,
   type HomeAlign,
   type HomeLayout,
+  type Settings,
 } from '../../../store';
-import { FieldRow, Row, SettingsGroup, Toggle } from '../SettingsControls';
+import { FieldRow, Row, SettingsGroup, Toggle, useSettingsSearching } from '../SettingsControls';
+
+const PARTS = [
+  ['homeShowClock', 'showClock'],
+  ['homeShowDate', 'showDate'],
+  ['homeShowGreeting', 'showGreeting'],
+  ['homeShowApps', 'showApps'],
+  ['homeShowEngine', 'showEngine'],
+  ['homeShowBrand', 'showBrand'],
+] as const satisfies readonly (readonly [keyof Settings, string])[];
+
+const WIDGETS = [
+  ['recent', 'homeShowRecent', 'widgetRecent'],
+  ['notes', 'homeShowNotes', 'widgetNotes'],
+  ['resources', 'homeShowStats', 'widgetResources'],
+] as const satisfies readonly (readonly [string, keyof Settings, string])[];
 
 export function HomeSection() {
   const settings = useStore((s) => s.settings);
   const patchSettings = useStore((s) => s.patchSettings);
+  const searching = useSettingsSearching();
   const t = useT();
+  const name = (key: string) => t(`settings.home.${key}`);
+
+  const setWidget = (type: (typeof WIDGETS)[number][0], flag: keyof Settings, on: boolean) => {
+    const rest = (
+      settings.homeWidgets.length
+        ? normalizeHomeWidgets(settings.homeWidgets)
+        : migrateHomeWidgets(settings)
+    ).filter((w) => w.type !== type);
+    const added = {
+      id: `w-${Date.now().toString(36)}`,
+      type,
+      size: 'M' as const,
+      anchor: 'center' as const,
+      x: 0,
+      y: 2,
+      settings: {},
+    };
+    patchSettings({ [flag]: on, homeWidgets: on ? [...rest, added] : rest });
+  };
+
+  const parts = [
+    ...PARTS.map(([key, label]) => ({
+      label: name(label),
+      on: Boolean(settings[key]),
+      set: (on: boolean) => patchSettings({ [key]: on }),
+    })),
+    ...WIDGETS.map(([type, flag, label]) => ({
+      label: name(label),
+      on: settings.homeWidgets.some((w) => w.type === type),
+      set: (on: boolean) => setWidget(type, flag, on),
+    })),
+  ];
 
   return (
     <div className="settings-stack">
-      <SettingsGroup title={t('settings.home.texts')}>
-        <FieldRow label={t('settings.home.headline')} desc={t('settings.home.headlineDesc')}>
-          <Input
-            value={settings.homeHeadline}
-            onChange={(e) => patchSettings({ homeHeadline: e.target.value })}
-            placeholder={t('settings.home.headlinePlaceholder')}
+      <SettingsGroup title={name('elements')}>
+        {searching ? (
+          parts.map((p) => <Toggle key={p.label} label={p.label} on={p.on} onChange={p.set} />)
+        ) : (
+          <div className="schips" role="group" aria-label={name('elements')}>
+            {parts.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="schip"
+                aria-pressed={p.on}
+                onClick={() => p.set(!p.on)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {(settings.homeShowClock || searching) && (
+          <Toggle
+            label={name('clock24h')}
+            on={settings.clock24h}
+            onChange={(v) => patchSettings({ clock24h: v })}
           />
-        </FieldRow>
-        <FieldRow label={t('settings.home.subline')} desc={t('settings.home.sublineDesc')}>
-          <Input
-            value={settings.homeSubline}
-            onChange={(e) => patchSettings({ homeSubline: e.target.value })}
-            placeholder={t('settings.home.sublinePlaceholder')}
-          />
-        </FieldRow>
+        )}
+        {(settings.homeShowGreeting ||
+          settings.homeHeadline ||
+          settings.homeSubline ||
+          searching) && (
+          <>
+            <FieldRow label={name('headline')} desc={name('headlineDesc')}>
+              <Input
+                value={settings.homeHeadline}
+                onChange={(e) => patchSettings({ homeHeadline: e.target.value })}
+                placeholder={name('headlinePlaceholder')}
+              />
+            </FieldRow>
+            <FieldRow label={name('subline')}>
+              <Input
+                value={settings.homeSubline}
+                onChange={(e) => patchSettings({ homeSubline: e.target.value })}
+                placeholder={name('sublinePlaceholder')}
+              />
+            </FieldRow>
+          </>
+        )}
       </SettingsGroup>
 
-      <SettingsGroup title={t('settings.home.layoutGroup')}>
-        <Row of={['homeLayout']} label={t('settings.home.layout')}>
+      <SettingsGroup title={name('layoutGroup')}>
+        <Row of={['homeLayout']} label={name('layout')}>
           <Select
-            aria-label={t('settings.home.layout')}
+            aria-label={name('layout')}
             value={settings.homeLayout}
             onChange={(v) => patchSettings({ homeLayout: v as HomeLayout })}
             options={[
-              { value: 'dashboard', label: t('settings.home.layoutDashboard') },
-              { value: 'minimal', label: t('settings.home.layoutMinimal') },
-              { value: 'stack', label: t('settings.home.layoutStack') },
-              { value: 'split', label: t('settings.home.layoutSplit') },
+              { value: 'dashboard', label: name('layoutDashboard') },
+              { value: 'minimal', label: name('layoutMinimal') },
+              { value: 'stack', label: name('layoutStack') },
+              { value: 'split', label: name('layoutSplit') },
             ]}
           />
         </Row>
-        <Row of={['homeAlign']} label={t('settings.home.align')}>
+        <Row of={['homeAlign']} label={name('align')}>
           <Segmented
             value={settings.homeAlign}
             options={[
-              { id: 'left', label: t('settings.home.alignLeft') },
-              { id: 'center', label: t('settings.home.alignCenter') },
+              { id: 'left', label: name('alignLeft') },
+              { id: 'center', label: name('alignCenter') },
             ]}
             onChange={(v) => patchSettings({ homeAlign: v as HomeAlign })}
           />
         </Row>
-      </SettingsGroup>
-
-      <SettingsGroup title={t('settings.home.elements')}>
-        <Toggle
-          label={t('settings.home.showGreeting')}
-          on={settings.homeShowGreeting}
-          onChange={(v) => patchSettings({ homeShowGreeting: v })}
-        />
-        <Toggle
-          label={t('settings.home.showClock')}
-          on={settings.homeShowClock}
-          onChange={(v) => patchSettings({ homeShowClock: v })}
-        />
-        <Toggle
-          label={t('settings.home.showDate')}
-          on={settings.homeShowDate}
-          onChange={(v) => patchSettings({ homeShowDate: v })}
-        />
-        <Toggle
-          label={t('settings.home.clock24h')}
-          on={settings.clock24h}
-          onChange={(v) => patchSettings({ clock24h: v })}
-        />
-        <Toggle
-          label={t('settings.home.showBrand')}
-          on={settings.homeShowBrand}
-          onChange={(v) => patchSettings({ homeShowBrand: v })}
-        />
-        <Toggle
-          label={t('settings.home.showEngine')}
-          on={settings.homeShowEngine}
-          onChange={(v) => patchSettings({ homeShowEngine: v })}
-        />
-        <Toggle
-          label={t('settings.home.showApps')}
-          on={settings.homeShowApps}
-          onChange={(v) => patchSettings({ homeShowApps: v })}
-        />
-        <p className="snote">{t('settings.home.widgetsHint')}</p>
-        <Toggle
-          label={t('settings.home.widgetRecent')}
-          on={settings.homeWidgets.some((w) => w.type === 'recent')}
-          onChange={(v) => {
-            const cur = settings.homeWidgets.length
-              ? normalizeHomeWidgets(settings.homeWidgets)
-              : migrateHomeWidgets(settings);
-            patchSettings({
-              homeShowRecent: v,
-              homeWidgets: v
-                ? cur.some((w) => w.type === 'recent')
-                  ? cur
-                  : [
-                      ...cur,
-                      {
-                        id: `w-${Date.now().toString(36)}`,
-                        type: 'recent',
-                        size: 'M',
-                        anchor: 'center',
-                        x: 0,
-                        y: 2,
-                        settings: {},
-                      },
-                    ]
-                : cur.filter((w) => w.type !== 'recent'),
-            });
-          }}
-        />
-        <Toggle
-          label={t('settings.home.widgetNotes')}
-          on={settings.homeWidgets.some((w) => w.type === 'notes')}
-          onChange={(v) => {
-            const cur = settings.homeWidgets.length
-              ? normalizeHomeWidgets(settings.homeWidgets)
-              : migrateHomeWidgets(settings);
-            patchSettings({
-              homeShowNotes: v,
-              homeWidgets: v
-                ? cur.some((w) => w.type === 'notes')
-                  ? cur
-                  : [
-                      ...cur,
-                      {
-                        id: `w-${Date.now().toString(36)}`,
-                        type: 'notes',
-                        size: 'M',
-                        anchor: 'center',
-                        x: 0,
-                        y: 2,
-                        settings: {},
-                      },
-                    ]
-                : cur.filter((w) => w.type !== 'notes'),
-            });
-          }}
-        />
-        <Toggle
-          label={t('settings.home.widgetResources')}
-          on={settings.homeWidgets.some((w) => w.type === 'resources')}
-          onChange={(v) => {
-            const cur = settings.homeWidgets.length
-              ? normalizeHomeWidgets(settings.homeWidgets)
-              : migrateHomeWidgets(settings);
-            patchSettings({
-              homeShowStats: v,
-              homeWidgets: v
-                ? cur.some((w) => w.type === 'resources')
-                  ? cur
-                  : [
-                      ...cur,
-                      {
-                        id: `w-${Date.now().toString(36)}`,
-                        type: 'resources',
-                        size: 'M',
-                        anchor: 'center',
-                        x: 0,
-                        y: 2,
-                        settings: {},
-                      },
-                    ]
-                : cur.filter((w) => w.type !== 'resources'),
-            });
-          }}
-        />
       </SettingsGroup>
     </div>
   );
