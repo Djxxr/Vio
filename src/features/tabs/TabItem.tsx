@@ -46,9 +46,11 @@ function holdTabWidth(cross: HTMLElement) {
   const tab = cross.closest<HTMLElement>('.tab');
   if (!strip || !tab) return;
   strip.style.setProperty('--tab-hold', `${tab.offsetWidth}px`);
-  strip.addEventListener('pointerleave', () => strip.style.removeProperty('--tab-hold'), {
-    once: true,
-  });
+  strip.addEventListener('pointerleave', letTabsGrow, { once: true });
+}
+
+function letTabsGrow(this: HTMLElement) {
+  this.style.removeProperty('--tab-hold');
 }
 
 const systemDrag = Boolean(window.shell?.systemTabDrag);
