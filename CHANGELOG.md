@@ -16,7 +16,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Naprawione: po zamknięciu pierwszego z kilku okien karty z pozostałego nie wracały po ponownym uruchomieniu.
 - Zamknięte okno Tor zapomina wszystko od razu, a zamknięcie karty Tor w jednym oknie nie rozłącza Tora w drugim.
 - Aplikacje boczne w oknie prywatnym mają osobne logowanie, które znika razem z oknem.
-- To, co wpisujesz w pasku adresu, nie zostaje na dysku.
+- Podpowiedzi wyszukiwarki z paska adresu nie są już zapisywane na dysku.
 - „Wyczyść dane przeglądania” usuwa też ciasteczka i zapisane pliki stron, jeśli to zaznaczysz.
 - Link z innego programu nie otwiera się już w oknie prywatnym.
 - Naprawione: na nowej karcie nie działały skróty takie jak Ctrl+H, Ctrl+J i Ctrl+Shift+Del, a Ctrl+U otwierał pustą kartę.
@@ -35,7 +35,7 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 - Fixed: after closing the first of several windows, the tabs of the remaining one did not come back at the next start.
 - A closed Tor window forgets everything at once, and closing a Tor tab in one window no longer disconnects Tor in another.
 - Side apps in a private window have a sign-in of their own, gone together with the window.
-- What you type in the address bar does not stay on the disk.
+- Search suggestions from the address bar are no longer saved on the disk.
 - "Clear browsing data" also removes cookies and saved files of pages, if you tick them.
 - A link from another program no longer opens in a private window.
 - Fixed: on a new tab shortcuts like Ctrl+H, Ctrl+J and Ctrl+Shift+Del did nothing, and Ctrl+U opened an empty tab.
