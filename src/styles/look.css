@@ -8,24 +8,24 @@ html[data-theme='paper'] :is(.app, .look-bg).bg-panel {
 :is(.app, .look-bg).bg-soft {
   background:
     radial-gradient(
-      ellipse 55% 45% at 18% 12%,
+      ellipse 77% 63% at 25.2% 8.8%,
       color-mix(in srgb, var(--accent) 14%, transparent),
       transparent 62%
     ),
     radial-gradient(
-      ellipse 45% 40% at 82% 88%,
+      ellipse 63% 56% at 74.8% 91.2%,
       color-mix(in srgb, var(--accent) 8%, transparent),
       transparent 58%
     ),
-    linear-gradient(165deg, color-mix(in srgb, var(--accent) 8%, var(--bg)), var(--bg) 42%);
-  background-position:
-    0 20%,
-    100% 80%,
-    0 0;
-  background-size:
-    140% 140%,
-    140% 140%,
-    100% 100%;
+    var(--soft-base, var(--bg));
+}
+/* Only where it is seen. Next to a page every change of the tab would draw it anew. */
+:is(.app.on-home, .look-bg).bg-soft {
+  --soft-base: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--accent) 8%, var(--bg)),
+    var(--bg) 42%
+  );
 }
 :is(.app, .look-bg).bg-mesh {
   background:

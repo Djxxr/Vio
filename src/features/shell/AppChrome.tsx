@@ -393,6 +393,7 @@ export function AppChrome({
         settings.uiMotion ? 'motion-on' : '',
         `theme-${windowMode === 'tor' ? 'midnight' : settings.theme}`,
         `bg-${settings.bgStyle}`,
+        isHome ? 'on-home' : '',
         htmlFullscreen ? 'html-fullscreen' : '',
         windowMode === 'private' ? 'window-private' : '',
         windowMode === 'tor' ? 'window-tor' : '',
