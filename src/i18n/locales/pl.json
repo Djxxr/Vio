@@ -1147,7 +1147,30 @@
       "open": "otwarcie strony"
     }
   },
+  "reader": {
+    "title": "Tryb czytania",
+    "open": "Tryb czytania (F9)",
+    "close": "Zamknij tryb czytania",
+    "failed": "Na tej stronie nie ma tekstu do czytania",
+    "listen": "Czytaj na głos",
+    "pause": "Przerwa",
+    "stop": "Zakończ czytanie",
+    "speed": "Szybkość czytania",
+    "smaller": "Mniejszy tekst",
+    "bigger": "Większy tekst",
+    "font": "Zmień krój pisma",
+    "width": "Zmień szerokość",
+    "paper": "Tło",
+    "papers": {
+      "light": "Jasne",
+      "sepia": "Kremowe",
+      "dark": "Ciemne"
+    },
+    "minutes": "{{n}} min czytania",
+    "noVoice": "Na tym komputerze nie ma głosu dla języka tego tekstu. Dodasz go w ustawieniach systemu, w części o mowie."
+  },
   "commands": {
+    "reader": "Tryb czytania",
     "newTab": "Nowa karta",
     "newTor": "Nowa karta Tor",
     "closeTab": "Zamknij kartę",

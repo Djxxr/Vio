@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Archive,
+  BookOpen,
   ClipboardList,
   Download,
   EyeOff,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import { t, type TParams } from '../i18n/core';
 import { PRIVACY_LEVELS } from './privacyLevels';
+import { toggleReader } from '../features/reader/state';
 import { setSiteProtection } from './siteProtection';
 import {
   BOOKMARKS_URL,
@@ -34,6 +36,7 @@ import {
   HISTORY_URL,
   HOME_URL,
   THEMES,
+  useStore,
   type ThemeId,
 } from '../store';
 
@@ -286,6 +289,16 @@ export function getCommands(): CommandDef[] {
       icon: ZoomOut,
       group: 'command',
       run: () => host?.zoom(-0.1),
+    },
+    {
+      id: 'reader',
+      titleKey: 'commands.reader',
+      keywords: ['reader', 'article', 'czytaj', 'czytanie'],
+      shortcut: 'F9',
+      icon: BookOpen,
+      group: 'command',
+      when: (c) => /^https?:/i.test(c.activeUrl || ''),
+      run: () => void toggleReader(useStore.getState().activeId),
     },
     {
       id: 'print',

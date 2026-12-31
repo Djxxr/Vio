@@ -15,7 +15,8 @@ import { LoginPrompt } from './LoginPrompt';
 import { UpdateBar } from '../update';
 import { DrivenPageBar } from './DrivenPageBar';
 import { GuardPrompt } from './GuardPrompt';
-import { AboutDialog, ClearDataDialog, QrShareDialog } from './lazy';
+import { useReader } from '../reader/state';
+import { AboutDialog, ClearDataDialog, QrShareDialog, ReaderView } from './lazy';
 
 export type AboutInfo = {
   appVersion: string;
@@ -238,6 +239,7 @@ export type StageOverlaysProps = {
   activeId: string;
   activeIsTor: boolean;
   activeWcId?: number;
+  onReaderLink: (url: string, newTab: boolean) => void;
 };
 
 export function StageOverlays({
@@ -250,8 +252,10 @@ export function StageOverlays({
   activeId,
   activeIsTor,
   activeWcId,
+  onReaderLink,
 }: StageOverlaysProps) {
   const t = useT();
+  const readerOpen = useReader((s) => Boolean(s.open[activeId]));
   return (
     <>
       {extInstallAsk && (
@@ -285,6 +289,11 @@ export function StageOverlays({
             </button>
           </div>
         </div>
+      )}
+      {readerOpen && (
+        <Suspense fallback={null}>
+          <ReaderView key={activeId} tabId={activeId} onOpen={onReaderLink} />
+        </Suspense>
       )}
       <News />
       <LoginPrompt />

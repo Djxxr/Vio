@@ -10,6 +10,7 @@ import { registerDiscardGuest, restoreTabScrollY } from '../../lib/tabDiscard';
 import { noteTabMedia } from '../media/mediaPlayers';
 import { noteTabLoading } from '../omnibox/tabLoading';
 import { forgetPageLanguage, lookAtLanguage } from '../translate/state';
+import { forgetArticle } from '../reader/state';
 import { closeAutofillMenu, onAutofillMessage, sendAutofillConfig } from '../passwords';
 import type { SaveOffer } from '../../lib/saveOffer';
 import { applyCinemaGlow } from '../../lib/cinemaGlow';
@@ -248,6 +249,7 @@ function TabWebviewInner({
       registerDiscardGuest(tab.id, null);
       noteTabLoading(tab.id, false);
       forgetPageLanguage(tab.id);
+      forgetArticle(tab.id);
     };
   }, [tab.id]);
   const onNavRef = useRef(onNav);
@@ -387,6 +389,7 @@ function TabWebviewInner({
       pageLoadingRef.current = true;
       noteTabLoading(tab.id, true);
       forgetPageLanguage(tab.id);
+      forgetArticle(tab.id);
       scrollbarsGenRef.current = -1;
       pageScriptsGenRef.current = -1;
     };

@@ -683,6 +683,12 @@ export function AppChrome({
             activeIsTor={activeIsTor}
             activeId={active?.id ?? ''}
             activeWcId={active ? guestWc[active.id] : undefined}
+            onReaderLink={(url, inNewTab) => {
+              if (!inNewTab) navigateActive(url);
+              else if (activeIsTor && active?.partition)
+                useStore.getState().newTorTab({ url, partition: active.partition });
+              else newTab(url, { besideId: active?.id });
+            }}
           />
           {children}
         </div>

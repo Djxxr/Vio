@@ -360,6 +360,7 @@ export const DEFAULT_SETTINGS: Settings = {
   zoomFactors: {},
   minFontSize: 0,
   lightSites: [],
+  reader: { size: 19, width: 'normal', font: 'serif', paper: null, rate: 1 },
   translateOffer: true,
   newsAfterUpdate: true,
   translateAlways: [],

@@ -665,6 +665,14 @@ declare global {
       translateCancel?: (pair: { from: string; to: string }) => Promise<{ ok: boolean }>;
       translateList?: () => Promise<{ key: string; bytes: number }[]>;
       translateRemove?: (key: string) => Promise<{ ok: boolean }>;
+      readerCheck?: (webContentsId: number) => Promise<boolean>;
+      readerArticle?: (
+        webContentsId: number,
+      ) => Promise<import('./features/reader/state').Article | null>;
+      readerImage?: (
+        webContentsId: number,
+        url: string,
+      ) => Promise<{ type: string; bytes: ArrayBuffer } | null>;
       onTranslateState?: (
         cb: (ev: {
           id: number;
@@ -684,7 +692,10 @@ declare global {
         cut: boolean;
       } | null>;
       pageShotCopy?: (png: Uint8Array) => Promise<{ ok: boolean }>;
-      pageShotSave?: (png: Uint8Array, name: string) => Promise<{ ok: boolean; canceled?: boolean }>;
+      pageShotSave?: (
+        png: Uint8Array,
+        name: string,
+      ) => Promise<{ ok: boolean; canceled?: boolean }>;
       onPageShotProgress?: (cb: (part: number) => void) => () => void;
       /** Names of the microphone and the camera for pages; empty leaves it to the system. */
       mediaDevicesGet?: () => Promise<{ audio: string; video: string }>;

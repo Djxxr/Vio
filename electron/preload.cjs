@@ -71,6 +71,10 @@ contextBridge.exposeInMainWorld('shell', {
   translateCancel: (pair) => ipcRenderer.invoke('shell:translate-cancel', pair),
   translateList: () => ipcRenderer.invoke('shell:translate-list'),
   translateRemove: (key) => ipcRenderer.invoke('shell:translate-remove', key),
+  readerCheck: (webContentsId) => ipcRenderer.invoke('shell:reader-check', webContentsId),
+  readerArticle: (webContentsId) => ipcRenderer.invoke('shell:reader-article', webContentsId),
+  readerImage: (webContentsId, url) =>
+    ipcRenderer.invoke('shell:reader-image', webContentsId, url),
   onTranslateState: (cb) => {
     const handler = (_e, payload) => cb(payload);
     ipcRenderer.on('shell:translate-state', handler);

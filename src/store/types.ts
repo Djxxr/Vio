@@ -166,6 +166,16 @@ export type PasswordGeneratorOptions = {
   number: boolean;
 };
 
+/** How an article looks in reading mode. `paper` follows the theme until it is chosen. */
+export type ReaderLook = {
+  size: number;
+  width: 'narrow' | 'normal' | 'wide';
+  font: 'serif' | 'sans';
+  paper: 'light' | 'sepia' | 'dark' | null;
+  /** Speed of reading aloud. */
+  rate: number;
+};
+
 export type Settings = {
   /** First-run welcome finished or skipped (existing profiles count as done). */
   onboardingDone?: boolean;
@@ -303,6 +313,7 @@ export type Settings = {
   minFontSize: number;
   /** Hosts shown in the light look although Vio is dark. */
   lightSites: string[];
+  reader: ReaderLook;
   translateOffer: boolean;
   /** The window with what is new, once after an update. */
   newsAfterUpdate: boolean;

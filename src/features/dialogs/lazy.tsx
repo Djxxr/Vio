@@ -9,6 +9,9 @@ export const Onboarding = lazy(() =>
 export const ClearDataDialog = lazy(() =>
   import('../../components/ClearDataDialog').then((m) => ({ default: m.ClearDataDialog })),
 );
+export const ReaderView = lazy(() =>
+  import('../reader/ReaderView').then((m) => ({ default: m.ReaderView })),
+);
 export const AboutDialog = lazy(() =>
   import('../../components/AppDialogs').then((m) => ({ default: m.AboutDialog })),
 );

@@ -74,10 +74,10 @@ export default tseslint.config(
   },
   {
     // Run in pages.
-    files: ['electron/translate/*-script.js'],
+    files: ['electron/{translate,reader}/*-script.js'],
     languageOptions: {
       globals: Object.fromEntries(
-        'document window location Element HTMLInputElement getComputedStyle innerHeight setTimeout clearTimeout Node NodeFilter IntersectionObserver MutationObserver'
+        'document window location Element HTMLInputElement getComputedStyle innerHeight setTimeout clearTimeout Node NodeFilter IntersectionObserver MutationObserver URL DOMParser Readability'
           .split(' ')
           .map((name) => [name, 'readonly']),
       ),

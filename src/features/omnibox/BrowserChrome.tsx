@@ -43,7 +43,9 @@ import { fitMenu } from '../../lib/fitMenu';
 import { toast } from '../../lib/toast';
 import { setSiteProtection } from '../../lib/siteProtection';
 import { hostnameOf, usePagesDark } from './pagesDark';
+import { ReaderButton } from '../reader/ReaderButton';
 import { TranslateButton } from '../translate/TranslateButton';
+import { useTabLoading } from './tabLoading';
 
 const ShieldPanel = lazy(() =>
   import('../../components/ShieldPanel').then((m) => ({ default: m.ShieldPanel })),
@@ -177,6 +179,7 @@ export function BrowserChrome({
   const shortcuts = useStore((s) => s.shortcuts);
   const tabs = useStore((s) => s.tabs);
   const activeId = useStore((s) => s.activeId);
+  const pageLoading = useTabLoading(activeId);
   const setActive = useStore((s) => s.setActive);
   const setView = useStore((s) => s.setView);
   // Extensions run only in normal tabs; their toolbar would act on the normal session.
@@ -328,6 +331,9 @@ export function BrowserChrome({
               >
                 <AppWindow size={16} strokeWidth={1.75} />
               </button>
+            ) : null}
+            {!isHome && !isTorHome && !isInternalAbout && active ? (
+              <ReaderButton tabId={activeId} url={active.url} loading={pageLoading} />
             ) : null}
             {!isHome && !isTorHome && !isInternalAbout && !activeIsTor && (
               <TranslateButton tabId={activeId} isPrivate={windowMode === 'private'} />

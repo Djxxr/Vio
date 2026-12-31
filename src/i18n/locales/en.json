@@ -1147,7 +1147,30 @@
       "open": "opening a page"
     }
   },
+  "reader": {
+    "title": "Reading mode",
+    "open": "Reading mode (F9)",
+    "close": "Close reading mode",
+    "failed": "There is no text to read on this page",
+    "listen": "Read aloud",
+    "pause": "Pause",
+    "stop": "Stop reading",
+    "speed": "Reading speed",
+    "smaller": "Smaller text",
+    "bigger": "Bigger text",
+    "font": "Change the typeface",
+    "width": "Change the width",
+    "paper": "Background",
+    "papers": {
+      "light": "Light",
+      "sepia": "Cream",
+      "dark": "Dark"
+    },
+    "minutes": "{{n}} min read",
+    "noVoice": "This computer has no voice for the language of this text. You can add one in the settings of the system, under speech."
+  },
   "commands": {
+    "reader": "Reading mode",
     "newTab": "New tab",
     "newTor": "New Tor tab",
     "closeTab": "Close tab",

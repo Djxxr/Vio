@@ -124,6 +124,20 @@ export function applyOneShotLocalFlags(
   return out;
 }
 
+const oneOf = <T>(value: unknown, all: readonly T[], otherwise: T) =>
+  all.includes(value as T) ? (value as T) : otherwise;
+
+function normalizeReader(raw: unknown) {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return {
+    size: oneOf(r.size, [15, 17, 19, 21, 24, 28, 32], 19),
+    width: oneOf(r.width, ['narrow', 'normal', 'wide'], 'normal'),
+    font: oneOf(r.font, ['serif', 'sans'], 'serif'),
+    paper: oneOf(r.paper, ['light', 'sepia', 'dark'], null as string | null),
+    rate: oneOf(r.rate, [0.75, 1, 1.25, 1.5, 2], 1),
+  };
+}
+
 export function normalizeSettingsFields(merged: Record<string, unknown>): Record<string, unknown> {
   const s: Record<string, unknown> = { ...merged };
   if (!Array.isArray(s.homeTodos)) s.homeTodos = [];
@@ -202,6 +216,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   }
   for (const key of ['lightSites', 'translateAlways', 'translateNever'])
     if (!Array.isArray(s[key])) s[key] = [];
+  s.reader = normalizeReader(s.reader);
   if (!s.zoomFactors || typeof s.zoomFactors !== 'object') s.zoomFactors = {};
   if (typeof s.showBookmarksBar !== 'boolean') s.showBookmarksBar = false;
   {

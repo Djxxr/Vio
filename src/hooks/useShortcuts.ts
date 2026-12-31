@@ -24,6 +24,7 @@ import {
 import { closeTabOrWindow } from '../lib/closeTabOrWindow';
 import { zoomFactorForHost } from '../lib/pageHost';
 import { webContentsIdOf } from '../lib/tabWebview';
+import { toggleReader } from '../features/reader/state';
 
 export type UseShortcutsArgs = {
   isHome: boolean;
@@ -290,6 +291,9 @@ export function useShortcuts({
             return true;
           case 'pageShot':
             openPageShot();
+            return true;
+          case 'reader':
+            void toggleReader(activeId);
             return true;
           case 'clearBrowsingData':
             setClearDataOpen(true);

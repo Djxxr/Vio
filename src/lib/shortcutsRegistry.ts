@@ -45,7 +45,8 @@ export type ShortcutHandlerKey =
   | 'torNewIdentity'
   | 'taskManager'
   | 'pictureInPicture'
-  | 'pageShot';
+  | 'pageShot'
+  | 'reader';
 
 export type ShortcutInput = {
   key: string;
@@ -372,6 +373,14 @@ export const CHROME_SHORTCUTS: ChromeShortcutDef[] = [
     match: (i) => ctrlShift(i) && keyEq(i, 'x'),
   },
   {
+    id: 'reader',
+    handlerKey: 'reader',
+    accelerator: 'F9',
+    description: 'Reading mode',
+    guest: true,
+    match: (i) => !isMod(i) && !i.shift && !i.alt && i.key === 'F9',
+  },
+  {
     id: 'clear-data',
     handlerKey: 'clearBrowsingData',
     accelerator: 'Ctrl+Shift+Del',
@@ -547,6 +556,7 @@ const ALLOWED_IN_EDITABLE = new Set<ShortcutHandlerKey>([
   'openSettings',
   'toggleSidebar',
   'pageShot',
+  'reader',
   'pictureInPicture',
   'torNewIdentity',
 ]);

@@ -273,6 +273,7 @@ export type {
   SearchLanguage,
   UiLocale,
   UiLocaleSetting,
+  ReaderLook,
   Settings,
   SettingsTab,
   Shortcut,
