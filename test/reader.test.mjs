@@ -36,19 +36,18 @@ const wc = {
   executeJavaScriptInIsolatedWorld: async () => ({
     body: [{ t: 'p', c: ['x', { t: 'img', src: 'https://cdn.pl/a.png' }] }],
   }),
-  session: {
-    fetch: async (url, init) => {
-      asked.push([url, init.credentials]);
-      const type = url.endsWith('.png') ? 'image/png' : 'text/html';
-      return new Response('x', { headers: { 'content-type': type } });
-    },
-  },
+  session: 'the session of the page',
 };
-assert.equal(await image(wc, 'https://cdn.pl/a.png'), null, 'not before the article is open');
+const get = async (ses, url, page) => {
+  asked.push([ses, url, page]);
+  const type = url.endsWith('.png') ? 'image/png' : 'text/html';
+  return { whole: true, type, body: Buffer.from('x') };
+};
+assert.equal(await image(wc, 'https://cdn.pl/a.png', get), null, 'not before the article is open');
 await article(wc);
-assert.equal((await image(wc, 'https://cdn.pl/a.png')).type, 'image/png');
-assert.equal(await image(wc, 'http://192.168.1.1/a.png'), null);
-assert.deepEqual(asked, [['https://cdn.pl/a.png', 'omit']]);
+assert.equal((await image(wc, 'https://cdn.pl/a.png', get)).type, 'image/png');
+assert.equal(await image(wc, 'http://192.168.1.1/a.png', get), null);
+assert.deepEqual(asked, [[wc.session, 'https://cdn.pl/a.png', 'https://gazeta.pl/a']]);
 assert.deepEqual([...picturesOf([{ t: 'div', c: [{ t: 'img', src: 'a' }] }, 'b'])], ['a']);
 
 console.log('reader.test.mjs: ok');

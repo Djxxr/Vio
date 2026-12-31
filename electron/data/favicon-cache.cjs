@@ -3,8 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { app, net } = require('electron');
-const { isLocalAddress } = require('../privacy/local-network.cjs');
+const { app } = require('electron');
+const { download: carefulDownload } = require('../lib/careful-download.cjs');
 
 function dir() {
   return path.join(app.getPath('userData'), 'favicon-cache');
@@ -111,54 +111,8 @@ function imageExt(buf) {
     : null;
 }
 
-/**
- * Reads an address that a page may have chosen. The request leaves from Vio itself, past the question about
- * the home network, so an address there is only for pages that are there too, also after a redirect.
- */
-function download(ses, address, pageUrl) {
-  const allowed = (url) =>
-    /^https?:/i.test(url) && (isLocalAddress(pageUrl) || !isLocalAddress(url));
-  if (!allowed(address)) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    let url = address;
-    const chunks = [];
-    let size = 0;
-    const req = net.request({ url: address, redirect: 'manual', ...(ses ? { session: ses } : {}) });
-    const finish = (result) => {
-      clearTimeout(timer);
-      resolve(result);
-    };
-    const stop = (result) => {
-      finish(result);
-      req.abort();
-    };
-    const done = (whole) => ({ body: Buffer.concat(chunks), url, whole });
-    const timer = setTimeout(() => stop(null), TIMEOUT_MS);
-    req.on('redirect', (_status, _method, next) => {
-      if (!allowed(next)) {
-        stop(null);
-        return;
-      }
-      url = next;
-      req.followRedirect();
-    });
-    req.on('error', () => finish(null));
-    req.on('response', (res) => {
-      if (res.statusCode >= 400) {
-        stop(null);
-        return;
-      }
-      res.on('error', () => finish(null));
-      res.on('end', () => finish(done(true)));
-      res.on('data', (chunk) => {
-        chunks.push(chunk);
-        size += chunk.length;
-        if (size > MAX_BYTES) stop(done(false));
-      });
-    });
-    req.end();
-  });
-}
+const download = (ses, address, pageUrl) =>
+  carefulDownload(ses, address, pageUrl, { maxBytes: MAX_BYTES, timeoutMs: TIMEOUT_MS });
 
 async function fetchImage(ses, url, pageUrl) {
   const file = await download(ses, url, pageUrl);

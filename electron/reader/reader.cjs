@@ -48,17 +48,15 @@ async function article(wc) {
 }
 
 /** Through the session of the page: its cache, its blocking, and its Tor. */
-async function image(wc, url) {
+async function image(wc, url, get) {
   if (!pictures.get(wc)?.has(url)) return null;
-  const res = await wc.session.fetch(url, {
-    cache: 'force-cache',
-    credentials: 'omit',
-    headers: { Referer: new URL(wc.getURL()).origin + '/' },
+  const download = get || require('../lib/careful-download.cjs').download;
+  const got = await download(wc.session, url, wc.getURL(), {
+    maxBytes: MAX_IMAGE,
+    timeoutMs: 30_000,
+    headers: { Referer: `${new URL(wc.getURL()).origin}/` },
   });
-  const type = String(res.headers.get('content-type') || '').split(';')[0];
-  if (!res.ok || !/^image\//i.test(type)) return null;
-  const bytes = await res.arrayBuffer();
-  return bytes.byteLength <= MAX_IMAGE ? { type, bytes } : null;
+  return got?.whole && got.type.startsWith('image/') ? { type: got.type, bytes: got.body } : null;
 }
 
 module.exports = { check, article, image, picturesOf, mayBeArticle };
