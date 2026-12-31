@@ -2,7 +2,9 @@ import { textOn } from '../lib/color';
 import { DEFAULT_BANGS, resolveBang, type Bang } from '../lib/bangs';
 import { nativeThemeSource } from '../lib/page-scrollbars';
 import type { PerfMode, SearchEngine, SearchLanguage, Settings } from './types';
-import { HOME_URL, SEARCH_ENGINES, THEMES } from './constants';
+import { HOME_URL, SEARCH_ENGINES, THEMES, TOR_THEME } from './constants';
+import type { WindowChromeMode } from '../lib/windowBoot';
+import { hexToRgb, rgbToHex } from '../lib/color';
 
 export function engineLabel(id: SearchEngine): string {
   return SEARCH_ENGINES.find((e) => e.id === id)?.label ?? id;
@@ -214,10 +216,22 @@ export function normalizeInput(raw: string, settings: Settings, bangs: Bang[] = 
 /** Theme applied last; the cross-fade only runs when the theme itself changes. */
 let lastAppliedTheme: string | null = null;
 
-export function applyThemeToDom(settings: Settings) {
+/** Like --tint-private in styles.css: the buttons of the window are drawn by the system, not by the page. */
+const PRIVATE_TINT = '#7f8ea3';
+
+export function mixHex(over: string, under: string, share: number): string {
+  const [a, b] = [hexToRgb(over), hexToRgb(under)];
+  const mix = (x: number, y: number) => x * share + y * (1 - share);
+  return rgbToHex(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b));
+}
+
+/** A Tor window has a look of its own whatever the theme, so nobody takes it for an ordinary one. */
+export function applyThemeToDom(chosen: Settings, kind: WindowChromeMode = 'normal') {
+  const settings: Settings =
+    kind === 'tor' ? { ...chosen, theme: 'midnight', useThemeAccent: true } : chosen;
   const themeChanged = lastAppliedTheme !== null && lastAppliedTheme !== settings.theme;
   lastAppliedTheme = settings.theme;
-  const t = THEMES[settings.theme] ?? THEMES.paper;
+  const t = kind === 'tor' ? TOR_THEME : (THEMES[settings.theme] ?? THEMES.paper);
   const root = document.documentElement;
   const chrome = t.elev;
   const chromeInput =
@@ -296,20 +310,24 @@ export function applyThemeToDom(settings: Settings) {
     root.style.setProperty('--glass-blur', `${settings.glassBlur}px`);
     root.style.setProperty('--glass-alpha', String(settings.glassOpacity));
     root.dataset.theme = settings.theme;
+    root.dataset.window = kind;
     root.dataset.glass = settings.uiGlass ? 'on' : 'off';
     root.dataset.motion = settings.uiMotion ? 'on' : 'off';
     root.dataset.density = settings.uiDensity;
 
     void window.shell?.setTitleBar?.({
-      color: chrome,
+      color:
+        kind === 'private'
+          ? mixHex(PRIVATE_TINT, chrome, settings.theme === 'paper' ? 0.09 : 0.12)
+          : chrome,
       symbolColor: t.fg2,
       height: 32,
     });
     void window.shell?.setNativeTheme?.(
       nativeThemeSource(
         settings.pageColorScheme || 'system',
-        settings.theme,
-        settings.themeFollowSystem,
+        chosen.theme,
+        chosen.themeFollowSystem,
       ),
     );
   };

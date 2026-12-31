@@ -1,7 +1,8 @@
 /** Per-window chrome mode (not persisted). Set by shell:window-boot. */
 export type WindowChromeMode = 'normal' | 'private' | 'tor';
 
-let mode: WindowChromeMode = 'normal';
+let mode: WindowChromeMode =
+  (typeof window !== 'undefined' && window.shell?.windowKind) || 'normal';
 let partition: string | null = null;
 
 export function getWindowMode(): WindowChromeMode {
@@ -14,6 +15,10 @@ export function getWindowPartition(): string | null {
 
 export function isPrivateWindow(): boolean {
   return mode === 'private';
+}
+
+export function isTorWindow(): boolean {
+  return mode === 'tor';
 }
 
 export function setWindowBoot(next: { mode?: string; partition?: string | null }) {

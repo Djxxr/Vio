@@ -5,7 +5,7 @@ import { applyThemeToDom, useStore } from '../store';
  * address field) reach the screen before that, in the right colours.
  */
 export function afterBootFrame(start: () => void) {
-  applyThemeToDom(useStore.getState().settings);
+  applyThemeToDom(useStore.getState().settings, window.shell?.windowKind);
   const boot = document.createElement('div');
   boot.id = 'boot';
   boot.innerHTML = '<i></i><i></i>';

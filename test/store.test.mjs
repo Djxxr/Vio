@@ -55,7 +55,10 @@ assert.equal(isBookmarkableUrl('about:home'), false);
 assert.equal(applyHomeLayoutPreset('top').homeLayoutPreset, 'top');
 assert.equal(applyHomeLayoutPreset('left').homeAlign, 'left');
 assert.equal(deriveHomeLayoutPreset({ homeLayout: 'minimal' }), 'top');
-assert.equal(deriveHomeLayoutPreset({ homeAlign: 'left', homeShowClock: true, homeShowApps: true }), 'left');
+assert.equal(
+  deriveHomeLayoutPreset({ homeAlign: 'left', homeShowClock: true, homeShowApps: true }),
+  'left',
+);
 assert.equal(deriveHomeLayoutPreset({ homeLayout: 'stack', homeShowClock: true }), 'left');
 assert.equal(deriveHomeLayoutPreset({ homeLayoutPreset: 'custom' }), 'custom');
 assert.deepEqual(historyMustStayEphemeral([{ url: 'x' }]), [{ url: 'x' }]);
@@ -87,16 +90,16 @@ assert.equal(normalizeHomeWidgets(null).length, 0);
 assert.ok(
   migrateHomeWidgets({
     ...DEFAULT_SETTINGS,
-    homeWidgets: [{ id: 'w1', type: 'notes', size: 'M', x: 1, y: 1, anchor: 'center', settings: {} }],
+    homeWidgets: [
+      { id: 'w1', type: 'notes', size: 'M', x: 1, y: 1, anchor: 'center', settings: {} },
+    ],
   }).length >= 1,
 );
 
 {
-  useStore.getState().restoreSessionTabs(
-    [{ id: 'base', title: 'Home', url: HOME_URL, mode: 'normal' }],
-    'base',
-    [],
-  );
+  useStore
+    .getState()
+    .restoreSessionTabs([{ id: 'base', title: 'Home', url: HOME_URL, mode: 'normal' }], 'base', []);
   const t0 = useStore.getState().activeId;
   useStore.getState().newTab('https://example.com/store-test', { background: true });
   assert.equal(useStore.getState().activeId, t0);
@@ -124,6 +127,19 @@ assert.ok(
   assert.equal(useStore.getState().activeId, 'sess2');
   assert.equal(useStore.getState().tabs.length, 2);
   assert.equal(useStore.getState().sessionReady, true);
+}
+
+{
+  // Side apps use the ordinary connection: with a Tor tab in front nothing opens.
+  const S = useStore.getState;
+  const app = S().sideApps[0].id;
+  S().patchSettings({ sidePanelOpen: false, activeSideAppId: null });
+  S().newTorTab({ url: 'https://example.com/', partition: 'tor-test' });
+  S().openSideApp(app);
+  assert.equal(S().settings.sidePanelOpen, false);
+  S().newTab('https://example.com/');
+  S().openSideApp(app);
+  assert.equal(S().settings.sidePanelOpen, true);
 }
 
 console.log('store.test.mjs: ok');

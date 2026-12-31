@@ -3,6 +3,7 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { SaveOffer } from '../features/tabs';
 import { resolveUiLocale, setUiLocale } from '../i18n/core';
 import { applyThemeToDom, THEMES, type Settings } from '../store';
+import type { WindowChromeMode } from '../lib/windowBoot';
 import { t as translate } from '../i18n/core';
 import { dismissToast, toast } from '../lib/toast';
 import { offerAfterNavigation } from '../lib/saveOffer';
@@ -13,6 +14,7 @@ export type UseShellEffectsArgs = {
   activeUrl: string | undefined;
   activeTabId: string | undefined;
   activeIsTor: boolean;
+  windowMode: WindowChromeMode;
   htmlFullscreen: boolean;
   setSaveOffer: Dispatch<SetStateAction<SaveOffer | null>>;
   patchSettings: (patch: Partial<Settings>) => void;
@@ -24,6 +26,7 @@ export function useShellEffects({
   activeUrl,
   activeTabId,
   activeIsTor,
+  windowMode,
   htmlFullscreen,
   setSaveOffer,
   patchSettings,
@@ -45,13 +48,13 @@ export function useShellEffects({
   settingsRef.current = settings;
   useEffect(() => {
     const settings = settingsRef.current;
-    applyThemeToDom(settings);
+    applyThemeToDom(settings, windowMode);
     const prefersReduce =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.documentElement.dataset.reduceMotion =
       settings.perfReduceMotion || !settings.uiMotion || prefersReduce ? 'on' : 'off';
-  }, [themeKey]);
+  }, [themeKey, windowMode]);
 
   const followOs = settings.themeFollowSystem;
   const darkPick = settings.themeDarkPick;
@@ -125,10 +128,11 @@ export function useShellEffects({
   }, [activeUrl, activeId, setSaveOffer]);
 
   useEffect(() => {
-    if (activeIsTor && settings.sidePanelOpen) {
+    // A Tor window never opens the panel; the setting is shared with the other windows.
+    if (activeIsTor && windowMode !== 'tor' && settings.sidePanelOpen) {
       patchSettings({ sidePanelOpen: false, activeSideAppId: null });
     }
-  }, [activeIsTor, activeTabId, settings.sidePanelOpen, patchSettings]);
+  }, [activeIsTor, windowMode, activeTabId, settings.sidePanelOpen, patchSettings]);
 
   useEffect(() => {
     void window.shell?.setDevtoolsEnabled?.(Boolean(settings.allowInspect));

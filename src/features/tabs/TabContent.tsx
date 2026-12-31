@@ -85,7 +85,6 @@ export type TabContentProps = {
   torBusy: boolean;
   torError: string | null;
   torProgress: string | null;
-  requestNewIdentity: () => void | Promise<void>;
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   openBookmarkUrl: (url: string, opts?: { newTab?: boolean }) => void;
   openBookmarkDialog: (
@@ -128,7 +127,6 @@ export function TabContent({
   torBusy,
   torError,
   torProgress,
-  requestNewIdentity,
   navigateActive,
   openBookmarkUrl,
   openBookmarkDialog,
@@ -145,6 +143,7 @@ export function TabContent({
   htmlFullscreen,
   setHtmlFullscreen,
 }: TabContentProps) {
+  const tr = useT();
   const settings = useStore((s) => s.settings);
   const newTab = useStore((s) => s.newTab);
   const updateTab = useStore((s) => s.updateTab);
@@ -276,7 +275,8 @@ export function TabContent({
           </motion.div>
         )}
       </AnimatePresence>
-      {isTorHome && active && (
+      {/* While Tor is connecting its window has no tab yet. */}
+      {(isTorHome || (windowMode === 'tor' && !active)) && (
         <Suspense fallback={<LazyFallback />}>
           <TorLanding
             info={torInfo}
@@ -288,13 +288,13 @@ export function TabContent({
             onRefresh={() => {
               void window.shell?.torRefresh?.().then((st) => setTorInfo(st || null));
             }}
-            onNewIdentity={() => void requestNewIdentity()}
             onStartBrowse={(url) => navigateActive(url)}
           />
         </Suspense>
       )}
       {isHome && active && !activeIsTor && !isHistoryPage && (
         <>
+          {windowMode === 'private' && <p className="private-note">{tr('chrome.privateBanner')}</p>}
           <HomeSearch
             onGo={(url, query) => {
               if (windowMode === 'private') {

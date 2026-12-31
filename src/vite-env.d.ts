@@ -284,6 +284,7 @@ declare global {
         privateMb: number;
         metrics: { type: string; cpu: number; memMb: number }[];
       }>;
+      windowKind?: 'normal' | 'private' | 'tor';
       setTitleBar: (opts: { color?: string; symbolColor?: string; height?: number }) => Promise<{
         ok: boolean;
         color?: string;

@@ -38,6 +38,8 @@ import {
 } from 'lucide-react';
 import { useT } from '../i18n';
 import { MediaMiniPlayer } from '../features/media';
+import { badgeText, unreadIn } from '../lib/unread';
+import { getWindowMode } from '../lib/windowBoot';
 import { HOME_URL, TOR_HOME_URL, isBookmarkableUrl, useStore, type SideApp } from '../store';
 import { EXT_PANEL, extPanelKey, panelForPage, type ExtPanel } from '../store/uiSlice';
 import { SideAppIcon } from './SideAppIcon';
@@ -57,14 +59,6 @@ type WebviewEl = HTMLElement & {
   addEventListener: (type: string, listener: (...args: unknown[]) => void) => void;
   removeEventListener: (type: string, listener: (...args: unknown[]) => void) => void;
 };
-
-function parseTitleBadge(title: string): number {
-  const m =
-    String(title || '').match(/^\((\d{1,3})\)\s*/) || String(title || '').match(/\((\d{1,3})\)/);
-  if (!m) return 0;
-  const n = Number(m[1]);
-  return Number.isFinite(n) && n > 0 ? Math.min(99, n) : 0;
-}
 
 function wantsCompactSideUa(app: SideApp) {
   const key = `${app.id} ${app.url}`.toLowerCase();
@@ -102,14 +96,20 @@ function SideWebview({
         .insertCSS('html,body{min-width:0!important;} body{-webkit-text-size-adjust:100%;}')
         .catch(() => {});
     };
+    // Messenger shows "(1) Messenger" and "Anna sent…" by turns: a title without a number counts only
+    // when it stays.
+    let read: ReturnType<typeof setTimeout> | undefined;
     const onTitle = (raw: unknown) => {
-      const title = String((raw as { title?: string })?.title || '');
-      onBadge(app.id, parseTitleBadge(title));
+      const count = unreadIn((raw as { title?: string })?.title || '');
+      clearTimeout(read);
+      if (count) onBadge(app.id, count);
+      else read = setTimeout(() => onBadge(app.id, 0), 3000);
     };
     el.addEventListener('did-stop-loading', onStop);
     el.addEventListener('dom-ready', onReady);
     el.addEventListener('page-title-updated', onTitle);
     return () => {
+      clearTimeout(read);
       el.removeEventListener('did-stop-loading', onStop);
       el.removeEventListener('dom-ready', onReady);
       el.removeEventListener('page-title-updated', onTitle);
@@ -147,6 +147,7 @@ function SortableAppBtn({
   on,
   badge,
   motionOff,
+  disabled,
   onOpen,
   onContext,
 }: {
@@ -154,9 +155,11 @@ function SortableAppBtn({
   on: boolean;
   badge: number;
   motionOff: boolean;
+  disabled: boolean;
   onOpen: () => void;
   onContext: (e: ReactMouseEvent) => void;
 }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: app.id,
   });
@@ -170,7 +173,8 @@ function SortableAppBtn({
       type="button"
       className={`side-rail-btn side-rail-app ${on ? 'on' : ''} ${isDragging ? 'dragging' : ''}`}
       style={style}
-      title={app.label}
+      title={badge ? t('sidebar.withCount', { label: app.label, count: badge }) : app.label}
+      disabled={disabled}
       onClick={onOpen}
       onContextMenu={onContext}
       {...attributes}
@@ -188,8 +192,8 @@ function SortableAppBtn({
         <SideAppIcon app={app} />
       </span>
       {badge > 0 && (
-        <span className={`side-rail-badge ${badge > 9 ? '' : badge === 1 ? 'dot' : ''}`}>
-          {badge > 9 ? (badge > 99 ? '99+' : String(badge)) : badge === 1 ? '' : String(badge)}
+        <span className="side-rail-badge" aria-hidden>
+          {badgeText(badge)}
         </span>
       )}
     </button>
@@ -250,10 +254,16 @@ function ExtPanelView({
 }
 
 export function AppSidebar({
+  torWindow,
+  torTab,
   onHome,
   onOpenTab,
   onSideAppMenuOpenChange,
 }: {
+  /** Nothing of the ordinary session is even loaded here. */
+  torWindow: boolean;
+  /** A Tor tab is in front: the panel stays closed, what was open before keeps running. */
+  torTab: boolean;
   onHome: () => void;
   onOpenTab: (url: string) => void;
   /** Keep auto-sidebar open while the app context menu is visible. */
@@ -270,6 +280,7 @@ export function AppSidebar({
   const removeSideApp = useStore((s) => s.removeSideApp);
   const reorderSideApps = useStore((s) => s.reorderSideApps);
   const setSideAppMuted = useStore((s) => s.setSideAppMuted);
+  const setSideAppBackground = useStore((s) => s.setSideAppBackground);
   const patchSettings = useStore((s) => s.patchSettings);
   const setSettingsTab = useStore((s) => s.setSettingsTab);
   const views = useRef<Record<string, WebviewEl | null>>({});
@@ -286,7 +297,7 @@ export function AppSidebar({
   const active = sideApps.find((a) => a.id === settings.activeSideAppId) ?? null;
   const shownExt =
     settings.activeSideAppId === EXT_PANEL ? panelForPage(extPanels, frontPageId) : null;
-  const panelOpen = settings.sidePanelOpen && !!(active || shownExt);
+  const panelOpen = !torWindow && !torTab && settings.sidePanelOpen && !!(active || shownExt);
   const motionOff =
     settings.perfReduceMotion ||
     !settings.uiMotion ||
@@ -304,6 +315,29 @@ export function AppSidebar({
       setMounted((m) => (m[active.id] ? m : { ...m, [active.id]: true }));
     }
   }, [panelOpen, active]);
+
+  // Apps counted in the background are loaded when Vio has settled, in the main window only.
+  const counted = sideApps
+    .filter((a) => a.background)
+    .map((a) => a.id)
+    .join(' ');
+  useEffect(() => {
+    if (!counted || getWindowMode() !== 'normal') return;
+    let gone = false;
+    const timer = setTimeout(() => {
+      void window.shell?.getWindowBoot?.().then((boot) => {
+        if (gone || boot?.secondary || boot?.mode !== 'normal') return;
+        setMounted((m) => ({
+          ...m,
+          ...Object.fromEntries(counted.split(' ').map((id) => [id, true])),
+        }));
+      });
+    }, 8000);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [counted]);
 
   useEffect(() => {
     onSideAppMenuOpenChange?.(!!ctx);
@@ -391,7 +425,7 @@ export function AppSidebar({
 
   const activeTab = tabs.find((x) => x.id === activeId) ?? tabs[0];
   const pinUrl = activeTab?.url || '';
-  const canPin = Boolean(pinUrl && isBookmarkableUrl(pinUrl));
+  const canPin = Boolean(!torTab && pinUrl && isBookmarkableUrl(pinUrl));
 
   const pinActivePage = (e?: { preventDefault?: () => void; stopPropagation?: () => void }) => {
     e?.preventDefault?.();
@@ -445,7 +479,7 @@ export function AppSidebar({
             </button>
           </div>
 
-          <div className="side-rail-sep" aria-hidden />
+          {torWindow ? null : <div className="side-rail-sep" aria-hidden />}
 
           <div
             className="side-rail-group side-rail-apps"
@@ -457,7 +491,7 @@ export function AppSidebar({
                 items={sideApps.map((a) => a.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {sideApps.map((app) => {
+                {(torWindow ? [] : sideApps).map((app) => {
                   const on = panelOpen && active?.id === app.id;
                   return (
                     <SortableAppBtn
@@ -466,6 +500,7 @@ export function AppSidebar({
                       on={on}
                       badge={badges[app.id] || 0}
                       motionOff={motionOff}
+                      disabled={torTab}
                       onOpen={() => openSideApp(app.id)}
                       onContext={(e) => {
                         e.preventDefault();
@@ -484,16 +519,18 @@ export function AppSidebar({
 
           <div className="side-rail-foot">
             <MediaMiniPlayer motionOff={motionOff} />
-            <button
-              type="button"
-              className="side-rail-btn"
-              title={canPin ? t('sidebar.addApp') : t('sidebar.addAppDisabled')}
-              disabled={!canPin}
-              onClick={pinActivePage}
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              <Plus size={18} strokeWidth={1.75} />
-            </button>
+            {torWindow ? null : (
+              <button
+                type="button"
+                className="side-rail-btn"
+                title={canPin ? t('sidebar.addApp') : t('sidebar.addAppDisabled')}
+                disabled={!canPin}
+                onClick={pinActivePage}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <Plus size={18} strokeWidth={1.75} />
+              </button>
+            )}
             <button
               type="button"
               className="side-rail-btn"
@@ -520,7 +557,7 @@ export function AppSidebar({
       </aside>
 
       <section className={`side-panel ${panelOpen ? 'open' : ''}`} aria-hidden={!panelOpen}>
-        {(active || extPanels.length > 0) && (
+        {!torWindow && (active || extPanels.length > 0 || Object.keys(mounted).length > 0) && (
           <>
             <header className="side-panel-bar">
               <div className="side-panel-title">
@@ -670,6 +707,16 @@ export function AppSidebar({
                 }}
               >
                 {ctxApp.muted ? t('sidebar.ctxUnmute') : t('sidebar.ctxMute')}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setSideAppBackground(ctxApp.id, !ctxApp.background);
+                  setCtx(null);
+                }}
+              >
+                {t(ctxApp.background ? 'sidebar.ctxCountOff' : 'sidebar.ctxCountOn')}
               </button>
               <button
                 type="button"

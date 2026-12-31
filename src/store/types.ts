@@ -81,6 +81,8 @@ export type SideApp = {
   label: string;
   url: string;
   muted?: boolean;
+  /** Loaded with Vio, so that its unread messages are counted before it is opened. */
+  background?: boolean;
 };
 
 export type SearchEngine =

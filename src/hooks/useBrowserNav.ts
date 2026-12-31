@@ -7,6 +7,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
+import { isTorWindow } from '../lib/windowBoot';
 import { hostFromPageUrl, zoomFactorForHost } from '../lib/pageHost';
 import { isEditableDomTarget } from '../lib/shortcutsRegistry';
 import {
@@ -28,7 +29,7 @@ import {
 } from '../lib/tabSessionHistory';
 import { markTypedUrl, recordVisitFromTab, type WebviewEl } from '../features/tabs';
 import { focusPage } from '../lib/tabWebview';
-import { HOME_URL, TOR_HOME_URL, isTorTab, normalizeInput, useStore } from '../store';
+import { HOME_URL, TOR_HOME_URL, isTorTab, normalizeInput, useStore, type Tab } from '../store';
 
 export type UseBrowserNavArgs = {
   isHome: boolean;
@@ -61,6 +62,10 @@ export type UseBrowserNavResult = {
   navigateActive: (url: string, query?: string, opts?: { typed?: boolean }) => void;
   go: (raw: string, opts?: { typed?: boolean; fromSuggest?: boolean }) => void;
 };
+
+/** A Tor address goes only to a page of the Tor session, never to whatever view happens to be in front. */
+const inSessionOf = (el: WebviewEl, tab: Tab) =>
+  !isTorTab(tab) || (!!tab.partition && el.getAttribute('partition') === tab.partition);
 
 export function useBrowserNav({
   isHome,
@@ -118,14 +123,14 @@ export function useBrowserNav({
         title,
         ...(tor ? { mode: 'tor' as const } : {}),
       });
-      if (!tor && !internal) {
+      if (!internal) {
         requestAnimationFrame(() => {
           const el =
             (document.querySelector(
               `webview[data-tab-id="${tabId}"]`,
             ) as unknown as WebviewEl | null) ||
             (tabId === useStore.getState().activeId ? currentView() : null);
-          if (el && el.src !== nextUrl) el.src = nextUrl;
+          if (el && inSessionOf(el, tab) && el.src !== nextUrl) el.src = nextUrl;
         });
       }
       if (tabId === st.activeId) {
@@ -312,13 +317,15 @@ export function useBrowserNav({
       flashZoomBadge(pct);
       const u = pageUrl || active?.url || '';
       const host = hostFromPageUrl(u);
-      if (host) {
+      // A Tor tab in an ordinary window: the name of its site must not reach the disk.
+      const onDisk = active?.mode !== 'tor' || isTorWindow();
+      if (host && onDisk) {
         const { [host]: _, ...others } = useStore.getState().settings.zoomFactors;
         const usual = next === zoomFactorForHost(others, null);
         patchSettings({ zoomFactors: usual ? others : { ...others, [host]: next } });
       }
     },
-    [active?.url, flashZoomBadge, patchSettings],
+    [active?.url, active?.mode, flashZoomBadge, patchSettings],
   );
 
   const applyZoom = useCallback(
@@ -411,10 +418,10 @@ export function useBrowserNav({
       title,
       ...(tor ? { mode: 'tor' as const } : {}),
     });
-    if (!tor && !isInternalPageUrl(nextUrl)) {
+    if (!isInternalPageUrl(nextUrl)) {
       requestAnimationFrame(() => {
         const el = currentView();
-        if (el && el.src !== nextUrl) el.src = nextUrl;
+        if (el && inSessionOf(el, active) && el.src !== nextUrl) el.src = nextUrl;
       });
     }
     setDraft(draftForUrl(nextUrl));
@@ -425,6 +432,8 @@ export function useBrowserNav({
     const url = normalizeInput(raw, settings, bangs);
     const isQuery =
       !!raw.trim() && !/^https?:/i.test(raw.trim()) && !raw.trim().startsWith('about:');
+    // Tor is still connecting: there is nowhere to go, and nothing typed here may be remembered.
+    if (!active && isTorWindow()) return;
     if (isTorTab(active)) {
       navigateActive(url);
       return;

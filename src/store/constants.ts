@@ -194,6 +194,18 @@ export const THEMES: Record<
   },
 };
 
+/** Not for choosing: the look of Tor windows. */
+export const TOR_THEME = {
+  bg: '#110d1d',
+  elev: '#1a142b',
+  side: '#1a142b',
+  fg: '#f2effa',
+  fg2: '#bab1d0',
+  fg3: '#978db0',
+  line: 'rgba(190,170,255,0.14)',
+  accent: '#a78bfa',
+};
+
 export const DEFAULT_SHORTCUTS: Shortcut[] = [
   { id: 'gmail', label: 'Gmail', url: 'https://mail.google.com/' },
   { id: 'drive', label: 'Drive', url: 'https://drive.google.com/' },

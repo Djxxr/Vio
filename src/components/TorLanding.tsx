@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ShieldAlert, RefreshCw, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronDown, Globe, Laptop, RefreshCw, Search } from 'lucide-react';
 import { useT } from '../i18n';
 
 export type TorStatusInfo = {
@@ -27,7 +27,6 @@ export function TorLanding({
   progress,
   onStartBrowse,
   onRefresh,
-  onNewIdentity,
   onDismissDisclaimer,
   showDisclaimer,
 }: {
@@ -37,7 +36,6 @@ export function TorLanding({
   progress?: string | null;
   onStartBrowse: (url: string) => void;
   onRefresh: () => void;
-  onNewIdentity?: () => void;
   onDismissDisclaimer: () => void;
   showDisclaimer: boolean;
 }) {
@@ -64,33 +62,28 @@ export function TorLanding({
 
   const bootMatch = progress?.match(/(\d+)\s*%/);
   const bootPct = bootMatch ? Number(bootMatch[1]) : null;
+  const failed = error || info?.error;
+  const on = Boolean(info?.active) && !busy && !failed;
+
+  // An external Tor does not tell its relays, but there are always three.
+  const relays = circuits[0]?.path ?? [];
+  const stops = [
+    { role: t('tor.hopGuard'), relay: relays[0] },
+    { role: t('tor.hopMiddle'), relay: relays.length > 2 ? relays[1] : undefined },
+    { role: t('tor.hopExit'), relay: relays.length > 1 ? relays[relays.length - 1] : undefined },
+  ];
 
   return (
     <div className="tor-landing">
       <div className="tor-landing-inner">
-        <div className="tor-badge" aria-hidden>
-          <span className="tor-onion">◉</span>
-          <strong>{t('tor.title')}</strong>
-        </div>
+        <header className="tor-head">
+          <h1>{failed ? t('tor.titleFailed') : on ? t('tor.titleOn') : t('tor.titleStarting')}</h1>
+          <p>{on ? t('tor.leadOn') : t('tor.leadStarting')}</p>
+        </header>
 
-        {showDisclaimer && (
-          <div className="tor-disclaimer" role="note">
-            <ShieldAlert size={18} strokeWidth={1.75} />
-            <div>
-              <p>{t('tor.disclaimer1')}</p>
-              <p>
-                <strong>{t('tor.notTorBrowser')}</strong> {t('tor.disclaimer2')}
-              </p>
-              <button type="button" className="sbtn primary" onClick={onDismissDisclaimer}>
-                {t('tor.understand')}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {(error || info?.error) && (
+        {failed && (
           <div className="tor-error" role="alert">
-            {error || info?.error}
+            {failed}
           </div>
         )}
 
@@ -105,69 +98,12 @@ export function TorLanding({
           </div>
         )}
 
-        <div className="tor-exit">
-          <div>
-            <span className="muted">{t('tor.exitIp')}</span>
-            <strong>{info?.exitIp || (busy ? '…' : '—')}</strong>
-          </div>
-          <div>
-            <span className="muted">{t('tor.country')}</span>
-            <strong>{info?.exitCountry || '—'}</strong>
-          </div>
-          <button
-            type="button"
-            className="sbtn ghost"
-            onClick={onRefresh}
-            disabled={busy}
-            title={t('tor.refresh')}
-          >
-            <RefreshCw size={14} strokeWidth={1.75} />
-          </button>
-          {onNewIdentity && (
-            <button
-              type="button"
-              className="sbtn ghost"
-              onClick={onNewIdentity}
-              disabled={busy || !info?.active}
-              title={t('tor.newIdentityHint')}
-            >
-              <UserRound size={14} strokeWidth={1.75} />
-            </button>
-          )}
-        </div>
-
-        {circuits.length > 0 && (
-          <div className="tor-circuits">
-            <span className="muted">{t('tor.circuit')}</span>
-            {circuits.slice(0, 1).map((c) => (
-              <ol key={c.id} className="tor-circuit-path">
-                {c.path.map((h, i) => (
-                  <li key={`${c.id}-${i}`}>
-                    <em>
-                      {i === 0
-                        ? t('tor.hopGuard')
-                        : i === c.path.length - 1
-                          ? t('tor.hopExit')
-                          : t('tor.hopMiddle')}
-                    </em>
-                    <code title={h.fingerprint}>{h.nickname || h.fingerprint.slice(0, 8)}</code>
-                  </li>
-                ))}
-              </ol>
-            ))}
-            {circuitNote && <p className="tor-fineprint muted">{circuitNote}</p>}
-          </div>
-        )}
-
         <form
           className="tor-search"
           onSubmit={(e) => {
             e.preventDefault();
             const raw = q.trim();
-            if (!raw) {
-              onStartBrowse('https://check.torproject.org/');
-              return;
-            }
+            if (!raw || !on) return;
             if (/^https?:\/\//i.test(raw) || raw.endsWith('.onion')) {
               const url = /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
               onStartBrowse(url);
@@ -176,36 +112,89 @@ export function TorLanding({
             onStartBrowse(`https://duckduckgo.com/?q=${encodeURIComponent(raw)}`);
           }}
         >
+          <Search size={18} strokeWidth={1.75} aria-hidden />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('tor.searchPlaceholder')}
+            aria-label={t('tor.searchPlaceholder')}
             spellCheck={false}
             autoFocus
           />
-          <button type="submit" className="sbtn primary" disabled={busy}>
-            {t('tor.go')}
+          <button type="submit" disabled={!on || !q.trim()} title={t('tor.go')}>
+            <ArrowRight size={18} strokeWidth={1.75} />
           </button>
         </form>
 
-        <div className="tor-quick">
-          <button
-            type="button"
-            className="sbtn"
-            onClick={() => onStartBrowse('https://check.torproject.org/')}
-          >
-            check.torproject.org
-          </button>
-          <button
-            type="button"
-            className="sbtn"
-            onClick={() => onStartBrowse('https://duckduckgo.com/')}
-          >
-            DuckDuckGo
-          </button>
-        </div>
+        <section className={`tor-route ${on ? 'is-on' : ''}`} aria-label={t('tor.circuit')}>
+          <ol>
+            <li>
+              <span className="tor-stop is-end">
+                <Laptop size={17} strokeWidth={1.75} aria-hidden />
+              </span>
+              <strong>{t('tor.you')}</strong>
+            </li>
+            {stops.map((stop) => (
+              <li key={stop.role}>
+                <span className="tor-stop" />
+                <strong>{stop.role}</strong>
+                {stop.relay && (
+                  <em title={stop.relay.fingerprint}>
+                    {stop.relay.nickname || stop.relay.fingerprint.slice(0, 8)}
+                  </em>
+                )}
+              </li>
+            ))}
+            <li>
+              <span className="tor-stop is-end">
+                <Globe size={17} strokeWidth={1.75} aria-hidden />
+              </span>
+              <strong>{t('tor.site')}</strong>
+            </li>
+          </ol>
+          <div className="tor-seen">
+            <p>
+              {info?.exitIp ? (
+                <>
+                  {t('tor.sitesSee')} <strong>{info.exitIp}</strong>
+                  {info.exitCountry ? ` (${info.exitCountry})` : ''}
+                </>
+              ) : (
+                t('tor.sitesSeeNothing')
+              )}
+            </p>
+            <button type="button" onClick={onRefresh} disabled={busy} title={t('tor.refresh')}>
+              <RefreshCw size={15} strokeWidth={1.75} />
+            </button>
+          </div>
+        </section>
 
-        <p className="tor-fineprint muted">{t('tor.fineprint')}</p>
+        <details className="tor-limits" open={showDisclaimer}>
+          <summary>
+            {t('tor.limits')}
+            <ChevronDown size={15} strokeWidth={1.75} aria-hidden />
+          </summary>
+          <p>{t('tor.disclaimer1')}</p>
+          <p>
+            <strong>{t('tor.notTorBrowser')}</strong> {t('tor.disclaimer2')}
+          </p>
+          <p>{t('tor.fineprint')}</p>
+          {circuitNote && <p>{circuitNote}</p>}
+          <div className="tor-limits-foot">
+            <button
+              type="button"
+              disabled={!on}
+              onClick={() => onStartBrowse('https://check.torproject.org/')}
+            >
+              {t('tor.check')}
+            </button>
+            {showDisclaimer && (
+              <button type="button" className="is-main" onClick={onDismissDisclaimer}>
+                {t('tor.understand')}
+              </button>
+            )}
+          </div>
+        </details>
       </div>
     </div>
   );

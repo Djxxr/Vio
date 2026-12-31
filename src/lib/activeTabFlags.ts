@@ -10,6 +10,7 @@ import {
   isTorTab,
   type Tab,
 } from '../store';
+import { isTorWindow } from './windowBoot';
 
 export type ActiveTabFlags = {
   activeIsTor: boolean;
@@ -25,7 +26,8 @@ export type ActiveTabFlags = {
 };
 
 export function getActiveTabFlags(active: Tab | undefined): ActiveTabFlags {
-  const activeIsTor = isTorTab(active);
+  // A Tor window has no tab until Tor is connected.
+  const activeIsTor = active ? isTorTab(active) : isTorWindow();
   const isHistoryPage = !!active && !activeIsTor && active.url === HISTORY_URL;
   const isDownloadsPage = !!active && !activeIsTor && active.url === DOWNLOADS_URL;
   const isBookmarksPage = !!active && !activeIsTor && active.url === BOOKMARKS_URL;

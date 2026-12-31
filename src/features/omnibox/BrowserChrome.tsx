@@ -407,7 +407,7 @@ export function BrowserChrome({
 
         {activeIsTor && (
           <span className="tor-chip" title={t('chrome.torModeChip')}>
-            Tor
+            {windowMode === 'tor' ? null : 'Tor'}
             {torInfo?.exitIp ? <em>{torInfo.exitIp}</em> : null}
             <button
               type="button"

@@ -706,7 +706,10 @@
     "ctxOpen": "Otwórz",
     "ctxUnpin": "Odepnij",
     "ctxMute": "Wycisz",
-    "ctxUnmute": "Włącz dźwięk"
+    "ctxUnmute": "Włącz dźwięk",
+    "ctxCountOn": "Licz nowe w tle",
+    "ctxCountOff": "Nie licz w tle",
+    "withCount": "{{label}}, nowe: {{count}}"
   },
   "menu": {
     "cut": "Wytnij",
@@ -1793,27 +1796,34 @@
     "browsingCleared": "Wyczyszczono dane przeglądania"
   },
   "tor": {
-    "title": "Tryb Tor",
     "disclaimer1": "Tryb Tor ukrywa Twój adres IP przed odwiedzanymi stronami i izoluje sesję (osobna partycja w pamięci, bez wspólnych ciasteczek z normalnymi kartami).",
     "notTorBrowser": "To nie jest Tor Browser.",
     "disclaimer2": "Nie chroni przed fingerprintingiem (canvas, fonty, WebGL itd.) tak jak oficjalny Tor Browser. Do spraw wrażliwych używaj Tor Browsera.",
     "understand": "Rozumiem",
-    "exitIp": "IP wyjściowe",
-    "country": "Kraj",
     "refresh": "Odśwież check.torproject.org",
-    "newIdentityHint": "Nowa tożsamość (Ctrl+Shift+U)",
     "circuit": "Obwód",
     "hopGuard": "Strażnik",
     "hopExit": "Wyjście",
     "hopMiddle": "Pośredni",
-    "searchPlaceholder": "Adres lub wyszukiwanie (przez Tor)…",
+    "searchPlaceholder": "Szukaj albo wpisz adres",
     "go": "Idź",
     "fineprint": "Hasła, historia i side-apps są wyłączone. Przy braku zewnętrznego Tora aplikacja pobierze i uruchomi wbudowany Tor Expert Bundle (pierwszy raz ~21 MB). To nie zastępuje Tor Browsera przy wrażliwych sprawach.",
     "startFailed": "Nie udało się uruchomić trybu Tor (fail-closed).",
     "newIdentityConfirm": "Nowa tożsamość zamknie wszystkie karty Tor, wyczyści sesję (ciasteczka, cache) i zbuduje nowy obwód.\n\nKontynuować?",
     "newIdentityProgress": "Nowa tożsamość…",
     "newIdentityFailed": "Nowa tożsamość nieudana",
-    "starting": "Uruchamianie trybu Tor…"
+    "starting": "Uruchamianie trybu Tor…",
+    "titleOn": "Przeglądasz przez Tor",
+    "titleStarting": "Łączę z siecią Tor",
+    "titleFailed": "Tor się nie połączył",
+    "leadOn": "Strony nie widzą Twojego adresu. Historia, ciasteczka i logowania znikają po zamknięciu.",
+    "leadStarting": "Dopóki połączenie nie jest gotowe, Vio nic tędy nie wyśle.",
+    "you": "Ty",
+    "site": "Strona",
+    "sitesSee": "Strony widzą adres",
+    "sitesSeeNothing": "Adres pojawi się po połączeniu.",
+    "limits": "Co Tor chroni, a czego nie",
+    "check": "Sprawdź połączenie"
   },
   "shortcutNames": {
     "new-tab": "Nowa karta",

@@ -64,7 +64,7 @@ import {
   searchUrl,
   searchLanguageParams,
 } from './settingsHelpers';
-import { isPrivateWindow } from '../lib/windowBoot';
+import { isPrivateWindow, isTorWindow } from '../lib/windowBoot';
 import { createSettingsSlice } from './settingsSlice';
 import type { StoreState } from './storeState';
 import {
@@ -149,8 +149,11 @@ export const useStore = create<StoreState>()(
       name: PERSIST_KEY,
       storage: safePersistStorage,
       partialize: (s) => ({
-        // Zoom is stored per site, so in a private window it would leave the site's name on disk.
-        settings: isPrivateWindow() ? { ...s.settings, zoomFactors: savedZoomFactors } : s.settings,
+        // Zoom is stored per site, so in a private or Tor window it would leave the site's name on disk.
+        settings:
+          isPrivateWindow() || isTorWindow()
+            ? { ...s.settings, zoomFactors: savedZoomFactors }
+            : s.settings,
         bangs: s.bangs,
         shortcuts: s.shortcuts,
         sideApps: s.sideApps,

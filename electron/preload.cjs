@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const bootArg = process.argv.find((arg) => arg.startsWith('--djxxr-boot='));
+
 contextBridge.exposeInMainWorld('shell', {
+  // Known before the first frame: a Tor window must not start as an ordinary one.
+  windowKind: bootArg ? bootArg.slice('--djxxr-boot='.length) : 'normal',
   platform: () => ipcRenderer.invoke('shell:platform'),
   debugMouse: process.env.DJXXR_DEBUG_MOUSE === '1' || process.env.DJXXR_DEBUG_MOUSE === 'true',
   appInfo: () => ipcRenderer.invoke('shell:app-info'),

@@ -282,12 +282,13 @@ export function AppChrome({
     }
   };
 
+  const sidePanelOpen = settings.sidePanelOpen && !activeIsTor && windowMode !== 'tor';
   const [sideAppMenuOpen, setSideAppMenuOpen] = useState(false);
 
   /** Latest hold flags for close-timer (avoid stale menu/drag state). */
   const sidebarHoldRef = useRef(false);
   sidebarHoldRef.current = Boolean(
-    settings.sidePanelOpen ||
+    sidePanelOpen ||
     sidebarMenu ||
     sideAppMenuOpen ||
     tabMenu ||
@@ -379,12 +380,12 @@ export function AppChrome({
         settings.sidebarMode === 'auto' ? 'sidebar-auto' : '',
         settings.sidebarMode === 'auto' && sidebarAutoOpen ? 'sidebar-auto-open' : '',
         settings.sidebarMode === 'auto' && settings.sidebarPush ? 'sidebar-push' : '',
-        (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') && settings.sidePanelOpen
+        (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') && sidePanelOpen
           ? 'side-panel-open'
           : '',
         settings.uiGlass ? 'glass-on' : '',
         settings.uiMotion ? 'motion-on' : '',
-        `theme-${settings.theme}`,
+        `theme-${windowMode === 'tor' ? 'midnight' : settings.theme}`,
         `bg-${settings.bgStyle}`,
         htmlFullscreen ? 'html-fullscreen' : '',
         windowMode === 'private' ? 'window-private' : '',
@@ -400,13 +401,12 @@ export function AppChrome({
           ['--rail-w' as string]: '52px',
           ['--side-opacity' as string]: (settings.sidebarOpacity ?? 100) / 100,
           ['--panel-w' as string]:
-            (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') &&
-            settings.sidePanelOpen
+            (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') && sidePanelOpen
               ? `${settings.sidePanelWidth}px`
               : '0px',
           ['--side-total' as string]:
             settings.sidebarMode === 'on'
-              ? settings.sidePanelOpen
+              ? sidePanelOpen
                 ? `${52 + settings.sidePanelWidth}px`
                 : '52px'
               : '0px',
@@ -452,6 +452,8 @@ export function AppChrome({
           <ErrorBoundary name="sidebar">
             <Suspense fallback={null}>
               <AppSidebar
+                torWindow={windowMode === 'tor'}
+                torTab={activeIsTor}
                 onHome={() => navigateActive(HOME_URL)}
                 onOpenTab={(url) => newTab(url)}
                 onSideAppMenuOpenChange={setSideAppMenuOpen}
@@ -583,15 +585,6 @@ export function AppChrome({
             }
           }}
         >
-          {(windowMode === 'private' || windowMode === 'tor') && (
-            <div
-              className={`window-mode-banner ${windowMode}`}
-              role="status"
-              title={windowMode === 'private' ? t('chrome.privateBanner') : t('chrome.torBanner')}
-            >
-              {windowMode === 'private' ? t('chrome.privateBanner') : t('chrome.torBanner')}
-            </div>
-          )}
           <CrashRestoreOffer
             crashOffer={crashOffer}
             onAccept={acceptCrashRestore}
@@ -662,12 +655,12 @@ export function AppChrome({
             setHttpsWarn={setHttpsWarn}
             navigateActive={navigateActive}
           />
-          {torProgress && torBusy && (
+          {torProgress && torBusy && active && (
             <div className="tor-progress-banner" role="status">
               {torProgress}
             </div>
           )}
-          {torError && (
+          {torError && active && (
             <div className="tor-error-banner" role="alert">
               <span>{torError}</span>
               <button

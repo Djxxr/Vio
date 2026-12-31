@@ -1,4 +1,5 @@
 import { titleForInternalUrl } from '../lib/tabNavigate';
+import { isTorWindow } from '../lib/windowBoot';
 import type { StateCreator } from 'zustand';
 import { DEFAULT_SIDE_APPS, SETTINGS_URL } from './constants';
 import type { StoreState } from './storeState';
@@ -46,6 +47,7 @@ export type UiSlice = {
   removeSideApp: (id: string) => void;
   reorderSideApps: (orderedIds: string[]) => void;
   setSideAppMuted: (id: string, muted: boolean) => void;
+  setSideAppBackground: (id: string, background: boolean) => void;
   openSideApp: (id: string) => void;
   openExtPanel: (panel: ExtPanel) => void;
   closeExtPanels: (gone: (panel: ExtPanel) => boolean) => void;
@@ -149,9 +151,16 @@ export const createUiSlice: StateCreator<StoreState, [], [], UiSlice> = (set, ge
     set((s) => ({
       sideApps: s.sideApps.map((a) => (a.id === id ? { ...a, muted: Boolean(muted) } : a)),
     })),
+  setSideAppBackground: (id, background) =>
+    set((s) => ({
+      sideApps: s.sideApps.map((a) => (a.id === id ? { ...a, background } : a)),
+    })),
   openSideApp: (id) => {
     const app = get().sideApps.find((a) => a.id === id);
     if (!app) return;
+    // Side apps use the ordinary connection and the accounts of the user.
+    const front = get().tabs.find((t) => t.id === get().activeId);
+    if (front?.mode === 'tor' || isTorWindow()) return;
     const cur = get().settings;
     if (cur.sidePanelOpen && cur.activeSideAppId === id) {
       set({ settings: { ...cur, sidePanelOpen: false } });

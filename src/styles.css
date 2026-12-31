@@ -292,7 +292,11 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: 100%;
+  /* Room for what the icons draw outside themselves: the list clips it. */
+  width: calc(100% + 12px);
+  margin: -5px -6px;
+  padding: 5px 0;
+  box-sizing: border-box;
   flex: 1;
   min-height: 0;
   overflow-x: hidden;
@@ -328,29 +332,23 @@ button {
 
 .side-rail-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 14px;
-  height: 14px;
+  top: 1px;
+  right: 0;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
   padding: 0 4px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 14px;
+  border-radius: 99px;
+  background: #e5484d;
+  color: #fff;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
-  box-shadow: 0 0 0 2px transparent;
-}
-
-.side-rail-badge.dot {
-  min-width: 8px;
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  top: 7px;
-  right: 7px;
+  box-shadow: 0 0 0 2px var(--chrome);
 }
 
 .side-rail-ctx button.danger {
@@ -724,38 +722,6 @@ html.side-panel-resizing .app {
   display: flex;
   flex-direction: column;
 }
-/* The page, start page and about:* pages fill the stage (position: absolute), so the banner sits above the stage instead of covering its top. */
-.app.window-private .stage,
-.app.window-tor .stage {
-  margin-top: var(--mode-banner-h);
-}
-.app.window-private.bookmarks-bar-overlay .main > .bookmarks-bar-slot,
-.app.window-tor.bookmarks-bar-overlay .main > .bookmarks-bar-slot {
-  margin-top: var(--mode-banner-h);
-}
-.stage > .window-mode-banner {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  left: 0;
-  z-index: 5;
-  box-sizing: border-box;
-  height: var(--mode-banner-h);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app.window-private,
-.app.window-tor {
-  --mode-banner-h: 32px;
-}
-.app.html-fullscreen {
-  --mode-banner-h: 0px;
-}
-.app.html-fullscreen .window-mode-banner {
-  display: none;
-}
-
 .stage webview {
   position: absolute;
   inset: 0;
@@ -2956,9 +2922,6 @@ html.bookmark-dragging * {
   line-height: 1.35;
 }
 
-.window-mode-banner.private {
-  border-color: color-mix(in srgb, var(--fg-3) 40%, transparent);
-}
 .app.window-private .tabs {
   background: color-mix(in srgb, var(--chrome) 70%, #000 30%);
 }
@@ -2977,21 +2940,6 @@ html.bookmark-dragging * {
   margin: 0;
   font-size: 13px;
   color: var(--fg);
-}
-.window-mode-banner {
-  margin: 0;
-  padding: 8px 14px;
-  border-radius: 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
-  line-height: 1.35;
-  background: color-mix(in srgb, var(--fg-3) 14%, var(--chrome));
-  color: var(--fg-2);
-  flex-shrink: 0;
-}
-.window-mode-banner.tor {
-  background: color-mix(in srgb, #7c5cff 12%, var(--chrome));
 }
 .app.window-private .tabs,
 .app.window-tor .tabs {

@@ -126,7 +126,9 @@ export function App() {
   const [sidebarMenu, setSidebarMenu] = useState<{ x: number; y: number } | null>(null);
   const [sidebarAutoOpen, setSidebarAutoOpen] = useState(false);
   const sidebarAutoTimer = useRef<number | null>(null);
-  const [windowMode, setWindowMode] = useState<'normal' | 'private' | 'tor'>('normal');
+  const [windowMode, setWindowMode] = useState<'normal' | 'private' | 'tor'>(
+    () => window.shell?.windowKind ?? 'normal',
+  );
   const [, setWindowPartition] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -155,6 +157,7 @@ export function App() {
     activeUrl: active?.url,
     activeTabId: active?.id,
     activeIsTor,
+    windowMode,
     htmlFullscreen,
     setSaveOffer,
     patchSettings,
@@ -417,7 +420,6 @@ export function App() {
                 torBusy={torBusy}
                 torError={torError}
                 torProgress={torProgress}
-                requestNewIdentity={requestNewIdentity}
                 navigateActive={navigateActive}
                 openBookmarkUrl={openBookmarkUrl}
                 openBookmarkDialog={openBookmarkDialog}

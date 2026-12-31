@@ -706,7 +706,10 @@
     "ctxOpen": "Open",
     "ctxUnpin": "Unpin",
     "ctxMute": "Mute",
-    "ctxUnmute": "Unmute"
+    "ctxUnmute": "Unmute",
+    "ctxCountOn": "Count new ones in the background",
+    "ctxCountOff": "Do not count in the background",
+    "withCount": "{{label}}, new: {{count}}"
   },
   "menu": {
     "cut": "Cut",
@@ -1793,27 +1796,34 @@
     "browsingCleared": "Browsing data cleared"
   },
   "tor": {
-    "title": "Tor mode",
     "disclaimer1": "Tor mode hides your IP address from the sites you visit and isolates the session (a separate in-memory partition, no cookies shared with normal tabs).",
     "notTorBrowser": "This is not Tor Browser.",
     "disclaimer2": "It does not protect against fingerprinting (canvas, fonts, WebGL, etc.) the way the official Tor Browser does. Use Tor Browser for sensitive matters.",
     "understand": "I understand",
-    "exitIp": "Exit IP",
-    "country": "Country",
     "refresh": "Recheck check.torproject.org",
-    "newIdentityHint": "New identity (Ctrl+Shift+U)",
     "circuit": "Circuit",
     "hopGuard": "Guard",
     "hopExit": "Exit",
     "hopMiddle": "Middle",
-    "searchPlaceholder": "Address or search (via Tor)…",
+    "searchPlaceholder": "Search or type an address",
     "go": "Go",
     "fineprint": "Passwords, history and side apps are turned off. If no external Tor is running, Vio downloads and starts the bundled Tor Expert Bundle (~21 MB the first time). This does not replace Tor Browser for sensitive matters.",
     "startFailed": "Could not start Tor mode (fail-closed).",
     "newIdentityConfirm": "A new identity closes all Tor tabs, clears the session (cookies, cache) and builds a new circuit.\n\nContinue?",
     "newIdentityProgress": "New identity…",
     "newIdentityFailed": "New identity failed",
-    "starting": "Starting Tor mode…"
+    "starting": "Starting Tor mode…",
+    "titleOn": "You are browsing through Tor",
+    "titleStarting": "Connecting to the Tor network",
+    "titleFailed": "Tor did not connect",
+    "leadOn": "Sites do not see your address. History, cookies and sign-ins disappear when you close it.",
+    "leadStarting": "Until the connection is ready, Vio sends nothing this way.",
+    "you": "You",
+    "site": "Site",
+    "sitesSee": "Sites see the address",
+    "sitesSeeNothing": "The address appears once connected.",
+    "limits": "What Tor protects and what it does not",
+    "check": "Check the connection"
   },
   "shortcutNames": {
     "new-tab": "New tab",
