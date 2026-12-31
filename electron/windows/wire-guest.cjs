@@ -129,6 +129,8 @@ function createWireGuest(deps) {
     guestWc.on('did-start-navigation', (details) => {
       if (details?.isMainFrame && !details.isSameDocument) adblock.resetTabBlockedCount(blockedKey);
     });
+    // The list of what was blocked would stay behind every closed tab.
+    guestWc.once('destroyed', () => adblock.resetTabBlockedCount(blockedKey));
     const torMode = tor.isTorWebContents(guestWc);
     if (guestWc.getType() === 'webview') hiddenElements.watch(guestWc, { tor: torMode });
     if (!torMode) require('./light-pages.cjs').attach(guestWc);
