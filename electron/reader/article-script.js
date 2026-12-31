@@ -76,7 +76,10 @@
     return out;
   }
 
-  const found = new Readability(document.cloneNode(true), { maxElemsToParse: 60000 }).parse();
+  const page = document.cloneNode(true);
+  // "[edit]" next to the headings of an encyclopedia.
+  for (const el of page.querySelectorAll('.mw-editsection, .mw-editsection-like')) el.remove();
+  const found = new Readability(page, { maxElemsToParse: 60000 }).parse();
   if (!found?.content || (found.textContent || '').trim().length < 200) return null;
   // The title of the window often has the name of the site in it; the heading of the article does not.
   const plain = (text) =>
@@ -84,19 +87,28 @@
       .replace(/\s+/g, ' ')
       .trim();
   const headings = [...document.querySelectorAll('h1')]
-    .map((h) => plain(h.textContent))
+    .map((h) => plain(h.textContent).replace(/\s*\[[^\]]{1,30}\]$/, ''))
     .filter((h) => h.length > 11 && h.length < 300);
   const heading =
     headings.length === 1
       ? headings[0]
       : headings.find((h) => plain(document.title).includes(h.slice(0, 12)));
   const body = new DOMParser().parseFromString(found.content, 'text/html').body;
+  const tree = walk(body, false);
+  // The big picture often stands above the text and is lost with the rest of the page.
+  const hasPicture = (list) =>
+    list.some((n) => typeof n !== 'string' && (n.t === 'img' || (n.c && hasPicture(n.c))));
+  const picture = web(
+    document.querySelector('meta[property="og:image"], meta[name="twitter:image"]')?.content || '',
+  );
+  const cover =
+    picture && !hasPicture(tree.slice(0, 4)) ? [{ t: 'img', src: picture, alt: '' }] : [];
   return {
     title: (heading || plain(found.title) || plain(document.title)).slice(0, 400),
     byline: String(found.byline || '').slice(0, 200),
     site: String(found.siteName || location.hostname.replace(/^www\./, '')).slice(0, 100),
     lang: String(found.lang || document.documentElement.lang || '').slice(0, 20),
     words: found.textContent.trim().split(/\s+/).length,
-    body: walk(body, false),
+    body: [...cover, ...tree],
   };
 })();
