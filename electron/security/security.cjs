@@ -543,7 +543,7 @@ function attachWebviewGuard(ses, preloadPath) {
         const src = String(params.src || '');
         const okSrc =
           !src ||
-          /^https?:\/\//i.test(src) ||
+          /^(view-source:)?https?:\/\//i.test(src) ||
           /^file:\/\//i.test(src) ||
           src === 'about:blank' ||
           src.startsWith('data:text/html');
