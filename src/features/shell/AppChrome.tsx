@@ -1,3 +1,5 @@
+import { SIDE_TABS } from '../tabs/sideTabs';
+import { SideTabsGrip } from '../tabs/SideTabsGrip';
 import { MENU_MOTION } from '../../lib/motionPresets';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -300,6 +302,8 @@ export function AppChrome({
     tabDraggingRef.current,
   );
 
+  const sideTabs = settings.tabsPlace === 'side';
+
   const scheduleSidebarAutoOpen = () => {
     if (settings.sidebarMode !== 'auto') return;
     if (sidebarAutoTimer.current) {
@@ -384,6 +388,8 @@ export function AppChrome({
           ? 'side-panel-open'
           : '',
         settings.uiGlass ? 'glass-on' : '',
+        sideTabs ? 'tabs-side' : '',
+        sideTabs && settings.sideTabsWidth === SIDE_TABS.narrow ? 'tabs-narrow' : '',
         settings.uiMotion ? 'motion-on' : '',
         `theme-${windowMode === 'tor' ? 'midnight' : settings.theme}`,
         `bg-${settings.bgStyle}`,
@@ -399,6 +405,7 @@ export function AppChrome({
         {
           // Icon rail, icons only (~52px); labels via title tooltip
           ['--rail-w' as string]: '52px',
+          ...(sideTabs ? { ['--side-tabs-w' as string]: `${settings.sideTabsWidth}px` } : {}),
           ['--side-opacity' as string]: (settings.sidebarOpacity ?? 100) / 100,
           ['--panel-w' as string]:
             (settings.sidebarMode === 'on' || settings.sidebarMode === 'auto') && sidePanelOpen
@@ -474,6 +481,7 @@ export function AppChrome({
           setTabMenu={setTabMenu}
           setNewTabMenu={setNewTabMenu}
         />
+        {sideTabs && <SideTabsGrip />}
 
         <BrowserChrome
           draft={draft}

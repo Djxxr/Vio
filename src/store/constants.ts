@@ -360,6 +360,8 @@ export const DEFAULT_SETTINGS: Settings = {
   zoomFactors: {},
   minFontSize: 0,
   lightSites: [],
+  tabsPlace: 'top',
+  sideTabsWidth: 220,
   forgetSites: [],
   reader: { size: 19, width: 'normal', font: 'serif', paper: null, rate: 1 },
   translateOffer: true,

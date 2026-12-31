@@ -12,7 +12,11 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
 } from '@dnd-kit/core';
-import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  horizontalListSortingStrategy,
+  rectSortingStrategy,
+} from '@dnd-kit/sortable';
 import { useT } from '../../i18n';
 import { sleepTabNow } from '../../lib/tabDiscard';
 import {
@@ -87,6 +91,7 @@ export function TabStrip({
     openSplit,
     endSplit,
     openOnOtherAccount,
+    patchSettings,
   } = useStore(
     useShallow((s) => ({
       tabs: s.tabs,
@@ -107,6 +112,7 @@ export function TabStrip({
       openSplit: s.openSplit,
       endSplit: s.endSplit,
       openOnOtherAccount: s.openOnOtherAccount,
+      patchSettings: s.patchSettings,
     })),
   );
 
@@ -117,7 +123,9 @@ export function TabStrip({
     !settings.uiMotion ||
     (typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const tabMotion = tabTransition(Boolean(motionOff));
+  const onSide = settings.tabsPlace === 'side';
+  // From the side a tab only fades in: stretching it would move all those below.
+  const tabMotion = tabTransition(Boolean(motionOff) || onSide);
 
   const [dragPhase, setDragPhase] = useState<DragPhase>('idle');
   const [groupEditor, setGroupEditor] = useState<GroupEditorState>(null);
@@ -150,7 +158,9 @@ export function TabStrip({
     const rect = stripRef.current?.getBoundingClientRect();
     if (!p || !rect) return;
     const outOfWindow = p.x < 0 || p.y < 0 || p.x > window.innerWidth || p.y > window.innerHeight;
-    const away = p.y < rect.top - 40 || p.y > rect.bottom + 40;
+    const away = onSide
+      ? p.x < rect.left - 40 || p.x > rect.right + 40
+      : p.y < rect.top - 40 || p.y > rect.bottom + 40;
     const next =
       (outOfWindow || away) && !overBookmarksBar(p.x, p.y) && canTearOff(String(ev.active.id));
     if (next !== detachRef.current) {
@@ -279,6 +289,7 @@ export function TabStrip({
           motionOff={Boolean(motionOff)}
           layoutOn={dragPhase === 'idle'}
           snapX={dragPhase === 'dropped'}
+          onSide={onSide}
           detaching={detachId === t.id}
           tabMotion={tabMotion}
           groupColor={g?.color}
@@ -299,6 +310,11 @@ export function TabStrip({
       <div
         className="tabs"
         ref={stripRef}
+        onContextMenu={(e) => {
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          setNewTabMenu({ x: e.clientX, y: e.clientY });
+        }}
         onDragOver={(e) => {
           if (
             e.dataTransfer.types.includes('text/uri-list') ||
@@ -369,7 +385,7 @@ export function TabStrip({
         >
           <SortableContext
             items={visibleTabs.map((t) => t.id)}
-            strategy={horizontalListSortingStrategy}
+            strategy={onSide ? rectSortingStrategy : horizontalListSortingStrategy}
           >
             <LayoutGroup id="chrome-tabs">
               <AnimatePresence initial={false} mode="popLayout">
@@ -395,6 +411,7 @@ export function TabStrip({
           }}
           onContextMenu={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             setNewTabMenu({ x: e.clientX, y: e.clientY });
           }}
           onPointerDown={(e) => {
@@ -465,6 +482,16 @@ export function TabStrip({
               >
                 {tr('tabs.newTorWindow')}
                 <kbd>Shift+Alt+N</kbd>
+              </button>
+              <hr />
+              <button
+                type="button"
+                onClick={() => {
+                  setNewTabMenu(null);
+                  patchSettings({ tabsPlace: onSide ? 'top' : 'side' });
+                }}
+              >
+                {tr(onSide ? 'tabs.placeTop' : 'tabs.placeSide')}
               </button>
             </motion.div>
           </div>

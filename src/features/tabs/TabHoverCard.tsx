@@ -41,8 +41,12 @@ export function useTabHoverCard(disabled: boolean) {
       clear();
       const place = () => {
         const r = el.getBoundingClientRect();
-        const left = Math.max(8, Math.min(r.left, window.innerWidth - CARD_W - 8));
         shown.current = true;
+        if (el.closest('.tabs-side')) {
+          setHover({ tabId, left: r.right + 8, top: Math.min(r.top, window.innerHeight - 220) });
+          return;
+        }
+        const left = Math.max(8, Math.min(r.left, window.innerWidth - CARD_W - 8));
         setHover({ tabId, left, top: r.bottom + 6 });
       };
       if (shown.current) place();

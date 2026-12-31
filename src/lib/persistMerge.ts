@@ -1,3 +1,4 @@
+import { SIDE_TABS } from '../features/tabs/sideTabs';
 import { DEFAULT_BANGS, migrateBangsToDdg, type Bang } from './bangs';
 
 export type PersistStorageLike = {
@@ -217,6 +218,8 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   for (const key of ['lightSites', 'translateAlways', 'translateNever', 'forgetSites'])
     if (!Array.isArray(s[key])) s[key] = [];
   s.reader = normalizeReader(s.reader);
+  s.tabsPlace = oneOf(s.tabsPlace, ['top', 'side'], 'top');
+  s.sideTabsWidth = SIDE_TABS.fit(typeof s.sideTabsWidth === 'number' ? s.sideTabsWidth : NaN);
   if (!s.zoomFactors || typeof s.zoomFactors !== 'object') s.zoomFactors = {};
   if (typeof s.showBookmarksBar !== 'boolean') s.showBookmarksBar = false;
   {

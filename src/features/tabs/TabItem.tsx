@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
+import { useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { motion } from 'motion/react';
 import { useSortable } from '@dnd-kit/sortable';
 import { getTabThumb } from '../../lib/tabThumbs';
@@ -29,6 +29,8 @@ export type TabItemProps = {
   /** Layout animation is paused right around a drag so transforms do not fight. */
   layoutOn: boolean;
   snapX: boolean;
+  /** In the column on the side tabs move up and down too. */
+  onSide?: boolean;
   detaching?: boolean;
   tabMotion: TabMotion;
   groupColor?: TabGroupColor;
@@ -63,6 +65,7 @@ export function TabItem({
   motionOff,
   layoutOn,
   snapX,
+  onSide,
   detaching,
   tabMotion,
   groupColor,
@@ -80,12 +83,18 @@ export function TabItem({
     for (const _ in s.drivenPages) return Boolean(s.drivenPages[webContentsIdOf(t.id) ?? -1]);
     return false;
   });
+  /** An icon that did not load, so that the globe can take its place. */
+  const [noIcon, setNoIcon] = useState<string | undefined>();
   const x = transform?.x ?? 0;
+  const y = onSide ? (transform?.y ?? 0) : 0;
   const style = {
     originX: 0,
     zIndex: isDragging ? 2 : undefined,
     ...(groupColor ? { '--tab-group-color': `var(--group-${groupColor})` } : {}),
   } as unknown as CSSProperties;
+
+  const glide =
+    isDragging || motionOff || snapX ? { duration: 0 } : { duration: 0.2, ease: EASE_SPRING };
 
   const SoundIcon = t.camera ? Video : t.mic ? Mic : t.muted ? VolumeX : Volume2;
   const soundTitle = [
@@ -139,12 +148,12 @@ export function TabItem({
         }
       }}
       initial={tabMotion.initial}
-      animate={{ ...tabMotion.animate, x }}
+      animate={{ ...tabMotion.animate, x, y }}
       exit={tabMotion.exit}
       transition={{
         ...tabMotion.transition,
-        x:
-          isDragging || motionOff || snapX ? { duration: 0 } : { duration: 0.2, ease: EASE_SPRING },
+        x: glide,
+        y: glide,
       }}
       style={style}
     >
@@ -160,7 +169,7 @@ export function TabItem({
         <span className="tab-onion" aria-hidden>
           ◉
         </span>
-      ) : t.favicon ? (
+      ) : t.favicon && t.favicon !== noIcon ? (
         <img
           className="tab-fav"
           src={t.favicon}
@@ -168,9 +177,7 @@ export function TabItem({
           width={14}
           height={14}
           draggable={false}
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
+          onError={() => setNoIcon(t.favicon)}
         />
       ) : (
         <Globe size={12} strokeWidth={1.8} className="tab-fav-fallback" />

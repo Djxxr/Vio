@@ -131,4 +131,26 @@ assert.deepEqual([look().theme, look().themeDarkPick], ['graphite', 'ocean']);
   assert.deepEqual(useStore.getState().sideApps, [], 'removed side apps do not come back');
 }
 
+// The column with tabs: too narrow for a title means icons only, and a damaged width is the usual one.
+{
+  const { SIDE_TABS } = await import('../src/features/tabs/sideTabs.ts');
+  assert.deepEqual(
+    [10, 60, 94, 96, 300, 9999, NaN].map((w) => SIDE_TABS.fit(w)),
+    [50, 50, 50, 140, 300, 420, 220],
+  );
+  assert.equal(look().tabsPlace, 'top');
+  const saved = JSON.parse(mem.get(PERSIST_KEY));
+  Object.assign(saved.state.settings, {
+    tabsPlace: 'x',
+    sideTabsWidth: 'y',
+    reader: 7,
+    forgetSites: {},
+  });
+  mem.set(PERSIST_KEY, JSON.stringify(saved));
+  await useStore.persist.rehydrate();
+  assert.deepEqual([look().tabsPlace, look().sideTabsWidth], ['top', 220]);
+  assert.deepEqual(look().reader, DEFAULT_SETTINGS.reader);
+  assert.deepEqual(look().forgetSites, []);
+}
+
 console.log('store-persist-hydrate.test.mjs: ok');

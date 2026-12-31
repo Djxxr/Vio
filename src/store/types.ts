@@ -313,6 +313,8 @@ export type Settings = {
   minFontSize: number;
   /** Hosts shown in the light look although Vio is dark. */
   lightSites: string[];
+  tabsPlace: 'top' | 'side';
+  sideTabsWidth: number;
   reader: ReaderLook;
   /** Sites that lose their data when their last tab is closed. */
   forgetSites: string[];

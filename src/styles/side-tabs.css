@@ -1,0 +1,138 @@
+/* Tabs on the side: a column between the sidebar and the page. The bar with the address becomes the top
+   of the window. Everything here needs .tabs-side, so with the tabs at the top nothing changes. */
+.app.tabs-side {
+  --tabs-h: 0px;
+}
+/* The column stands outside of the rows. */
+.app.tabs-side:not(.html-fullscreen) .main {
+  grid-template-rows: var(--bar-h) var(--bookmarks-h) minmax(0, 1fr);
+}
+.app.tabs-side .tabs {
+  position: fixed;
+  top: calc(var(--bar-h) + var(--bookmarks-h));
+  bottom: 0;
+  left: var(--side-total);
+  z-index: 3;
+  flex-flow: row wrap;
+  align-content: flex-start;
+  align-items: stretch;
+  gap: 2px;
+  width: var(--side-tabs-w);
+  height: auto;
+  padding: 8px 6px;
+  border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  -webkit-app-region: no-drag;
+}
+.app.tabs-side:not(.html-fullscreen) .stage {
+  margin-left: calc(var(--side-total) + var(--side-tabs-w));
+}
+.app.tabs-side.sidebar-push.sidebar-auto-open:not(.html-fullscreen) .stage {
+  margin-left: calc(var(--rail-w, 52px) + var(--panel-w, 0px) + 16px + var(--side-tabs-w));
+}
+.app.tabs-side.sidebar-push.sidebar-auto-open .tabs {
+  left: calc(var(--rail-w, 52px) + var(--panel-w, 0px) + 16px);
+}
+.app.tabs-side .bar {
+  padding-right: calc(var(--caption-w) + 4px);
+  -webkit-app-region: drag;
+}
+.app.tabs-side .bar > * {
+  -webkit-app-region: no-drag;
+}
+
+#root .app.tabs-side .tabs .tab {
+  flex: 0 0 100%;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: 34px;
+  border-radius: 8px;
+}
+html[data-density='compact'] #root .app.tabs-side .tabs .tab {
+  height: 29px;
+}
+#root .app.tabs-side .tabs .tab.pinned {
+  flex: 0 0 38px;
+  justify-content: center;
+  padding: 0;
+}
+#root .app.tabs-side .tabs .tab.in-group {
+  margin-left: 8px;
+  flex-basis: calc(100% - 8px);
+}
+#root .app.tabs-side .tabs .tab.active {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+#root .app.tabs-side .tab-indicator {
+  display: none;
+}
+#root .app.tabs-side .tabs :is(.tab-group-chip, .window-tag) {
+  flex: 0 0 100%;
+  justify-content: flex-start;
+  margin: 4px 0 0;
+}
+#root .app.tabs-side .tabs .tab-add {
+  position: sticky;
+  bottom: -8px;
+  z-index: 1;
+  flex: 0 0 100%;
+  width: auto;
+  height: 32px;
+  margin: 0;
+  padding-left: 9px;
+  place-items: center start;
+  background: inherit;
+}
+
+/* Only icons. */
+#root .app.tabs-narrow .tabs .tab-add {
+  padding: 0;
+  place-items: center;
+}
+#root .app.tabs-narrow .tabs .tab {
+  justify-content: center;
+  padding: 0;
+}
+#root
+  .app.tabs-narrow
+  .tabs
+  .tab
+  > :not(.tab-fav, .tab-fav-fallback, .tab-onion, .tab-indicator, .tab-sound) {
+  display: none;
+}
+#root .app.tabs-narrow .tabs .tab .tab-sound {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+#root .app.tabs-narrow .tabs .tab.in-group {
+  margin-left: 0;
+  flex-basis: 100%;
+}
+#root .app.tabs-narrow .tabs :is(.tab-group-chip, .window-tag) {
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  font-size: 0;
+}
+
+.side-tabs-grip {
+  position: fixed;
+  top: calc(var(--bar-h) + var(--bookmarks-h));
+  bottom: 0;
+  left: calc(var(--side-total) + var(--side-tabs-w) - 3px);
+  z-index: 4;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.side-tabs-grip:is(:hover, :focus-visible, .is-on) {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: none;
+}
+.app.html-fullscreen .side-tabs-grip {
+  display: none;
+}

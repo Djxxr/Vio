@@ -60,6 +60,7 @@ const LOOK: (keyof Settings)[] = [
   'pageColorScheme',
   'bookmarksBarMode',
   'showBookmarksBar',
+  'tabsPlace',
   'sidebarMode',
   'sidebarPush',
   'sidebarOpacity',
@@ -196,6 +197,17 @@ export function AppearanceSection() {
                   showBookmarksBar: v !== 'never',
                 })
               }
+            />
+          </Row>
+          <Row of={['tabsPlace']} label={t('settings.look.tabsPlace')}>
+            <Segmented
+              value={settings.tabsPlace}
+              aria-label={t('settings.look.tabsPlace')}
+              options={[
+                { id: 'top', label: t('settings.look.tabsTop') },
+                { id: 'side', label: t('settings.look.tabsSide') },
+              ]}
+              onChange={(v) => patchSettings({ tabsPlace: v as Settings['tabsPlace'] })}
             />
           </Row>
           <Row

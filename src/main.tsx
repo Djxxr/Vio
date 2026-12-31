@@ -20,6 +20,7 @@ import './styles/chrome-layout.css';
 import './styles/widgets.css';
 import './styles/visual-refresh.css';
 import './styles/sidebar.css';
+import './styles/side-tabs.css';
 import './styles/search.css';
 import './styles/tabstrip.css';
 import './styles/refresh.css';

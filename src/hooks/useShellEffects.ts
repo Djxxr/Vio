@@ -40,6 +40,7 @@ export function useShellEffects({
     settings.uiGlass,
     settings.uiMotion,
     settings.uiDensity,
+    settings.tabsPlace,
     settings.perfReduceMotion,
     settings.pageColorScheme,
     settings.themeFollowSystem,

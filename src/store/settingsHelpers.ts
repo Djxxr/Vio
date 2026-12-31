@@ -318,7 +318,8 @@ export function applyThemeToDom(chosen: Settings, kind: WindowChromeMode = 'norm
           ? mixHex(PRIVATE_TINT, chrome, settings.theme === 'paper' ? 0.09 : 0.12)
           : chrome,
       symbolColor: t.fg2,
-      height: 32,
+      // With the tabs on the side the buttons of the window share the bar with the address.
+      height: settings.tabsPlace === 'side' ? (settings.uiDensity === 'compact' ? 37 : 43) : 32,
     });
     void window.shell?.setNativeTheme?.(
       nativeThemeSource(
