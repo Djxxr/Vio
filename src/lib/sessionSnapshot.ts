@@ -1,4 +1,5 @@
 import { savedTabHistory } from './tabSessionHistory';
+import { HOME_URL } from '../store/constants';
 import { isTorTab, type ClosedTab, type Split, type Tab, type TabGroup } from '../store';
 
 export function buildSessionSnapshot(
@@ -36,5 +37,29 @@ export function buildSessionSnapshot(
     closedTabs: closedTabs
       .filter((c) => c && !/\.onion\b/i.test(c.url || '') && c.url !== 'about:tor')
       .slice(0, 25),
+  };
+}
+
+type Snapshot = ReturnType<typeof buildSessionSnapshot>;
+type Saved = {
+  tabs: unknown[];
+  groups?: unknown[];
+  splits?: unknown[];
+  closedTabs?: unknown[];
+};
+
+/**
+ * What goes to disk while Vio still asks about the tabs of last time: those, and after them the pages opened
+ * since. Without an answer nothing of either is lost.
+ */
+export function withPagesSince<T extends Saved>(saved: T, now: Snapshot) {
+  const pages = now.tabs.filter((t) => t.url !== HOME_URL);
+  if (!pages.length) return null;
+  return {
+    ...saved,
+    tabs: [...saved.tabs, ...pages.map((t, i) => ({ ...t, index: saved.tabs.length + i }))],
+    groups: [...(saved.groups || []), ...now.groups],
+    splits: [...(saved.splits || []), ...now.splits],
+    closedTabs: [...now.closedTabs, ...(saved.closedTabs || [])].slice(0, 25),
   };
 }

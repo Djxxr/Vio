@@ -11,26 +11,46 @@ assert.match(
   /pendingCrashRef/,
   'crash snapshot must be frozen in a ref (not re-loaded from disk on Accept)',
 );
-assert.match(
-  src,
-  /crashOfferRef\.current = true/,
-  'crash offer must arm the save-block flag',
-);
-assert.match(
-  src,
-  /if \(crashOfferRef\.current\) return/,
-  'persistSessionNow must no-op while crash offer is open',
-);
-assert.match(
-  src,
-  /if \(!st\.sessionReady\) return/,
-  'persistSessionNow must no-op until sessionReady',
-);
+assert.match(src, /crashOfferRef\.current = true/, 'crash offer must arm the save-block flag');
+// While the question is open, only the old tabs together with the new pages may be written.
+assert.match(src, /waiting \? withPagesSince\(waiting, snap\) : snap/);
+{
+  const { withPagesSince } = await import('../src/lib/sessionSnapshot.ts');
+  const saved = {
+    activeId: 'a',
+    tabs: [{ id: 'a', url: 'https://a.example/' }],
+    closedTabs: [{ url: 'x' }],
+  };
+  const now = (urls) => ({
+    activeId: 'n0',
+    tabs: urls.map((url, index) => ({ id: 'n' + index, url, index })),
+    groups: [],
+    splits: [],
+    closedTabs: [{ url: 'y' }],
+  });
+  assert.equal(
+    withPagesSince(saved, now(['about:home'])),
+    null,
+    'an empty new tab changes nothing',
+  );
+  const out = withPagesSince(saved, now(['about:home', 'https://b.example/']));
+  assert.deepEqual(
+    out.tabs.map((t) => [t.url, t.index]),
+    [
+      ['https://a.example/', undefined],
+      ['https://b.example/', 1],
+    ],
+  );
+  assert.deepEqual(out.closedTabs, [{ url: 'y' }, { url: 'x' }]);
+  assert.equal(out.activeId, 'a');
+}
+// The link that started Vio opens without waiting for the answer.
+assert.match(src, /setCrashOffer\(true\);[^]{0,120}launchUrl/);
 
 // Crash branch must not call setSessionReady(true) before the user chooses.
 const crashBlock = src.slice(
-  src.indexOf("status?.dirtyExit && saved?.tabs?.length"),
-  src.indexOf('if (mode === \'session\' && saved?.tabs?.length)'),
+  src.indexOf('status?.dirtyExit && saved?.tabs?.length'),
+  src.indexOf("if (mode === 'session' && saved?.tabs?.length)"),
 );
 assert.ok(crashBlock.includes('setCrashOffer(true)'));
 assert.ok(

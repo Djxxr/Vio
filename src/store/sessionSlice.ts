@@ -18,7 +18,13 @@ export type SessionSlice = {
   reopenClosedTab: () => string | null;
   pushClosedWindow: () => void;
   setClosedWindows: (wins: ClosedWindow[]) => void;
-  restoreSessionTabs: (tabs: Tab[], activeId: string | null, closedTabs?: ClosedTab[]) => void;
+  /** `keepOpen`: the pages open now stay, next to the restored ones. */
+  restoreSessionTabs: (
+    tabs: Tab[],
+    activeId: string | null,
+    closedTabs?: ClosedTab[],
+    keepOpen?: boolean,
+  ) => void;
   setClosedTabs: (closed: ClosedTab[]) => void;
   setSessionReady: (v: boolean) => void;
 };
@@ -82,7 +88,7 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
     void window.shell?.sessionPushClosedWindow?.(entries);
   },
   setClosedWindows: (wins) => set({ closedWindows: (wins || []).slice(0, MAX_CLOSED_WINDOWS) }),
-  restoreSessionTabs: (incoming, activeId, closed) => {
+  restoreSessionTabs: (incoming, activeId, closed, keepOpen) => {
     const tabs = sortTabsPinnedFirst(
       incoming
         .filter((t) => t && t.mode !== 'tor')
@@ -95,6 +101,10 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
         })),
     );
     for (const tab of tabs) restoreTabHistory(tab.id, tab.navHistory);
+    const { tabs: open, activeId: front } = get();
+    const since = keepOpen
+      ? open.filter((t) => t.url !== HOME_URL && !tabs.some((x) => x.id === t.id))
+      : [];
     if (!tabs.length) {
       const nid = uid();
       set({
@@ -106,11 +116,15 @@ export const createSessionSlice: StateCreator<StoreState, [], [], SessionSlice> 
       return;
     }
     const aid =
+      since.find((t) => t.id === front)?.id ||
       (activeId && tabs.some((t) => t.id === activeId) ? activeId : null) ||
       tabs.find((t) => t.pinned)?.id ||
       tabs[0].id;
     set({
-      tabs: tabs.map((t) => (t.id === aid ? { ...t, discarded: false } : t)),
+      tabs: sortTabsPinnedFirst([
+        ...tabs.map((t) => (t.id === aid ? { ...t, discarded: false } : t)),
+        ...since,
+      ]),
       activeId: aid,
       closedTabs: (closed || [])
         .filter((c) => c && !/\.onion\b/i.test(c.url))

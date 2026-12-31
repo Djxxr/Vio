@@ -127,6 +127,15 @@ assert.ok(
   assert.equal(useStore.getState().activeId, 'sess2');
   assert.equal(useStore.getState().tabs.length, 2);
   assert.equal(useStore.getState().sessionReady, true);
+  // Vio asks about the old tabs and meanwhile a page is opened: both stay, the page in front.
+  const back = [{ id: 'old', title: 'O', url: 'https://old.example/', mode: 'normal' }];
+  useStore.getState().restoreSessionTabs(back, 'old', [], true);
+  assert.deepEqual(
+    useStore.getState().tabs.map((t) => t.id),
+    ['old', 'sess1', 'sess2'],
+  );
+  assert.equal(useStore.getState().activeId, 'sess2');
+  assert.equal(useStore.getState().tabs[0].discarded, true);
 }
 
 {

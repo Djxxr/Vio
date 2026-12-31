@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { buildSessionSnapshot } from '../lib/sessionSnapshot';
+import { buildSessionSnapshot, withPagesSince } from '../lib/sessionSnapshot';
 import { clampRatio, isTabGroupColor, isTorTab, useStore, type Tab, type TabGroup } from '../store';
 
 type SavedSession = NonNullable<Awaited<ReturnType<NonNullable<Window['shell']>['sessionLoad']>>>;
@@ -25,7 +25,8 @@ function tabsFromSaved(saved: SavedSession, opts?: { discardInactive?: boolean }
   }));
 }
 
-function restoreSession(saved: SavedSession) {
+/** `later`: the answer came after a while, so pages opened since then stay, with their groups. */
+function restoreSession(saved: SavedSession, later = false) {
   const groups: TabGroup[] = (saved.groups || [])
     .filter((g) => g && typeof g.id === 'string')
     .map((g) => ({
@@ -34,10 +35,19 @@ function restoreSession(saved: SavedSession) {
       color: isTabGroupColor(g.color) ? g.color : 'grey',
       collapsed: Boolean(g.collapsed),
     }));
-  useStore.getState().setTabGroups(groups);
+  const { tabGroups, splits, closedTabs } = useStore.getState();
+  useStore.getState().setTabGroups(later ? [...groups, ...tabGroups] : groups);
   const st = useStore.getState();
-  st.restoreSessionTabs(tabsFromSaved(saved), saved.activeId, saved.closedTabs || []);
-  st.setSplits((saved.splits || []).map((x) => ({ ...x, ratio: clampRatio(x.ratio) })));
+  st.restoreSessionTabs(
+    tabsFromSaved(saved),
+    saved.activeId,
+    [...(later ? closedTabs : []), ...(saved.closedTabs || [])],
+    later,
+  );
+  st.setSplits([
+    ...(saved.splits || []).map((x) => ({ ...x, ratio: clampRatio(x.ratio) })),
+    ...(later ? splits : []),
+  ]);
 }
 
 export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
@@ -102,10 +112,14 @@ export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
 
         if (status?.dirtyExit && saved?.tabs?.length && mode === 'session') {
           // Freeze the snapshot and do not set sessionReady, otherwise the debounce overwrites
-          // session.json with an empty “New tab” before the user clicks Restore.
+          // session.json with an empty “New tab” before the user clicks Restore. Pages opened before that
+          // are saved next to the old ones.
           pendingCrashRef.current = saved;
           crashOfferRef.current = true;
           setCrashOffer(true);
+          // The link that started Vio does not wait for the answer.
+          const link = await window.shell?.launchUrl?.();
+          if (link) useStore.getState().newTab(link);
           return;
         }
 
@@ -144,17 +158,12 @@ export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
 
   const persistSessionNow = useCallback(async () => {
     if (windowMode === 'private' || windowMode === 'tor') return;
-    if (crashOfferRef.current) return;
     const st = useStore.getState();
-    if (!st.sessionReady) return;
-    const snap = buildSessionSnapshot(
-      st.tabs,
-      st.activeId,
-      st.closedTabs,
-      st.tabGroups,
-      st.splits,
-    );
-    await window.shell?.sessionSave?.(snap);
+    const waiting = crashOfferRef.current ? pendingCrashRef.current : null;
+    if (!st.sessionReady && !waiting) return;
+    const snap = buildSessionSnapshot(st.tabs, st.activeId, st.closedTabs, st.tabGroups, st.splits);
+    const data = waiting ? withPagesSince(waiting, snap) : snap;
+    if (data) await window.shell?.sessionSave?.(data);
   }, [windowMode]);
 
   const acceptCrashRestore = useCallback(() => {
@@ -166,7 +175,7 @@ export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
     // Not sessionMarkClean, that is for a real clean quit; otherwise we weaken crash detection for this
     // session.
     if (saved?.tabs?.length) {
-      restoreSession(saved);
+      restoreSession(saved, true);
     } else {
       setSessionReady(true);
     }
@@ -184,7 +193,7 @@ export function useSessionPersist({ windowMode }: UseSessionPersistArgs) {
   }, [setSessionReady]);
 
   useEffect(() => {
-    if (!sessionReady || crashOffer) return;
+    if (!sessionReady && !crashOffer) return;
     const t = setTimeout(() => {
       void persistSessionNow();
     }, 1000);

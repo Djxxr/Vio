@@ -559,12 +559,16 @@ function markSessionCleanExit(reason) {
   }
 }
 
-// The link that started Vio, for example clicked in a mail program. Taken once, by the first window.
+// The link that started Vio, for example clicked in a mail program. Taken once, by the first window, which
+// opens the links clicked while it was still starting too.
 const launch = readLaunchArgs(process.argv);
-let launchUrl = launch.url;
+const launchUrls = launch.url ? [launch.url] : [];
+let launchTaken = false;
 function takeLaunchUrl() {
-  const url = launchUrl;
-  launchUrl = null;
+  if (launchTaken) return null;
+  launchTaken = true;
+  const [url, ...rest] = launchUrls;
+  for (const other of rest) mainWindow?.webContents.send('shell:open-url', { url: other });
   return url || null;
 }
 
@@ -581,6 +585,10 @@ app.on('second-instance', (_e, argv, cwd) => {
   const alive = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
   // A link from another program does not belong in a private or Tor window.
   const win = alive && windowMode.getWindowMeta(alive).mode === 'normal' ? alive : null;
+  if (url && !launchTaken && (win || !app.isReady())) {
+    launchUrls.push(url);
+    return;
+  }
   if (!win) {
     if (!app.isReady()) return;
     if (url) createWindow({ secondary: true, restoreTabs: [{ url, title: '' }] });
