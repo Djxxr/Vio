@@ -16,3 +16,5 @@ export function afterBootFrame(start: () => void) {
 export function removeBootFrame() {
   document.getElementById('boot')?.remove();
 }
+
+export const isBootFrameUp = () => Boolean(document.getElementById('boot'));

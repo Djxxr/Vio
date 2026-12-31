@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../store';
 import { Select, type SelectGroup } from '../components/ui/Select';
 import { useT } from '../i18n';
+import { isBootFrameUp } from '../lib/bootFrame';
 import { SuggestFavicon, SuggestList } from '../features/suggest/SuggestList';
 import { type SuggestItem, type SuggestRow } from '../features/suggest/suggestModel';
 import { useSuggestField } from '../features/suggest/useSuggestField';
@@ -183,6 +184,23 @@ export function SearchWidget({
   }, []);
 
   const inPreview = inert || inPreviewDom;
+  // Focus makes the browser settle everything at once, so in a window just being drawn it comes after the
+  // first picture.
+  const [early] = useState(isBootFrameUp);
+  useEffect(() => {
+    if (!early) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const at = document.activeElement;
+        if (!at || at === document.body) formRef.current?.querySelector('input')?.focus();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [early]);
   const field = useSuggestField({
     typed: q,
     onTyped: setQ,
@@ -248,7 +266,7 @@ export function SearchWidget({
           />
         )}
         <input
-          autoFocus={!inPreview}
+          autoFocus={!inPreview && !early}
           tabIndex={inPreview ? -1 : undefined}
           readOnly={inPreview}
           {...field.inputProps}
