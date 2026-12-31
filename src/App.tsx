@@ -19,6 +19,7 @@ import { useBrowserNav } from './hooks/useBrowserNav';
 import { usePictureInPicture } from './hooks/usePictureInPicture';
 import { useShellEffects } from './hooks/useShellEffects';
 import { usePageActions } from './hooks/usePageActions';
+import { useForgetSites } from './features/forget/useForgetSites';
 import { useUiSounds } from './hooks/useUiSounds';
 import { removeBootFrame } from './lib/bootFrame';
 import { useT } from './i18n';
@@ -244,6 +245,7 @@ export function App() {
   const motionOff = isMotionOff(settings);
   const viewMotion = viewTransition(motionOff);
 
+  useForgetSites();
   useBindCommandHost({
     guestWc,
     openTorTab,

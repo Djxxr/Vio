@@ -5,6 +5,7 @@ import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
 import { useStore } from '../../../store';
+import { setForgetSite } from '../../../features/forget/useForgetSites';
 import { DevicesSettings } from './DevicesSettings';
 import { ProtectionTable } from './ProtectionTable';
 import { FieldRow, Row, SettingsDisclosure, SettingsGroup, Toggle } from '../SettingsControls';
@@ -125,6 +126,25 @@ export function PrivacySection() {
           </FieldRow>
         )}
       </SettingsGroup>
+
+      {settings.forgetSites.length > 0 && (
+        <SettingsGroup title={t('forget.title')}>
+          {settings.forgetSites.map((site) => (
+            <div key={site} className="slist-row">
+              <span className="grow">{site}</span>
+              <button
+                type="button"
+                className="icon-btn sm"
+                title={t('forget.remove', { site })}
+                aria-label={t('forget.remove', { site })}
+                onClick={() => setForgetSite(site, false)}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </SettingsGroup>
+      )}
 
       <SettingsGroup title={t('settings.privacy.network')}>
         {settings.privacyDoh === 'custom' && (

@@ -1184,6 +1184,14 @@
     "back": "Show again",
     "backAll": "Show everything"
   },
+  "forget": {
+    "label": "Forget after closing",
+    "hint": "When the last tab of {{site}} is closed, or left for a while, Vio removes its cookies, data and sign-in",
+    "title": "Forgotten after closing",
+    "remove": "Do not forget {{site}}",
+    "soon": "Forgetting {{site}}",
+    "undo": "Undo"
+  },
   "commands": {
     "reader": "Reading mode",
     "newTab": "New tab",

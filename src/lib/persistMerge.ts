@@ -214,7 +214,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
     else if (h <= 12) s.tabArchiveHours = 12;
     else s.tabArchiveHours = 24;
   }
-  for (const key of ['lightSites', 'translateAlways', 'translateNever'])
+  for (const key of ['lightSites', 'translateAlways', 'translateNever', 'forgetSites'])
     if (!Array.isArray(s[key])) s[key] = [];
   s.reader = normalizeReader(s.reader);
   if (!s.zoomFactors || typeof s.zoomFactors !== 'object') s.zoomFactors = {};

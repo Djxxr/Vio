@@ -665,6 +665,12 @@ declare global {
       translateCancel?: (pair: { from: string; to: string }) => Promise<{ ok: boolean }>;
       translateList?: () => Promise<{ key: string; bytes: number }[]>;
       translateRemove?: (key: string) => Promise<{ ok: boolean }>;
+      /** Which of the sites "forgotten after closing" this window has open, with their addresses. */
+      forgetReport?: (sites: [string, string[]][]) => Promise<void>;
+      forgetKeep?: (site: string) => Promise<void>;
+      /** `poczta.onet.pl` -> `onet.pl`. */
+      siteName?: (url: string) => Promise<string>;
+      onForgetSoon?: (cb: (site: string) => void) => () => void;
       hideSteer?: (
         webContentsId: number,
         action: 'start' | 'bigger' | 'smaller' | 'stop',

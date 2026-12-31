@@ -314,6 +314,8 @@ export type Settings = {
   /** Hosts shown in the light look although Vio is dark. */
   lightSites: string[];
   reader: ReaderLook;
+  /** Sites that lose their data when their last tab is closed. */
+  forgetSites: string[];
   translateOffer: boolean;
   /** The window with what is new, once after an update. */
   newsAfterUpdate: boolean;

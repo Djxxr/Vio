@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { popupTransition } from '../lib/motionPresets';
 import { useStore } from '../store';
 import { useMotionOff } from '../hooks/useMotionOff';
+import { ForgetSwitch } from '../features/forget/ForgetSwitch';
 import { HiddenList } from '../features/hide/HiddenList';
 
 type Props = {
@@ -128,6 +129,7 @@ export function ShieldPanel({
               />
               <span>{t('chrome.shieldForPage')}</span>
             </label>
+            {open && <ForgetSwitch pageUrl={pageUrl} />}
 
             <div className="shield-panel-stats shield-panel-stats-quiet">
               <div>

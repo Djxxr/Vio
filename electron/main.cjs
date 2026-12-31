@@ -30,6 +30,8 @@ const passwords = require('./passwords/passwords.cjs');
 const metrics = require('./system/metrics.cjs');
 const security = require('./security/security.cjs');
 const tor = require('./tor/tor.cjs');
+const { createForgetSites } = require('./data/forget-sites.cjs');
+const { siteOf } = require('./lib/site.cjs');
 const { createHiddenElements } = require('./hide/hidden-elements.cjs');
 const { writeAtomicSync } = require('./lib/atomic-write.cjs');
 const { createTorUsers } = require('./tor/tor-users.cjs');
@@ -177,6 +179,26 @@ const hiddenElements = createHiddenElements({
   file: path.join(app.getPath('userData'), 'hidden-elements.json'),
   write: writeAtomicSync,
   keeps: (ses) => ses.isPersistent(),
+});
+
+const forgetSites = createForgetSites({
+  file: path.join(app.getPath('userData'), 'forget-sites.json'),
+  write: writeAtomicSync,
+  sessions: secondAccount.ordinarySessions,
+  inUse: (site) =>
+    electronWebContents
+      .getAllWebContents()
+      .some(
+        (c) =>
+          !c.isDestroyed() &&
+          c.session.isPersistent() &&
+          /^https?:/i.test(c.getURL()) &&
+          siteOf(c.getURL()) === site,
+      ),
+  tell: (site, from) => {
+    const ui = from == null ? null : electronWebContents.fromId(from);
+    if (ui && !ui.isDestroyed()) ui.send('shell:forget-soon', site);
+  },
 });
 
 const { wireGuestNavigation } = createWireGuest({
@@ -339,6 +361,7 @@ app.whenReady().then(async () => {
     ),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]);
+  await forgetSites.finish();
   perf.syncFilms(boot.skipAv1);
   extensions.serveIcons(); // before the first window
   createWindow();
@@ -716,6 +739,7 @@ const ipcDeps = {
   torUsers,
   torDaemon,
   hiddenElements,
+  forgetSites,
   privacy,
   faviconCache,
   homeBg,
@@ -731,6 +755,7 @@ require('./ipc/register-site.cjs').register(ipcDeps);
 require('./ipc/register-translate.cjs').register(ipcDeps);
 require('./ipc/register-reader.cjs').register(ipcDeps);
 require('./ipc/register-hide.cjs').register(ipcDeps);
+require('./ipc/register-forget.cjs').register(ipcDeps);
 require('./ipc/register-copy.cjs').register(ipcDeps);
 require('./ipc/register-downloads.cjs').register(ipcDeps);
 require('./ipc/register-bookmarks.cjs').register(ipcDeps);

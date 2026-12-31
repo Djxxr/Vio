@@ -1184,6 +1184,14 @@
     "back": "Pokaż znów",
     "backAll": "Pokaż wszystko"
   },
+  "forget": {
+    "label": "Zapominaj po zamknięciu",
+    "hint": "Gdy zamkniesz ostatnią kartę {{site}} albo opuścisz ją na dłużej, Vio usunie ciasteczka, dane i zalogowanie",
+    "title": "Zapominane po zamknięciu",
+    "remove": "Nie zapominaj {{site}}",
+    "soon": "Zapominam {{site}}",
+    "undo": "Cofnij"
+  },
   "commands": {
     "reader": "Tryb czytania",
     "newTab": "Nowa karta",

@@ -2,10 +2,12 @@
 
 const C = require('./channels.cjs');
 const popups = require('../security/popups.cjs');
+const { clearSite } = require('../data/forget-sites.cjs');
+const { siteOf } = require('../lib/site.cjs');
 const contextMenu = require('../windows/context-menu.cjs');
 
 function register(deps) {
-  const { ipcMain, wrapApp, security, adblock, privacy, guestWebContentsById } = deps;
+  const { ipcMain, wrapApp, security, adblock, guestWebContentsById } = deps;
   const PANEL_PERMISSIONS = ['camera', 'microphone', 'geolocation', 'notifications', 'local-network', 'downloads'];
 
   function target(event, id) {
@@ -84,7 +86,8 @@ function register(deps) {
     wrapApp(async (event, id) => {
       const t = target(event, id);
       if (!t) return { ok: false };
-      return privacy.forgetSite(t.wc.session, t.origin);
+      await clearSite(t.wc.session, siteOf(t.origin), [t.origin]);
+      return { ok: true, origin: t.origin };
     }),
   );
 }
