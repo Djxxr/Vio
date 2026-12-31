@@ -1,6 +1,7 @@
 import { ask } from '../lib/ask';
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
+import { useModal } from '../hooks/useModal';
 import { Dropdown } from './ui/Dropdown';
 import { toast } from '../lib/toast';
 
@@ -18,6 +19,7 @@ export function ClearDataDialog({ open, onClose, onConfirm, title, description }
   const t = useT();
   const [range, setRange] = useState<ClearDataRange>('hour');
   const [busy, setBusy] = useState(false);
+  const box = useModal(() => !busy && onClose());
 
   const rangeOptions = useMemo(
     () =>
@@ -66,6 +68,8 @@ export function ClearDataDialog({ open, onClose, onConfirm, title, description }
     <div className="clear-data-backdrop" role="presentation" onMouseDown={() => !busy && onClose()}>
       <div
         className="clear-data-dialog"
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="clear-data-title"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, RotateCcw, Trash2, X } from 'lucide-react';
 import { useT, useUiLocale } from '../i18n';
+import { useModal } from '../hooks/useModal';
 import { isMotionOff, popupTransition } from '../lib/motionPresets';
 import {
   clearTabArchive,
@@ -27,6 +28,7 @@ export function TabArchiveOverlay({ open, onClose }: { open: boolean; onClose: (
   const uiLocale = useUiLocale();
   const settings = useStore((s) => s.settings);
   const motionOff = isMotionOff(settings);
+  const box = useModal(onClose);
   const popMotion = popupTransition(motionOff);
   const [entries, setEntries] = useState<ArchivedTabEntry[]>([]);
   const [busy, setBusy] = useState(false);
@@ -77,7 +79,10 @@ export function TabArchiveOverlay({ open, onClose }: { open: boolean; onClose: (
       {open && (
         <motion.div
           className="mx-overlay"
+          ref={box}
+          tabIndex={-1}
           role="dialog"
+          aria-modal="true"
           aria-label={t('archive.title')}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

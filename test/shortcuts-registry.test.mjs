@@ -11,6 +11,9 @@ assert.equal(chromeShortcutAllowedInEditable('newTab'), true);
 assert.equal(chromeShortcutAllowedInEditable('closeTab'), true);
 assert.equal(chromeShortcutAllowedInEditable('findInPage'), true);
 assert.equal(chromeShortcutAllowedInEditable('commandPalette'), true);
+// The search field of a new tab has the focus: the everyday keys must work from there.
+for (const key of ['history', 'downloads', 'bookmarksManager', 'openSettings', 'clearBrowsingData'])
+  assert.equal(chromeShortcutAllowedInEditable(key), true, key);
 // Typing helpers / page-only must not steal from inputs
 assert.equal(chromeShortcutAllowedInEditable('viewSource'), false);
 assert.equal(chromeShortcutAllowedInEditable(null), false);

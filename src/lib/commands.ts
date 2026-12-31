@@ -25,6 +25,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { t, type TParams } from '../i18n/core';
+import { PRIVACY_LEVELS } from './privacyLevels';
 import { setSiteProtection } from './siteProtection';
 import {
   BOOKMARKS_URL,
@@ -70,6 +71,7 @@ type Host = {
   muteActive: () => void;
   newIdentity: () => void;
   navigate: (url: string) => void;
+  openLibrary: (url: string) => void;
   setSettingsTab: (t: string) => void;
   patchSettings: (p: Record<string, unknown>) => void;
   toggleSidebar: () => void;
@@ -107,14 +109,23 @@ export function getCommands(): CommandDef[] {
       id: 'new-tor',
       titleKey: 'commands.newTor',
       keywords: ['tor', 'onion'],
-      shortcut: 'Ctrl+Shift+N',
       icon: Shield,
       group: 'command',
       run: () => host?.openTorTab(),
     },
     {
+      id: 'new-private-window',
+      titleKey: 'commands.newPrivateWindow',
+      keywords: ['private', 'incognito', 'prywatne'],
+      shortcut: 'Ctrl+Shift+N',
+      icon: EyeOff,
+      group: 'command',
+      run: () => void window.shell?.newWindow?.({ boot: 'private' }),
+    },
+    {
       id: 'new-tor-window',
       titleKey: 'commands.newTorWindow',
+      shortcut: 'Shift+Alt+N',
       keywords: ['tor', 'onion', 'okno', 'window', 'prywatne', 'private'],
       icon: Shield,
       group: 'command',
@@ -179,7 +190,7 @@ export function getCommands(): CommandDef[] {
       icon: Download,
       group: 'command',
       when: (c) => !c.tor,
-      run: () => host?.navigate(DOWNLOADS_URL),
+      run: () => host?.openLibrary(DOWNLOADS_URL),
     },
     {
       id: 'history',
@@ -188,7 +199,7 @@ export function getCommands(): CommandDef[] {
       icon: History,
       group: 'command',
       when: (c) => !c.tor,
-      run: () => host?.navigate(HISTORY_URL),
+      run: () => host?.openLibrary(HISTORY_URL),
     },
     {
       id: 'bookmarks',
@@ -197,7 +208,7 @@ export function getCommands(): CommandDef[] {
       icon: Star,
       group: 'command',
       when: (c) => !c.tor,
-      run: () => host?.navigate(BOOKMARKS_URL),
+      run: () => host?.openLibrary(BOOKMARKS_URL),
     },
     {
       id: 'extensions',
@@ -205,7 +216,7 @@ export function getCommands(): CommandDef[] {
       icon: Puzzle,
       group: 'command',
       when: (c) => !c.tor,
-      run: () => host?.navigate(EXTENSIONS_URL),
+      run: () => host?.openLibrary(EXTENSIONS_URL),
     },
     {
       id: 'task-mgr',
@@ -288,14 +299,14 @@ export function getCommands(): CommandDef[] {
       titleKey: 'commands.privacyStrict',
       icon: Shield,
       group: 'command',
-      run: () => host?.patchSettings({ privacyPreset: 'strict' }),
+      run: () => host?.patchSettings({ ...PRIVACY_LEVELS.strict }),
     },
     {
       id: 'privacy-standard',
       titleKey: 'commands.privacyStandard',
       icon: Shield,
       group: 'command',
-      run: () => host?.patchSettings({ privacyPreset: 'standard' }),
+      run: () => host?.patchSettings({ ...PRIVACY_LEVELS.standard }),
     },
     {
       id: 'forget-site',

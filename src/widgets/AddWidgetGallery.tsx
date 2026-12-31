@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Plus, X } from 'lucide-react';
 import { useT } from '../i18n';
+import { useModal } from '../hooks/useModal';
 import { popupTransition } from '../lib/motionPresets';
 import { normalizeHomeChrome, placeNewHomeWidget, type HomeWidget, useStore } from '../store';
 import { WIDGET_REGISTRY, widgetTypes, type WidgetSizeId } from './registry';
@@ -28,6 +29,7 @@ export function AddWidgetGallery({
   const chromeRaw = useStore((s) => s.settings.homeChrome);
   const chrome = useMemo(() => normalizeHomeChrome(chromeRaw), [chromeRaw]);
   const pop = popupTransition(reduced);
+  const box = useModal(onClose);
   const active =
     (focus && allTypes.includes(focus) ? focus : null) ||
     allTypes.find((ty) => !used.has(ty)) ||
@@ -59,7 +61,10 @@ export function AddWidgetGallery({
         >
           <motion.div
             className={`hw-gallery hw-gallery-ios motion-popup ${reduced ? 'reduced' : ''}`}
+            ref={box}
+            tabIndex={-1}
             role="dialog"
+            aria-modal="true"
             aria-labelledby="hw-gallery-title"
             initial={pop.initial}
             animate={pop.animate}

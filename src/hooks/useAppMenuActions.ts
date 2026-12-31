@@ -26,6 +26,7 @@ export type UseBindCommandHostArgs = {
   guestWc: Record<string, number>;
   setTaskMgrOpen: Dispatch<SetStateAction<boolean>>;
   setArchiveOpen: Dispatch<SetStateAction<boolean>>;
+  setClearDataOpen: Dispatch<SetStateAction<boolean>>;
 };
 
 export function useBindCommandHost({
@@ -36,6 +37,7 @@ export function useBindCommandHost({
   guestWc,
   setTaskMgrOpen,
   setArchiveOpen,
+  setClearDataOpen,
 }: UseBindCommandHostArgs) {
   const guestWcRef = useRef(guestWc);
   useEffect(() => {
@@ -67,6 +69,7 @@ export function useBindCommandHost({
       },
       newIdentity: () => window.dispatchEvent(new CustomEvent('djxxr-tor-new-identity')),
       navigate: (url) => navigateActive(url),
+      openLibrary: (url) => useStore.getState().openLibrary(url),
       setSettingsTab: (t) => setSettingsTab(t as 'general'),
       patchSettings: (p) => patchSettings(p),
       toggleSidebar: () =>
@@ -77,9 +80,7 @@ export function useBindCommandHost({
         const id = guestWcRef.current[useStore.getState().activeId];
         if (id != null) void window.shell?.siteClearData?.(id);
       },
-      clearData: () => {
-        void window.shell?.perfClearCache?.();
-      },
+      clearData: () => setClearDataOpen(true),
       print: () => printActivePage(),
       zoom: (delta) => {
         bumpZoom(delta > 0 ? 0.1 : -0.1);

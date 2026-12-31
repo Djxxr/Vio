@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { buildQrSvg } from '../lib/miniQr';
 import { useT } from '../i18n';
+import { useModal } from '../hooks/useModal';
 import { copyLinkWithToast } from '../lib/copyLink';
 
 type Props = {
@@ -10,13 +11,17 @@ type Props = {
 
 export function QrShareDialog({ url, onClose }: Props) {
   const t = useT();
+  const box = useModal(onClose);
   const qr = useMemo(() => buildQrSvg(url), [url]);
 
   return (
     <div className="app-dialog-backdrop" role="presentation" onMouseDown={onClose}>
       <div
         className="app-dialog"
+        ref={box}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label={t('dialogs.qrTitle')}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -59,11 +64,15 @@ type AboutProps = {
 
 export function AboutDialog({ info, onClose }: AboutProps) {
   const t = useT();
+  const box = useModal(onClose);
   return (
     <div className="app-dialog-backdrop" role="presentation" onMouseDown={onClose}>
       <div
         className="app-dialog"
+        ref={box}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label={t('dialogs.aboutAria')}
         onMouseDown={(e) => e.stopPropagation()}
       >

@@ -252,6 +252,7 @@ export function App() {
     bumpZoom,
     setTaskMgrOpen,
     setArchiveOpen,
+    setClearDataOpen,
   });
 
   const shell = (node: React.ReactNode) => (

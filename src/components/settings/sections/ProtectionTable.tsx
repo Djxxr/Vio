@@ -2,54 +2,12 @@ import type { ReactNode } from 'react';
 import { Select } from '../../ui/Select';
 import { useT } from '../../../i18n';
 import { useStore, type Settings } from '../../../store';
+import { PRIVACY_LEVELS } from '../../../lib/privacyLevels';
 import { FieldRow, SettingsGroup, Toggle, useSettingsSearching } from '../SettingsControls';
 
 type Preset = Settings['privacyPreset'];
 
-const LEVELS = {
-  standard: {
-    privacyPreset: 'standard',
-    adblockEnabled: true,
-    adblockNetwork: true,
-    adblockCosmetic: true,
-    adblockTrackers: true,
-    adblockUpdateLists: true,
-    privacyStripTracking: true,
-    privacySecGpc: true,
-    privacyDnt: false,
-    privacyReferrerPolicy: true,
-    privacyThirdPartyCookies: 'trackers',
-    privacyHttpsOnly: 'upgrade',
-    privacyDoh: 'automatic',
-    privacyChromeUa: true,
-    privacyWebRtc: 'public_only',
-    privacyFingerprint: false,
-    privacyLocalNetwork: 'ask',
-    privacySearchSuggest: true,
-  },
-  strict: {
-    privacyPreset: 'strict',
-    adblockEnabled: true,
-    adblockNetwork: true,
-    adblockCosmetic: true,
-    adblockTrackers: true,
-    adblockUpdateLists: true,
-    privacyStripTracking: true,
-    privacySecGpc: true,
-    privacyDnt: true,
-    privacyReferrerPolicy: true,
-    privacyThirdPartyCookies: 'all',
-    privacyHttpsOnly: 'block',
-    privacyDoh: 'quad9',
-    privacyChromeUa: true,
-    privacyWebRtc: 'disable_udp',
-    privacyFingerprint: true,
-    privacyLocalNetwork: 'block',
-    privacySearchSuggest: false,
-  },
-} as const satisfies Record<'standard' | 'strict', Partial<Settings>>;
-
-type Key = Exclude<keyof (typeof LEVELS)['standard'], 'privacyPreset'>;
+type Key = Exclude<keyof (typeof PRIVACY_LEVELS)['standard'], 'privacyPreset'>;
 type Choice = { value: string | boolean; label: string };
 type RowDef = { key: Key; label: string; hint?: string; choices: Choice[] };
 
@@ -148,7 +106,7 @@ export function ProtectionTable() {
   const labelOf = (row: RowDef, value: unknown) =>
     text(row.choices.find((c) => c.value === value)?.label ?? row.choices[0].label);
   const choose = (id: Preset) =>
-    patchSettings(id === 'custom' ? { privacyPreset: 'custom' } : { ...LEVELS[id] });
+    patchSettings(id === 'custom' ? { privacyPreset: 'custom' } : { ...PRIVACY_LEVELS[id] });
   const set = (key: Key, value: string | boolean) =>
     patchSettings({ [key]: value } as Partial<Settings>);
   const select = (row: RowDef) => (
@@ -243,7 +201,7 @@ export function ProtectionTable() {
                 <td key={c.id} className={level === c.id ? 'on' : ''}>
                   {c.id === 'custom'
                     ? ownCell(row)
-                    : labelOf(row, LEVELS[c.id as 'standard' | 'strict'][row.key])}
+                    : labelOf(row, PRIVACY_LEVELS[c.id as 'standard' | 'strict'][row.key])}
                 </td>
               ))}
             </tr>

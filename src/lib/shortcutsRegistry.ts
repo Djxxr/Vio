@@ -535,6 +535,20 @@ const ALLOWED_IN_EDITABLE = new Set<ShortcutHandlerKey>([
   'forward',
   'taskManager',
   'commandPalette',
+  // The search field of the start page has the focus from the start, so without these the keys were
+  // dead on every new tab.
+  'bookmarkPage',
+  'bookmarksManager',
+  'toggleBookmarksBar',
+  'history',
+  'downloads',
+  'savePage',
+  'clearBrowsingData',
+  'openSettings',
+  'toggleSidebar',
+  'pageShot',
+  'pictureInPicture',
+  'torNewIdentity',
 ]);
 
 export function chromeShortcutAllowedInEditable(

@@ -9,6 +9,7 @@ import { isMotionOff, popupTransition } from '../../lib/motionPresets';
 import { AnimatedNumber, Sparkline } from './Sparkline';
 import { useStore } from '../../store';
 import { useT } from '../../i18n';
+import { useModal } from '../../hooks/useModal';
 
 function fmtBytes(n: number) {
   if (!n) return '—';
@@ -310,6 +311,7 @@ export function TaskManagerOverlay({ open, onClose }: { open: boolean; onClose: 
   const t = useT();
   const settings = useStore((s) => s.settings);
   const motionOff = isMotionOff(settings);
+  const box = useModal(onClose);
   const popMotion = popupTransition(motionOff);
 
   return (
@@ -317,7 +319,10 @@ export function TaskManagerOverlay({ open, onClose }: { open: boolean; onClose: 
       {open && (
         <motion.div
           className="mx-overlay"
+          ref={box}
+          tabIndex={-1}
           role="dialog"
+          aria-modal="true"
           aria-label={t('settings.resources.overlayTitle')}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
