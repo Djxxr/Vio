@@ -455,7 +455,6 @@ export function TabStrip({
                 }}
               >
                 {tr('tabs.newTorTab')}
-                <kbd>Shift+Alt+N</kbd>
               </button>
               <button
                 type="button"
@@ -465,6 +464,7 @@ export function TabStrip({
                 }}
               >
                 {tr('tabs.newTorWindow')}
+                <kbd>Shift+Alt+N</kbd>
               </button>
             </motion.div>
           </div>
