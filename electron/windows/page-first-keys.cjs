@@ -22,10 +22,13 @@ const KEYS = [
   ['X', 'Shift'],
   ['Delete', 'Shift'],
 ];
+/** Without Ctrl. */
+const ALONE = ['F9'];
 
 const wired = new WeakMap();
 
 function isPageFirst(input) {
+  if (ALONE.includes(input.key)) return !(input.ctrl || input.meta || input.alt || input.shift);
   if (!(input.ctrl || input.meta) || input.alt) return false;
   const key = String(input.key).toLowerCase();
   return KEYS.some(([k, shift]) => k.toLowerCase() === key && Boolean(shift) === input.shift);
@@ -36,9 +39,9 @@ function attach(wc, run) {
   wired.set(wc, run);
 }
 
-function pressed(key, shift) {
+function pressed(key, shift, ctrl = true) {
   const wc = webContents.getFocusedWebContents();
-  wired.get(wc)?.({ key, code: key, ctrl: true, shift, alt: false, meta: false, left: true });
+  wired.get(wc)?.({ key, code: key, ctrl, shift, alt: false, meta: false, left: true });
 }
 
 function install() {
@@ -48,11 +51,18 @@ function install() {
       { role: 'editMenu' },
       {
         label: 'Page',
-        submenu: KEYS.map(([key, shift]) => ({
-          label: key,
-          accelerator: ['CommandOrControl', shift, key].filter(Boolean).join('+'),
-          click: () => pressed(key, Boolean(shift)),
-        })),
+        submenu: [
+          ...KEYS.map(([key, shift]) => ({
+            label: key,
+            accelerator: ['CommandOrControl', shift, key].filter(Boolean).join('+'),
+            click: () => pressed(key, Boolean(shift)),
+          })),
+          ...ALONE.map((key) => ({
+            label: key,
+            accelerator: key,
+            click: () => pressed(key, false, false),
+          })),
+        ],
       },
     ]),
   );
