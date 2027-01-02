@@ -172,6 +172,40 @@ async function main() {
     if (failed === before) console.log(`ok    ${layout}`);
   }
 
+  for (const tabsPlace of ['top', 'side']) {
+    await page.ev(`(() => {
+      const stored = JSON.parse(localStorage['${KEY}']);
+      Object.assign(stored.state.settings, ${JSON.stringify({ ...COMMON, tabsPlace })});
+      localStorage['${KEY}'] = JSON.stringify(stored);
+      setTimeout(() => location.reload(), 50);
+    })()`);
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1300,
+      height: 800,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await sleep(3000);
+    for (let i = 0; i < 60; i++) {
+      await page.ev("document.querySelector('.tab-add').click()");
+      await sleep(40);
+    }
+    await sleep(900);
+    const seen = await page.ev(`(() => {
+      const inside = (selector) => {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return Boolean(at?.closest(selector));
+      };
+      return inside('.tab.active') && inside('.tab-add');
+    })()`);
+    if (!seen) failed += 1;
+    console.log(
+      seen ? 'ok   ' : 'FAIL ',
+      `sixty tabs, ${tabsPlace}: the open tab and the plus are in sight`,
+    );
+  }
+
   await Promise.race([page.ev('window.shell.quitApp()'), sleep(500)]);
   await sleep(2000);
   try {

@@ -141,6 +141,11 @@ export function TabStrip({
   const outsideRef = useRef(false);
   const [zone, setZone] = useState<DropZone | null>(null);
   useTabReceive();
+  useEffect(() => {
+    stripRef.current
+      ?.querySelector(`[data-tab-id="${CSS.escape(activeId)}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId, onSide]);
   // No drop target while tearing off, so the neighbours close the gap.
   const collision: CollisionDetection = (args) => (detachRef.current ? [] : closestCenter(args));
 
@@ -310,6 +315,10 @@ export function TabStrip({
       <div
         className="tabs"
         ref={stripRef}
+        onWheel={(e) => {
+          // The list on the side scrolls by itself. A row does not with an ordinary mouse.
+          if (!onSide && !e.shiftKey && !e.ctrlKey) e.currentTarget.scrollLeft += e.deltaY;
+        }}
         onContextMenu={(e) => {
           if (e.target !== e.currentTarget) return;
           e.preventDefault();

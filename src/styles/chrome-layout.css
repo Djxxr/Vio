@@ -34,9 +34,25 @@
   height: var(--tabs-h);
   align-items: flex-end;
   gap: 2px;
-  padding: 0 var(--caption-w) 0 8px;
+  padding: 0 0 0 8px;
+  /* A border and not a padding: tabs that do not fit would slide under the buttons of the window. */
+  border-right: var(--caption-w) solid transparent;
   background: color-mix(in srgb, var(--bg) 55%, var(--chrome));
   border-bottom: none;
+  scroll-padding: 0 34px 36px 8px;
+  container-type: scroll-state;
+}
+.tabs .tab-add {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  flex: none;
+}
+@container scroll-state(scrollable: right) {
+  .tabs .tab-add {
+    background: inherit;
+    border-radius: 0;
+  }
 }
 
 .tab {
