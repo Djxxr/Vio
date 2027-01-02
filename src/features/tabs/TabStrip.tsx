@@ -142,9 +142,13 @@ export function TabStrip({
   const [zone, setZone] = useState<DropZone | null>(null);
   useTabReceive();
   useEffect(() => {
-    stripRef.current
-      ?.querySelector(`[data-tab-id="${CSS.escape(activeId)}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // With the next picture: asked now, the window would be measured twice for one change of tab.
+    const frame = requestAnimationFrame(() =>
+      stripRef.current
+        ?.querySelector(`[data-tab-id="${CSS.escape(activeId)}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [activeId, onSide]);
   // No drop target while tearing off, so the neighbours close the gap.
   const collision: CollisionDetection = (args) => (detachRef.current ? [] : closestCenter(args));

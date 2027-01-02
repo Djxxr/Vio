@@ -177,7 +177,9 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     [bookmarks, bookmarkFolders],
   );
 
-  const visibleEntries = visibleCount == null ? entries : entries.slice(0, visibleCount);
+  // More than this never fits, whatever the screen: a bar with only icons takes some 28 pixels for each.
+  const mayFit = useMemo(() => entries.slice(0, Math.ceil(window.screen.width / 24)), [entries]);
+  const visibleEntries = visibleCount == null ? mayFit : entries.slice(0, visibleCount);
   const overflowEntries = visibleCount == null ? [] : entries.slice(visibleCount);
 
   useLayoutEffect(() => {
@@ -200,7 +202,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
     const watch = new ResizeObserver(fit);
     watch.observe(wrap);
     return () => watch.disconnect();
-  }, [show, entries]);
+  }, [show, mayFit]);
 
   const closeFolders = useCallback(() => {
     window.clearTimeout(hoverTimer.current);
@@ -459,7 +461,7 @@ export function BookmarksBar({ onOpen, onEdit, activeUrl }: Props) {
         ) : null}
 
         <div className="bookmarks-bar bookmarks-bar-measure" ref={measureRef} aria-hidden>
-          {entries.map((entry) => (
+          {mayFit.map((entry) => (
             <span key={entryId(entry)} data-bar-entry className="bookmarks-bar-item">
               {barItem(entry)}
             </span>
