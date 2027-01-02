@@ -1632,6 +1632,9 @@ function initChromeApi(opts = {}) {
       if (win && !win.isDestroyed() && isNormalWindow?.(win)) chromeApis.setFront(win, null);
     homesAtStart.clear();
     keptMenus = createKeptMenus({ menus: chromeExtApi.api.contextMenus.menus });
+    chromeApis.onItemChecked((id) => {
+      if (makesThemOnce(ses.extensions.getExtension(id)?.manifest)) keptMenus.note(id);
+    });
     for (const name of ['create', 'update', 'remove', 'removeAll']) {
       chromeApis.after(`contextMenus.${name}`, (ext) => {
         if (makesThemOnce(ext.manifest)) keptMenus.note(ext.id);

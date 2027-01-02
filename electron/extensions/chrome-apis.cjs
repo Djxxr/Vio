@@ -391,6 +391,17 @@ function addChromeApis(deps) {
     return everyone(eventName, ...args);
   };
 
+  // The library knows nothing of ticks on menu items.
+  const menuItems = api.api.contextMenus;
+  const plainItem = menuItems.buildMenuItem;
+  menuItems.buildMenuItem = (options) => ({
+    ...plainItem(options),
+    ...(/^(checkbox|radio)$/.test(options.props.type)
+      ? { checked: options.props.checked === true }
+      : {}),
+  });
+  let itemChecked = () => {};
+
   // The library leaves the frame of a clicked menu item at -1, where no script can be sent.
   const sendEvent = router.sendEvent.bind(router);
   router.sendEvent = (id, eventName, ...args) => {
@@ -399,13 +410,23 @@ function addChromeApis(deps) {
       noteClick(id, store.getTabById(info?.id));
       const main = store.getTabById(info?.id)?.mainFrame;
       const frame = main?.framesInSubtree.find((f) => f !== main && f.url === data.frameUrl);
-      const item = api.api.contextMenus.menus.get(id)?.get(data.menuItemId);
+      const items = api.api.contextMenus.menus.get(id);
+      const item = items?.get(data.menuItemId);
+      const wasChecked = item?.checked === true;
+      if (item?.type === 'checkbox') item.checked = !wasChecked;
+      if (item?.type === 'radio') {
+        for (const other of items.values())
+          if (other.type === 'radio' && other.parentId === item.parentId) other.checked = false;
+        item.checked = true;
+      }
+      if (item?.checked != null) itemChecked(id);
       args = [
         {
           ...data,
           frameId: frame && data.frameUrl !== main.url ? frame.frameTreeNodeId : 0,
           frameUrl: frame ? data.frameUrl : undefined,
           parentMenuItemId: item?.parentId,
+          ...(/^(checkbox|radio)$/.test(item?.type) ? { checked: item.checked, wasChecked } : {}),
           mediaType: data.mediaType === 'none' ? undefined : data.mediaType,
         },
         fresh(info),
@@ -709,7 +730,9 @@ function addChromeApis(deps) {
       return answer;
     });
 
-  return { handle, each, after, setFront, noteClick, clickedHere, visibleTab };
+  const onItemChecked = (tell) => void (itemChecked = tell);
+
+  return { handle, each, after, setFront, onItemChecked, noteClick, clickedHere, visibleTab };
 }
 
 const WORLD = 4000;
