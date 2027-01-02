@@ -23,14 +23,15 @@ export function News() {
   useEffect(() => {
     if (getWindowMode() !== 'normal') return;
     let gone = false;
+    // Someone who has just installed Vio has nothing to catch up on, however fast the welcome was closed.
+    const welcome = useStore.getState().settings.onboardingDone === false;
     const show = async (asked: boolean) => {
       const version = (await window.shell?.appInfo?.())?.appVersion;
       if (!version || gone) return;
       const seen = localStorage.getItem(KEY) ?? '';
       if (!asked && seen === version) return;
       localStorage.setItem(KEY, version);
-      const { onboardingDone, newsAfterUpdate } = useStore.getState().settings;
-      if (!asked && (onboardingDone === false || newsAfterUpdate === false)) return;
+      if (!asked && (welcome || useStore.getState().settings.newsAfterUpdate === false)) return;
       const { releases } = await import('./notes');
       const list = releases(version, asked ? '' : seen, getUiLocale());
       if (!gone && list.length) setFound(list);
