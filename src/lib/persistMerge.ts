@@ -192,7 +192,7 @@ export function normalizeSettingsFields(merged: Record<string, unknown>): Record
   if (typeof s.privacyAllowAppNetwork !== 'boolean') s.privacyAllowAppNetwork = true;
   if (typeof s.newTabIsSearch !== 'boolean') s.newTabIsSearch = true;
   if (s.searchLanguage !== 'auto' && s.searchLanguage !== 'en' && s.searchLanguage !== 'pl') {
-    s.searchLanguage = 'en';
+    s.searchLanguage = 'auto';
   }
   if (s.uiLocale !== 'auto' && s.uiLocale !== 'pl' && s.uiLocale !== 'en') {
     s.uiLocale = 'auto';

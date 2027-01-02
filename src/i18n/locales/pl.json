@@ -79,7 +79,7 @@
       "engine": "Silnik",
       "engineGroup": "Silnik domyślny",
       "resultsLang": "Język wyników",
-      "resultsLangDesc": "Wymusza wyniki po angielsku w wyszukiwarkach, które to obsługują.",
+      "resultsLangDesc": "Działa w wyszukiwarkach, które to obsługują.",
       "resultsEn": "English",
       "resultsPl": "Polski",
       "resultsAuto": "Automatycznie",

@@ -222,7 +222,7 @@ export const DEFAULT_SIDE_APPS: SideApp[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   searchEngine: 'brave',
-  searchLanguage: 'en',
+  searchLanguage: 'auto',
   uiLocale: 'auto',
   searxUrl: 'http://127.0.0.1:8080',
   customSearchUrl: 'https://duckduckgo.com/?q=%s',

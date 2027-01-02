@@ -79,7 +79,7 @@
       "engine": "Engine",
       "engineGroup": "Default engine",
       "resultsLang": "Results language",
-      "resultsLangDesc": "Forces English results on engines that support it.",
+      "resultsLangDesc": "Works in search engines that support it.",
       "resultsEn": "English",
       "resultsPl": "Polish",
       "resultsAuto": "Automatic",

@@ -94,7 +94,7 @@ export function SearchSection({ part = 'search' }: { part?: 'search' | 'tor' } =
           >
             <Select
               aria-label={t('settings.search.resultsLang')}
-              value={settings.searchLanguage || 'en'}
+              value={settings.searchLanguage || 'auto'}
               onChange={(v) => patchSettings({ searchLanguage: v as SearchLanguage })}
               options={[
                 { value: 'en', label: t('settings.search.resultsEn') },
