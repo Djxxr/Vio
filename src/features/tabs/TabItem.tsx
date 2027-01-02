@@ -104,14 +104,13 @@ export function TabItem({
   ]
     .filter(Boolean)
     .join('. ');
+  const loaded = t.title && t.title !== '…' ? t.title : formatUrlPlain(t.url);
   const label =
     t.discarded && !active
-      ? tr('tabs.discardedTitle', {
-          title: t.title || formatUrlPlain(t.url) || tr('tabs.untitled'),
-        })
+      ? tr('tabs.discardedTitle', { title: loaded || tr('tabs.untitled') })
       : t.mode === 'tor'
         ? tr('tabs.torTabTitle')
-        : `${t.title || (t.url ? formatUrlPlain(t.url) : '')}${t.second ? ` (${tr('tabs.secondAccount')})` : ''}`;
+        : `${loaded}${t.second ? ` (${tr('tabs.secondAccount')})` : ''}`;
 
   return (
     <motion.button

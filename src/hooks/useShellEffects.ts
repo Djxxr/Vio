@@ -2,7 +2,8 @@ import { av1BurdensProcessor } from '../lib/videoDecoding';
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { SaveOffer } from '../features/tabs';
 import { resolveUiLocale, setUiLocale } from '../i18n/core';
-import { applyThemeToDom, THEMES, type Settings } from '../store';
+import { applyThemeToDom, isPrivateTab, isTorTab, THEMES, useStore, type Settings } from '../store';
+import { isInternalPageUrl, titleForInternalUrl } from '../lib/tabNavigate';
 import type { WindowChromeMode } from '../lib/windowBoot';
 import { t as translate } from '../i18n/core';
 import { dismissToast, toast } from '../lib/toast';
@@ -81,6 +82,13 @@ export function useShellEffects({
     const locale = resolveUiLocale(settings.uiLocale);
     setUiLocale(locale);
     void window.shell?.setUiLocale?.(locale);
+    // Names of Vio's own pages were written in the language of that moment.
+    const { tabs, updateTab } = useStore.getState();
+    for (const tab of tabs) {
+      if (!isInternalPageUrl(tab.url)) continue;
+      const title = titleForInternalUrl(tab.url, isTorTab(tab), isPrivateTab(tab));
+      if (title !== tab.title) updateTab(tab.id, { title });
+    }
   }, [settings.uiLocale]);
 
   useEffect(() => {
