@@ -602,7 +602,14 @@ function addChromeApis(deps) {
     needs('downloads'),
   );
 
-  return { handle, each, noteClick, clickedHere, visibleTab };
+  const after = (name, tell) =>
+    wrap(name, async (ext, run, ...args) => {
+      const answer = await run(...args);
+      tell(ext);
+      return answer;
+    });
+
+  return { handle, each, after, noteClick, clickedHere, visibleTab };
 }
 
 const WORLD = 4000;

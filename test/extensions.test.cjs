@@ -25,7 +25,7 @@ const ses = {
   },
 };
 const electron = {
-  app: { getPath: () => root, whenReady: async () => {}, getLocale: () => 'en' },
+  app: { getPath: () => root, getVersion: () => '9.9.9', whenReady: async () => {}, getLocale: () => 'en' },
   session: { fromPartition: () => ses },
   dialog: {},
   net: {},
@@ -261,6 +261,28 @@ const syncedStorage = (async () => {
   assert.equal(loaded.size, 0);
   assert.deepEqual(stored(), []);
 
+  // Items of the right-click menu outlive a start, for extensions that make them once.
+  const { createKeptMenus, makesThemOnce } = require('../electron/extensions/kept-menus.cjs');
+  assert.equal(makesThemOnce({ manifest_version: 3 }), true);
+  assert.equal(makesThemOnce({ manifest_version: 2, background: { scripts: [] } }), false);
+  assert.equal(makesThemOnce({ manifest_version: 2, background: { persistent: false } }), true);
+  const file = path.join(root, 'menus.json');
+  const menus = new Map([['a', new Map([['up', { id: 'up', title: 'U' }], ['in', { id: 'in', parentId: 'up', title: 'I' }]])]]);
+  const before = createKeptMenus({ menus, file });
+  before.note('a');
+  await new Promise((done) => setTimeout(done, 500));
+  const next = new Map();
+  const after = createKeptMenus({ menus: next, file });
+  after.restore('a');
+  after.restore('b');
+  assert.deepEqual([...next.get('a').keys()], ['up', 'in']);
+  assert.equal(next.has('b'), false);
+  after.forget('a');
+  await new Promise((done) => setTimeout(done, 500));
+  assert.equal(fs.readFileSync(file, 'utf8'), '{}');
+  fs.writeFileSync(file, '[oops');
+  createKeptMenus({ menus: new Map(), file }).restore('a');
+
   // What it kept goes at the next start.
   const waiting = () => JSON.parse(fs.readFileSync(path.join(root, 'extensions.json'), 'utf8')).removed;
   assert.deepEqual(waiting(), [one.extension.id]);
@@ -282,6 +304,14 @@ const syncedStorage = (async () => {
   run('chrome.runtime.onInstalled.addListener((d) => seen.push("late " + d.reason))');
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(run('seen.join()'), 'install,late install');
+  run = extensionPage(3, { reason: 'chrome_update', startup: true });
+  run('var heard = []; chrome.runtime.onStartup.addListener(() => heard.push("start")); chrome.runtime.onInstalled.addListener((d) => heard.push(JSON.stringify(d)))');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(run('heard.join()'), 'start,{"reason":"chrome_update"}');
+  run = extensionPage(3, { startup: true });
+  run('var heard = []; chrome.runtime.onStartup.addListener(() => heard.push("start")); chrome.runtime.onInstalled.addListener(() => heard.push("no"))');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(run('heard.join()'), 'start');
 
   // Manifest V2: polyfills must take `chrome`, not a half-empty `browser`
   run = extensionPage(2, null);

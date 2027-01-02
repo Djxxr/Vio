@@ -85,6 +85,7 @@
     };
 
     const installed = makeEvent();
+    const started = makeEvent();
     let installDetails = null;
     installed.api.addListener = (fn) => {
       installed.listeners.add(fn);
@@ -170,6 +171,7 @@
       }
 
       define(chrome.runtime, 'onInstalled', installed.api);
+      define(chrome.runtime, 'onStartup', started.api);
       const fill = (name, members) => {
         if (!chrome[name]) define(chrome, name, {});
         for (const [key, value] of Object.entries(members)) {
@@ -338,11 +340,12 @@
         for (const [name, value] of Object.entries({
           setBadgeTextColor: nothing,
           getBadgeTextColor: async () => [255, 255, 255, 255],
-          isEnabled: async () => true,
           onUserSettingsChanged: unused(),
         })) {
           if (button[name] === undefined) define(button, name, value);
         }
+        // The one of Electron says no to everything.
+        define(button, 'isEnabled', async () => true);
       }
 
       replace('commands', { onCommand: eventNamed('commands.onCommand') });
@@ -764,8 +767,11 @@
       return target;
     };
     return (details) => {
-      installDetails = details;
-      emit(installed.listeners, details);
+      const { startup, ...event } = details;
+      if (startup) emit(started.listeners);
+      if (!event.reason) return;
+      installDetails = event;
+      emit(installed.listeners, event);
     };
   }
 

@@ -18,6 +18,7 @@ const {
 const { extraPermissions, newInUpdate } = require('./extension-permissions.cjs');
 const access = require('./site-access.cjs');
 const leftovers = require('./leftovers.cjs');
+const { createKeptMenus, makesThemOnce } = require('./kept-menus.cjs');
 const { siteOf, isBroad, isSite, covers } = require('./match-patterns.cjs');
 const shortcuts = require('./shortcuts.cjs');
 const sidePanel = require('./side-panel.cjs');
@@ -110,6 +111,7 @@ function loadStore() {
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     const raw = JSON.parse(text);
     removed = Array.isArray(raw?.removed) ? raw.removed.map(String) : [];
+    browser = String(raw?.browser || '');
     records = Array.isArray(raw?.extensions)
       ? raw.extensions.map((r) => ({
           ...r,
@@ -150,14 +152,21 @@ function loadStore() {
 
 // Ids of removed extensions whose data is still on the disk.
 let removed = [];
+// The Vio that was there last time.
+let browser = '';
+let keptMenus = null;
 
 function saveStore() {
   commandsNow = null;
   try {
     fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
-    writeAtomicSync(storeFile(), JSON.stringify({ extensions: records, removed }, null, 2), {
-      mode: 0o600,
-    });
+    writeAtomicSync(
+      storeFile(),
+      JSON.stringify({ extensions: records, removed, browser }, null, 2),
+      {
+        mode: 0o600,
+      },
+    );
   } catch (err) {
     console.warn('[ext] save', err);
   }
@@ -231,6 +240,7 @@ async function loadOneMain(rec) {
       }
     } catch {}
     access.applyAccess(rec.path, rec);
+    keptMenus?.restore(rec.chromeId || rec.id);
     const ext = await extensionsApi(mainSession()).loadExtension(rec.path, {
       allowFileAccess: false,
     });
@@ -295,7 +305,11 @@ async function unloadOneMain(rec) {
   nativeHosts?.forget(ext.id);
 }
 
+// Extensions that were there when Vio started and have not heard of the start yet.
+const startsNow = new Set();
+
 async function loadAllEnabled() {
+  for (const rec of records) if (rec.enabled) startsNow.add(rec.id);
   for (const rec of records) {
     if (rec.enabled) await loadOneMain(rec);
   }
@@ -361,6 +375,12 @@ async function init() {
   initPromise = (async () => {
     await app.whenReady();
     loadStore();
+    // Like in Chrome, extensions hear that the browser itself is a new one.
+    if (browser !== app.getVersion()) {
+      browser = app.getVersion();
+      for (const rec of records) rec.installEvent ??= { reason: 'chrome_update' };
+      saveStore();
+    }
     if (removed.length) {
       removed = leftovers.wipe(mainSession().storagePath, removed);
       saveStore();
@@ -548,6 +568,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       }
     }
     if (previous) await unloadOneMain(previous);
+    keptMenus?.forget(id);
     // Copy first, swap after: a full disk must not leave the user without the old version.
     const fresh = `${dest}.new`;
     const old = `${dest}.old`;
@@ -800,6 +821,7 @@ async function remove(id) {
   records = records.filter((r) => r.id !== id);
   errorsOf.delete(id);
   userScripts?.forget(id);
+  keptMenus?.forget(rec.chromeId || rec.id);
   const chromeId = rec.chromeId || rec.id;
   removed = [...new Set([...removed, chromeId])];
   saveStore();
@@ -874,11 +896,12 @@ function extensionWindowBackground() {
 function takeInstallEvent(url) {
   const id = /^chrome-extension:\/\/([a-p]{32})\//.exec(String(url || ''))?.[1];
   const rec = id && records.find((r) => r.id === id || r.chromeId === id);
-  if (!rec?.installEvent) return null;
+  const startup = startsNow.delete(rec?.id);
+  if (!rec?.installEvent) return startup ? { startup } : null;
   const event = rec.installEvent;
   delete rec.installEvent;
   saveStore();
-  return event;
+  return { ...event, startup };
 }
 
 function answerIsPanel(event, tabId) {
@@ -1564,6 +1587,12 @@ function initChromeApi(opts = {}) {
       requestPermissions: askExtensionPermissions,
       removePermissions: dropExtensionPermissions,
     });
+    keptMenus = createKeptMenus({ menus: chromeExtApi.api.contextMenus.menus });
+    for (const name of ['create', 'update', 'remove', 'removeAll']) {
+      chromeApis.after(`contextMenus.${name}`, (ext) => {
+        if (makesThemOnce(ext.manifest)) keptMenus.note(ext.id);
+      });
+    }
     const { handle, visibleTab, each } = chromeApis;
     groups = tabGroups.register({
       handle,
