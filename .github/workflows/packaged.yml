@@ -46,6 +46,11 @@ jobs:
           MSYS_NO_PATHCONV=1 taskkill /IM Vio.exe || true
           sleep 6
           node scripts/check-packaged.cjs verify "$VIO" state.json
+      - name: Nothing is cut, covered or pale in the usual layouts
+        timeout-minutes: 12
+        run: |
+          rm -rf "$APPDATA/vio-browser"
+          node scripts/check-look.cjs "$VIO"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: windows, path: state.json.*.png, retention-days: 3 }
@@ -69,6 +74,8 @@ jobs:
           xvfb-run -a -s "-screen 0 1400x950x24" node scripts/check-packaged.cjs verify new/squashfs-root/vio state.json
         env:
           FROM: ${{ inputs.from }}
+      - name: Nothing is cut, covered or pale in the usual layouts
+        run: XDG_CONFIG_HOME="$PWD/look" xvfb-run -a -s "-screen 0 2000x1300x24" node scripts/check-look.cjs new/squashfs-root/vio
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: linux, path: state.json.*.png, retention-days: 3 }
