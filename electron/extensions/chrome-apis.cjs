@@ -404,6 +404,7 @@ function addChromeApis(deps) {
         fresh(info),
       ];
     }
+    if (eventName === 'browserAction.onClicked') args = [fresh(args[0]), ...args.slice(1)];
     return sendEvent(id, eventName, ...args);
   };
 
