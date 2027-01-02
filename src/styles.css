@@ -287,9 +287,8 @@ button {
 
 .side-rail-sep {
   width: 20px;
-  height: 1px;
   margin: 2px 0;
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
   flex-shrink: 0;
 }
 

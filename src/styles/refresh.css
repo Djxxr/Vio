@@ -239,10 +239,12 @@
 
 #root :is(.tab-ctx-menu hr, .app-menu-sep),
 .app-menu-submenu .app-menu-sep {
-  border: 0;
-  height: 1px;
+  /* A border, because a 1px high box is sometimes 1 and sometimes 2 dots thick on a scaled screen. */
+  border: 0 solid var(--menu-border);
+  border-top-width: 1px;
+  height: 0;
   margin: 4px 8px;
-  background: var(--menu-border);
+  background: none;
 }
 
 /* Groups read as rows between separators, not boxes. */
