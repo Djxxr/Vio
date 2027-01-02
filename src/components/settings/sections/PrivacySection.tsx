@@ -100,6 +100,7 @@ export function PrivacySection() {
       <SettingsGroup title={t('settings.privacy.onQuit')}>
         <Toggle
           label={t('settings.privacy.clearOnQuit')}
+          hint={t('settings.privacy.clearOnQuitHint')}
           on={settings.privacyClearOnQuit}
           onChange={(v) => patchSettings({ privacyClearOnQuit: v })}
         />

@@ -41,7 +41,11 @@ privacy.attachToSession(
   },
   { isTracker: (url, page) => url.includes('tracker') && page.startsWith('http') },
 );
-assert.deepEqual(privacy.getConfig().siteExceptions, ['bank.pl'], 'the old com.pl entry is dropped');
+assert.deepEqual(
+  privacy.getConfig().siteExceptions,
+  ['bank.pl'],
+  'the old com.pl entry is dropped',
+);
 
 privacy.addException('https://www.sklep.com.pl/koszyk');
 assert.equal(privacy.isException('https://m.sklep.com.pl/'), true);
@@ -55,7 +59,10 @@ function cookies(url, page, extra = {}) {
   const base = { url, resourceType: 'image', frame: { top: { url: page } }, ...extra };
   let sent;
   let stored;
-  hooks.send({ ...base, requestHeaders: { Cookie: 'a=1' } }, (r) => (sent = 'Cookie' in r.requestHeaders));
+  hooks.send(
+    { ...base, requestHeaders: { Cookie: 'a=1' } },
+    (r) => (sent = 'Cookie' in r.requestHeaders),
+  );
   hooks.receive({ ...base, responseHeaders: { 'Set-Cookie': ['a=1'] } }, (r) => {
     stored = 'Set-Cookie' in r.responseHeaders;
   });
@@ -67,7 +74,11 @@ privacy.setConfig({ thirdPartyCookies: 'trackers' });
 assert.equal(cookies('https://tracker.example/p', PAGE), false, 'no referrer is no way around');
 assert.equal(cookies('https://cdn.example/p', PAGE), true);
 assert.equal(cookies('https://img.news.com.pl/p', PAGE), true, 'same site');
-assert.equal(cookies('https://tracker.com.pl/p', PAGE), false, 'other .com.pl site is a third party');
+assert.equal(
+  cookies('https://tracker.com.pl/p', PAGE),
+  false,
+  'other .com.pl site is a third party',
+);
 assert.equal(cookies('https://tracker.example/', PAGE, { resourceType: 'mainFrame' }), true);
 privacy.setConfig({ thirdPartyCookies: 'all' });
 assert.equal(cookies('https://cdn.example/p', PAGE), false);
@@ -88,10 +99,42 @@ const scheme = (url, resourceType = 'mainFrame') => {
 privacy.setConfig({ enabled: true, chromeUa: true });
 assert.equal(scheme('https://www.google.com/search?q=x'), 'dark');
 assert.equal(scheme('https://www.google.co.uk/'), 'dark');
-for (const other of ['https://accounts.google.com/', 'https://google.com.evil.example/', 'https://a.example/'])
+for (const other of [
+  'https://accounts.google.com/',
+  'https://google.com.evil.example/',
+  'https://a.example/',
+])
   assert.equal(scheme(other), undefined, other);
 assert.equal(scheme('https://www.google.com/x.js', 'script'), undefined);
 nativeTheme.shouldUseDarkColors = false;
 assert.equal(scheme('https://www.google.com/search?q=x'), undefined);
 
-console.log('privacy.test.cjs OK');
+// Cleaning at the end asks for everything and names only what stays: storage without a cookie counts too.
+(async () => {
+  let asked = null;
+  const ses = {
+    cookies: { get: async () => [{ domain: '.poczta.keep.example' }, { domain: 'other.example' }] },
+    extensions: { getAllExtensions: () => [{ id: 'abc' }] },
+    clearData: async (options) => (asked = options),
+  };
+  privacy.setConfig({ clearOnQuit: false });
+  await privacy.clearOnQuitIfNeeded(ses);
+  assert.equal(asked, null);
+  privacy.setConfig({ clearOnQuit: true, clearOnQuitKeep: ['keep.example'] });
+  await privacy.clearOnQuitIfNeeded(ses, [
+    'https://app.keep.example/x',
+    'https://notkeep.example/',
+    'nonsense',
+  ]);
+  assert.equal(asked.origins, undefined);
+  for (const type of ['cookies', 'localStorage', 'indexedDB', 'serviceWorkers', 'cache'])
+    assert.ok(asked.dataTypes.includes(type), type);
+  assert.deepEqual(asked.excludeOrigins.filter((o) => !o.startsWith('http:')).sort(), [
+    'chrome-extension://abc',
+    'https://app.keep.example',
+    'https://keep.example',
+    'https://poczta.keep.example',
+    'https://www.keep.example',
+  ]);
+  console.log('privacy.test.cjs OK');
+})();

@@ -663,10 +663,11 @@ app.on('will-quit', (event) => {
   event.preventDefault();
   if (quitCleanup === 'running') return;
   quitCleanup = 'running';
+  const visited = history.all().map((visit) => visit.url);
   const clear = Promise.all(
     secondAccount
       .ordinarySessions()
-      .map((ses) => privacy.clearOnQuitIfNeeded(ses).then(() => ses.cookies.flushStore())),
+      .map((ses) => privacy.clearOnQuitIfNeeded(ses, visited).then(() => ses.cookies.flushStore())),
   ).catch((err) => log.warn('clear on quit failed', err));
   const limit = new Promise((resolve) => setTimeout(resolve, QUIT_CLEANUP_MAX_MS));
   void Promise.race([clear, limit]).then(() => {

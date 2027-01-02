@@ -487,6 +487,17 @@ async function forgetSite(ses, originOrUrl) {
   return { ok: true, origin };
 }
 
+const SITE_DATA = [
+  'cookies',
+  'localStorage',
+  'indexedDB',
+  'fileSystems',
+  'webSQL',
+  'serviceWorkers',
+  'backgroundFetch',
+  'cache',
+];
+
 function keepHostMatch(host, keepList) {
   const h = String(host || '').toLowerCase().replace(/^www\./, '');
   const base = registrableHint(h);
@@ -496,27 +507,32 @@ function keepHostMatch(host, keepList) {
   });
 }
 
-async function clearOnQuitIfNeeded(ses) {
+/** Everything that sites keep, except the sites on the list. `visited` are addresses of pages, which tell
+ *  the hosts of a kept site: storage belongs to one host, and not every host has a cookie. */
+async function clearOnQuitIfNeeded(ses, visited = []) {
   if (!cfg.clearOnQuit || !ses) return { ok: true, skipped: true };
   const keep = Array.isArray(cfg.clearOnQuitKeep) ? cfg.clearOnQuitKeep : [];
   try {
-    const cookies = await ses.cookies.get({});
-    const origins = new Set();
-    for (const c of cookies) {
-      const host = String(c.domain || '').replace(/^\./, '').toLowerCase();
-      if (!host || keepHostMatch(host, keep)) continue;
-      origins.add('https://' + host);
-      origins.add('http://' + host);
+    const kept = new Set();
+    if (keep.length) {
+      const hosts = keep.flatMap((h) => [h, `www.${h}`]);
+      for (const c of await ses.cookies.get({})) hosts.push(c.domain);
+      for (const url of visited) if (URL.canParse(url)) hosts.push(new URL(url).hostname);
+      for (const raw of hosts) {
+        const host = String(raw || '').replace(/^\./, '').toLowerCase();
+        if (host && keepHostMatch(host, keep)) kept.add(host);
+      }
     }
-    for (const origin of origins) {
-      try {
-        await ses.clearStorageData({ origin });
-      } catch {}
-    }
-    try {
-      await ses.clearCache();
-    } catch {}
-    return { ok: true, cleared: origins.size / 2 };
+    const excludeOrigins = [...kept]
+      .flatMap((host) => [`https://${host}`, `http://${host}`])
+      .filter((origin) => URL.canParse(origin))
+      // The data of extensions, like a password vault, stays.
+      .concat(ses.extensions.getAllExtensions().map((e) => `chrome-extension://${e.id}`));
+    await ses.clearData({
+      dataTypes: SITE_DATA,
+      ...(excludeOrigins.length ? { excludeOrigins } : {}),
+    });
+    return { ok: true, kept: kept.size };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }

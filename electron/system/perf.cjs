@@ -138,6 +138,8 @@ async function clearSiteData() {
         'fileSystems',
         'webSQL',
         'serviceWorkers',
+        // Also what a page stored for working offline, which can tell who is back.
+        'cache',
       ],
       ...(own.length ? { excludeOrigins: own } : {}),
     });
