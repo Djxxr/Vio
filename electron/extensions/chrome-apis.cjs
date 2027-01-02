@@ -153,6 +153,11 @@ function addChromeApis(deps) {
     return false;
   };
   wrap('tabs.create', async (ext, run, asked = {}) => {
+    // A new tab without an address is the start page. It has no page that the library could wait for.
+    if (!asked.url || /^(chrome:\/\/newtab\/?|about:(blank|newtab))$/.test(asked.url)) {
+      const win = deps.openStartPage(asked);
+      return win ? { ...homeTab(win), active: asked.active !== false } : undefined;
+    }
     const row = await run(asked);
     const tab = store.getTabById(row.id);
     const beside = [...store.tabs].filter((t) => store.tabToWindow.get(t)?.id === row.windowId);
@@ -178,7 +183,8 @@ function addChromeApis(deps) {
     return shown(ext, fresh(await run(tabId)));
   });
   wrap('tabs.getCurrent', async (ext, run) => shown(ext, fresh(await run())));
-  wrap('tabs.update', async (ext, run, ...args) => {
+  wrap('tabs.update', async (ext, run, ...given) => {
+    const args = given[0] == null ? given.slice(-1) : given;
     const { pinned, highlighted, ...asked } = args.at(-1) || {};
     if (highlighted) asked.active = true;
     // The tab in front goes somewhere, and it is not the page behind the start page.

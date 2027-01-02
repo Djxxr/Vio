@@ -1618,6 +1618,11 @@ function initChromeApi(opts = {}) {
       ...opts.data,
       api: chromeExtApi,
       tabPlace: (id) => tabPlaces.get(id),
+      openStartPage: ({ windowId, active }) => {
+        const win = tabWindow(windowId);
+        if (win) openUrlHandler?.('about:home', { background: active === false, window: win });
+        return win;
+      },
       tellWindow,
       guardPage: (...args) => debuggers.passOther(...args),
       requestPermissions: askExtensionPermissions,
