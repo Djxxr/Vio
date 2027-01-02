@@ -87,6 +87,8 @@ export type AppMenuActions = {
   allowInspect: boolean;
   sidebarMode: SidebarMode;
   hasPage?: boolean;
+  /** False in a Tor window, which never opens the history and the rest of the ordinary profile. */
+  hasLibrary: boolean;
 };
 
 type Props = {
@@ -196,37 +198,41 @@ export function AppMenu({ actions }: Props) {
         icon: <KeyRound size={16} strokeWidth={1.75} />,
         run: () => actions.openPasswords(),
       },
-      {
-        kind: 'action',
-        id: 'history',
-        label: t('chrome.history'),
-        shortcut: acceleratorForMenuId('history'),
-        icon: <History size={16} strokeWidth={1.75} />,
-        run: () => actions.openHistory(),
-      },
-      {
-        kind: 'action',
-        id: 'bookmarks',
-        label: t('chrome.bookmarks'),
-        shortcut: acceleratorForMenuId('bookmarks'),
-        icon: <Bookmark size={16} strokeWidth={1.75} />,
-        run: () => actions.openBookmarks(),
-      },
-      {
-        kind: 'action',
-        id: 'downloads',
-        label: t('chrome.downloads'),
-        shortcut: acceleratorForMenuId('downloads'),
-        icon: <Download size={16} strokeWidth={1.75} />,
-        run: () => actions.openDownloads(),
-      },
-      {
-        kind: 'action',
-        id: 'extensions',
-        label: t('chrome.extensions'),
-        icon: <Puzzle size={16} strokeWidth={1.75} />,
-        run: () => actions.openExtensions(),
-      },
+      ...(actions.hasLibrary
+        ? ([
+            {
+              kind: 'action',
+              id: 'history',
+              label: t('chrome.history'),
+              shortcut: acceleratorForMenuId('history'),
+              icon: <History size={16} strokeWidth={1.75} />,
+              run: () => actions.openHistory(),
+            },
+            {
+              kind: 'action',
+              id: 'bookmarks',
+              label: t('chrome.bookmarks'),
+              shortcut: acceleratorForMenuId('bookmarks'),
+              icon: <Bookmark size={16} strokeWidth={1.75} />,
+              run: () => actions.openBookmarks(),
+            },
+            {
+              kind: 'action',
+              id: 'downloads',
+              label: t('chrome.downloads'),
+              shortcut: acceleratorForMenuId('downloads'),
+              icon: <Download size={16} strokeWidth={1.75} />,
+              run: () => actions.openDownloads(),
+            },
+            {
+              kind: 'action',
+              id: 'extensions',
+              label: t('chrome.extensions'),
+              icon: <Puzzle size={16} strokeWidth={1.75} />,
+              run: () => actions.openExtensions(),
+            },
+          ] satisfies Item[])
+        : []),
       { kind: 'sep' },
       { kind: 'zoom' },
       {

@@ -139,22 +139,10 @@ export function useAppMenuActions({
     setSidebarMode: (mode) => patchSettings({ sidebarMode: mode }),
     openPasswords: () => setSettingsTab('passwords'),
     openSitePermissions: () => setSettingsTab('privacy'),
-    openHistory: () => {
-      if (activeIsTor) return;
-      useStore.getState().openLibrary(HISTORY_URL);
-    },
-    openBookmarks: () => {
-      if (activeIsTor) return;
-      useStore.getState().openLibrary(BOOKMARKS_URL);
-    },
-    openDownloads: () => {
-      if (activeIsTor) return;
-      useStore.getState().openLibrary(DOWNLOADS_URL);
-    },
-    openExtensions: () => {
-      if (activeIsTor) return;
-      useStore.getState().openLibrary(EXTENSIONS_URL);
-    },
+    openHistory: () => useStore.getState().openLibrary(HISTORY_URL),
+    openBookmarks: () => useStore.getState().openLibrary(BOOKMARKS_URL),
+    openDownloads: () => useStore.getState().openLibrary(DOWNLOADS_URL),
+    openExtensions: () => useStore.getState().openLibrary(EXTENSIONS_URL),
     clearBrowsingData: () => setClearDataOpen(true),
     zoomOut: () => bumpZoom(-0.1),
     zoomIn: () => bumpZoom(0.1),
@@ -205,12 +193,13 @@ export function useAppMenuActions({
       }
     },
     openAbout: () => {
-      if (activeIsTor) return;
-      navigateActive(ABOUT_URL);
+      if (activeIsTor) setSettingsTab('about');
+      else navigateActive(ABOUT_URL);
     },
     openSettings: () => setSettingsTab('general'),
     quit: () => void window.shell?.quitApp?.(),
     allowInspect: Boolean(settings.allowInspect),
     hasPage: Boolean(pageUrlForShare),
+    hasLibrary: !activeIsTor,
   };
 }

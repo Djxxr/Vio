@@ -451,7 +451,8 @@ function rowEvents(rec: DownloadRow, openMenu: (at: MenuAt) => void) {
 }
 
 type ButtonProps = {
-  onOpenAll: () => void;
+  /** Missing in a Tor window: the page of downloads belongs to the ordinary profile. */
+  onOpenAll?: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -605,16 +606,18 @@ export function DownloadsButton({ onOpenAll, open: openProp, onOpenChange }: But
                 })}
               </ul>
             )}
-            <button
-              type="button"
-              className="dl-panel-all"
-              onClick={() => {
-                setOpen(false);
-                onOpenAll();
-              }}
-            >
-              {t('internal.dlAll')}
-            </button>
+            {onOpenAll && (
+              <button
+                type="button"
+                className="dl-panel-all"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenAll();
+                }}
+              >
+                {t('internal.dlAll')}
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

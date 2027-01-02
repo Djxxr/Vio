@@ -527,11 +527,14 @@ export function BrowserChrome({
               }
               setDownloadsOpen(next);
             }}
-            onOpenAll={() => {
-              if (activeIsTor) return;
-              setDownloadsOpen(false);
-              useStore.getState().openLibrary(DOWNLOADS_URL);
-            }}
+            onOpenAll={
+              activeIsTor
+                ? undefined
+                : () => {
+                    setDownloadsOpen(false);
+                    useStore.getState().openLibrary(DOWNLOADS_URL);
+                  }
+            }
           />
           <AppMenu actions={menuActions} />
         </div>
