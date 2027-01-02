@@ -410,6 +410,10 @@ async function test(name, id, lines) {
         const bg = all.find((x) => x.type === 'service_worker' && x.url.includes(id));
         if (bg) {
           const w = await watch(bg, errors, 'after the click', say);
+          await w.ev(`(() => {
+            (chrome.action || chrome.browserAction).onClicked.addListener((t) => console.log('clicked', JSON.stringify(t)));
+            addEventListener('unhandledrejection', (e) => console.log('broke', e.reason?.stack || e.reason));
+          })()`);
           await shell(`extensionsOpenAction('${id}', {})`).catch(String);
           await cdp.sleep(4000);
           say('its popup:', JSON.stringify(await w.ev('chrome.action.getPopup({})').catch(String)));
