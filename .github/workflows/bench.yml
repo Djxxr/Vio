@@ -1,0 +1,42 @@
+name: bench
+
+# Times and memory of the released version and the current state, in turns on the same Windows machine.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Released version to compare with
+        default: '0.5.2'
+      runs:
+        description: Cold starts of each kind
+        default: '9'
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build && npx electron-builder --win dir --publish never
+      - name: Unpack the released version
+        run: |
+          curl -sSfL -o old.exe "https://github.com/$GITHUB_REPOSITORY/releases/download/v$FROM/Vio-Setup-$FROM.exe"
+          time MSYS_NO_PATHCONV=1 ./old.exe /S
+          VIO=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -name Vio.exe | head -1)
+          cp -r "$(dirname "$VIO")" old
+          du -sm old release/win-unpacked
+          find old -type f | wc -l
+        env:
+          FROM: ${{ inputs.from }}
+      - name: Measure
+        run: node scripts/bench/app.cjs "$RUNS" old=old/Vio.exe new=release/win-unpacked/Vio.exe
+        env:
+          RUNS: ${{ inputs.runs }}

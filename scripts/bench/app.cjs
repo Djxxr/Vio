@@ -1,29 +1,256 @@
-const DIR=process.env.BENCH_DIR||require('os').tmpdir()+'/vio-bench';
-// node app.cjs <label> <binary> : startup, memory, idle CPU, tabs, 5000 bookmarks and history entries
-const {spawn,execSync}=require('child_process'),fs=require('fs');const C=require('./cdp.cjs');const [,,label,bin]=process.argv;const ud=DIR+'/profile-app-'+label;const out={};const med=a=>[...a].sort((x,y)=>x-y)[a.length>>1];
-const flags=['--no-sandbox','--disable-gpu','--ignore-certificate-errors','--host-resolver-rules=MAP *:443 127.0.0.1:18555'];const env={...process.env,XDG_CONFIG_HOME:ud};
-const run=(port,...a)=>spawn(bin,[...flags,...(port?[`--remote-debugging-port=${port}`]:[]),...a],{env,stdio:'ignore',detached:true});
-const pids=()=>execSync(`pgrep -f "${bin}" || true`).toString().trim().split('\n').filter(p=>{try{return fs.readFileSync(`/proc/${p}/cmdline`,'utf8').startsWith(bin)}catch{}});
-const mem=()=>{let s=0;for(const p of pids())try{s+=+/^Pss:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${p}/smaps_rollup`,'utf8'))[1]}catch{}return Math.round(s/1024)};
-const cpu=()=>pids().reduce((s,p)=>{try{const f=fs.readFileSync(`/proc/${p}/stat`,'utf8').split(') ')[1].split(' ');return s+ +f[11]+ +f[12]}catch{return s}},0);
-const cpuOver=async ms=>{const a=cpu();await C.sleep(ms);return +(((cpu()-a)*10/ms)*100).toFixed(1)};
-const quit=async c=>{await Promise.race([c.ev('window.close()').catch(()=>{}),C.sleep(400)]);for(let i=0;i<50&&pids().length;i++)await C.sleep(100);for(const p of pids())try{process.kill(+p,9)}catch{}await C.sleep(300)};
-(async()=>{fs.rmSync(ud,{recursive:true,force:true});fs.cpSync(DIR+'/template',ud,{recursive:true});
- const T=[];for(let i=0;i<9;i++){const t0=Date.now();const p=run(9500+i);let c;for(;;){const t=(await C.targets(9500+i)).find(x=>/dist\/index\.html/.test(x.url));if(t){c=await C.attach(t);break}await C.sleep(15)}
-  let r;for(;;){const v=await c.ev(`(async()=>{while(!document.querySelector('#omnibox-input')||!document.querySelector('.tab'))await new Promise(r=>setTimeout(r,5));const ui=performance.timeOrigin+performance.now();let f;while(!(f=performance.getEntriesByName('first-contentful-paint')[0]))await new Promise(r=>setTimeout(r,5));return JSON.stringify({o:performance.timeOrigin,ui,f:performance.timeOrigin+f.startTime})})()`);if(v&&v[0]==='{'){r=JSON.parse(v);break}await C.sleep(20)}await C.sleep(600);T.push([r.o-t0,r.f-t0]);await C.sleep(800);await quit(c)}
- const W=T.slice(2);out.startLoad=Math.round(med(W.map(x=>x[0])));out.startPaint=Math.round(med(W.map(x=>x[1])));out.allPaint=T.map(x=>Math.round(x[1])).join(' ');
- let p=run(9600);let c=await C.attach(await C.find(9600,/index\.html/));await C.sleep(6000);out.mem0=mem();out.cpuHome=await cpuOver(6000);
- const open=async(a,b)=>{for(let i=a;i<=b;i++){run(0,`https://site${i}.example.com/plain/${i}`);await C.sleep(900)}await C.sleep(5000)};
- await open(1,1);out.mem1=mem();out.cpuPage=await cpuOver(6000);await open(2,10);out.mem10=mem();out.cpu10=await cpuOver(6000);
- const clk=`const w=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0))));const m=a=>a.sort((x,y)=>x-y)[a.length>>1];`;
- out.switch=await c.ev(`(async()=>{${clk}const a=[];for(let i=0;i<20;i++){const t=[...document.querySelectorAll('.tab')];const e=t[(i*3)%t.length];const s=performance.now();for(const y of ['pointerdown','mousedown','pointerup','mouseup','click'])e.dispatchEvent(new (y[0]=='p'?PointerEvent:MouseEvent)(y,{bubbles:true,button:0}));await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,120))}return +m(a).toFixed(1)})()`);
- out.newTab=await c.ev(`(async()=>{${clk}const a=[];for(let i=0;i<9;i++){const s=performance.now();document.querySelector('.tab-add').click();await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,250))}return +m(a).toFixed(1)})()`);
- await c.ev(`(async()=>{const o={passive:true};return 1})()`);await open(11,30);out.mem30=mem();
- await quit(c);
- // 5000 bookmarks + 5000 history pages
- p=run(9601);c=await C.attach(await C.find(9601,/index\.html/));await C.sleep(3500);
- await c.ev(`window.shell.bookmarksReplace({folders:[{id:'folder-bar',title:'Bar'},{id:'folder-other',title:'Other'},...Array.from({length:40},(_,i)=>({id:'f'+i,title:'Folder '+i,parentId:'folder-other'}))],bookmarks:Array.from({length:5000},(_,i)=>({id:'b'+i,title:'Bookmark number '+i,url:'https://b'+i+'.example.com/',folderId:i<60?'folder-bar':'f'+(i%40),createdAt:1}))}).then(()=>1)`);
- await c.ev(`(async()=>{for(let i=0;i<5000;i++){const p=window.shell.historyRecordVisit({url:'https://h'+(i%700)+'.example.com/page/'+i,title:'History page '+i,tor:false});if(i%200==0)await p}return 1})()`);await C.sleep(4000);await c.ev('location.reload()');await C.sleep(4500);await c.send('Runtime.enable');
- const page=n=>c.ev(`(async()=>{${clk}document.querySelector('[title="Settings"],[aria-label="Settings"],[title="Ustawienia"]').click();await new Promise(r=>setTimeout(r,900));const b=[...document.querySelectorAll('.pg-nav-item')];const a=[];for(let i=0;i<4;i++){b[4].click();await new Promise(r=>setTimeout(r,500));const s=performance.now();b[${n}].click();await w();while(!document.querySelector('${n==0?'.bmk-row':'.pg-hover'}'))await new Promise(r=>setTimeout(r,3));await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,600))}return +m(a).toFixed(0)+' nodes '+document.querySelectorAll('*').length})()`);
- out.bookmarksPage=await page(0);out.historyPage=await page(1);out.settings=await c.ev(`(async()=>{${clk}const b=[...document.querySelectorAll('.pg-nav-item')];const a=[];for(let i=5;i<12;i++){const s=performance.now();b[i].click();await w();a.push(performance.now()-s);await new Promise(r=>setTimeout(r,350))}return +m(a).toFixed(0)})()`);
- await quit(c);console.log(label,JSON.stringify(out,null,1));fs.appendFileSync('app-results.txt',label+' '+JSON.stringify(out)+'\n');process.exit()})().catch(e=>{console.log(label,'ERR',e,out);process.exit(1)});
+'use strict';
+
+// How long people wait for Vio, and how much memory it takes. Compares packaged versions in turns:
+//   node scripts/bench/app.cjs <runs> <name>=<path to the program> …
+// On Windows it uses the real profile folder, so run it there only on a throwaway machine.
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const https = require('node:https');
+const os = require('node:os');
+const path = require('node:path');
+const cdp = require('./cdp.cjs');
+
+const windows = process.platform === 'win32';
+const runs = Number(process.argv[2]);
+const versions = process.argv.slice(3).map((arg) => {
+  const [name, ...rest] = arg.split('=');
+  return { name, bin: path.resolve(rest.join('=')), results: {} };
+});
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-bench-'));
+const PORT = 9800;
+const SERVER = 18555;
+const flags = [
+  '--ignore-certificate-errors',
+  `--host-resolver-rules=MAP *:443 127.0.0.1:${SERVER}`,
+  '--no-proxy-server',
+  '--remote-allow-origins=*',
+  ...(windows ? [] : ['--no-sandbox', '--disable-gpu']),
+];
+const { sleep } = cdp;
+const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+
+function serve() {
+  const key = path.join(work, 'key.pem');
+  const cert = path.join(work, 'cert.pem');
+  execFileSync(
+    'openssl',
+    ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=example'].concat([
+      '-keyout',
+      key,
+      '-out',
+      cert,
+    ]),
+    { stdio: 'ignore', env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
+  );
+  const body = '<p>lorem ipsum dolor</p>'.repeat(300);
+  https
+    .createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, (req, res) => {
+      res.setHeader('content-type', 'text/html');
+      res.end(`<!doctype html><title>${req.url}</title><h1>${req.url}</h1>${body}`);
+    })
+    .listen(SERVER);
+}
+
+// Each version has a profile of its own, moved into place before its turn.
+const config = windows ? process.env.APPDATA : path.join(work, 'config');
+const live = path.join(config, 'vio-browser');
+
+function profileIn(version) {
+  fs.mkdirSync(config, { recursive: true });
+  const own = path.join(work, `profile-${version.name}`);
+  if (fs.existsSync(own)) fs.renameSync(own, live);
+}
+const profileOut = (version) => fs.renameSync(live, path.join(work, `profile-${version.name}`));
+
+function launch(version, { port = true, args = [] } = {}) {
+  return spawn(
+    version.bin,
+    [...flags, ...(port ? [`--remote-debugging-port=${PORT}`] : []), ...args],
+    { env: { ...process.env, XDG_CONFIG_HOME: config }, stdio: 'ignore', detached: !windows },
+  );
+}
+
+const windowOf = async () => {
+  const target = await cdp.find(PORT, /index\.html/, 40_000);
+  if (!target) throw new Error('no window');
+  return cdp.attach(target);
+};
+
+async function close(child) {
+  const page = await windowOf();
+  await Promise.race([page.ev('window.close()'), sleep(300)]);
+  for (let i = 0; i < 80 && child.exitCode === null && child.signalCode === null; i++)
+    await sleep(100);
+  try {
+    if (windows) execFileSync('taskkill', ['/im', 'Vio.exe', '/t', '/f'], { stdio: 'ignore' });
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch {}
+  await sleep(windows ? 1500 : 500);
+}
+
+const LOADED = `(() => {
+  const n = performance.getEntriesByType('navigation')[0];
+  return n?.loadEventEnd && location.href.startsWith('https') ? performance.timeOrigin + n.loadEventEnd : null;
+})()`;
+
+async function pageLoaded(address) {
+  const wanted = new RegExp(address.replace(/[./]/g, '\\$&') + '$');
+  for (let i = 0; i < 60; i++) {
+    const target = await cdp.find(PORT, wanted, 30_000);
+    if (!target) return null;
+    const page = await cdp.attach(target);
+    const at = await Promise.race([page.ev(LOADED), sleep(800)]);
+    page.close();
+    if (typeof at === 'number') return at;
+    await sleep(40);
+  }
+  return null;
+}
+
+const note = (version, what, value) => {
+  if (Number.isFinite(value)) (version.results[what] ??= []).push(value);
+};
+
+async function firstStart(version) {
+  const child = launch(version);
+  const page = await windowOf();
+  for (let i = 0; i < 40; i++) {
+    await sleep(500);
+    if (
+      await page.ev(
+        "(() => { const b = document.querySelector('.onb-skip'); b?.click(); return !!b; })()",
+      )
+    )
+      break;
+  }
+  await sleep(8000); // filter lists arrive, caches are written
+  await close(child);
+}
+
+async function coldStart(version, round, link) {
+  const address = `start.example/r${round}`;
+  const from = Date.now();
+  const child = launch(version, { args: link ? [`https://${address}`] : [] });
+  const loaded = await pageLoaded(address);
+  await sleep(900);
+  const page = await windowOf();
+  const paint = await page.ev(
+    "performance.timeOrigin + performance.getEntriesByName('first-contentful-paint')[0].startTime",
+  );
+  page.close();
+  if (round > 0) {
+    note(
+      version,
+      link ? 'start with a link, page loaded' : 'start with old tab, page loaded',
+      loaded - from,
+    );
+    note(version, 'start, window has content', paint - from);
+  }
+  await sleep(1300);
+  await close(child);
+}
+
+function memory(version) {
+  if (windows) {
+    const script =
+      "(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -like 'Vio*' } | Measure-Object WorkingSetPrivate -Sum).Sum";
+    return (
+      Number(execFileSync('powershell', ['-NoProfile', '-Command', script]).toString()) / 2 ** 20
+    );
+  }
+  let sum = 0;
+  for (const pid of fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
+    try {
+      if (!fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').startsWith(version.bin)) continue;
+      const rollup = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8');
+      sum += Number(/^Pss:\s+(\d+)/m.exec(rollup)[1]) / 1024;
+    } catch {}
+  }
+  return sum;
+}
+
+// A real click, and the time until the picture after it is on the screen.
+const HANDLING = `(async () => {
+  const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0))));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const click = (el) => {
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      el.dispatchEvent(new (type[0] === 'p' ? PointerEvent : MouseEvent)(type, { bubbles: true, button: 0 }));
+  };
+  const time = async (act) => { const from = performance.now(); act(); await drawn(); return performance.now() - from; };
+  const tabs = () => [...document.querySelectorAll('.tab')];
+  const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  const changes = [];
+  const pages = tabs().length;
+  for (let i = 0; i < 40; i++) { changes.push(await time(() => click(tabs()[(i * 3) % pages]))); await wait(120); }
+  const opened = [];
+  for (let i = 0; i < 12; i++) { opened.push(await time(() => document.querySelector('.tab-add').click())); await wait(250); }
+  return JSON.stringify({ change: middle(changes), open: middle(opened) });
+})()`;
+
+async function dayOfUse(version) {
+  const child = launch(version);
+  const page = await windowOf();
+  await sleep(12_000);
+  note(version, 'memory, start page', memory(version));
+  const opening = [];
+  for (let i = 1; i <= 30; i++) {
+    const from = Date.now();
+    launch(version, { port: false, args: [`https://site${i}.example/p${i}`] });
+    opening.push((await pageLoaded(`site${i}.example/p${i}`)) - from);
+    await sleep(600);
+    if (i === 10) {
+      await sleep(8000);
+      note(version, 'memory, 10 tabs', memory(version));
+      const handling = JSON.parse(await page.ev(HANDLING));
+      note(version, 'change tab', handling.change);
+      note(version, 'open a new tab', handling.open);
+    }
+  }
+  await sleep(8000);
+  note(version, 'memory, 30 tabs', memory(version));
+  note(version, 'link while Vio runs, page loaded', median(opening));
+  page.close();
+  await close(child);
+  // The next cold start should bring back one tab, not thirty.
+  fs.rmSync(path.join(live, 'Local Storage'), { recursive: true, force: true });
+}
+
+async function main() {
+  serve();
+  for (const version of versions) {
+    profileIn(version);
+    await firstStart(version);
+    profileOut(version);
+  }
+  for (let round = 0; round <= runs; round++)
+    for (const version of versions) {
+      profileIn(version);
+      await coldStart(version, round, true);
+      await coldStart(version, round, false);
+      profileOut(version);
+    }
+  for (let round = 0; round < Math.ceil(runs / 4); round++)
+    for (const version of round % 2 ? [...versions].reverse() : versions) {
+      profileIn(version);
+      await dayOfUse(version);
+      fs.rmSync(live, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      await firstStart(version);
+      profileOut(version);
+    }
+  for (const what of Object.keys(versions[0].results)) {
+    const cells = versions.map(({ name, results }) => {
+      const list = results[what] ?? [NaN];
+      const [low, high] = [Math.min(...list), Math.max(...list)].map(Math.round);
+      return `${name} ${Math.round(median(list))} (${low}-${high})`.padEnd(26);
+    });
+    console.log(what.padEnd(36), cells.join(' '));
+  }
+  fs.rmSync(work, { recursive: true, force: true });
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
