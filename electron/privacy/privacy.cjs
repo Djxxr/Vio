@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { dataFile } = require('../lib/data-file.cjs');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const uaChrome = require('./ua-chrome.cjs');
@@ -58,7 +59,7 @@ const attached = new Set();
 const noisePreloads = new WeakMap();
 const seeds = new WeakMap();
 
-const storePath = () => path.join(app.getPath('userData'), 'djxxr-privacy.json');
+const storePath = () => dataFile(app.getPath('userData'), 'privacy.json');
 
 /** Drops entries such as `com.pl`, saved by older versions: they switched off every .com.pl site. */
 function validExceptions(list) {

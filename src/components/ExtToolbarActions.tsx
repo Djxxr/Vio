@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Wraps <browser-action-list> and hides actions that are not pinned (pin state lives in
-// djxxr-extensions.json via shell.extensionsList).
+// extensions.json via shell.extensionsList).
 export function ExtToolbarActions({
   partition,
   tab,

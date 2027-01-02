@@ -3,6 +3,7 @@ const { t: tr, getAppLocale } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { dataFile } = require('../lib/data-file.cjs');
 const { keepCorruptCopy, writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app, session, dialog } = require('electron');
 const {
@@ -38,7 +39,7 @@ const {
 const { parseChromeStoreId, downloadCrx, latestStoreVersion } = require('./store-client.cjs');
 const { wireTabCaptureVolumeBridge, resolveGuestForVolume } = require('./volume-bridge.cjs');
 
-const storeFile = () => path.join(app.getPath('userData'), 'djxxr-extensions.json');
+const storeFile = () => dataFile(app.getPath('userData'), 'extensions.json');
 const unpackedRoot = () => path.join(app.getPath('userData'), 'extensions');
 const stagingRoot = () => path.join(app.getPath('userData'), 'extensions-staging');
 

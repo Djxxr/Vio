@@ -76,7 +76,7 @@ const pack = (name, files) => {
 const manifest = (version, more = {}) =>
   JSON.stringify({ manifest_version: 3, name: 'uBlock test', version, ...more });
 const stored = () =>
-  JSON.parse(fs.readFileSync(path.join(root, 'djxxr-extensions.json'), 'utf8')).extensions;
+  JSON.parse(fs.readFileSync(path.join(root, 'extensions.json'), 'utf8')).extensions;
 
 function extensionPage(manifestVersion, event) {
   const native = { runtime: { id: 'x' }, alarms: { native: true } };

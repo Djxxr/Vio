@@ -273,6 +273,8 @@ async function verify() {
     /vio-browser$/.test(userData) && !fs.existsSync(old),
     userData,
   );
+  const names = fs.readdirSync(userData).filter((f) => /^djxxr-.*\.json$/.test(f));
+  check('files have their plain names', !names.length, names.join());
   check('ad blocking ready', (await shell(page, 'adblockStatus()')).ready === true);
   const lists = (await shell(page, 'adblockUpdateLists()')).init;
   check(

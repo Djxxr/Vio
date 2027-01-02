@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { dataFile } = require('../lib/data-file.cjs');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { t: tr } = require('../lib/locale.cjs');
@@ -29,7 +30,7 @@ function isAllowedPartition(partition) {
 const screenShare = require('./screen-share.cjs');
 
 let permissionStore = new Map();
-const storePath = () => path.join(app.getPath('userData'), 'djxxr-permissions.json');
+const storePath = () => dataFile(app.getPath('userData'), 'permissions.json');
 
 let onPermissionAsk = null;
 const pendingAsks = new Map();

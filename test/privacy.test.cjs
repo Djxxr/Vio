@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-privacy-'));
-const store = path.join(userData, 'djxxr-privacy.json');
+const store = path.join(userData, 'privacy.json');
 fs.writeFileSync(store, JSON.stringify({ siteExceptions: ['com.pl', 'bank.pl'] }));
 const nativeTheme = { shouldUseDarkColors: true };
 const load = Module._load;

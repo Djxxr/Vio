@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { dataFile } = require('../lib/data-file.cjs');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
 const { mayWriteToDisk } = require('../lib/ephemeral-session.cjs');
@@ -14,7 +15,7 @@ let trusted = new Set();
 const sessionTrusted = new WeakMap();
 
 function storePath() {
-  return path.join(app.getPath('userData'), 'djxxr-cert-exceptions.json');
+  return dataFile(app.getPath('userData'), 'cert-exceptions.json');
 }
 
 function loadTrusted() {

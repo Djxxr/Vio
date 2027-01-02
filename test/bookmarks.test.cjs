@@ -41,7 +41,7 @@ bookmarks.replaceAll({
 });
 bookmarks.flushNow();
 
-const raw = JSON.parse(fs.readFileSync(path.join(dir, 'djxxr-bookmarks.json'), 'utf8'));
+const raw = JSON.parse(fs.readFileSync(path.join(dir, 'bookmarks.json'), 'utf8'));
 assert.equal(raw.bookmarks.length, 2);
 assert.equal(raw.bookmarks[1].iconOnly, true);
 

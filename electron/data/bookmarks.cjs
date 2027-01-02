@@ -4,6 +4,7 @@ const { t: tr } = require('../lib/locale.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { dataFile } = require('../lib/data-file.cjs');
 const os = require('node:os');
 const { writeAtomicSync, keepCorruptCopy } = require('../lib/atomic-write.cjs');
 
@@ -30,7 +31,7 @@ function bookmarksDir() {
 }
 
 function storePath() {
-  return path.join(bookmarksDir(), 'djxxr-bookmarks.json');
+  return dataFile(bookmarksDir(), 'bookmarks.json');
 }
 
 let store = null;
