@@ -30,6 +30,7 @@ const nativeHost = require('./native-host.cjs');
 const webAuth = require('./web-auth.cjs');
 const { createUserScripts } = require('./user-scripts.cjs');
 const { createPageRules } = require('./page-rules.cjs');
+const { createRequestWatch } = require('./request-watch.cjs');
 const { storeIdOf, compareVersions, friendlyInstallError } = require('./extension-store.cjs');
 const { unzip } = require('./unzip.cjs');
 const { onBeforeRequest } = require('../lib/web-request-hub.cjs');
@@ -1729,6 +1730,12 @@ function initChromeApi(opts = {}) {
       openPage: (url) => {
         if (isExtensionPage(url)) void openPageWindow(url, getMainWindow?.()).catch(() => {});
       },
+    });
+    createRequestWatch({
+      ses,
+      router,
+      handle,
+      isTab: (id) => id != null && Boolean(store.getTabById(id)),
     });
     wrapClick(chromeExtApi.api.browserAction);
     chromeExtApi.api.browserAction.activateContextMenu = showIconMenu;

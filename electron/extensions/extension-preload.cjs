@@ -406,45 +406,48 @@
       replace('commands', { onCommand: eventNamed('commands.onCommand') });
       if (chrome.contextMenus) replace('contextMenus', { update: method('contextMenus.update') });
 
-      // What page-rules.cjs passes on: the opening of a page. The rest of webRequest stays as it is.
+      // What request-watch.cjs and page-rules.cjs pass on. The one of Electron stays silent in Vio, and it
+      // throws for "blocking", which is not for these extensions.
       if (may.includes('webRequest') && chrome.webRequest) {
         const toRegExp = (pattern) => {
-          if (pattern === '<all_urls>') return /^(https?|file):/;
+          if (pattern === '<all_urls>') return /^(https?|wss?|file):/;
           const plain = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
           return new RegExp(
-            `^${plain.replace(/^\.\*:/, 'https?:').replace('://.*\\.', '://(.*\\.)?')}$`,
+            `^${plain.replace(/^\.\*:/, '(https?|wss?):').replace('://.*\\.', '://(.*\\.)?')}$`,
           );
         };
-        for (const name of ['onBeforeRequest', 'onSendHeaders']) {
-          const native = chrome.webRequest[name];
-          if (!native?.addListener) continue;
+        for (const name of [
+          'onBeforeRequest',
+          'onBeforeSendHeaders',
+          'onSendHeaders',
+          'onHeadersReceived',
+          'onBeforeRedirect',
+          'onResponseStarted',
+          'onCompleted',
+          'onErrorOccurred',
+        ]) {
           const passed = new Map();
           define(chrome.webRequest, name, {
-            addListener(fn, filter, ...rest) {
+            addListener(fn, filter, extra) {
+              if (passed.has(fn)) return;
               const urls = (filter?.urls || ['<all_urls>']).map(toRegExp);
-              const wants = !filter?.types || filter.types.includes('main_frame');
-              if (wants && !passed.has(fn)) {
-                const relay = (details) => {
-                  if (urls.some((r) => r.test(details.url))) fn(details);
-                };
-                passed.set(fn, relay);
-                eventNamed(`vio.webRequest.${name}`).addListener(relay);
-              }
-              try {
-                native.addListener(fn, filter, ...rest);
-              } catch (err) {
-                // "blocking" is not for these extensions, and Chromium throws for it.
-                if (!wants) throw err;
-              }
+              const types = filter?.types;
+              const relay = (details) => {
+                if (types && !types.includes(details.type)) return;
+                if (filter?.tabId != null && filter.tabId !== details.tabId) return;
+                if (urls.some((r) => r.test(details.url))) fn(details);
+              };
+              passed.set(fn, relay);
+              eventNamed(`vio.webRequest.${name}`).addListener(relay);
+              call('vio.watchRequests', [name, filter, extra]).catch(() => {});
             },
             removeListener(fn) {
               if (passed.has(fn))
                 eventNamed(`vio.webRequest.${name}`).removeListener(passed.get(fn));
               passed.delete(fn);
-              native.removeListener(fn);
             },
-            hasListener: (fn) => passed.has(fn) || native.hasListener(fn),
-            hasListeners: () => passed.size > 0 || native.hasListeners(),
+            hasListener: (fn) => passed.has(fn),
+            hasListeners: () => passed.size > 0,
           });
         }
       }

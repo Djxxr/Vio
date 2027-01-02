@@ -139,6 +139,40 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
   assert.equal(shownNotes[2][0], 'mine');
   assert.deepEqual(shownNotes.map((n) => n[1].iconUrl), ['i.png', 'b.png', 'i.png']);
 
+  // Requests: only those of tabs, only of the sites it may use, only the kinds it asked for, and cookies only
+  // for who asks for them by name.
+  {
+    const on = {};
+    const heard = [];
+    let watch;
+    const may = { a: ['https://*.a.pl/*'], b: ['<all_urls>'] };
+    const webRequest = Object.fromEntries(['onBeforeRequest', 'onSendHeaders', 'onHeadersReceived', 'onCompleted', 'onErrorOccurred', 'onResponseStarted', 'onBeforeRedirect'].map((n) => [n, (...args) => (on[n] = args.at(-1))]));
+    const extensionOf = (id) => ({ id, manifest: { manifest_version: 3, permissions: id === 'c' ? [] : ['webRequest'], host_permissions: may[id] || ['<all_urls>'] } });
+    require('../electron/extensions/request-watch.cjs').createRequestWatch({
+      ses: { webRequest, extensions: { getExtension: extensionOf } },
+      router: { sendEvent: (id, name, d) => heard.push([id, name.split('.').at(-1), d]) },
+      handle: (_name, fn) => (watch = fn),
+      isTab: (id) => id === 7,
+    });
+    const ask = (id, ...args) => watch({ extension: extensionOf(id) }, ...args);
+    assert.deepEqual(Object.keys(on), [], 'costs nothing until an extension asks');
+    ask('a', 'onSendHeaders', { urls: ['<all_urls>'], types: ['xmlhttprequest'] }, ['requestHeaders']);
+    ask('b', 'onSendHeaders', { urls: ['*://b.pl/*'] }, ['requestHeaders', 'extraHeaders']);
+    ask('c', 'onSendHeaders', { urls: ['<all_urls>'] });
+    ask('a', 'constructor', { urls: ['<all_urls>'] });
+    assert.deepEqual(Object.keys(on), ['onSendHeaders']);
+    const send = (url, resourceType, webContentsId = 7) =>
+      on.onSendHeaders({ id: 1, url, method: 'GET', resourceType, webContentsId, requestHeaders: { Cookie: 'x', Accept: 'y' } });
+    send('https://x.a.pl/1', 'xhr');
+    send('https://x.a.pl/1', 'image');
+    send('https://x.a.pl/1', 'xhr', 9);
+    send('https://b.pl/1', 'xhr');
+    assert.deepEqual(heard.map(([id, name, d]) => [id, name, d.type, d.requestHeaders.map((h) => h.name).join()]), [
+      ['a', 'onSendHeaders', 'xmlhttprequest', 'Accept'],
+      ['b', 'onSendHeaders', 'xmlhttprequest', 'Cookie,Accept'],
+    ]);
+  }
+
   // As in Chrome: a loading page comes with its new address, once, and never with the old one.
   const told = [];
   router.listeners.set('tabs.onUpdated', [{ extensionId: 'a' }]);
