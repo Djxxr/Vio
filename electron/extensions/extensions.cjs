@@ -32,6 +32,7 @@ const { createUserScripts } = require('./user-scripts.cjs');
 const { createPageRules } = require('./page-rules.cjs');
 const { storeIdOf, compareVersions, friendlyInstallError } = require('./extension-store.cjs');
 const { unzip } = require('./unzip.cjs');
+const { onBeforeRequest } = require('../lib/web-request-hub.cjs');
 const {
   resolveManifestString,
   readManifest,
@@ -1496,6 +1497,14 @@ function initChromeApi(opts = {}) {
       console.warn('[ext] handleCRXProtocol main', err && err.message);
     }
     serveInstallEvents(ses);
+    // The icons of sites that Chrome keeps for extensions. Electron never answers, and the page of the
+    // extension waited for ever. With a refusal it shows its own icon.
+    onBeforeRequest(
+      ses,
+      'extension-icons',
+      { urls: ['chrome-extension://*/_favicon/*'] },
+      (_d, go) => go({ cancel: true }),
+    );
     // Before the library registers its own preload: they run in this order.
     for (const type of ['frame', 'service-worker']) {
       ses.registerPreloadScript({
