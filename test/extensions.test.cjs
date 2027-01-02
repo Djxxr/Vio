@@ -93,6 +93,19 @@ function extensionPage(manifestVersion, event) {
   return (code) => vm.runInContext(code, page);
 }
 
+// The library's preload, which comes next in the same world, must not write every call to the console.
+for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
+  const log = () => {};
+  const page = vm.createContext({ console: { log }, queueMicrotask, location: { href: 'chrome-extension://abc/p.html' } });
+  Object.assign(page, { chrome: { runtime: { getManifest: () => ({}) } }, browser: {}, process: { contextIsolated, type: 'renderer' } });
+  page.require = () => ({
+    ipcRenderer: { invoke: async () => null, on() {}, send() {} },
+    contextBridge: { executeInMainWorld: () => () => {} },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'extensions', 'extension-preload.cjs'), 'utf8'), page);
+  assert.equal(page.console.log !== log, quiet);
+}
+
 (async () => {
   await unzip(pack('a.zip', { 'x/manifest.json': '{}', 'x/deep/a.txt': 'zażółć'.repeat(500) }), path.join(root, 'a'));
   assert.equal(fs.readFileSync(path.join(root, 'a/x/deep/a.txt'), 'utf8'), 'zażółć'.repeat(500));

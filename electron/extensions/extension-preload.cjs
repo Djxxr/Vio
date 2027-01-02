@@ -22,6 +22,9 @@
     });
     if (isPage) return;
   } else if (!location.href.startsWith('chrome-extension://')) return;
+  // e-c-e writes every call and its answer to the console, and the process keeps them. This is the
+  // console of the preloads only: the extension has its own.
+  if (process.contextIsolated !== false) console.log = () => {};
 
   function prepare(bridge) {
     const CHANGED = [
