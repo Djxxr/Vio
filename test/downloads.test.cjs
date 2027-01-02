@@ -165,6 +165,19 @@ function start(ses, name, page) {
   assert.equal(downloads.mayStart(page, now, now), false, 'a click is not for ever');
   assert.equal(downloads.mayStart(page, now + 1, now + 60_000), false);
 
+  // An extension may sort files into folders, inside the one for downloads only.
+  downloads.setConfig({ folder: path.join(root, 'sorted'), askWhere: false });
+  let sorted;
+  ses.downloadURL = (url) => (sorted = start(ses, url.split('/').pop()));
+  void downloads.start(ses, 'https://dl.example/kot.jpg', { filename: 'zdjęcia/koty/kot.jpg' });
+  await tick();
+  assert.equal(sorted.savePath, path.join(root, 'sorted', 'zdjęcia', 'koty', 'kot.jpg.part'));
+  sorted.finish();
+  await tick();
+  assert.ok(fs.existsSync(path.join(root, 'sorted', 'zdjęcia', 'koty', 'kot.jpg')));
+  for (const bad of ['../x.jpg', 'a/../../x.jpg', '/etc/x.jpg', 'C:\\x\\y.jpg', 'a/ .. /x.jpg', './x.jpg'])
+    await assert.rejects(downloads.start(ses, 'https://dl.example/x.jpg', { filename: bad }), /Invalid filename/, bad);
+
   const long = downloads.safeName(`${'a'.repeat(500)}.exe`);
   assert.ok(long.length <= 200 && long.endsWith('.exe'));
   assert.ok(downloads.isRiskyName(downloads.safeName('faktura.exe.')));

@@ -168,11 +168,21 @@ function emit() {
 const asked = [];
 
 /** Starts a download for an extension. Resolves with its id once it is on the list. */
+/** "photos/cat.jpg" → ["photos"]: folders inside the one for downloads, and never outside of it. */
+function foldersOf(filename) {
+  const text = String(filename || '').replace(/\\/g, '/');
+  const parts = text.split('/').slice(0, -1);
+  if (/^(\/|[a-z]:)/i.test(text) || parts.some((p) => /^\.*$/.test(p.trim())) || parts.length > 10)
+    throw new Error('Invalid filename');
+  return parts.map(safeName);
+}
+
 function start(ses, url, { filename, askWhere } = {}) {
   return new Promise((resolve, reject) => {
     const entry = {
       ses,
       url,
+      folders: foldersOf(filename),
       filename: filename ? safeName(filename) : '',
       askWhere,
       resolve,
@@ -336,7 +346,9 @@ function attachToSession(ses, opts = {}) {
     const wanted = i < 0 ? null : asked.splice(i, 1)[0];
     const filename = safeName(wanted?.filename || item.getFilename());
     // Electron takes the save path only during this event.
-    const folderPath = uniquePath(usableFolder(), filename);
+    const folder = path.join(usableFolder(), ...(wanted?.folders || []));
+    if (wanted?.folders.length) fs.mkdirSync(folder, { recursive: true });
+    const folderPath = uniquePath(folder, filename);
     const partPath = tor ? path.join(torTempDir(), `${uid()}.part`) : `${folderPath}.part`;
     reservedPaths.add(folderPath);
     item.once('done', () => reservedPaths.delete(folderPath));
