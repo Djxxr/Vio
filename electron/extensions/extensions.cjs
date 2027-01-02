@@ -17,6 +17,7 @@ const {
 } = require('./chrome-extension-id.cjs');
 const { extraPermissions, newInUpdate } = require('./extension-permissions.cjs');
 const access = require('./site-access.cjs');
+const leftovers = require('./leftovers.cjs');
 const { siteOf, isBroad, isSite, covers } = require('./match-patterns.cjs');
 const shortcuts = require('./shortcuts.cjs');
 const sidePanel = require('./side-panel.cjs');
@@ -108,6 +109,7 @@ function loadStore() {
     let text = fs.readFileSync(storeFile(), 'utf8');
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     const raw = JSON.parse(text);
+    removed = Array.isArray(raw?.removed) ? raw.removed.map(String) : [];
     records = Array.isArray(raw?.extensions)
       ? raw.extensions.map((r) => ({
           ...r,
@@ -146,11 +148,16 @@ function loadStore() {
   }
 }
 
+// Ids of removed extensions whose data is still on the disk.
+let removed = [];
+
 function saveStore() {
   commandsNow = null;
   try {
     fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
-    writeAtomicSync(storeFile(), JSON.stringify({ extensions: records }, null, 2), { mode: 0o600 });
+    writeAtomicSync(storeFile(), JSON.stringify({ extensions: records, removed }, null, 2), {
+      mode: 0o600,
+    });
   } catch (err) {
     console.warn('[ext] save', err);
   }
@@ -354,6 +361,10 @@ async function init() {
   initPromise = (async () => {
     await app.whenReady();
     loadStore();
+    if (removed.length) {
+      removed = leftovers.wipe(mainSession().storagePath, removed);
+      saveStore();
+    }
     fs.mkdirSync(unpackedRoot(), { recursive: true });
     fs.mkdirSync(stagingRoot(), { recursive: true });
     migrateLegacyIds();
@@ -579,6 +590,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
     errorsOf.delete(id);
     records = records.filter((r) => r.id !== id);
     records.push(rec);
+    removed = removed.filter((x) => x !== id);
     saveStore();
     fs.rmSync(old, { recursive: true, force: true });
     notifyChanged(previous ? null : rec);
@@ -788,7 +800,12 @@ async function remove(id) {
   records = records.filter((r) => r.id !== id);
   errorsOf.delete(id);
   userScripts?.forget(id);
+  const chromeId = rec.chromeId || rec.id;
+  removed = [...new Set([...removed, chromeId])];
   saveStore();
+  await mainSession()
+    .clearStorageData?.({ origin: `chrome-extension://${chromeId}` })
+    .catch(() => {});
   try {
     if (rec.path.startsWith(unpackedRoot())) fs.rmSync(rec.path, { recursive: true, force: true });
   } catch {}

@@ -823,7 +823,7 @@
     "dlClearConfirm": "Clear the list of downloads?\nCompleted and cancelled items disappear from it. The files stay on the disk.",
     "dlRisky": "Risky",
     "extNotPrivate": "Extensions do not run in private and Tor windows. The built-in protection blocks ads there.",
-    "extRemoveConfirm": "Remove “{{name}}”?",
+    "extRemoveConfirm": "Remove “{{name}}”? Its settings and data go too.",
     "extInstallFailed": "Install failed",
     "extInstallStoreFailed": "Web Store install failed",
     "extFolderZip": "Folder / ZIP / CRX…",

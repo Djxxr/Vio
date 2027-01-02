@@ -823,7 +823,7 @@
     "dlClearConfirm": "Wyczyścić listę pobranych?\nZnikną ukończone i anulowane pozycje. Pliki zostają na dysku.",
     "dlRisky": "Ryzykowny",
     "extNotPrivate": "W oknach prywatnych i Tor rozszerzenia nie działają. Reklamy blokuje tam wbudowana ochrona.",
-    "extRemoveConfirm": "Usunąć „{{name}}”?",
+    "extRemoveConfirm": "Usunąć „{{name}}”? Znikną też jego ustawienia i dane.",
     "extInstallFailed": "Instalacja nieudana",
     "extInstallStoreFailed": "Instalacja ze sklepu nieudana",
     "extFolderZip": "Folder / ZIP / CRX…",

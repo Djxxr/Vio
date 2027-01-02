@@ -249,6 +249,17 @@ const syncedStorage = (async () => {
   assert.equal(loaded.size, 0);
   assert.deepEqual(stored(), []);
 
+  // What it kept goes at the next start.
+  const waiting = () => JSON.parse(fs.readFileSync(path.join(root, 'extensions.json'), 'utf8')).removed;
+  assert.deepEqual(waiting(), [one.extension.id]);
+  const { wipe } = require('../electron/extensions/leftovers.cjs');
+  const other = 'p'.repeat(32);
+  for (const id of [one.extension.id, other])
+    for (const kind of ['Local', 'Sync']) fs.mkdirSync(path.join(root, `${kind} Extension Settings`, id), { recursive: true });
+  assert.deepEqual(wipe(root, [one.extension.id, '..', '']), []);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'Local Extension Settings')), [other]);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'Sync Extension Settings')), [other]);
+
   let run = extensionPage(3, { reason: 'install' });
   assert.equal(run('browser.permissions.from'), 'library');
   assert.equal(run('browser.alarms.native'), true);
