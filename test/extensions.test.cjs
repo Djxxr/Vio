@@ -126,6 +126,35 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
   router.broadcastEvent('webNavigation.onCreatedNavigationTarget', { sourceTabId: 4, tabId: 5 });
   router.broadcastEvent('webNavigation.onCommitted', { tabId: 4 });
   assert.deepEqual(sent, ['a webNavigation.onCreatedNavigationTarget', 'a webNavigation.onCommitted']);
+
+  // As in Chrome: a loading page comes with its new address, once, and never with the old one.
+  const told = [];
+  router.listeners.set('tabs.onUpdated', [{ extensionId: 'a' }]);
+  router.sendEvent = (_id, name, _tab, change) => name === 'tabs.onUpdated' && told.push(Object.entries(change).join(' '));
+  const go = (change) => router.broadcastEvent('tabs.onUpdated', 4, change, { id: 4, url: 'https://a.pl/' });
+  const commit = (url, frameId = 0) => router.broadcastEvent('webNavigation.onCommitted', { tabId: 4, url, frameId });
+  go({ status: 'loading' });
+  commit('https://b.pl/');
+  go({ title: 'B', url: 'https://b.pl/' });
+  commit('https://ad.pl/', 7);
+  go({ status: 'complete' });
+  go({ status: 'loading' });
+  commit('https://b.pl/');
+  go({ status: 'complete' });
+  go({ status: 'loading' });
+  go({ url: 'https://b.pl/#x' });
+  go({ status: 'complete' });
+  go({ title: 'B 2' });
+  assert.deepEqual(told, [
+    'status,loading url,https://b.pl/',
+    'title,B',
+    'status,complete',
+    'status,loading url,https://b.pl/',
+    'status,complete',
+    'status,loading url,https://b.pl/#x',
+    'status,complete',
+    'title,B 2',
+  ]);
 }
 
 (async () => {

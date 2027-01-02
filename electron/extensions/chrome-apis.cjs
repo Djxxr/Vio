@@ -137,10 +137,42 @@ function addChromeApis(deps) {
       if (args) router.sendEvent(id, eventName, ...args);
     }
   };
+  // Chrome tells of a loading page together with its new address. The library says "loading" while the tab
+  // still has the old one, and nothing at all about the first page of a tab.
+  const loading = new Map();
+  const loadingWithUrl = (tabId, change) => {
+    const known = loading.get(tabId);
+    if (change.status === 'complete') loading.delete(tabId);
+    if (change.status === 'loading' && !change.url) {
+      loading.set(tabId, '');
+      const { status: _s, ...rest } = change;
+      return rest;
+    }
+    if (!change.url || known === undefined) return change;
+    loading.set(tabId, change.url);
+    if (known !== change.url) return { status: 'loading', ...change };
+    const { url: _u, ...rest } = change;
+    return rest;
+  };
+  const tellCommitted = ({ tabId, url, frameId }) => {
+    const tab = frameId === 0 && store.getTabById(tabId);
+    if (!tab) return;
+    loading.set(tabId, '');
+    router.broadcastEvent(
+      'tabs.onUpdated',
+      tabId,
+      { url },
+      { ...details(tab), url, status: 'loading' },
+    );
+  };
   router.broadcastEvent = (eventName, ...args) => {
     if (eventName === 'tabs.onCreated') return each(eventName, (ext) => [shown(ext, args[0])]);
+    if (eventName === 'tabs.onRemoved') loading.delete(args[0]);
     if (eventName === 'tabs.onUpdated') {
-      const [tabId, change, info] = args;
+      const [tabId, , info] = args;
+      const change = loadingWithUrl(tabId, args[1]);
+      if (!Object.keys(change).length) return;
+      args[1] = change;
       return each(eventName, (ext) => {
         const row = shown(ext, info);
         if ('url' in row) return args;
@@ -159,7 +191,9 @@ function addChromeApis(deps) {
       // an extension against pop-ups could close it.
       const { sourceTabId, tabId } = args[0];
       if (eventName.endsWith('.onCreatedNavigationTarget') && sourceTabId === tabId) return;
-      return each(eventName, (ext) => (hasPermission(ext, 'webNavigation') ? args : null));
+      each(eventName, (ext) => (hasPermission(ext, 'webNavigation') ? args : null));
+      if (eventName.endsWith('.onCommitted')) tellCommitted(args[0]);
+      return;
     }
     return everyone(eventName, ...args);
   };
