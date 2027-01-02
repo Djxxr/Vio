@@ -59,6 +59,9 @@
       'windows',
     ];
 
+    // Before e-c-e puts the local storage in its place.
+    const nativeSync = globalThis.chrome?.storage?.sync;
+
     const makeEvent = () => {
       const listeners = new Set();
       return {
@@ -201,6 +204,43 @@
         onChanged: unused(),
       };
       if (chrome.storage) replace('storage', { managed: noPolicy });
+
+      // e-c-e gives the local storage as "sync" as well, and the scripts in pages have the real one: what
+      // was set on the options page never reached them. Settings from that time are carried over once.
+      if (chrome.storage && nativeSync?.get) {
+        const carryOver = async () => {
+          if ((await call('vio.oldSync', [])) !== 'move') return;
+          try {
+            const [old, now] = [await chrome.storage.local.get(null), await nativeSync.get(null)];
+            const moved = {};
+            let room = 80_000;
+            for (const [key, value] of Object.entries(old).slice(0, 400)) {
+              const size = new TextEncoder().encode(key + JSON.stringify(value)).length;
+              if (key in now || size > 8000 || size > room) continue;
+              room -= size;
+              moved[key] = value;
+            }
+            await nativeSync.set(moved);
+          } finally {
+            await call('vio.oldSyncMoved', []);
+          }
+        };
+        let ready = false;
+        const waiting = carryOver()
+          .catch(() => {})
+          .then(() => (ready = true));
+        const sync = {};
+        for (const key in nativeSync) {
+          const native = nativeSync[key];
+          if (typeof native !== 'function') sync[key] = native;
+          else
+            sync[key] = (...args) =>
+              ready
+                ? native.apply(nativeSync, args)
+                : waiting.then(() => native.apply(nativeSync, args));
+        }
+        replace('storage', { sync });
+      }
 
       // A tab that is gone is an error, and not a tab without an address.
       if (chrome.tabs?.get) replace('tabs', { get: method('tabs.get') });

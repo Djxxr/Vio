@@ -157,7 +157,39 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
   ]);
 }
 
+// The synced storage is the real one that scripts in pages see too. Settings from the time when it was the
+// local one are carried over, once, without what is too big.
+const syncedStorage = (async () => {
+  for (const answer of ['move', 'no']) {
+    const area = (data) => ({
+      data,
+      onChanged: {},
+      QUOTA_BYTES: 102400,
+      get: async () => ({ ...data }),
+      set: async (more) => void Object.assign(data, more),
+    });
+    const local = area({ theme: 'dark', page: 'old', cache: 'x'.repeat(9000) });
+    const real = area({ page: 'new' });
+    const asked = [];
+    const page = vm.createContext({ console, queueMicrotask, TextEncoder, setTimeout, location: { href: 'chrome-extension://abc/bg.html' } });
+    page.chrome = { runtime: { id: 'abc', getManifest: () => ({ manifest_version: 3, permissions: ['storage'] }) }, storage: { local, sync: real } };
+    page.browser = { runtime: { id: 'x' } };
+    page.process = { contextIsolated: false, type: 'renderer' };
+    page.require = () => ({ ipcRenderer: { invoke: async (_ch, _id, name) => (asked.push(name), name === 'vio.oldSync' ? answer : null), on() {}, send() {} }, contextBridge: {} });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'extensions', 'extension-preload.cjs'), 'utf8'), page);
+    vm.runInContext('chrome.storage = { ...chrome.storage, sync: chrome.storage.local, managed: chrome.storage.local }; chrome.runtime = { ...chrome.runtime }; Object.freeze(chrome);', page);
+    const got = await page.chrome.storage.sync.get(null);
+    assert.deepEqual({ ...got }, answer === 'move' ? { theme: 'dark', page: 'new' } : { page: 'new' });
+    await page.chrome.storage.sync.set({ b: 1 });
+    assert.equal(local.data.b, undefined);
+    assert.equal(real.data.b, 1);
+    assert.equal(page.chrome.storage.sync.onChanged, real.onChanged);
+    assert.equal(asked.includes('vio.oldSyncMoved'), answer === 'move');
+  }
+})();
+
 (async () => {
+  await syncedStorage;
   await unzip(pack('a.zip', { 'x/manifest.json': '{}', 'x/deep/a.txt': 'zażółć'.repeat(500) }), path.join(root, 'a'));
   assert.equal(fs.readFileSync(path.join(root, 'a/x/deep/a.txt'), 'utf8'), 'zażółć'.repeat(500));
   await assert.rejects(unzip(pack('evil.zip', { '../evil.txt': 'x' }), path.join(root, 'b')), /Unsafe path/);

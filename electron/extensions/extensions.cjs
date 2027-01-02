@@ -562,6 +562,7 @@ async function installFromUnpacked(srcDir, sourceLabel, identity = {}) {
       sites: previous?.sites,
       guardSites: previous?.guardSites,
       shortcuts: previous?.shortcuts,
+      ownSync: previous ? previous.ownSync : true,
       installEvent: previous
         ? { reason: 'update', previousVersion: previous.version }
         : { reason: 'install' },
@@ -1614,6 +1615,28 @@ function initChromeApi(opts = {}) {
         .filter((c) => c.id === recordOf(extension.id)?.id)
         .map(({ name, description, shortcut }) => ({ name, description, shortcut })),
     );
+    // Extensions from before 0.5.3 have their synced settings among the local ones.
+    const moving = new Map();
+    handle('vio.oldSync', async ({ extension: { id } }) => {
+      const rec = recordOf(id);
+      if (!rec || rec.ownSync) return 'no';
+      if (moving.has(id)) {
+        await Promise.race([moving.get(id).done, new Promise((go) => setTimeout(go, 3000))]);
+        return 'no';
+      }
+      const move = {};
+      move.done = new Promise((go) => (move.finish = go));
+      moving.set(id, move);
+      return 'move';
+    });
+    handle('vio.oldSyncMoved', ({ extension: { id } }) => {
+      const rec = recordOf(id);
+      if (!rec || !moving.has(id)) return;
+      rec.ownSync = true;
+      saveStore();
+      moving.get(id).finish();
+      moving.delete(id);
+    });
     handle('vio.askSite', ({ extension }, tabId) => askSite(extension, tabId));
     panels = sidePanel.register({
       handle,
