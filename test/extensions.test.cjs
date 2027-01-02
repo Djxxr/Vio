@@ -109,9 +109,10 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
 // Extensions hear of a tab opened by a page only when there is one, and only with the right permission.
 {
   const sent = [];
+  const shownNotes = [];
   const deep = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.iterator ? [][Symbol.iterator].bind([]) : k === 'then' ? undefined : deep), apply: () => deep });
   const router = {
-    handlers: new Map(),
+    handlers: new Map([['notifications.create', { callback: (_event, ...args) => shownNotes.push(args) }]]),
     listeners: new Map(['onCreatedNavigationTarget', 'onCommitted'].map((n) => [`webNavigation.${n}`, [{ extensionId: 'a' }, { extensionId: 'b' }]])),
     handle() {},
     broadcastEvent() {},
@@ -126,6 +127,17 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
   router.broadcastEvent('webNavigation.onCreatedNavigationTarget', { sourceTabId: 4, tabId: 5 });
   router.broadcastEvent('webNavigation.onCommitted', { tabId: 4 });
   assert.deepEqual(sent, ['a webNavigation.onCreatedNavigationTarget', 'a webNavigation.onCommitted']);
+
+  // A notification without a name gets one of its own, and its icon may come with the whole address.
+  const ext = { id: 'a', manifest: { icons: { 16: 's.png', 128: 'b.png' } } };
+  const note = (...args) => router.handlers.get('notifications.create').callback({ extension: ext }, ...args);
+  note({ title: 't', message: 'm', iconUrl: 'chrome-extension://a/i.png' });
+  note('', { title: 't', iconUrl: 'https://x.pl/i.png' });
+  note('mine', { title: 't', message: 'm', iconUrl: 'i.png' });
+  assert.notEqual(shownNotes[0][0], shownNotes[1][0]);
+  assert.ok(shownNotes[1][0]);
+  assert.equal(shownNotes[2][0], 'mine');
+  assert.deepEqual(shownNotes.map((n) => n[1].iconUrl), ['i.png', 'b.png', 'i.png']);
 
   // As in Chrome: a loading page comes with its new address, once, and never with the old one.
   const told = [];

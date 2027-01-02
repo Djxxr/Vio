@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { webContents } = require('electron');
 const tabCapture = require('./tab-capture.cjs');
 const { covers } = require('./match-patterns.cjs');
@@ -179,6 +180,26 @@ function addChromeApis(deps) {
     return windowRow(ext, row);
   });
 
+  // The library gave all notifications without a name the same one, and refused an icon with its whole
+  // address, which is how most extensions give it.
+  wrap('notifications.create', (ext, run, ...args) => {
+    const id = typeof args[0] === 'string' && args[0] ? args[0] : randomUUID();
+    const asked = args.find((a) => a && typeof a === 'object') || {};
+    const own = `chrome-extension://${ext.id}/`;
+    const icon = String(asked.iconUrl || '').replace(own, '');
+    const ready = icon && !/^(https?|blob):/i.test(icon);
+    return run(id, {
+      ...asked,
+      message: asked.message || ' ',
+      iconUrl: ready ? icon : Object.values(ext.manifest.icons || {}).at(-1) || icon,
+    });
+  });
+  wrap('notifications.clear', async (ext, run, id) => {
+    const open = api.api.notifications.getAll({ extension: ext }).includes(id);
+    await run(id);
+    return open;
+  });
+
   for (const name of ['get', 'getAll', 'set', 'remove', 'getAllCookieStores']) {
     wrap(`cookies.${name}`, async (ext, run, query = {}) => {
       if (!hasPermission(ext, 'cookies'))
@@ -275,6 +296,29 @@ function addChromeApis(deps) {
       return;
     }
     return everyone(eventName, ...args);
+  };
+
+  // The library leaves the frame of a clicked menu item at -1, where no script can be sent.
+  const sendEvent = router.sendEvent.bind(router);
+  router.sendEvent = (id, eventName, ...args) => {
+    if (eventName === 'contextMenus.onClicked') {
+      const [data, info] = args;
+      noteClick(id, store.getTabById(info?.id));
+      const main = store.getTabById(info?.id)?.mainFrame;
+      const frame = main?.framesInSubtree.find((f) => f !== main && f.url === data.frameUrl);
+      const item = api.api.contextMenus.menus.get(id)?.get(data.menuItemId);
+      args = [
+        {
+          ...data,
+          frameId: frame && data.frameUrl !== main.url ? frame.frameTreeNodeId : 0,
+          frameUrl: frame ? data.frameUrl : undefined,
+          parentMenuItemId: item?.parentId,
+          mediaType: data.mediaType === 'none' ? undefined : data.mediaType,
+        },
+        fresh(info),
+      ];
+    }
+    return sendEvent(id, eventName, ...args);
   };
 
   // An extension speaks only for itself.
