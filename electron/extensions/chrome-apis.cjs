@@ -155,6 +155,10 @@ function addChromeApis(deps) {
       );
     }
     if (eventName.startsWith('webNavigation.')) {
+      // The library tells of every first link followed in a tab as of a new tab that the page opened, and
+      // an extension against pop-ups could close it.
+      const { sourceTabId, tabId } = args[0];
+      if (eventName.endsWith('.onCreatedNavigationTarget') && sourceTabId === tabId) return;
       return each(eventName, (ext) => (hasPermission(ext, 'webNavigation') ? args : null));
     }
     return everyone(eventName, ...args);

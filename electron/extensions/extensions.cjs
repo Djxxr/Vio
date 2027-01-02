@@ -1921,6 +1921,33 @@ function showIconMenu({ extensionId, anchorRect }) {
   menu.popup({ x: Math.floor(anchorRect.x), y: Math.floor(anchorRect.y + anchorRect.height) });
 }
 
+// A new tab is already on its way to the first address when extensions get to know it. They hear of that
+// start right after the tab itself.
+const started = new WeakMap();
+function noteStart(guestWc) {
+  const listen = ({ url, isMainFrame }) => {
+    if (isMainFrame) started.set(guestWc, { url, timeStamp: Date.now() });
+  };
+  guestWc.on('did-start-navigation', listen);
+  guestWc.once('did-navigate', () => {
+    started.delete(guestWc);
+    guestWc.removeListener('did-start-navigation', listen);
+  });
+}
+function tellStart(guestWc) {
+  const start = started.get(guestWc);
+  if (!start || !/^https?:/.test(start.url)) return;
+  chromeExtApi.ctx.router.broadcastEvent('webNavigation.onBeforeNavigate', {
+    frameId: 0,
+    parentFrameId: -1,
+    frameType: 'outermost_frame',
+    documentLifecycle: 'active',
+    processId: -1,
+    tabId: guestWc.id,
+    ...start,
+  });
+}
+
 // Register a guest webContents as a chrome.tabs tab (never Tor).
 function trackGuestTab(guestWc, hostWin, opts = {}) {
   if (!guestWc || guestWc.isDestroyed()) return;
@@ -1948,6 +1975,7 @@ function trackGuestTab(guestWc, hostWin, opts = {}) {
     require('../windows/webcontents-events.cjs').patchWebContents(guestWc);
     noteTab('addTab', guestWc, hostWin);
     guestWc.__djxxrExtTab = true;
+    tellStart(guestWc);
     const waiting = waitingForGuest.findIndex((w) => w.win === hostWin);
     if (waiting >= 0) waitingForGuest.splice(waiting, 1)[0].resolve(guestWc);
     // Extensions see a tab start or stop playing sound.
@@ -1985,7 +2013,9 @@ module.exports = {
   runShortcut,
   // From the start: the first address of a tab counts too. Only pages extensions may see.
   watchPage: (guestWc) => {
-    if (pageRules && guestWc.session === mainSession()) pageRules.watch(guestWc);
+    if (!pageRules || guestWc.session !== mainSession()) return;
+    pageRules.watch(guestWc);
+    noteStart(guestWc);
   },
   isExtensionPage,
   openFromPanel: (url) =>
