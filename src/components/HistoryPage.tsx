@@ -23,8 +23,10 @@ import { SiteIcon } from './pages/SiteIcon';
 const ROW_H = 38;
 const DAY_H = 56;
 const OVERSCAN = 12;
-/** The main process never returns more than this in one answer. */
+/** The main process never returns more than this in one answer. The older ones come when they are looked at. */
 const LIMIT = 5000;
+const NEAR_END = 60 * ROW_H;
+const NOTHING = { q: '', items: [], total: 0 };
 
 type Range = 'hour' | 'day' | 'week' | 'all';
 const RANGES: { id: Range; label: string; confirm: string }[] = [
@@ -43,7 +45,8 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   const t = useT();
   const locale = useUiLocale() === 'en' ? 'en-US' : 'pl-PL';
   const [q, setQ] = useState('');
-  const [items, setItems] = useState<Visit[]>([]);
+  const [found, setFound] = useState<{ q: string; items: Visit[]; total: number }>(NOTHING);
+  const { items } = found;
   const [ready, setReady] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ x: number; y: number; item: MergedVisit } | null>(null);
@@ -51,11 +54,26 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<number | null>(null);
 
+  const asked = useRef(0);
+
   const reload = useCallback(async () => {
+    const turn = ++asked.current;
     const res = await window.shell?.historyList?.({ q, limit: LIMIT });
-    if (res) setItems(res.items || []);
+    if (turn !== asked.current) return;
+    if (res) setFound({ q, items: res.items || [], total: res.total });
     setReady(true);
   }, [q]);
+
+  const more = items.length < found.total;
+  const loadOlder = useCallback(async () => {
+    const turn = asked.current;
+    const { q, items } = found;
+    const res = await window.shell?.historyList?.({ q, limit: LIMIT, offset: items.length });
+    if (!res || turn !== asked.current) return;
+    const known = new Set(items.map((x) => x.id));
+    const older = res.items.filter((x) => !known.has(x.id));
+    setFound({ q, items: [...items, ...older], total: older.length ? res.total : 0 });
+  }, [found]);
 
   useEffect(() => {
     if (!q) return void reload();
@@ -67,7 +85,7 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   useEffect(() => {
     setSelected(new Set());
     anchorRef.current = null;
-  }, [q, items]);
+  }, [q]);
 
   const rows = useMemo(() => historyRows(mergeVisits(items)), [items]);
   const { offsets, total } = useMemo(() => {
@@ -110,6 +128,11 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   const to = Math.min(rows.length, first + Math.ceil(view.height / ROW_H) + OVERSCAN);
   const currentDay = rows[first]?.day ?? null;
 
+  const nearEnd = more && view.top + view.height > total - NEAR_END;
+  useEffect(() => {
+    if (nearEnd) void loadOlder();
+  }, [nearEnd, loadOlder]);
+
   const goToDay = (day: string) => {
     const i = rows.findIndex((r) => r.day === day);
     if (i >= 0) scrollRef.current?.scrollTo({ top: offsets[i] });
@@ -138,7 +161,14 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   const removeIds = async (ids: string[]) => {
     await Promise.all(ids.map((id) => window.shell?.historyDelete?.(id)));
     const gone = new Set(ids);
-    setItems((prev) => prev.filter((x) => !gone.has(x.id)));
+    asked.current += 1;
+    setFound((prev) => ({
+      ...prev,
+      items: prev.items.filter((x) => !gone.has(x.id)),
+      total: prev.total - gone.size,
+    }));
+    setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))));
+    anchorRef.current = null;
   };
 
   const removeSite = async (url: string) => {
@@ -315,6 +345,8 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
             items={items}
             locale={locale}
             currentDay={currentDay}
+            more={more}
+            onOlder={loadOlder}
             onDay={goToDay}
             onSite={setQ}
           />
@@ -358,10 +390,15 @@ function HistoryAside({
   items,
   locale,
   currentDay,
+  more,
+  onOlder,
   onDay,
   onSite,
 }: {
   items: Visit[];
+  /** There are older pages than these. */
+  more: boolean;
+  onOlder: () => void;
   locale: string;
   currentDay: string | null;
   onDay: (day: string) => void;
@@ -375,6 +412,12 @@ function HistoryAside({
   const busiest = useMemo(() => Math.max(1, ...counts.values()), [counts]);
   const oldest = items.length ? new Date(items[items.length - 1].lastVisit) : now;
   const at = month.y * 12 + month.m;
+  const first = oldest.getFullYear() * 12 + oldest.getMonth();
+  // A day that has pages must not look empty only because they are not here yet.
+  const cut = more && at <= first;
+  useEffect(() => {
+    if (cut) onOlder();
+  }, [cut, onOlder]);
   const step = (d: number) => {
     const next = at + d;
     setMonth({ y: Math.floor(next / 12), m: next % 12 });
@@ -406,7 +449,7 @@ function HistoryAside({
           type="button"
           className="pg-icon"
           aria-label={t('internal.historyPrevMonth')}
-          disabled={at <= oldest.getFullYear() * 12 + oldest.getMonth()}
+          disabled={at <= first}
           onClick={() => step(-1)}
         >
           <ChevronLeft size={16} strokeWidth={1.75} />
