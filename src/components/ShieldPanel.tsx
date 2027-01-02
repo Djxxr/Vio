@@ -101,6 +101,8 @@ export function ShieldPanel({
   const visible = grouped.slice(0, 8);
   const hasMore = grouped.length > 8;
   const protectionLabel = host || t('chrome.protection');
+  // The start page and the settings have nothing to protect or to clear.
+  const isSite = webContentsId != null && /^https?:/i.test(pageUrl);
 
   return (
     <AnimatePresence>
@@ -121,21 +123,25 @@ export function ShieldPanel({
           </header>
 
           <div className="chrome-flyout-body">
-            <label className="shield-toggle">
-              <Switch
-                on={protectionOn}
-                onChange={onToggleProtection}
-                aria-label={t('chrome.shieldForPage')}
-              />
-              <span>{t('chrome.shieldForPage')}</span>
-            </label>
+            {isSite && (
+              <label className="shield-toggle">
+                <Switch
+                  on={protectionOn}
+                  onChange={onToggleProtection}
+                  aria-label={t('chrome.shieldForPage')}
+                />
+                <span>{t('chrome.shieldForPage')}</span>
+              </label>
+            )}
             {open && <ForgetSwitch pageUrl={pageUrl} />}
 
             <div className="shield-panel-stats shield-panel-stats-quiet">
-              <div>
-                <em>{t('chrome.shieldOnPage')}</em>
-                <strong>{onPage}</strong>
-              </div>
+              {isSite && (
+                <div>
+                  <em>{t('chrome.shieldOnPage')}</em>
+                  <strong>{onPage}</strong>
+                </div>
+              )}
               <div>
                 <em>{t('chrome.shieldToday')}</em>
                 <strong>{blockedToday}</strong>
@@ -182,11 +188,13 @@ export function ShieldPanel({
 
             <HiddenList webContentsId={webContentsId} />
 
-            <div className="shield-actions">
-              <button type="button" className="sbtn text" onClick={onForget}>
-                <Trash2 size={13} strokeWidth={1.75} /> {t('chrome.shieldClearSite')}
-              </button>
-            </div>
+            {isSite && (
+              <div className="shield-actions">
+                <button type="button" className="sbtn text" onClick={onForget}>
+                  <Trash2 size={13} strokeWidth={1.75} /> {t('chrome.shieldClearSite')}
+                </button>
+              </div>
+            )}
           </div>
         </motion.div>
       )}
