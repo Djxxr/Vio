@@ -35,6 +35,7 @@
       'contextMenus',
       'cookies',
       'debugger',
+      'declarativeContent',
       'downloads',
       'extension',
       'fontSettings',
@@ -42,6 +43,7 @@
       'i18n',
       'identity',
       'notifications',
+      'omnibox',
       'permissions',
       'privacy',
       'runtime',
@@ -189,6 +191,59 @@
         requestUpdateCheck: async () => ({ status: 'no_update', version: '' }),
       });
       fill('extension', { getBackgroundPage: () => null });
+
+      // Parts of Chrome that Vio does not have. Without the names an extension stops on the line that
+      // mentions them, and nothing of it works.
+      const names = (list) =>
+        Object.fromEntries(list.map((n) => [n.replace(/[A-Z]/g, '_$&').toUpperCase(), n]));
+      if (may.includes('contextMenus'))
+        fill('contextMenus', {
+          ACTION_MENU_TOP_LEVEL_LIMIT: 6,
+          ItemType: names(['normal', 'checkbox', 'radio', 'separator']),
+          ContextType: {
+            ...names(
+              'all page frame selection link editable image video audio launcher'.split(' '),
+            ),
+            ...{ BROWSER_ACTION: 'browser_action', PAGE_ACTION: 'page_action', ACTION: 'action' },
+          },
+        });
+      if (may.includes('notifications'))
+        fill('notifications', {
+          TemplateType: names(['basic', 'image', 'list', 'progress']),
+          PermissionLevel: names(['granted', 'denied']),
+        });
+      if (may.includes('identity'))
+        fill('identity', { getProfileUserInfo: async () => ({ email: '', id: '' }) });
+      if (manifest.omnibox)
+        fill('omnibox', {
+          setDefaultSuggestion: nothing,
+          onInputStarted: unused(),
+          onInputChanged: unused(),
+          onInputEntered: unused(),
+          onInputCancelled: unused(),
+          onDeleteSuggestion: unused(),
+        });
+      if (may.includes('declarativeContent')) {
+        const shape = () =>
+          class {
+            constructor(values) {
+              Object.assign(this, values);
+            }
+          };
+        fill('declarativeContent', {
+          PageStateMatcher: shape(),
+          ShowAction: shape(),
+          ShowPageAction: shape(),
+          SetIcon: shape(),
+          RequestContentScript: shape(),
+          onPageChanged: {
+            ...unused(),
+            addRules: (rules, done) => done?.(rules),
+            removeRules: (ids, done) => (typeof ids === 'function' ? ids : done)?.(),
+            getRules: (ids, done) => (typeof ids === 'function' ? ids : done)?.([]),
+          },
+        });
+      }
 
       // e-c-e gives the local storage as "managed": what the extension saved itself looked like orders
       // of a company administrator.

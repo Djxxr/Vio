@@ -78,10 +78,10 @@ const manifest = (version, more = {}) =>
 const stored = () =>
   JSON.parse(fs.readFileSync(path.join(root, 'extensions.json'), 'utf8')).extensions;
 
-function extensionPage(manifestVersion, event) {
+function extensionPage(manifestVersion, event, more = {}) {
   const native = { runtime: { id: 'x' }, alarms: { native: true } };
   const page = vm.createContext({ console, queueMicrotask, location: { href: 'chrome-extension://abc/bg.html' } });
-  page.chrome = { alarms: { native: true }, runtime: { id: 'abc', getManifest: () => ({ manifest_version: manifestVersion }) } };
+  page.chrome = { alarms: { native: true }, runtime: { id: 'abc', getManifest: () => ({ manifest_version: manifestVersion, ...more }) } };
   page.browser = native;
   page.process = { contextIsolated: false, type: 'renderer' };
   page.require = () => ({ ipcRenderer: { invoke: async () => event, on() {}, send() {} }, contextBridge: {} });
@@ -308,6 +308,14 @@ const syncedStorage = (async () => {
   run('var heard = []; chrome.runtime.onStartup.addListener(() => heard.push("start")); chrome.runtime.onInstalled.addListener((d) => heard.push(JSON.stringify(d)))');
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(run('heard.join()'), 'start,{"reason":"chrome_update"}');
+  // What Vio does not have must not stop an extension that only mentions it.
+  run = extensionPage(3, null, { omnibox: { keyword: 'x' }, permissions: ['declarativeContent', 'contextMenus'] });
+  run('chrome.omnibox.onInputEntered.addListener(() => {})');
+  run(`var did = 0; const C = chrome.declarativeContent;
+    C.onPageChanged.removeRules(undefined, () => C.onPageChanged.addRules([{ conditions: [new C.PageStateMatcher({ css: ['a'] })], actions: [new C.ShowAction()] }], () => did++))`);
+  assert.equal(run('did'), 1);
+  assert.equal(run('chrome.contextMenus.ContextType.SELECTION + chrome.contextMenus.ItemType.CHECKBOX'), 'selectioncheckbox');
+  assert.equal(extensionPage(3)('typeof chrome.omnibox'), 'undefined');
   run = extensionPage(3, { startup: true });
   run('var heard = []; chrome.runtime.onStartup.addListener(() => heard.push("start")); chrome.runtime.onInstalled.addListener(() => heard.push("no"))');
   await new Promise((r) => setTimeout(r, 5));

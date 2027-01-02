@@ -132,7 +132,12 @@ function addChromeApis(deps) {
   wrap('tabs.update', async (ext, run, ...args) => {
     const { pinned, highlighted, ...asked } = args.at(-1) || {};
     if (highlighted) asked.active = true;
-    const row = await run(...args.slice(0, -1), asked);
+    // Chrome answers at once, the library when the new page is there.
+    const answer = run(...args.slice(0, -1), asked);
+    const tab = tabOf(typeof args[0] === 'number' ? args[0] : null);
+    const soon = new Promise((done) => setTimeout(done, 100, null));
+    answer.catch(() => {});
+    const row = (await Promise.race([answer, soon])) || { ...details(tab), pendingUrl: asked.url };
     if (!row || typeof pinned !== 'boolean') return shown(ext, fresh(row));
     tellWindow(store.getTabById(row.id), 'pin', pinned);
     return shown(ext, { ...fresh(row), pinned });
@@ -170,6 +175,19 @@ function addChromeApis(deps) {
   wrap('windows.getAll', async (ext, run, ...args) =>
     (await run(...args)).map((row) => windowRow(ext, row)),
   );
+  wrap('windows.update', async (ext, run, id, asked = {}) => {
+    const row = await run(id, asked);
+    const win = row && store.getWindowById(row.id);
+    if (!win) return row;
+    const sizes = { x: asked.left, y: asked.top, width: asked.width, height: asked.height };
+    const given = Object.entries(sizes).filter(([, value]) => Number.isFinite(value));
+    if (given.length) win.setBounds({ ...win.getBounds(), ...Object.fromEntries(given) });
+    if (asked.state === 'fullscreen') win.setFullScreen(true);
+    else if (asked.state) win.setFullScreen(false);
+    if (asked.focused) win.focus();
+    if (asked.drawAttention) win.flashFrame(true);
+    return windowRow(ext, row);
+  });
   wrap('windows.create', async (ext, run, asked = {}) => {
     const row = await run(asked);
     // Extensions go straight for the first tab of the window they got.
