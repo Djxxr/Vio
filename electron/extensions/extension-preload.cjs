@@ -61,6 +61,28 @@
       'windows',
     ];
 
+    // An extension may use these only after the user agreed, and it looks for the name to know. With the name
+    // there and every call refused, it stopped in the middle of its work.
+    const OPTIONAL = [
+      'bookmarks',
+      'contextMenus',
+      'cookies',
+      'declarativeContent',
+      'downloads',
+      'fontSettings',
+      'history',
+      'management',
+      'notifications',
+      'privacy',
+      'search',
+      'sessions',
+      'tabCapture',
+      'tabGroups',
+      'topSites',
+      'webNavigation',
+      'webRequest',
+    ];
+
     // Before e-c-e puts the local storage in its place.
     const nativeSync = globalThis.chrome?.storage?.sync;
 
@@ -790,10 +812,40 @@
       } catch (err) {
         console.error(err);
       }
-      const mv2 = chrome.runtime?.getManifest?.().manifest_version === 2;
+      const manifest = chrome.runtime?.getManifest?.() || {};
+      const mv2 = manifest.manifest_version === 2;
       const browser = mv2 ? Object.create(null) : globalThis.browser || {};
       if (mv2) Object.defineProperty(browser, 'runtime', { value: undefined });
+      const given = new Set(manifest.permissions || []);
+      const hidden = OPTIONAL.filter(
+        (name) =>
+          name in chrome && manifest.optional_permissions?.includes(name) && !given.has(name),
+      );
+      if (hidden.length) {
+        const give = (list) => (list || []).forEach((p) => given.add(p));
+        chrome.permissions?.onAdded?.addListener((more) => give(more?.permissions));
+        const ask = chrome.permissions?.request;
+        if (ask)
+          Object.defineProperty(chrome.permissions, 'request', {
+            value: (asked, done) => {
+              const answer = Promise.resolve(ask(asked)).then((yes) => {
+                if (yes) give(asked?.permissions);
+                return yes;
+              });
+              if (!done) return answer;
+              answer.then(done, () => done(false));
+            },
+            configurable: true,
+          });
+      }
+      for (const name of hidden) {
+        const api = chrome[name];
+        const open = { get: () => (given.has(name) ? api : undefined), configurable: true };
+        Object.defineProperty(chrome, name, open);
+        Object.defineProperty(browser, name, open);
+      }
       for (const name of Object.keys(chrome)) {
+        if (hidden.includes(name)) continue;
         if (CHANGED.includes(name)) {
           const locked = {
             value: chrome[name],

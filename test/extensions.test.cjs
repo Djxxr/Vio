@@ -350,6 +350,11 @@ const syncedStorage = (async () => {
   assert.equal(run('did'), 1);
   assert.equal(run('chrome.contextMenus.ContextType.SELECTION + chrome.contextMenus.ItemType.CHECKBOX'), 'selectioncheckbox');
   assert.equal(extensionPage(3)('typeof chrome.omnibox'), 'undefined');
+  // What the user has not agreed to yet is not there. An extension looks for the name to know.
+  run = extensionPage(3, null, { permissions: ['tabs'], optional_permissions: ['tabGroups', 'bookmarks'] });
+  assert.equal(run('typeof chrome.tabGroups + typeof browser.tabGroups + typeof chrome.bookmarks'), 'undefinedundefinedundefined');
+  run = extensionPage(3, null, { permissions: ['tabs', 'tabGroups'], optional_permissions: ['bookmarks'] });
+  assert.equal(run('chrome.tabGroups.TAB_GROUP_ID_NONE + typeof chrome.bookmarks'), '-1undefined');
   run = extensionPage(3, { startup: true });
   run('var heard = []; chrome.runtime.onStartup.addListener(() => heard.push("start")); chrome.runtime.onInstalled.addListener(() => heard.push("no"))');
   await new Promise((r) => setTimeout(r, 5));

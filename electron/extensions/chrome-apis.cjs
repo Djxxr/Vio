@@ -429,9 +429,15 @@ function addChromeApis(deps) {
     permissions: permissionsOf(extension),
     origins: allowedHosts(extension),
   }));
-  handle('permissions.request', ({ extension }, asked) =>
-    deps.requestPermissions(extension, asked || {}),
-  );
+  handle('permissions.request', async ({ extension }, asked) => {
+    const had = [...permissionsOf(extension), ...allowedHosts(extension)];
+    const yes = await deps.requestPermissions(extension, asked || {});
+    const fresh = (list) => (list || []).filter((p) => !had.includes(p));
+    const added = { permissions: fresh(asked?.permissions), origins: fresh(asked?.origins) };
+    if (yes && (added.permissions.length || added.origins.length))
+      router.sendEvent(extension.id, 'permissions.onAdded', added);
+    return yes;
+  });
   handle('permissions.remove', ({ extension }, asked) =>
     deps.removePermissions(extension, asked || {}),
   );
