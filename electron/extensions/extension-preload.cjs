@@ -546,19 +546,16 @@
           'search',
           'create',
           'update',
+          'move',
           'remove',
+          'removeTree',
         ]) {
           members[name] = method(`bookmarks.${name}`);
         }
-        for (const name of [
-          'onCreated',
-          'onRemoved',
-          'onChanged',
-          'onMoved',
-          'onChildrenReordered',
-        ]) {
+        for (const name of ['onCreated', 'onRemoved', 'onChanged', 'onMoved'])
+          members[name] = eventNamed(`bookmarks.${name}`);
+        for (const name of ['onChildrenReordered', 'onImportBegan', 'onImportEnded'])
           members[name] = unused();
-        }
         fill('bookmarks', members);
       }
       if (may.includes('sessions')) {

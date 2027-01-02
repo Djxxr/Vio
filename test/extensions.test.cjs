@@ -121,7 +121,7 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
   };
   const session = { extensions: { getExtension: (id) => ({ id, manifest: { permissions: id === 'a' ? ['webNavigation'] : [] } }) } };
   const { addChromeApis } = require('../electron/extensions/chrome-apis.cjs');
-  addChromeApis({ api: { ctx: { router, store: deep, session }, api: deep }, tellWindow() {}, tabPlace() {}, history: deep, bookmarks: deep, downloads: deep, bookmarksChanged: deep, guardPage() {} });
+  addChromeApis({ api: { ctx: { router, store: deep, session }, api: deep }, tellWindow() {}, tabPlace() {}, history: deep, bookmarks: { BAR_ID: 'bar', OTHER_ID: 'other' }, downloads: deep, bookmarksChanged: deep, guardPage() {} });
   router.broadcastEvent('webNavigation.onCreatedNavigationTarget', { sourceTabId: 4, tabId: 4 });
   assert.deepEqual(sent, []);
   router.broadcastEvent('webNavigation.onCreatedNavigationTarget', { sourceTabId: 4, tabId: 5 });
@@ -171,6 +171,45 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
       ['a', 'onSendHeaders', 'xmlhttprequest', 'Accept'],
       ['b', 'onSendHeaders', 'xmlhttprequest', 'Cookie,Accept'],
     ]);
+  }
+
+  // Bookmarks: the main folders have the names of Chrome, and every change is told once.
+  {
+    let data = { folders: [{ id: 'other', title: 'O' }, { id: 'bar', title: 'B' }], bookmarks: [] };
+    let changed;
+    const api = {};
+    const heard = [];
+    require('../electron/extensions/bookmarks-api.cjs').addBookmarks({
+      handle: (name, fn) => (api[name.split('.')[1]] = (...args) => fn({}, ...args)),
+      router: { listeners: new Map([['bookmarks.onMoved', [1]]]), broadcastEvent: (name, id, more) => heard.push(`${name.split('.')[1]} ${more.parentId ?? more.title}`) },
+      bookmarks: {
+        BAR_ID: 'bar',
+        OTHER_ID: 'other',
+        getAll: () => data,
+        watch: (fn) => (changed = fn),
+        replaceAll: (next) => {
+          const before = data;
+          data = JSON.parse(JSON.stringify(next));
+          changed(before, data);
+        },
+      },
+      bookmarksChanged() {},
+    });
+    assert.deepEqual(api.getTree()[0].children.map((c) => c.id), ['1', '2']);
+    const f = api.create({ parentId: '1', title: 'F' });
+    const a = api.create({ parentId: f.id, title: 'A', url: 'https://a.pl/' });
+    const b = api.create({ title: 'B', url: 'https://b.pl/' });
+    assert.deepEqual([f.parentId, a.parentId, b.parentId], ['1', f.id, '2']);
+    assert.equal(data.folders.find((x) => x.id === f.id).parentId, 'bar');
+    assert.equal(api.move(b.id, { parentId: f.id, index: 0 }).index, 0);
+    assert.deepEqual(api.getChildren(f.id).map((x) => x.title), ['B', 'A']);
+    assert.throws(() => api.move(f.id, { parentId: f.id }), /itself/);
+    assert.throws(() => api.remove(f.id), /non-empty/);
+    assert.throws(() => api.removeTree('1'), /root/);
+    api.update(a.id, { title: 'A2' });
+    api.removeTree(f.id);
+    assert.deepEqual(data.bookmarks, []);
+    assert.deepEqual(heard, ['onCreated 1', `onCreated ${f.id}`, 'onCreated 2', `onMoved ${f.id}`, 'onChanged A2', 'onRemoved 1']);
   }
 
   // As in Chrome: a loading page comes with its new address, once, and never with the old one.

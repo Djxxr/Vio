@@ -4,6 +4,7 @@ const { randomUUID } = require('node:crypto');
 const { webContents } = require('electron');
 const tabCapture = require('./tab-capture.cjs');
 const { covers } = require('./match-patterns.cjs');
+const { addBookmarks } = require('./bookmarks-api.cjs');
 const { allowedHosts, hasPermission, mayReach, permissionsOf } = require('./site-access.cjs');
 
 const WINDOW_CURRENT = -2;
@@ -597,7 +598,7 @@ function addChromeApis(deps) {
         .map((v) => ({ url: v.url, title: v.title || v.url })),
     needs('topSites'),
   );
-  addBookmarks({ handle, bookmarks, bookmarksChanged });
+  addBookmarks({ handle, router, bookmarks, bookmarksChanged });
 
   handle('sessions.getRecentlyClosed', () => [], needs('sessions'));
   handle('sessions.restore', () => void tellWindow(visibleTab(), 'reopen'), needs('sessions'));
@@ -722,115 +723,5 @@ const chromeState = (state) =>
 
 const cookieUrl = (c) =>
   `${c.secure ? 'https' : 'http'}://${String(c.domain || '').replace(/^\./, '')}${c.path || '/'}`;
-
-function addBookmarks({ handle, bookmarks, bookmarksChanged }) {
-  const { BAR_ID, OTHER_ID } = bookmarks;
-  const permission = { permission: 'bookmarks' };
-  const parentOf = (x) => x.folderId ?? x.parentId ?? OTHER_ID;
-  const isRoot = (f) => f.id === BAR_ID || f.id === OTHER_ID;
-  const leaf = (b, index) => ({
-    id: b.id,
-    parentId: parentOf(b),
-    index,
-    title: b.title,
-    url: b.url,
-    dateAdded: b.createdAt,
-  });
-  const folder = (data, f, index, deep) => ({
-    id: f.id,
-    parentId: isRoot(f) ? '0' : parentOf(f),
-    index,
-    title: f.title,
-    ...(deep ? { children: children(data, f.id, true) } : {}),
-  });
-  function children(data, id, deep) {
-    if (id === '0') return data.folders.filter(isRoot).map((f, i) => folder(data, f, i, deep));
-    const folders = data.folders.filter((f) => !isRoot(f) && parentOf(f) === id);
-    const items = data.bookmarks.filter((b) => parentOf(b) === id);
-    return [
-      ...folders.map((f, i) => folder(data, f, i, deep)),
-      ...items.map((b, i) => leaf(b, folders.length + i)),
-    ];
-  }
-  const root = (data, deep) => ({
-    id: '0',
-    title: '',
-    ...(deep ? { children: children(data, '0', true) } : {}),
-  });
-  const node = (data, id, deep) => {
-    if (id === '0') return root(data, deep);
-    const f = data.folders.find((x) => x.id === id);
-    if (f) return folder(data, f, 0, deep);
-    const b = data.bookmarks.find((x) => x.id === id);
-    if (!b) throw new Error("Can't find bookmark for id.");
-    return leaf(b, 0);
-  };
-  const save = (data) => {
-    bookmarks.replaceAll(data);
-    bookmarksChanged();
-  };
-  const copy = () => {
-    const { bookmarks: b, folders } = bookmarks.getAll();
-    return { bookmarks: [...b], folders: [...folders] };
-  };
-  const all = (data) => data.bookmarks.map((b) => leaf(b, 0));
-  const methods = {
-    getTree: () => [root(copy(), true)],
-    getSubTree: (id) => [node(copy(), id, true)],
-    getChildren: (id) => children(copy(), id, false),
-    get: (ids) => [ids].flat().map((id) => node(copy(), id, false)),
-    getRecent: (n) =>
-      all(copy())
-        .sort((a, b) => b.dateAdded - a.dateAdded)
-        .slice(0, n),
-    search: (query) => {
-      const text = String(typeof query === 'string' ? query : query?.query || '').toLowerCase();
-      return all(copy()).filter(
-        (b) =>
-          (!text || `${b.title} ${b.url}`.toLowerCase().includes(text)) &&
-          (!query?.url || b.url === query.url) &&
-          (!query?.title || b.title === query.title),
-      );
-    },
-    create: ({ parentId, title = '', url } = {}) => {
-      if (url && !/^(https?|file|ftp|about|chrome-extension):/i.test(url))
-        throw new Error('Invalid URL.');
-      const data = copy();
-      const id = require('node:crypto').randomUUID();
-      const parent = data.folders.some((f) => f.id === parentId) ? parentId : OTHER_ID;
-      if (url) data.bookmarks.push({ id, title, url, folderId: parent, createdAt: Date.now() });
-      else data.folders.push({ id, title, parentId: parent });
-      save(data);
-      return node(data, id, false);
-    },
-    update: (id, { title, url } = {}) => {
-      const data = copy();
-      const change = (x) =>
-        x.id === id
-          ? { ...x, ...(title != null ? { title } : {}), ...(url && x.url ? { url } : {}) }
-          : x;
-      node(data, id, false);
-      data.bookmarks = data.bookmarks.map(change);
-      data.folders = data.folders.map((f) => (isRoot(f) ? f : change(f)));
-      save(data);
-      return node(data, id, false);
-    },
-    remove: (id) => {
-      const data = copy();
-      if (
-        data.folders.some((f) => f.id === id) &&
-        (isRoot({ id }) || children(data, id, false).length)
-      ) {
-        throw new Error("Can't remove non-empty folder (use recursive to force).");
-      }
-      data.bookmarks = data.bookmarks.filter((b) => b.id !== id);
-      data.folders = data.folders.filter((f) => f.id !== id);
-      save(data);
-    },
-  };
-  for (const [name, fn] of Object.entries(methods)) {
-    handle(`bookmarks.${name}`, (_event, ...args) => fn(...args), permission);
-  }
-}
 
 module.exports = { addChromeApis };

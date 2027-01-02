@@ -96,12 +96,16 @@ function getAll() {
   return { ok: true, bookmarks: s.bookmarks, folders: s.folders };
 }
 
+const watchers = new Set();
+
 function replaceAll(payload) {
   const s = load();
+  const before = { bookmarks: s.bookmarks, folders: s.folders };
   if (Array.isArray(payload?.bookmarks)) s.bookmarks = payload.bookmarks;
   if (Array.isArray(payload?.folders)) s.folders = payload.folders;
   store = ensureDefaults(s);
   scheduleFlush();
+  for (const tell of watchers) tell(before, { bookmarks: store.bookmarks, folders: store.folders });
   return getAll();
 }
 
@@ -133,6 +137,8 @@ function _setRootForTests(dir) {
 module.exports = {
   getAll,
   replaceAll,
+  /** `tell(before, after)` with every change. */
+  watch: (tell) => void watchers.add(tell),
   migrateFromLegacy,
   flushNow,
   load,
