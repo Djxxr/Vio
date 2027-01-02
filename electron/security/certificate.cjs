@@ -1,7 +1,6 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
 const { dataFile } = require('../lib/data-file.cjs');
 const { writeAtomicSync } = require('../lib/atomic-write.cjs');
 const { app } = require('electron');
