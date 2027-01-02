@@ -106,6 +106,28 @@ for (const [contextIsolated, quiet] of [[true, true], [false, false]]) {
   assert.equal(page.console.log !== log, quiet);
 }
 
+// Extensions hear of a tab opened by a page only when there is one, and only with the right permission.
+{
+  const sent = [];
+  const deep = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.iterator ? [][Symbol.iterator].bind([]) : k === 'then' ? undefined : deep), apply: () => deep });
+  const router = {
+    handlers: new Map(),
+    listeners: new Map(['onCreatedNavigationTarget', 'onCommitted'].map((n) => [`webNavigation.${n}`, [{ extensionId: 'a' }, { extensionId: 'b' }]])),
+    handle() {},
+    broadcastEvent() {},
+    onExtensionMessage() {},
+    sendEvent: (id, name) => sent.push(`${id} ${name}`),
+  };
+  const session = { extensions: { getExtension: (id) => ({ id, manifest: { permissions: id === 'a' ? ['webNavigation'] : [] } }) } };
+  const { addChromeApis } = require('../electron/extensions/chrome-apis.cjs');
+  addChromeApis({ api: { ctx: { router, store: deep, session }, api: deep }, tellWindow() {}, tabPlace() {}, history: deep, bookmarks: deep, downloads: deep, bookmarksChanged: deep, guardPage() {} });
+  router.broadcastEvent('webNavigation.onCreatedNavigationTarget', { sourceTabId: 4, tabId: 4 });
+  assert.deepEqual(sent, []);
+  router.broadcastEvent('webNavigation.onCreatedNavigationTarget', { sourceTabId: 4, tabId: 5 });
+  router.broadcastEvent('webNavigation.onCommitted', { tabId: 4 });
+  assert.deepEqual(sent, ['a webNavigation.onCreatedNavigationTarget', 'a webNavigation.onCommitted']);
+}
+
 (async () => {
   await unzip(pack('a.zip', { 'x/manifest.json': '{}', 'x/deep/a.txt': 'zażółć'.repeat(500) }), path.join(root, 'a'));
   assert.equal(fs.readFileSync(path.join(root, 'a/x/deep/a.txt'), 'utf8'), 'zażółć'.repeat(500));
