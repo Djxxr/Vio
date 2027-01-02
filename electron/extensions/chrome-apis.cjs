@@ -81,12 +81,59 @@ function addChromeApis(deps) {
   );
   // The library keeps what it once wrote down: a tab in front in one window made the tabs in front of all
   // others look like hidden ones, and the place and the pin were never there.
+  // When Vio shows a page of its own (the start page, the settings), the page behind it is not the one in
+  // front. Extensions get a new tab in its place, like in Chrome. Without it they showed and changed the
+  // page that nobody sees.
+  const homes = new Map();
+  const HOME_ID = 2_000_000_000;
+  const homeTab = (win) => {
+    const [width, height] = win.getSize();
+    return {
+      id: HOME_ID + win.id,
+      windowId: win.id,
+      index: [...store.tabs].filter((t) => store.tabToWindow.get(t) === win).length,
+      url: 'chrome://newtab/',
+      title: 'New Tab',
+      status: 'complete',
+      active: true,
+      highlighted: true,
+      selected: true,
+      pinned: false,
+      audible: false,
+      discarded: false,
+      autoDiscardable: true,
+      frozen: false,
+      incognito: false,
+      groupId: -1,
+      mutedInfo: { muted: false },
+      width,
+      height,
+    };
+  };
+  const homeTabs = () =>
+    [...homes.values()].filter((win) => !win.isDestroyed()).map((win) => homeTab(win));
+  const currentId = () => {
+    const ids = [...homes.values()].filter((w) => !w.isDestroyed());
+    return ids.find((w) => w.isFocused())?.id ?? windowOf(WINDOW_CURRENT)?.id ?? ids.at(-1)?.id;
+  };
+  /** `tab`: the page in front of the window, null: a page of Vio. */
+  const setFront = (win, tab) => {
+    const told = (tabId) => router.broadcastEvent('tabs.onActivated', { tabId, windowId: win.id });
+    if (!tab && !homes.has(win.id)) {
+      homes.set(win.id, win);
+      win.once('closed', () => homes.delete(win.id));
+      told(HOME_ID + win.id);
+    } else if (tab && homes.delete(win.id) && store.getActiveTabFromWindow(win) === tab) {
+      told(tab.id);
+    }
+  };
   const fresh = (info) => {
     const tab = info?.id > 0 && store.getTabById(info.id);
     if (!tab) return info;
     const place = tabPlace(tab.id);
     const win = store.tabToWindow.get(tab);
-    const active = Boolean(win) && store.getActiveTabFromWindow(win)?.id === tab.id;
+    const active =
+      Boolean(win) && !homes.has(win.id) && store.getActiveTabFromWindow(win)?.id === tab.id;
     return {
       ...info,
       index: place?.index ?? info.index,
@@ -125,6 +172,8 @@ function addChromeApis(deps) {
     });
   });
   wrap('tabs.get', async (ext, run, tabId) => {
+    const home = homeTabs().find((t) => t.id === tabId);
+    if (home) return home;
     tabOf(tabId);
     return shown(ext, fresh(await run(tabId)));
   });
@@ -132,6 +181,15 @@ function addChromeApis(deps) {
   wrap('tabs.update', async (ext, run, ...args) => {
     const { pinned, highlighted, ...asked } = args.at(-1) || {};
     if (highlighted) asked.active = true;
+    // The tab in front goes somewhere, and it is not the page behind the start page.
+    const home = homeTabs().find((t) =>
+      typeof args[0] === 'number' ? t.id === args[0] : t.windowId === currentId(),
+    );
+    if (home && !asked.url) return home;
+    if (home) {
+      const open = router.handlers.get('tabs.create').callback;
+      return open({ extension: ext }, { url: asked.url, windowId: home.windowId });
+    }
     // Chrome answers at once, the library when the new page is there.
     const answer = run(...args.slice(0, -1), asked);
     const tab = tabOf(typeof args[0] === 'number' ? args[0] : null);
@@ -150,8 +208,17 @@ function addChromeApis(deps) {
     const own = ['active', 'highlighted', 'pinned', 'index'].filter((k) => rest[k] != null);
     const wanted = own.map((key) => [key, rest[key]]);
     for (const key of own) delete rest[key];
-    const here = windowOf(WINDOW_CURRENT)?.id;
-    const rows = inOrder(await run(rest)).filter(
+    const here = currentId();
+    if (rest.windowId === WINDOW_CURRENT) rest.windowId = here;
+    const plain = !rest.url && !rest.title && !rest.audible && !rest.muted;
+    const extra = homeTabs().filter(
+      (t) =>
+        plain &&
+        (rest.status ?? t.status) === t.status &&
+        (rest.windowId ?? t.windowId) === t.windowId &&
+        (rest.groupId ?? t.groupId) === t.groupId,
+    );
+    const rows = [...inOrder(await run(rest)), ...extra].filter(
       (t) =>
         wanted.every(([key, value]) => t[key] === value) &&
         [currentWindow, lastFocusedWindow].every(
@@ -165,7 +232,8 @@ function addChromeApis(deps) {
   const windowRow = (ext, row) => {
     const win = row && store.getWindowById(row.id);
     const now = win ? api.api.windows.createWindowDetails(win) : row;
-    return now && { ...now, tabs: inOrder(now.tabs || []).map((t) => shown(ext, t)) };
+    const tabs = inOrder(now?.tabs || []).map((t) => shown(ext, t));
+    return now && { ...now, tabs: [...tabs, ...homeTabs().filter((t) => t.windowId === now.id)] };
   };
   for (const name of ['windows.get', 'windows.getCurrent', 'windows.getLastFocused']) {
     wrap(name, async (ext, run, ...args) =>
@@ -373,7 +441,7 @@ function addChromeApis(deps) {
   const needs = (permission) => ({ permission });
 
   handle('tabs.captureVisibleTab', async ({ extension }, windowId, options) => {
-    const tab = visibleTab(windowId);
+    const tab = homes.has(windowId > 0 ? windowId : currentId()) ? null : visibleTab(windowId);
     if (!tab || tab.getType() !== 'webview') throw new Error('No active web contents to capture');
     if (!mayReach(extension, tab.getURL()) && !clickedHere(extension, tab)) {
       throw new Error("Either the '<all_urls>' or 'activeTab' permission is required.");
@@ -627,7 +695,7 @@ function addChromeApis(deps) {
       return answer;
     });
 
-  return { handle, each, after, noteClick, clickedHere, visibleTab };
+  return { handle, each, after, setFront, noteClick, clickedHere, visibleTab };
 }
 
 const WORLD = 4000;

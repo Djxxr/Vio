@@ -1131,7 +1131,8 @@ declare global {
           tabId?: number;
         }) => void,
       ) => () => void;
-      extensionsSelectTab: (webContentsId: number) => Promise<{ ok: boolean }>;
+      /** The page in front. `null`: a page of Vio itself. */
+      extensionsSelectTab: (webContentsId: number | null) => Promise<{ ok: boolean }>;
       onExtensionsInstallAsk: (
         cb: (payload: {
           askId: string;

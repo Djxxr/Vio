@@ -17,6 +17,7 @@ import { tabFromDetached } from '../lib/tabTearOff';
 import { EXT_PANEL, extPanelKey, panelForPage } from '../store/uiSlice';
 import { HOME_URL, isTabGroupColor, searchUrl, useStore } from '../store';
 import { openBeside } from '../lib/openBeside';
+import { isInternalPageUrl } from '../lib/tabNavigate';
 
 export type PermAsk = {
   askId: string;
@@ -136,10 +137,14 @@ export function useIpcEvents({
     void window.shell?.setLightSites?.(shellSettings.lightSites);
   }, [shellSettings.lightSites]);
 
+  const ownPage = useStore((s) =>
+    isInternalPageUrl(s.tabs.find((x) => x.id === s.activeId)?.url || ''),
+  );
   useEffect(() => {
     const wcId = guestWc[activeId];
-    if (typeof wcId === 'number') void window.shell?.extensionsSelectTab?.(wcId);
-  }, [activeId, guestWc]);
+    if (ownPage) void window.shell?.extensionsSelectTab?.(null);
+    else if (typeof wcId === 'number') void window.shell?.extensionsSelectTab?.(wcId);
+  }, [activeId, guestWc, ownPage]);
 
   const frontPageId = guestWc[activeId] ?? null;
   const setFrontPage = useStore((s) => s.setFrontPage);

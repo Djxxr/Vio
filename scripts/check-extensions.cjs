@@ -335,7 +335,16 @@ async function test(name, id, lines) {
         `JSON.stringify(${JSON.stringify(mentioned(dir))}.filter((n)=>{const [a,b]=n.split('.');try{return !(b in (chrome[a]||{}))}catch{return true}}))`,
       );
       say('needs, not there:', missing);
-      if (name === 'OneTab') say('tabs and windows:', await w.ev(TABS_LIKE_CHROME).catch(String));
+      if (name === 'OneTab') {
+        say('tabs and windows:', await w.ev(TABS_LIKE_CHROME).catch(String));
+        // The start page is in front now, and not the page behind it.
+        await app.ev("document.querySelector('.tab-add').click()");
+        await cdp.sleep(800);
+        const front = 'chrome.tabs.query({ active: true, currentWindow: true })';
+        say('on the start page:', await w.ev(`${front}.then((t) => t.map((x) => x.url).join())`));
+        await app.ev("document.querySelector('.tab.active .tab-x').click()");
+        await cdp.sleep(800);
+      }
       w.close();
     } else if (manifest.background) {
       say('BACKGROUND NOT RUNNING');

@@ -1400,12 +1400,19 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
   );
   ipcMain.handle(
     'shell:extensions-select-tab',
-    wrapApp((_e, webContentsId) => {
+    wrapApp((e, webContentsId) => {
       try {
         const { webContents } = require('electron');
+        const win = windowOf(e);
+        if (webContentsId == null) {
+          if (!chromeApis) homesAtStart.add(win);
+          else if (win && isNormalWindow?.(win)) chromeApis.setFront(win, null);
+          return { ok: true };
+        }
         const wc = webContents.fromId(Number(webContentsId));
         if (wc && !wc.isDestroyed() && chromeExtApi && wc.session === mainSession()) {
           noteTab('selectTab', wc);
+          if (win) chromeApis?.setFront(win, wc);
           return { ok: true };
         }
       } catch (err) {
@@ -1436,6 +1443,8 @@ const tabPlaces = new Map();
 let openUrlHandler = null;
 let getMainWindow = null;
 let isNormalWindow = null;
+// Windows that showed a page of Vio before extensions were there.
+const homesAtStart = new Set();
 
 function tabWindow(windowId) {
   const { BrowserWindow } = require('electron');
@@ -1596,6 +1605,9 @@ function initChromeApi(opts = {}) {
       requestPermissions: askExtensionPermissions,
       removePermissions: dropExtensionPermissions,
     });
+    for (const win of homesAtStart)
+      if (win && !win.isDestroyed() && isNormalWindow?.(win)) chromeApis.setFront(win, null);
+    homesAtStart.clear();
     keptMenus = createKeptMenus({ menus: chromeExtApi.api.contextMenus.menus });
     for (const name of ['create', 'update', 'remove', 'removeAll']) {
       chromeApis.after(`contextMenus.${name}`, (ext) => {
