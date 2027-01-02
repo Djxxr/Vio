@@ -113,12 +113,20 @@ function addChromeApis(deps) {
   };
   const homeTabs = () =>
     [...homes.values()].filter((win) => !win.isDestroyed()).map((win) => homeTab(win));
-  const currentId = () => {
-    const ids = [...homes.values()].filter((w) => !w.isDestroyed());
-    return ids.find((w) => w.isFocused())?.id ?? windowOf(WINDOW_CURRENT)?.id ?? ids.at(-1)?.id;
+  // The library forgets a window that has no page. The window of an extension on top does not count.
+  let lastUsed = null;
+  const noticed = new WeakSet();
+  const notice = (win) => {
+    if (noticed.has(win)) return;
+    noticed.add(win);
+    if (!lastUsed || win.isFocused()) lastUsed = win;
+    win.on('focus', () => (lastUsed = win));
   };
+  const currentId = () =>
+    lastUsed && !lastUsed.isDestroyed() ? lastUsed.id : windowOf(WINDOW_CURRENT)?.id;
   /** `tab`: the page in front of the window, null: a page of Vio. */
   const setFront = (win, tab) => {
+    notice(win);
     const told = (tabId) => router.broadcastEvent('tabs.onActivated', { tabId, windowId: win.id });
     if (!tab && !homes.has(win.id)) {
       homes.set(win.id, win);
