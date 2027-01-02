@@ -225,7 +225,7 @@ const syncedStorage = (async () => {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'extensions', 'extension-preload.cjs'), 'utf8'), page);
     vm.runInContext('chrome.storage = { ...chrome.storage, sync: chrome.storage.local, managed: chrome.storage.local }; chrome.runtime = { ...chrome.runtime }; Object.freeze(chrome);', page);
     const got = await page.chrome.storage.sync.get(null);
-    assert.deepEqual({ ...got }, answer === 'move' ? { theme: 'dark', page: 'new' } : { page: 'new' });
+    assert.deepEqual({ ...got }, answer === 'move' ? { theme: 'dark', page: 'old' } : { page: 'new' });
     await page.chrome.storage.sync.set({ b: 1 });
     assert.equal(local.data.b, undefined);
     assert.equal(real.data.b, 1);

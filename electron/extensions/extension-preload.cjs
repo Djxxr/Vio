@@ -292,10 +292,14 @@
           try {
             const [old, now] = [await chrome.storage.local.get(null), await nativeSync.get(null)];
             const moved = {};
-            let room = 80_000;
-            for (const [key, value] of Object.entries(old).slice(0, 400)) {
-              const size = new TextEncoder().encode(key + JSON.stringify(value)).length;
-              if (key in now || size > 8000 || size > room) continue;
+            const bytes = (data) => new TextEncoder().encode(JSON.stringify(data)).length;
+            let room = 90_000 - bytes(now);
+            // Settings are small, and what is big is mostly a cache.
+            const sized = Object.entries(old)
+              .map((entry) => [bytes(entry), ...entry])
+              .sort((a, b) => a[0] - b[0]);
+            for (const [size, key, value] of sized.slice(0, 400)) {
+              if (size > 8000 || size > room) break;
               room -= size;
               moved[key] = value;
             }
