@@ -929,7 +929,7 @@ html[data-density='compact'] #root .bookmarks-bar :is(button, .bookmarks-bar-ite
   display: flex;
   flex-direction: column;
   width: min(480px, 92vw);
-  min-height: 420px;
+  min-height: 444px;
   padding: 36px 32px 22px;
   background: var(--menu-bg);
   border: 1px solid var(--menu-border);
