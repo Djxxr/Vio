@@ -947,6 +947,23 @@ const EXTENSION_PAGE_PREFS = {
 const pageWindows = new Map();
 
 // Links from extension pages open as normal tabs, not as bare Electron windows.
+// Many popups are empty at first and fill themselves a moment later. Shown at once, they were a thin strip
+// that jumped open.
+const EMPTY_HEIGHT = 60;
+const EMPTY_MS = 250;
+function showWhenFilled(popup) {
+  const show = popup.show.bind(popup);
+  let late = false;
+  setTimeout(() => {
+    late = true;
+    if (popup.hidden && !popup.isDestroyed() && !popup.browserWindow.webContents.isLoading())
+      show();
+  }, EMPTY_MS);
+  popup.show = () => {
+    if (late || popup.browserWindow?.getBounds().height >= EMPTY_HEIGHT) show();
+  };
+}
+
 function wireExtensionWindow(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) openUrlHandler?.(url, { window: win.getParentWindow() });
@@ -1745,6 +1762,7 @@ function initChromeApi(opts = {}) {
           if (popup?.browserWindow && !popup.browserWindow.isDestroyed()) {
             popup.browserWindow.setBackgroundColor(extensionWindowBackground());
             wireExtensionWindow(popup.browserWindow);
+            showWhenFilled(popup);
             let guestId = null;
             try {
               const active = chromeExtApi.ctx?.store?.getActiveTabOfCurrentWindow?.();
