@@ -1885,12 +1885,10 @@ html:not([data-theme='paper']) .app-menu-popover {
   white-space: nowrap;
   color: var(--fg);
   font-size: 12.5px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: flex-start;
 }
 .app-menu-hint {
+  display: block;
+  margin-top: 2px;
   font-style: normal;
   font-size: 10.5px;
   color: var(--fg-3);
@@ -2014,8 +2012,9 @@ html:not([data-theme='paper']) .app-menu-seg button.on {
   top: 0;
   left: 0;
   z-index: 95;
-  width: 280px;
-  max-width: min(300px, 100vw - 16px);
+  width: max-content;
+  min-width: 280px;
+  max-width: min(360px, 100vw - 16px);
   max-height: min(420px, 100vh - 24px);
   overflow-x: hidden;
   overflow-y: auto;

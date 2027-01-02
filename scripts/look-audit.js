@@ -121,7 +121,8 @@
       !control &&
       el.scrollWidth > el.clientWidth + 1 &&
       /hidden|clip/.test(style.overflowX) &&
-      style.textOverflow !== 'ellipsis' &&
+      // Dots only appear in a block: a flex or grid box simply cuts its text.
+      (style.textOverflow !== 'ellipsis' || /flex|grid/.test(style.display)) &&
       !/\d/.test(style.webkitLineClamp)
     )
       report('text ends without dots');
