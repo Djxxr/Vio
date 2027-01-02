@@ -222,6 +222,13 @@ function addChromeApis(deps) {
   const tellCommitted = ({ tabId, url, frameId }) => {
     const tab = frameId === 0 && store.getTabById(tabId);
     if (!tab) return;
+    // The number on a button belongs to the page it was counted on.
+    const buttons = api.api.browserAction;
+    for (const button of buttons.actionMap.values()) {
+      if (!button.tabs[tabId]) continue;
+      delete button.tabs[tabId];
+      buttons.onUpdate();
+    }
     loading.set(tabId, '');
     router.broadcastEvent(
       'tabs.onUpdated',
