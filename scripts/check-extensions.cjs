@@ -412,6 +412,7 @@ async function test(name, id, lines) {
           const w = await watch(bg, errors, 'after the click', say);
           await shell(`extensionsOpenAction('${id}', {})`).catch(String);
           await cdp.sleep(4000);
+          say('its popup:', JSON.stringify(await w.ev('chrome.action.getPopup({})').catch(String)));
           say('after another click:', (await cdp.targets(port)).map((x) => x.url).join(' | '));
           w.close();
         }
