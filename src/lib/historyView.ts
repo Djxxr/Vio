@@ -41,6 +41,8 @@ export function hostOf(url: string): string {
 
 /** The same search on one engine has a new address each time: it counts as one entry. */
 function searchKey(url: string): string | null {
+  // Most of thousands of addresses end here, without being taken apart.
+  if (!url.includes('?')) return null;
   const p = formatUrlForDisplay(url);
   if (p.kind !== 'search' || !p.searchQuery) return null;
   return `${(p.searchEngine || '').toLowerCase()}::${p.searchQuery.toLowerCase()}`;

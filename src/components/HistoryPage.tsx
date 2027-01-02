@@ -58,9 +58,11 @@ export function HistoryPage({ onOpen, onOpenNewTab }: Props) {
   }, [q]);
 
   useEffect(() => {
+    if (!q) return void reload();
+    // While someone types, only the last letter asks.
     const timer = setTimeout(() => void reload(), 40);
     return () => clearTimeout(timer);
-  }, [reload]);
+  }, [reload, q]);
 
   useEffect(() => {
     setSelected(new Set());
