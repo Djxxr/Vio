@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { ChevronRight, Folder } from 'lucide-react';
+import { namelessTitle } from '../../lib/url-display';
 import { useT } from '../../i18n';
 import type { BookmarkEntry } from '../../lib/bookmarkTree';
 import { BookmarkFavicon } from './BookmarkFavicon';
@@ -69,7 +70,9 @@ export function FolderPanel({
       {entries.map((entry) => {
         const folder = entry.kind === 'folder';
         const key = folder ? entry.folder.id : entry.bookmark.id;
-        const title = folder ? entry.folder.title : entry.bookmark.title;
+        const title = folder
+          ? entry.folder.title
+          : entry.bookmark.title.trim() || namelessTitle(entry.bookmark.url);
         return (
           <button
             key={key}

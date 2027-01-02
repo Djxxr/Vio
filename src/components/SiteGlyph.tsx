@@ -20,5 +20,6 @@ function hostOf(url: string) {
 export function SiteGlyph({ url, label, size }: { url: string; label: string; size: number }) {
   const Glyph = GLYPHS[hostOf(url)];
   if (Glyph) return <Glyph size={size} strokeWidth={1.6} aria-hidden />;
-  return <>{(label.trim() || hostOf(url) || '?').charAt(0).toLocaleUpperCase()}</>;
+  // By sign and not by charAt: an emoji is two characters long, and half of it is a question mark.
+  return <>{[...(label.trim() || hostOf(url) || '?')][0].toLocaleUpperCase()}</>;
 }

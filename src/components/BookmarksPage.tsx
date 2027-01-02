@@ -201,7 +201,7 @@ function BookmarkRow({
         }}
       >
         <SiteIcon url={bookmark.url} label={bookmark.title} />
-        <span className="pg-ellipsis">{bookmark.title}</span>
+        <span className="pg-ellipsis">{bookmark.title.trim() || namelessTitle(bookmark.url)}</span>
         {showHost ? (
           <span className="bmk-host pg-ellipsis">{suggestDomainLabel(bookmark.url)}</span>
         ) : null}
@@ -506,7 +506,9 @@ export function BookmarksPage({ onOpen, onEditBookmark }: Props) {
                 <div className="bmk-row bmk-ghost">
                   <span className="bmk-open">
                     <SiteIcon url={dragged.url} label={dragged.title} />
-                    <span className="pg-ellipsis">{dragged.title}</span>
+                    <span className="pg-ellipsis">
+                      {dragged.title.trim() || namelessTitle(dragged.url)}
+                    </span>
                   </span>
                 </div>
               ) : null}
