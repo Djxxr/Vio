@@ -61,6 +61,13 @@ assert.equal(raw.dirtyExit, false, 'post-clean saveSnapshot must keep dirtyExit 
   assert.deepEqual(closed(), [['https://fourth.example/'], ['https://second.example/']]);
 }
 
+// What a window had open, for when its process dies.
+session.saveSnapshot({ tabs: [{ id: 'a', url: 'https://a.example/' }] });
+session.saveSecondary(3, { tabs: [{ id: 'b', url: 'https://b.example/' }, { id: 'o', url: 'http://x.onion/' }] });
+assert.deepEqual(session.lastTabs(null).tabs.map((t) => t.url), ['https://a.example/']);
+assert.deepEqual(session.lastTabs(3).tabs.map((t) => t.url), ['https://b.example/']);
+assert.equal(session.lastTabs(8), null);
+
 session._setRootForTests(null);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('session-clean-exit.test.cjs OK');

@@ -319,6 +319,13 @@ function saveSecondary(windowId, patch) {
   return { ok: true, count: Array.isArray(patch?.tabs) ? patch.tabs.length : 0, secondary: true };
 }
 
+/** What a window had open a moment ago. `null`: the main one, whose tabs are the saved session. */
+function lastTabs(windowId) {
+  if (windowId == null) return load();
+  const patch = secondary.get(windowId);
+  return patch ? normalize(patch) : null;
+}
+
 function dropSecondary(windowId) {
   if (secondary.delete(windowId)) noteOpenWindows();
 }
@@ -437,6 +444,7 @@ module.exports = {
   MAX_CLOSED,
   MAX_CLOSED_WINDOWS,
   load,
+  lastTabs,
   saveSnapshot,
   saveSecondary,
   dropSecondary,

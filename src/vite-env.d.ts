@@ -131,6 +131,8 @@ declare global {
       getWindowBoot: () => Promise<{
         mode: string;
         secondary?: boolean;
+        /** The tabs of this window from before its process died. */
+        recovered?: import('./lib/sessionBoot').SavedSession | null;
         partition?: string | null;
         restoreTabs?:
           | {

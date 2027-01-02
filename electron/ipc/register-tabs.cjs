@@ -52,6 +52,7 @@ function register(deps) {
         mode: meta.mode || 'normal',
         partition: meta.partition || null,
         restoreTabs: meta.restoreTabs || null,
+        recovered: meta.recovered || null,
         secondary: win !== getMainWindow(),
       };
     }),

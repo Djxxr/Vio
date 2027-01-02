@@ -73,6 +73,10 @@ function openTabsOfLastTime(
     .map((l) => l.trim())
     .filter(Boolean);
   if (boot?.mode !== 'private' && boot?.mode !== 'tor') {
+    if (boot?.recovered?.tabs?.length) {
+      restoreSession(boot.recovered);
+      return null;
+    }
     if (Array.isArray(boot?.restoreTabs) && boot.restoreTabs.length) {
       const tabs = boot.restoreTabs.map((t, i) =>
         pageTab({ ...t, navHistory: (t.navHistory as Tab['navHistory']) || null }, i === 0),

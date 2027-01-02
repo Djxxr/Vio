@@ -7,6 +7,7 @@ const splash = require('../splash/splash.cjs');
 const movedPage = require('./moved-page.cjs');
 const unsaved = require('./unsaved.cjs');
 const { reachable } = require('./window-place.cjs');
+const { recover } = require('./window-recovery.cjs');
 
 /**
  * BrowserWindow factory (moved from main.cjs).
@@ -135,6 +136,11 @@ function createCreateWindow(deps) {
       mode: bootMode,
       partition: privatePartition,
       restoreTabs: restoreTabs || null,
+    });
+    recover(bw, {
+      meta: () => windowMode.getWindowMeta(bw),
+      lastTabs: () => (bootMode === 'normal' ? appSession.lastTabs(bw === getMainWindow() ? null : windowId) : null),
+      quitting: getIsAppQuitting,
     });
     if (privatePartition) {
       try {

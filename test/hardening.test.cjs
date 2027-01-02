@@ -98,6 +98,26 @@ assert.equal(fuses.onlyLoadAppFromAsar, true);
   assert.equal(stopped, 1);
 }
 
+// ── A window whose process died loads again with its tabs, but not for ever ──
+{
+  let gone;
+  let loads = 0;
+  let quits = false;
+  const meta = {};
+  require('../electron/windows/window-recovery.cjs').recover(
+    { isDestroyed: () => false, webContents: { on: (_name, fn) => (gone = fn), reload: () => loads++ } },
+    { meta: () => meta, lastTabs: () => 'tabs', quitting: () => quits },
+  );
+  gone({}, { reason: 'clean-exit' });
+  quits = true;
+  gone({}, { reason: 'crashed' });
+  assert.equal(loads, 0);
+  quits = false;
+  for (let i = 0; i < 6; i++) gone({}, { reason: 'oom' });
+  assert.equal(loads, 3);
+  assert.equal(meta.recovered, 'tabs');
+}
+
 // ── A page from the disk cannot read other files ──
 (async () => {
   const seen = [];

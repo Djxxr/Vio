@@ -109,6 +109,18 @@ await start({
 });
 assert.deepEqual(urls(), ['https://moved.example/']);
 
+// A window whose process died gets its own tabs back, also when it would start with an empty one.
+useStore.setState((s) => ({ settings: { ...s.settings, startupMode: 'newtab' } }));
+const recovered = { ...saved, tabs: [{ id: 'z', url: 'https://was-open.example/', title: 'Z' }], activeId: 'z' };
+for (const secondary of [false, true]) {
+  await start({ saved, boot: { mode: 'normal', secondary, recovered, restoreTabs: [{ url: 'https://moved.example/' }] } });
+  assert.ok(urls().includes('https://was-open.example/'));
+  assert.ok(!urls().includes('https://moved.example/'));
+}
+await start({ saved, boot: { mode: 'private', recovered } });
+assert.deepEqual(urls(), [HOME_URL]);
+useStore.setState((s) => ({ settings: { ...s.settings, startupMode: 'session' } }));
+
 // Private and Tor windows neither ask for the saved tabs nor for the link.
 for (const kind of ['private', 'tor']) {
   window.shell.windowKind = kind;
