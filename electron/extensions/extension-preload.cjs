@@ -202,6 +202,8 @@
       };
       if (chrome.storage) replace('storage', { managed: noPolicy });
 
+      // A tab that is gone is an error, and not a tab without an address.
+      if (chrome.tabs?.get) replace('tabs', { get: method('tabs.get') });
       fill('tabs', {
         TAB_ID_NONE: -1,
         captureVisibleTab: method('tabs.captureVisibleTab', (win, options) =>

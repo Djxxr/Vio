@@ -78,41 +78,106 @@ function addChromeApis(deps) {
   handle('tabs.getCurrent', ({ sender }) =>
     typeof sender?.getURL === 'function' && store.tabs.has(sender) ? details(sender) : undefined,
   );
+  // The library keeps what it once wrote down: a tab in front in one window made the tabs in front of all
+  // others look like hidden ones, and the place and the pin were never there.
+  const fresh = (info) => {
+    const tab = info?.id > 0 && store.getTabById(info.id);
+    if (!tab) return info;
+    const place = tabPlace(tab.id);
+    const win = store.tabToWindow.get(tab);
+    const active = Boolean(win) && store.getActiveTabFromWindow(win)?.id === tab.id;
+    return {
+      ...info,
+      index: place?.index ?? info.index,
+      pinned: place?.pinned ?? false,
+      active,
+      highlighted: active,
+      selected: active,
+    };
+  };
+  const inOrder = (rows) => rows.map(fresh).sort((a, b) => a.index - b.index);
+  // A window reports its new tab a moment after the tab is there, and can move it only then.
+  const placed = async (tab) => {
+    for (let i = 0; i < 60 && !tab.isDestroyed(); i++) {
+      if (tabPlace(tab.id)) return true;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return false;
+  };
   wrap('tabs.create', async (ext, run, asked = {}) => {
     const row = await run(asked);
+    const tab = store.getTabById(row.id);
+    const beside = [...store.tabs].filter((t) => store.tabToWindow.get(t)?.id === row.windowId);
+    const index = Math.min(asked.index >= 0 ? asked.index : Infinity, beside.length - 1);
+    if (tab && (asked.pinned || index < beside.length - 1)) {
+      void placed(tab).then((there) => {
+        if (there && asked.pinned) tellWindow(tab, 'pin', true);
+        if (there && asked.index >= 0) tellWindow(tab, 'move', index);
+      });
+    }
     return shown(ext, {
       ...row,
+      index,
+      pinned: asked.pinned === true,
       active: asked.active !== false,
       pendingUrl: row.url ? undefined : asked.url,
     });
   });
-  for (const name of ['tabs.get', 'tabs.getCurrent', 'tabs.update']) {
-    wrap(name, async (ext, run, ...args) => shown(ext, await run(...args)));
-  }
+  wrap('tabs.get', async (ext, run, tabId) => {
+    tabOf(tabId);
+    return shown(ext, fresh(await run(tabId)));
+  });
+  wrap('tabs.getCurrent', async (ext, run) => shown(ext, fresh(await run())));
+  wrap('tabs.update', async (ext, run, ...args) => {
+    const { pinned, highlighted, ...asked } = args.at(-1) || {};
+    if (highlighted) asked.active = true;
+    const row = await run(...args.slice(0, -1), asked);
+    if (!row || typeof pinned !== 'boolean') return shown(ext, fresh(row));
+    tellWindow(store.getTabById(row.id), 'pin', pinned);
+    return shown(ext, { ...fresh(row), pinned });
+  });
   wrap('tabs.getAllInWindow', async (ext, run, ...args) =>
-    (await run(...args)).map((t) => shown(ext, t)),
+    inOrder(await run(...args)).map((t) => shown(ext, t)),
   );
   wrap('tabs.query', async (ext, run, info = {}) => {
-    const rows = (await run(info)).map((t) => ({ ...t, index: tabPlace(t.id)?.index ?? t.index }));
-    const seen = rows.map((t) => shown(ext, t));
-    return (info.url || info.title ? seen.filter((t) => 'url' in t) : seen).sort(
-      (a, b) => a.index - b.index,
+    const { currentWindow, lastFocusedWindow, windowType, ...rest } = info;
+    const own = ['active', 'highlighted', 'pinned', 'index'].filter((k) => rest[k] != null);
+    const wanted = own.map((key) => [key, rest[key]]);
+    for (const key of own) delete rest[key];
+    const here = windowOf(WINDOW_CURRENT)?.id;
+    const rows = inOrder(await run(rest)).filter(
+      (t) =>
+        wanted.every(([key, value]) => t[key] === value) &&
+        [currentWindow, lastFocusedWindow].every(
+          (asked) => asked == null || asked === (t.windowId === here),
+        ) &&
+        (windowType == null || windowType === 'normal'),
     );
+    const seen = rows.map((t) => shown(ext, t));
+    return info.url || info.title ? seen.filter((t) => 'url' in t) : seen;
   });
-  for (const name of [
-    'windows.get',
-    'windows.getCurrent',
-    'windows.getLastFocused',
-    'windows.create',
-  ]) {
-    wrap(name, async (ext, run, ...args) => {
-      const found = (await run(...args)) || (await api.api.windows.getAll())[0];
-      return found && { ...found, tabs: found.tabs?.map((t) => shown(ext, t)) };
-    });
+  const windowRow = (ext, row) => {
+    const win = row && store.getWindowById(row.id);
+    const now = win ? api.api.windows.createWindowDetails(win) : row;
+    return now && { ...now, tabs: inOrder(now.tabs || []).map((t) => shown(ext, t)) };
+  };
+  for (const name of ['windows.get', 'windows.getCurrent', 'windows.getLastFocused']) {
+    wrap(name, async (ext, run, ...args) =>
+      windowRow(ext, (await run(...args)) || (await api.api.windows.getAll())[0]),
+    );
   }
   wrap('windows.getAll', async (ext, run, ...args) =>
-    (await run(...args)).map((w) => ({ ...w, tabs: w.tabs?.map((t) => shown(ext, t)) })),
+    (await run(...args)).map((row) => windowRow(ext, row)),
   );
+  wrap('windows.create', async (ext, run, asked = {}) => {
+    const row = await run(asked);
+    // Extensions go straight for the first tab of the window they got.
+    for (let i = 0; asked?.url && i < 60; i++) {
+      if (windowRow(ext, row)?.tabs.length) break;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return windowRow(ext, row);
+  });
 
   for (const name of ['get', 'getAll', 'set', 'remove', 'getAllCookieStores']) {
     wrap(`cookies.${name}`, async (ext, run, query = {}) => {
@@ -166,13 +231,20 @@ function addChromeApis(deps) {
     );
   };
   router.broadcastEvent = (eventName, ...args) => {
-    if (eventName === 'tabs.onCreated') return each(eventName, (ext) => [shown(ext, args[0])]);
-    if (eventName === 'tabs.onRemoved') loading.delete(args[0]);
+    if (eventName === 'tabs.onCreated') {
+      return each(eventName, (ext) => [shown(ext, fresh(args[0]))]);
+    }
+    if (eventName === 'tabs.onRemoved') {
+      // A tab closed by an extension is told of twice, the second time as one of no window.
+      if (args[1]?.windowId === -1) return;
+      loading.delete(args[0]);
+    }
     if (eventName === 'tabs.onUpdated') {
-      const [tabId, , info] = args;
+      const tabId = args[0];
       const change = loadingWithUrl(tabId, args[1]);
       if (!Object.keys(change).length) return;
-      args[1] = change;
+      const info = { ...fresh(args[2]), ...change };
+      args = [tabId, change, info];
       return each(eventName, (ext) => {
         const row = shown(ext, info);
         if ('url' in row) return args;

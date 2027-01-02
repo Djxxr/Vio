@@ -97,6 +97,39 @@ async function watch(target, errors, label, print) {
   return page;
 }
 
+/** Runs in the worker of an extension that may use tabs: do they behave like in Chrome? */
+const TABS_LIKE_CHROME = `(async () => {
+  const wrong = [];
+  const is = (name, good) => good || wrong.push(name);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const events = [];
+  for (const k of ['onUpdated', 'onRemoved']) chrome.tabs[k].addListener((...a) => events.push([k, ...a]));
+  const ask = (q) => chrome.tabs.query(q);
+  const made = await chrome.tabs.create({ url: 'https://example.com/', index: 0, active: false });
+  is('create tells the place', made.index === 0);
+  await wait(3000);
+  const first = (await ask({ index: 0 }))[0];
+  is('a tab opens where it was asked for', first?.id === made.id);
+  is('one front tab', (await ask({ active: true, currentWindow: true })).length === 1);
+  is('front tab is highlighted', (await ask({ highlighted: true, currentWindow: true })).length === 1);
+  const start = events.find((e) => e[0] === 'onUpdated' && e[1] === made.id && e[2].status === 'loading');
+  is('loading comes with the address', start?.[2].url === 'https://example.com/');
+  is('pin', (await chrome.tabs.update(made.id, { pinned: true })).pinned);
+  await wait(500);
+  is('pinned ones', (await ask({ pinned: true })).map((t) => t.id).join() === String(made.id));
+  const windows = await chrome.windows.getAll({ populate: true });
+  is('windows know their tabs', windows[0].tabs.length === (await ask({})).length);
+  const other = await chrome.windows.create({ url: 'https://example.com/?2' });
+  is('a new window comes with its tab', other.tabs?.length === 1);
+  is('every window has a front tab', (await ask({ active: true })).length === 2);
+  await chrome.windows.remove(other.id);
+  await chrome.tabs.remove(made.id);
+  await wait(800);
+  is('removed once', events.filter((e) => e[0] === 'onRemoved' && e[1] === made.id).length === 1);
+  is('a missing tab is an error', await chrome.tabs.get(made.id).then(() => false, () => true));
+  return wrong.length ? 'WRONG: ' + wrong.join(', ') : 'as in Chrome';
+})()`;
+
 const goTo = (app, url) =>
   app.ev(`(() => {
     const box = document.getElementById('omnibox-input');
@@ -302,6 +335,7 @@ async function test(name, id, lines) {
         `JSON.stringify(${JSON.stringify(mentioned(dir))}.filter((n)=>{const [a,b]=n.split('.');try{return !(b in (chrome[a]||{}))}catch{return true}}))`,
       );
       say('needs, not there:', missing);
+      if (name === 'OneTab') say('tabs and windows:', await w.ev(TABS_LIKE_CHROME).catch(String));
       w.close();
     } else if (manifest.background) {
       say('BACKGROUND NOT RUNNING');

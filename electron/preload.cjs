@@ -407,8 +407,8 @@ contextBridge.exposeInMainWorld('shell', {
   extensionsSetSites: (id, sites) => ipcRenderer.invoke('shell:extensions-set-sites', id, sites),
   extensionsSetShortcut: (id, name, shortcut) =>
     ipcRenderer.invoke('shell:extensions-set-shortcut', id, name, shortcut),
-  extensionsTabOrder: (ids, groups) =>
-    ipcRenderer.invoke('shell:extensions-tab-order', ids, groups),
+  extensionsTabOrder: (ids, groups, pinned) =>
+    ipcRenderer.invoke('shell:extensions-tab-order', ids, groups, pinned),
   extensionsPanelShown: (panel) => ipcRenderer.invoke('shell:extensions-panel-shown', panel),
   extensionsPanelClosed: (id, tabId) =>
     ipcRenderer.invoke('shell:extensions-panel-closed', id, tabId),

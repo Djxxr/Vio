@@ -188,10 +188,15 @@ export function useIpcEvents({
         .filter((id) => typeof id === 'number'),
     })),
   );
+  const pinnedIds = tabs
+    .filter((x) => x.pinned)
+    .map((x) => guestWc[x.id])
+    .filter((id) => typeof id === 'number')
+    .join();
   useEffect(() => {
-    const order = pageIds ? pageIds.split(',').map(Number) : [];
-    void window.shell?.extensionsTabOrder?.(order, JSON.parse(groupList));
-  }, [pageIds, groupList]);
+    const list = (ids: string) => (ids ? ids.split(',').map(Number) : []);
+    void window.shell?.extensionsTabOrder?.(list(pageIds), JSON.parse(groupList), list(pinnedIds));
+  }, [pageIds, groupList, pinnedIds]);
 
   useEffect(
     () =>
@@ -219,6 +224,8 @@ export function useIpcEvents({
           const at = Number(value);
           const over = loaded[at < 0 ? loaded.length - 1 : Math.min(at, loaded.length - 1)];
           if (over && over.id !== id) s.moveTab(id, over.id);
+        } else if (action === 'pin') {
+          s.pinTab(id, value === true);
         } else if (action === 'group') {
           const { key, create } = value as { key: string; create: boolean };
           if (s.tabGroups.some((g) => g.id === key)) s.addTabToGroup(id, key);

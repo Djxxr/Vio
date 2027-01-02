@@ -1277,11 +1277,18 @@ function register(ipcMain, wrapApp, wrapAppOrGuest) {
   );
   ipcMain.handle(
     'shell:extensions-tab-order',
-    wrapApp((e, ids, list) => {
+    wrapApp((e, ids, list, pinnedIds) => {
       const order = Array.isArray(ids) ? ids.map(Number) : [];
+      const pins = new Set(Array.isArray(pinnedIds) ? pinnedIds.map(Number) : []);
+      const before = new Map(tabPlaces);
       for (const [tabId, place] of tabPlaces)
         if (place.host === e.sender.id) tabPlaces.delete(tabId);
-      order.forEach((tabId, index) => tabPlaces.set(tabId, { host: e.sender.id, index }));
+      order.forEach((tabId, index) =>
+        tabPlaces.set(tabId, { host: e.sender.id, index, pinned: pins.has(tabId) }),
+      );
+      for (const tabId of order)
+        if (pins.has(tabId) !== Boolean(before.get(tabId)?.pinned))
+          chromeExtApi?.ctx.store.getTabById(tabId)?.emit('tab-updated');
       const known = Array.isArray(list) ? list.slice(0, 200) : [];
       groups?.update(e.sender.id, windowOf(e)?.id ?? -1, known);
     }),
@@ -1497,7 +1504,15 @@ function initChromeApi(opts = {}) {
       createWindow: async (details) => {
         const url = [details?.url].flat().find((u) => typeof u === 'string');
         if (isExtensionPage(url)) return openPageWindow(url, getMainWindow?.() || null, details);
-        return opts.createWindow(url);
+        const win = opts.createWindow(url);
+        const [width, height] = win.getSize();
+        const [least, lowest] = win.getMinimumSize();
+        if (details?.width > 0 || details?.height > 0)
+          win.setSize(
+            Math.round(Math.max(least, Number(details.width) || width)),
+            Math.round(Math.max(lowest, Number(details.height) || height)),
+          );
+        return win;
       },
       removeWindow: (bw) => {
         try {
@@ -1505,7 +1520,9 @@ function initChromeApi(opts = {}) {
         } catch {}
       },
       assignTabDetails: (details, tab) => {
-        details.index = tabPlaces.get(tab.id)?.index ?? details.index;
+        const place = tabPlaces.get(tab.id);
+        details.index = place?.index ?? details.index;
+        details.pinned = place?.pinned ?? false;
         details.groupId = groups?.idOf(tab.id) ?? -1;
       },
     });

@@ -1100,6 +1100,7 @@ declare global {
       extensionsTabOrder: (
         ids: number[],
         groups: { id: string; name: string; color: string; collapsed: boolean; tabs: number[] }[],
+        pinned: number[],
       ) => Promise<void>;
       extensionsPanelShown: (panel: { id: string; tabId?: number } | null) => Promise<void>;
       extensionsPanelClosed: (id: string, tabId?: number) => Promise<void>;
