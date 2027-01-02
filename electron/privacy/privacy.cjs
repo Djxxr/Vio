@@ -538,7 +538,23 @@ async function clearOnQuitIfNeeded(ses, visited = []) {
   }
 }
 
+// A new network process knows nothing of encrypted DNS: after the old one died, names went out in plain text
+// until the next start. At the time of the news the old one can still be the one that hears the answer.
+let doh = null;
+function keepDoh() {
+  app.on('child-process-gone', (_event, { serviceName }) => {
+    if (serviceName !== 'network.mojom.NetworkService') return;
+    for (const ms of [0, 50, 300, 1500]) setTimeout(() => setResolver(...doh), ms);
+  });
+}
+
 function applyDoh(mode, custom) {
+  if (!doh) keepDoh();
+  doh = [mode, custom];
+  return setResolver(mode, custom);
+}
+
+function setResolver(mode, custom) {
   try {
     if (mode === 'off') {
       app.configureHostResolver({ enableBuiltInAlternateRouting: true });

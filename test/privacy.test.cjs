@@ -10,11 +10,18 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'vio-privacy-'));
 const store = path.join(userData, 'privacy.json');
 fs.writeFileSync(store, JSON.stringify({ siteExceptions: ['com.pl', 'bank.pl'] }));
 const nativeTheme = { shouldUseDarkColors: true };
+const told = {};
+const resolver = [];
 const load = Module._load;
 Module._load = function patched(id, ...rest) {
   return id === 'electron'
     ? {
-        app: { getPath: () => userData, commandLine: { appendSwitch() {} } },
+        app: {
+          getPath: () => userData,
+          commandLine: { appendSwitch() {} },
+          on: (name, fn) => (told[name] = fn),
+          configureHostResolver: (to) => resolver.push(to.secureDnsMode),
+        },
         nativeTheme,
       }
     : load.call(this, id, ...rest);
@@ -136,5 +143,13 @@ assert.equal(scheme('https://www.google.com/search?q=x'), undefined);
     'https://poczta.keep.example',
     'https://www.keep.example',
   ]);
+
+  // A new network process starts without encrypted DNS, so it is told of it again.
+  privacy.applyDoh('quad9');
+  assert.deepEqual(resolver, ['secure']);
+  told['child-process-gone']({}, { serviceName: 'audio.mojom.AudioService' });
+  told['child-process-gone']({}, { serviceName: 'network.mojom.NetworkService' });
+  await new Promise((done) => setTimeout(done, 1700));
+  assert.ok(resolver.length > 2 && resolver.every((mode) => mode === 'secure'));
   console.log('privacy.test.cjs OK');
 })();
