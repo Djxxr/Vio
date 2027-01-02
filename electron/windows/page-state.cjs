@@ -7,6 +7,10 @@ const C = require('../ipc/channels.cjs');
 
 const states = new WeakMap();
 
+// Electron passes on the whole list with every new icon, so a page that keeps adding them froze all of
+// Vio within a second. A real page names a few.
+const ICONS_MAX = 400;
+
 function tell(wc, patch) {
   const old = states.get(wc) || {};
   const next = { ...old, ...patch };
@@ -30,6 +34,9 @@ function attach(wc) {
   wc.on('unresponsive', () => tell(wc, { hung: true }));
   wc.on('responsive', () => tell(wc, { hung: false }));
   wc.on('did-navigate', () => tell(wc, { mic: false, camera: false, hung: false }));
+  wc.on('page-favicon-updated', (_event, icons) => {
+    if (icons.length > ICONS_MAX && !wc.isCrashed()) wc.forcefullyCrashRenderer();
+  });
   wc.on('render-process-gone', () =>
     tell(wc, { mic: false, camera: false, hung: false, audible: false }),
   );

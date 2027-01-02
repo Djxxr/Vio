@@ -83,6 +83,21 @@ assert.equal(fuses.enableNodeOptionsEnvironmentVariable, false);
 assert.equal(fuses.enableNodeCliInspectArguments, false);
 assert.equal(fuses.onlyLoadAppFromAsar, true);
 
+// ── A page that keeps adding icons cannot freeze the whole browser ──
+{
+  const on = {};
+  let stopped = 0;
+  require('../electron/windows/page-state.cjs').attach({
+    on: (name, fn) => (on[name] = fn),
+    isCrashed: () => stopped > 0,
+    forcefullyCrashRenderer: () => stopped++,
+  });
+  on['page-favicon-updated']({}, Array(40).fill('https://a.example/i.png'));
+  assert.equal(stopped, 0);
+  for (let i = 0; i < 3; i++) on['page-favicon-updated']({}, Array(500).fill('https://a.example/i.png'));
+  assert.equal(stopped, 1);
+}
+
 // ── A page from the disk cannot read other files ──
 (async () => {
   const seen = [];
