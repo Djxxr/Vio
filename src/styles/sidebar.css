@@ -46,7 +46,9 @@ html.side-panel-resizing .app.sidebar-docked .stage {
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   transform: translateX(calc(-100% - 12px));
 }
-.app.sidebar-push.sidebar-auto-open:not(.html-fullscreen) .stage {
+.app.sidebar-push.sidebar-auto-open:not(.html-fullscreen) .stage,
+.app.sidebar-push.sidebar-auto-open.bookmarks-bar-overlay:not(.html-fullscreen)
+  .bookmarks-bar-slot {
   margin-left: calc(var(--rail-w, 52px) + var(--panel-w, 0px) + 16px);
 }
 .app.sidebar-auto.sidebar-auto-open .sidebar-ctx-host > .side-shell {

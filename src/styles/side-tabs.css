@@ -26,9 +26,22 @@
   -webkit-app-region: no-drag;
 }
 .app.tabs-side:not(.html-fullscreen) .stage {
+  width: calc(100% - var(--side-total) - var(--side-tabs-w));
   margin-left: calc(var(--side-total) + var(--side-tabs-w));
 }
-.app.tabs-side.sidebar-push.sidebar-auto-open:not(.html-fullscreen) .stage {
+/* The bookmarks that float over the start page share its row, which is the third one here. */
+.app.tabs-side.bookmarks-bar-overlay:not(.html-fullscreen)
+  .main
+  > :is(.stage, .bookmarks-bar-slot) {
+  grid-row: 3;
+}
+.app.tabs-side.bookmarks-bar-overlay:not(.html-fullscreen) .main > .bookmarks-bar-slot {
+  margin-left: calc(var(--side-total) + var(--side-tabs-w));
+}
+.app.tabs-side.sidebar-push.sidebar-auto-open:not(.html-fullscreen) .stage,
+.app.tabs-side.sidebar-push.sidebar-auto-open.bookmarks-bar-overlay:not(.html-fullscreen)
+  .main
+  > .bookmarks-bar-slot {
   margin-left: calc(var(--rail-w, 52px) + var(--panel-w, 0px) + 16px + var(--side-tabs-w));
 }
 .app.tabs-side.sidebar-push.sidebar-auto-open .tabs {

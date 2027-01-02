@@ -2983,7 +2983,9 @@ html.bookmark-dragging * {
   align-self: start;
   position: relative;
   z-index: 6;
-  height: 30px;
+  /* It takes no row of the window, but the bar itself needs its height. */
+  --bookmarks-h: 30px;
+  height: var(--bookmarks-h);
   animation: vio-fade-in var(--dur-base) var(--ease-out) both;
 }
 .app.bookmarks-bar-overlay .bookmarks-bar-wrap {

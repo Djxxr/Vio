@@ -7,6 +7,8 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 
 ### PL
 
+- Pasek zakładek ustawiony „tylko na nowej karcie” znów jest cały widoczny, zamiast wystawać z góry w kawałkach.
+- Przy kartach z boku strona startowa i strony mieszczą się w oknie.
 - Vio szybciej się uruchamia i szybciej otwiera link, którym je włączasz.
 - Linki klikane, gdy Vio dopiero się włącza, już nie przepadają.
 - Po nagłym zamknięciu link otwiera się od razu, a przywrócenie kart nie zamyka tych, które zdążysz otworzyć.
@@ -14,6 +16,8 @@ Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the install
 
 ### EN
 
+- The bookmarks bar set to “new tab only” is whole again instead of sticking out of the top in pieces.
+- With the tabs on the side the start page and pages fit in the window.
 - Vio starts sooner, and sooner opens the link you start it with.
 - Links clicked while Vio is still starting are no longer lost.
 - After a sudden end a link opens at once, and bringing the old tabs back keeps those you have opened since.
