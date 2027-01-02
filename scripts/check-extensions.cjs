@@ -79,15 +79,17 @@ function folderOf(id) {
 }
 
 /** Attaching late is fine: Chromium repeats the errors a page or a worker has already had. */
-async function watch(target, errors, label) {
+async function watch(target, errors, label, print) {
   const page = await cdp.attach(target);
   page.on((m) => {
     if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails;
       errors.add(`${label}: ${(d.exception?.description || d.text).split('\n')[0].slice(0, 200)}`);
     }
-    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
-      const text = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
+    if (m.method !== 'Runtime.consoleAPICalled') return;
+    const text = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
+    if (print) print(`  ${label}:`, text.slice(0, 300));
+    if (m.params.type === 'error') {
       errors.add(`${label}: ${String(text).split('\n')[0].slice(0, 200)}`);
     }
   });
@@ -358,8 +360,18 @@ async function test(name, id, lines) {
           fs.writeFileSync(path.join(out, `${id}.png`), Buffer.from(shot.result.data, 'base64'));
         }
       } else {
-        const all = (await cdp.targets(port)).filter((x) => !before.has(x.id));
-        say('POPUP DID NOT OPEN', JSON.stringify(opened), all.map((x) => x.url).join(' | '));
+        const all = await cdp.targets(port);
+        const born = all.filter((x) => !before.has(x.id));
+        say('POPUP DID NOT OPEN', JSON.stringify(opened), born.map((x) => x.url).join(' | '));
+        say('open now:', all.map((x) => `${x.type} ${x.url.slice(0, 90)}`).join(' | '));
+        const bg = all.find((x) => x.type === 'service_worker' && x.url.includes(id));
+        if (bg) {
+          const w = await watch(bg, errors, 'after the click', say);
+          await shell(`extensionsOpenAction('${id}', {})`).catch(String);
+          await cdp.sleep(4000);
+          say('after another click:', (await cdp.targets(port)).map((x) => x.url).join(' | '));
+          w.close();
+        }
       }
     } else if (action) {
       const count = async () =>
