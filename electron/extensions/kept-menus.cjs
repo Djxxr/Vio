@@ -19,11 +19,16 @@ function createKeptMenus({
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) kept = raw;
   } catch {}
   let timer = null;
+  let written = JSON.stringify(kept);
   const save = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      // Some build the same menu anew with every tab.
+      const text = JSON.stringify(kept);
+      if (text === written) return;
       try {
-        writeAtomicSync(file, JSON.stringify(kept));
+        writeAtomicSync(file, text);
+        written = text;
       } catch (err) {
         console.warn('[ext] menus', err && err.message);
       }
