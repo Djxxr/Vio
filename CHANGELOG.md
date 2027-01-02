@@ -3,6 +3,40 @@
 On update, the installer shows the first 4 points of the version it installs.
 Each version has a `## X.Y.Z` heading and `### PL` / `### EN` lists (the installer shows the one matching the system language).
 
+## 0.5.3
+
+### PL
+
+- Dodatki działają pełniej: ich ustawienia docierają na strony, pozycje w menu prawego przycisku zostają po ponownym uruchomieniu, a karty, okna i powiadomienia działają jak w Chrome.
+- „Czyść ciasteczka i dane stron przy zamknięciu” usuwa wszystko, co zapisały strony. Wcześniej część danych zostawała.
+- Gdy okno Vio się wysypie, samo wraca razem z kartami, zamiast zostać puste.
+- Przy wielu kartach otwarta karta i plus są zawsze na widoku.
+- Szyfrowany DNS zostaje włączony także po awarii połączenia w trakcie pracy Vio.
+- Link do pliku nie zostawia już pustej karty.
+- Historia otwiera się szybciej, a starsze dni w kalendarzu nie są już puste.
+- „Wstecz” działa też po kliknięciu linku w ramce na stronie.
+- Na stronie startowej dodatek nie pokazuje i nie zmienia już strony schowanej pod spodem.
+- Razem z dodatkiem usuwasz też jego ustawienia i dane.
+- Strona, która bez końca zmienia swoją ikonę, nie zawiesza już całego Vio.
+- Ustawienia mieszczą się w małym oknie, długie nazwy w menu nie są ucinane, a linie są równe także przy powiększeniu ekranu w Windowsie.
+- Panel ochrony i menu okna Tor pokazują tylko to, co w danej chwili działa.
+
+### EN
+
+- Extensions work more fully: their settings reach the pages, their items in the right-click menu stay after a restart, and tabs, windows and notifications behave as in Chrome.
+- “Clear cookies and site data on exit” removes all that sites have saved. Some of it used to stay.
+- When a Vio window crashes, it comes back by itself with its tabs instead of staying empty.
+- With many tabs the open one and the plus are always in sight.
+- Encrypted DNS stays on after the connection part of Vio has failed while you work.
+- A link to a file no longer leaves an empty tab.
+- History opens sooner, and older days in the calendar are no longer empty.
+- Back works after a link inside a frame of a page, too.
+- On the start page an extension no longer shows or changes the page hidden behind it.
+- Removing an extension removes its settings and data as well.
+- A page that changes its icon without end no longer freezes all of Vio.
+- Settings fit in a small window, long names in the menu are not cut, and lines are even when Windows enlarges the screen.
+- The protection panel and the menu of a Tor window show only what works at the moment.
+
 ## 0.5.2
 
 ### PL
