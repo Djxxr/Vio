@@ -315,7 +315,9 @@ async function test(name, id, lines) {
     say('wants:', JSON.stringify({ ...manifest, icons: undefined, key: undefined }).slice(0, 4000));
     say('uses:', mentioned(dir).join(' '));
     // To see how an extension came to what it says: FIND="text|another" prints its code around them.
-    for (const text of (process.env.FIND || '').split('|').filter(Boolean)) {
+    // What starts with = is run in its worker instead, after the click that did nothing.
+    const looked = (process.env.FIND || '').split('|').filter(Boolean);
+    for (const text of looked.filter((x) => !x.startsWith('='))) {
       for (const f of files(dir)) {
         const code = fs.readFileSync(f, 'utf8');
         for (let i = code.indexOf(text), n = 0; i >= 0 && n < 6; i = code.indexOf(text, i + 1), n++)
@@ -416,6 +418,10 @@ async function test(name, id, lines) {
           })()`);
           await shell(`extensionsOpenAction('${id}', {})`).catch(String);
           await cdp.sleep(4000);
+          for (const text of looked.filter((x) => x.startsWith('='))) {
+            const late = new Promise((go) => setTimeout(go, 6000, 'no answer'));
+            say(text, String(await Promise.race([w.ev(text.slice(1)).catch(String), late])));
+          }
           say('its popup:', JSON.stringify(await w.ev('chrome.action.getPopup({})').catch(String)));
           say('after another click:', (await cdp.targets(port)).map((x) => x.url).join(' | '));
           w.close();
