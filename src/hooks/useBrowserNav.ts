@@ -30,7 +30,15 @@ import {
 } from '../lib/tabSessionHistory';
 import { markTypedUrl, recordVisitFromTab, type WebviewEl } from '../features/tabs';
 import { focusPage } from '../lib/tabWebview';
-import { HOME_URL, TOR_HOME_URL, isTorTab, normalizeInput, useStore, type Tab } from '../store';
+import {
+  HOME_URL,
+  TOR_HOME_URL,
+  isTorTab,
+  normalizeInput,
+  useStore,
+  type Settings,
+  type Tab,
+} from '../store';
 
 export type UseBrowserNavArgs = {
   isHome: boolean;
@@ -91,6 +99,7 @@ export function useBrowserNav({
   const [nav, setNav] = useState({ back: false, forward: false });
   const [zoomPercent, setZoomPercent] = useState(100);
   const [zoomFlash, setZoomFlash] = useState<number | null>(null);
+  const zoomSet = useRef<{ tab?: string; factors?: Settings['zoomFactors'] }>({});
   const zoomFlashTimer = useRef<number | null>(null);
   const findViewRef = useRef<WebviewEl | null>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -390,6 +399,10 @@ export function useBrowserNav({
     const host = hostFromPageUrl(active.url);
     const factor = zoomFactorForHost(settings.zoomFactors, host);
     setZoomPercent(Math.round(factor * 100));
+    // A page that has just opened sets its own zoom (TabWebview), and each call here holds the window.
+    const { tab, factors } = zoomSet.current;
+    if (tab === active.id && factors === settings.zoomFactors) return;
+    zoomSet.current = { tab: active.id, factors: settings.zoomFactors };
     const el = currentView();
     try {
       el?.setZoomFactor?.(factor);

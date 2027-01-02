@@ -346,14 +346,40 @@ function TabWebviewInner({
         }
       } catch {}
     };
-    const sync = () => {
+    // Back and forward can change without a new page: a frame inside it went somewhere. True at first as
+    // well, since a page can be there before anyone listens.
+    let frameMoved = true;
+    /** The address from the event. Only the page itself knows how its source is called. */
+    const addressOf = (raw: unknown) => {
+      const { url = '' } = raw as { url?: string };
+      const shown = useStore.getState().tabs.find((x) => x.id === tab.id)?.url ?? '';
+      return /^https?:/i.test(url) && !/^view-source:/i.test(shown) ? url : el.getURL();
+    };
+    const sync = (navigated = true) => {
       try {
-        page.url = el.getURL();
         page.title = shortTitle(el.getTitle());
       } catch {
         return;
       }
-      show(true);
+      show(navigated);
+    };
+    const onInPage = (raw: unknown) => {
+      if ((raw as { isMainFrame?: boolean }).isMainFrame === false) {
+        onFrame(raw);
+        return;
+      }
+      page.url = addressOf(raw);
+      sync();
+    };
+    const askFrames = atMost<string>(1000, () => {
+      if (!pageLoadingRef.current && frameMoved) show(true);
+      frameMoved = false;
+    });
+    const onFrame = (raw: unknown) => {
+      const { isMainFrame, url = '' } = raw as { isMainFrame?: boolean; url?: string };
+      if (isMainFrame) return;
+      frameMoved = true;
+      if (!pageLoadingRef.current) askFrames(url);
     };
     const showTitle = atMost<string>(SHOW_EVERY_MS, () => show(false));
     const onTitle = (raw: unknown) => {
@@ -361,7 +387,9 @@ function TabWebviewInner({
       showTitle(page.title);
     };
 
-    const onCommitted = () => {
+    const onCommitted = (raw: unknown) => {
+      frameMoved = false;
+      page.url = addressOf(raw);
       sync();
       if (tab.mode !== 'tor') recordVisitFromTab(tab, page.url, page.title);
     };
@@ -606,7 +634,8 @@ function TabWebviewInner({
     el.addEventListener('focus', onFocus);
     el.addEventListener('did-navigate', onCommitted);
     el.addEventListener('did-navigate', onNavigateZoom);
-    el.addEventListener('did-navigate-in-page', sync);
+    el.addEventListener('did-navigate-in-page', onInPage);
+    el.addEventListener('did-frame-navigate', onFrame);
     el.addEventListener('page-title-updated', onTitle);
     el.addEventListener('did-start-navigation', onStartNavigation);
     el.addEventListener('dom-ready', onReady);
@@ -635,7 +664,9 @@ function TabWebviewInner({
       if (!pageLoadingRef.current) return;
       pageLoadingRef.current = false;
       noteTabLoading(tab.id, false);
-      sync();
+      page.url = '';
+      sync(frameMoved);
+      frameMoved = false;
     };
     el.addEventListener('did-stop-loading', onLoadStop);
     el.addEventListener('ipc-message', onIpc);
@@ -652,9 +683,11 @@ function TabWebviewInner({
       el.removeEventListener('focus', onFocus);
       el.removeEventListener('did-navigate', onCommitted);
       el.removeEventListener('did-navigate', onNavigateZoom);
-      el.removeEventListener('did-navigate-in-page', sync);
+      el.removeEventListener('did-navigate-in-page', onInPage);
+      el.removeEventListener('did-frame-navigate', onFrame);
       showTitle.stop();
       onFavicon.stop();
+      askFrames.stop();
       el.removeEventListener('page-title-updated', onTitle);
       el.removeEventListener('did-start-navigation', onStartNavigation);
       el.removeEventListener('dom-ready', onReady);
