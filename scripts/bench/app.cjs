@@ -134,8 +134,9 @@ async function coldStart(version, round, link) {
   const loaded = await pageLoaded(address);
   await sleep(900);
   const page = await windowOf();
-  const paint = await page.ev(
-    "performance.timeOrigin + performance.getEntriesByName('first-contentful-paint')[0].startTime",
+  const [opened, ready, paint] = JSON.parse(
+    await page.ev(`JSON.stringify([0, performance.getEntriesByType('navigation')[0].domInteractive,
+      performance.getEntriesByName('first-contentful-paint')[0].startTime].map((t) => performance.timeOrigin + t))`),
   );
   page.close();
   if (round > 0) {
@@ -144,6 +145,8 @@ async function coldStart(version, round, link) {
       link ? 'start with a link, page loaded' : 'start with old tab, page loaded',
       loaded - from,
     );
+    note(version, 'start, window begins to load', opened - from);
+    note(version, 'start, window has its document', ready - from);
     note(version, 'start, window has content', paint - from);
   }
   await sleep(1300);
