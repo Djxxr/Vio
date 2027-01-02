@@ -30,6 +30,7 @@ const POPULAR = {
   'Volume Master': 'jghecgabfgfdldnmbfkhmffcabddioke',
   BetterTTV: 'ajopnjidmegmdimjlfnijceegpefgped',
   Sider: 'difoiogjjojoaoomphldepapgpbgkhkb',
+  FastStream: 'kkeakohpadmbldjaiggikmnldlfkdfog',
   Claude: 'fcoeoabgfenejglbffodgkkbkcdhcgfn',
 };
 
@@ -270,6 +271,9 @@ async function test(name, id, lines) {
       return;
     }
     await cdp.sleep(5000);
+    // Content scripts come with the next page, as in Chrome.
+    await goTo(app, 'https://en.wikipedia.org/wiki/Poland');
+    await cdp.sleep(6000);
     const dir = folderOf(id);
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
     say(manifest.version, `mv${manifest.manifest_version}`);
