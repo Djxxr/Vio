@@ -3,7 +3,7 @@ import { Globe } from 'lucide-react';
 import { useT } from '../../i18n';
 import { getWindowMode } from '../../lib/windowBoot';
 import { useStore } from '../../store';
-import { SETTINGS_URL } from '../../store/constants';
+import { useLibraryOpen } from '../../hooks/useLibraryOpen';
 import { useDefaultBrowser } from './useDefaultBrowser';
 
 const KEY = 'vio-default-browser-ask';
@@ -23,10 +23,8 @@ export function DefaultBrowserBar() {
   const { isDefault, makeDefault } = useDefaultBrowser();
   const [open, setOpen] = useState(mayAsk);
   const onboarded = useStore((s) => s.settings.onboardingDone !== false);
-  const inSettings = useStore(
-    (s) => s.tabs.find((tab) => tab.id === s.activeId)?.url === SETTINGS_URL,
-  );
-  if (!open || isDefault !== false || !onboarded || inSettings) return null;
+  const inLibrary = useLibraryOpen();
+  if (!open || isDefault !== false || !onboarded || inLibrary) return null;
   if (getWindowMode() !== 'normal') return null;
 
   const close = (saved: string) => {

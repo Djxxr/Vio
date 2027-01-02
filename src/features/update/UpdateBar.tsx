@@ -3,8 +3,7 @@ import { ArrowDownToLine } from 'lucide-react';
 import { useT } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { getWindowMode } from '../../lib/windowBoot';
-import { useStore } from '../../store';
-import { SETTINGS_URL } from '../../store/constants';
+import { useLibraryOpen } from '../../hooks/useLibraryOpen';
 import { useUpdate } from './useUpdate';
 
 /** Asks before anything is downloaded, and again before the restart. */
@@ -12,13 +11,10 @@ export function UpdateBar() {
   const t = useT();
   const { status, version, percent, skipped, flatpak } = useUpdate();
   const [closed, setClosed] = useState('');
-  // Settings, About shows the same question.
-  const inSettings = useStore(
-    (s) => s.tabs.find((tab) => tab.id === s.activeId)?.url === SETTINGS_URL,
-  );
+  const inLibrary = useLibraryOpen();
 
   const asking = status === 'available' && !skipped;
-  if (getWindowMode() !== 'normal' || closed === status || inSettings) return null;
+  if (getWindowMode() !== 'normal' || closed === status || inLibrary) return null;
   if (!asking && status !== 'downloading' && status !== 'downloaded') return null;
 
   const install = async () => {
