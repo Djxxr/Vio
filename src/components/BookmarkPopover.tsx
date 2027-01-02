@@ -2,7 +2,7 @@ import { ask } from '../lib/ask';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
-import { folderTitleById, suggestFolderByDomain } from '../lib/bookmarkFolderSuggest';
+import { folderTitle, folderTitleById, suggestFolderByDomain } from '../lib/bookmarkFolderSuggest';
 import { BOOKMARKS_BAR_FOLDER_ID, useStore } from '../store';
 import { suggestDomainLabel } from '../lib/url-display';
 import { Select } from './ui/Select';
@@ -136,7 +136,7 @@ export function BookmarkPopover({
           aria-label={t('bookmarks.popFolder')}
           value={folderId ?? ''}
           onChange={(v) => setFolderId(v || undefined)}
-          options={folders.map((f) => ({ value: f.id, label: f.title }))}
+          options={folders.map((f) => ({ value: f.id, label: folderTitle(f) }))}
         />
       </label>
       {hintFolder ? (

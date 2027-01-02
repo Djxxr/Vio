@@ -1,4 +1,6 @@
+import { t } from '../i18n/core';
 import type { Bookmark, BookmarkFolder } from '../store';
+import { BOOKMARKS_BAR_FOLDER_ID, BOOKMARKS_OTHER_FOLDER_ID } from '../store/constants';
 
 function hostOf(url: string): string {
   try {
@@ -34,7 +36,14 @@ export function suggestFolderByDomain(
   return bestId ?? fallbackId;
 }
 
+/** The two folders that always exist were saved with a name in the language of that day. */
+export function folderTitle(folder: BookmarkFolder): string {
+  if (folder.id === BOOKMARKS_BAR_FOLDER_ID) return t('folders.bookmarksBar');
+  if (folder.id === BOOKMARKS_OTHER_FOLDER_ID) return t('folders.otherBookmarks');
+  return folder.title;
+}
+
 export function folderTitleById(folders: BookmarkFolder[], id: string | undefined): string {
-  if (!id) return '';
-  return folders.find((f) => f.id === id)?.title ?? '';
+  const folder = folders.find((f) => f.id === id);
+  return folder ? folderTitle(folder) : '';
 }
