@@ -1869,7 +1869,7 @@
     "hopMiddle": "Pośredni",
     "searchPlaceholder": "Szukaj albo wpisz adres",
     "go": "Idź",
-    "fineprint": "Hasła, historia i side-apps są wyłączone. Przy braku zewnętrznego Tora aplikacja pobierze i uruchomi wbudowany Tor Expert Bundle (pierwszy raz ~21 MB). To nie zastępuje Tor Browsera przy wrażliwych sprawach.",
+    "fineprint": "Hasła, historia i aplikacje z paska bocznego są wyłączone. Jeśli nie masz własnego Tora, Vio pobierze go i uruchomi (za pierwszym razem ok. 21 MB). To nie zastępuje Tor Browsera przy wrażliwych sprawach.",
     "startFailed": "Nie udało się uruchomić trybu Tor (fail-closed).",
     "newIdentityConfirm": "Zacząć z nową tożsamością?\nVio zamknie wszystkie karty Tor, usunie ich ciasteczka i logowania i połączy się nową drogą.",
     "newIdentityProgress": "Nowa tożsamość…",
