@@ -818,6 +818,8 @@ declare global {
       downloadsTrash: (id: string) => Promise<{ ok: boolean; error?: string }>;
       downloadsIcon: (id: string) => Promise<string | null>;
       downloadsDrag: (id: string) => Promise<{ ok: boolean; error?: string }>;
+      /** A tab was opened only to fetch a file and has no page of its own. */
+      onDownloadsOnly?: (cb: (webContentsId: number) => void) => () => void;
       onDownloadsChanged: (cb: (list: unknown[]) => void) => () => void;
       defaultBrowserStatus?: () => Promise<{ supported: boolean; isDefault: boolean }>;
       defaultBrowserSet?: () => Promise<{ ok: boolean; opened?: boolean }>;

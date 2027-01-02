@@ -140,6 +140,11 @@ contextBridge.exposeInMainWorld('shell', {
     ipcRenderer.on('shell:downloads-changed', handler);
     return () => ipcRenderer.removeListener('shell:downloads-changed', handler);
   },
+  onDownloadsOnly: (cb) => {
+    const handler = (_e, webContentsId) => cb(webContentsId);
+    ipcRenderer.on('shell:downloads-only', handler);
+    return () => ipcRenderer.removeListener('shell:downloads-only', handler);
+  },
   defaultBrowserStatus: () => ipcRenderer.invoke('shell:default-browser-status'),
   defaultBrowserSet: () => ipcRenderer.invoke('shell:default-browser-set'),
   onScreenAsk: (cb) => {

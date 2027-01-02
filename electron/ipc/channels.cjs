@@ -28,6 +28,7 @@ module.exports = Object.freeze({
   LAUNCH_URL: 'shell:launch-url',
   DOWNLOADS_CANCEL: 'shell:downloads-cancel',
   DOWNLOADS_CHANGED: 'shell:downloads-changed',
+  DOWNLOADS_ONLY: 'shell:downloads-only',
   DOWNLOADS_CLEAR: 'shell:downloads-clear',
   DOWNLOADS_CONFIG: 'shell:downloads-config',
   DOWNLOADS_DRAG: 'shell:downloads-drag',

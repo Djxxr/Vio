@@ -359,6 +359,8 @@ function attachToSession(ses, opts = {}) {
     const totalBytes = item.getTotalBytes() || 0;
     const mime = item.getMimeType?.() || undefined;
     const page = webContents && !webContents.isDestroyed() ? webContents : null;
+    // Opened by a link just for this file. Looked at now: the page may move on during the questions.
+    const emptyTab = page && !page.mainFrame.url ? page : null;
     const run = async () => {
       const win = getMainWindow();
 
@@ -504,10 +506,15 @@ function attachToSession(ses, opts = {}) {
 
       item.resume();
     };
-    run().catch((err) => {
-      console.error('[downloads] start', err);
-      giveUp();
-    });
+    run()
+      .catch((err) => {
+        console.error('[downloads] start', err);
+        giveUp();
+      })
+      .finally(() => {
+        if (!emptyTab || emptyTab.isDestroyed()) return;
+        emptyTab.hostWebContents?.send('shell:downloads-only', emptyTab.id);
+      });
   });
 }
 

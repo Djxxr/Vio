@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useStore } from './store';
 import { TabContent, type SaveOffer } from './features/tabs';
+import { useDownloadTabs } from './features/tabs/useDownloadTabs';
 import { AppChrome } from './features/shell';
 import { ShellOverlays, type AboutInfo, useBookmarkHandlers } from './features/dialogs';
 import { useOmniboxDraft } from './features/omnibox';
@@ -202,6 +203,7 @@ export function App() {
     setPageHasVideo(Boolean(tabMediaRef.current[activeId]?.hasVideo));
   }, [activeId, active?.url, setPopupBlocked, setPageHasVideo, tabMediaRef]);
 
+  useDownloadTabs();
   const { saveActivePdf, printActivePage } = usePageActions({ guestWc, currentView });
 
   const { bookmarkPop, setBookmarkPop, bookmarkStarRef, openBookmarkDialog, openBookmarkUrl } =

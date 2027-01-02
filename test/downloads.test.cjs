@@ -30,7 +30,7 @@ Module._load = function patched(id, ...rest) {
 const downloads = require('../electron/data/downloads.cjs');
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
-function start(ses, name) {
+function start(ses, name, page) {
   const item = new EventEmitter();
   let state = 'progressing';
   Object.assign(item, {
@@ -54,7 +54,7 @@ function start(ses, name) {
       item.emit('done', {}, state);
     },
   });
-  ses.emit('will-download', {}, item);
+  ses.emit('will-download', {}, item, page);
   return item;
 }
 
@@ -95,6 +95,19 @@ function start(ses, name) {
     downloads.list().every((r) => r.state === 'completed'),
     true,
   );
+
+  // A tab opened by a link only for a file tells its window, so that it does not stay there empty.
+  const told = [];
+  const tab = (id, url) => ({
+    id,
+    mainFrame: { url },
+    isDestroyed: () => false,
+    hostWebContents: { send: (...args) => told.push(args) },
+  });
+  start(ses, 'empty.pdf', tab(7, '')).finish();
+  start(ses, 'page.pdf', tab(8, 'https://dl.example/')).finish();
+  await tick();
+  assert.deepEqual(told, [['shell:downloads-only', 7]]);
 
   // Tor downloads never reach downloads.json, also when a normal one is saved later.
   const torSes = new EventEmitter();
