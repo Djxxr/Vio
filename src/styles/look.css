@@ -507,7 +507,7 @@ html[data-theme='paper'] :is(.app, .look-bg).bg-panel {
   background: var(--accent);
 }
 
-@container pages (max-width: 1240px) {
+@container pages (max-width: 1440px) {
   #root .look-split {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 32%);
     gap: 24px 32px;

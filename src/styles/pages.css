@@ -632,6 +632,7 @@
 }
 #root .bmk-bar-switch {
   display: flex;
+  margin-right: 8px;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
@@ -1474,6 +1475,30 @@
   }
   #root .hist-aside {
     display: none;
+  }
+  #root .hist .pg-empty {
+    padding-left: 24px;
+  }
+  /* A wide field gives way before its name does. */
+  #root .settings-page .sr {
+    grid-template-columns: minmax(min(190px, 40%), 1fr) minmax(0, max-content);
+  }
+  #root .settings-page .sr-control > :is(.ui-input, .ui-select, .pw-field, .pw-stack) {
+    min-width: 0;
+  }
+  #root .lv thead th:first-child {
+    width: 30%;
+  }
+  #root .pg .lv-head,
+  #root .lv tbody td {
+    padding-inline: 10px;
+  }
+  #root .lv-head strong {
+    font-size: 14px;
+  }
+  #root .lv tbody td {
+    font-size: 13px;
+    overflow-wrap: anywhere;
   }
 }
 
